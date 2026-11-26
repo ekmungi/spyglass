@@ -461,11 +461,11 @@ def create_app(
     # The first-start page stops this process after starting Spyglass again on another folder.
     app.state.shutdown_handler = shutdown_handler
     app.state.radar_scheduler = None
-    state.app_state = app.state  # the tool server's actions read the scheduler from it
     app.state.started_by = started_by
     app.state.desktop_platform = desktop_platform
     app.state.engine = engine
     app.state.service_state = state
+    state.app_state = app.state  # the tool server's actions read the scheduler from it
     # The manual /briefs/generate endpoint (a separate router) composes
     # through this same gate (exclusive/blocking) so it can't race a background compose
     # into a double-composed day.
