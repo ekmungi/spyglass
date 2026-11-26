@@ -1,7 +1,8 @@
-// Settings page: seven tabs (General, AI engines, Plugins and tools, Appearance, Bringing things in, Vault and filing, Privacy and usage).
+// Settings page: eight tabs (General, AI engines, Plugins and tools, Appearance, Bringing things in, Vault and filing, Privacy and usage,
+// Danger zone).
 // Each tab shows its own parts: AI engines (and which AI judges), privacy, the daily brief schedule, the vault folders, filing,
 // the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
-// not installed, usage and the theme. Each part saves on its own and reports success or failure beside its own button.
+// not installed, usage, the theme and the two resets. Each part saves on its own and reports success or failure beside its own button.
 import './settings/settings.css'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Button, Skeleton, Tabs } from '../ui'
@@ -10,6 +11,7 @@ import { useRoute } from '../router'
 import { AppearanceSection } from './settings/AppearanceSection'
 import { BRING_IN_SECTION, BringInSection } from './settings/BringInSection'
 import { BriefSection } from './settings/BriefSection'
+import { DangerZoneSection } from './settings/DangerZoneSection'
 import { DesktopSection } from './settings/DesktopSection'
 import { EnginesSection } from './settings/EnginesSection'
 import { FilingSection } from './settings/FilingSection'
@@ -191,6 +193,18 @@ export default function SettingsPage() {
             <UsageSection />
           </Part>
         </Fragment>
+
+        {/* Outside the keyed fragment above, so that loading the settings again after a reset keeps this part's result on screen. */}
+        <Part {...at('danger')} holdsInput>
+          <DangerZoneSection
+            onDone={() => {
+              // What the page shows is out of date after a reset: load it again and build the parts anew.
+              setWaiting(true)
+              settings.reload()
+              engines.reload()
+            }}
+          />
+        </Part>
       </div>
     </div>
   )

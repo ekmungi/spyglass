@@ -73,7 +73,8 @@ const settings = { vault_path: 'C:/Vault', radar_brief_time: '06:30', radar_time
 
 /** Choose a tab of the Settings strip by its visible name. */
 function openTab(name: string) {
-  fireEvent.click(screen.getByRole('tab', { name }))
+  // The Danger zone tab carries a red mark whose label is part of its name.
+  fireEvent.click(screen.getByRole('tab', { name: name === 'Danger zone' ? /^Danger zone/ : name }))
 }
 
 /** The fold row that holds the engines that are not set up, by its words and count, for example "Not set up (7)". */
@@ -317,7 +318,7 @@ describe('Settings tabs', () => {
     vi.mocked(client.getCapabilities).mockResolvedValue({ pdf_reading: 'full', local_ai: true, missing: [] })
   })
 
-  it('has the seven tabs in order, with General selected and the page in its wide width', () => {
+  it('has the eight tabs in order, with General selected and the page in its wide width', () => {
     const { container } = render(<SettingsPage />)
     const strip = screen.getByRole('tablist', { name: 'Settings' })
     expect(within(strip).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -328,6 +329,7 @@ describe('Settings tabs', () => {
       'Bringing things in',
       'Vault and filing',
       'Privacy and usage',
+      'Danger zone',
     ])
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
     expect(container.firstElementChild).toHaveClass('r-page', 'r-page--wide')
@@ -344,6 +346,7 @@ describe('Settings tabs', () => {
       ['Bringing things in', ['extension', 'bring-in']],
       ['Vault and filing', ['vault', 'filing']],
       ['Privacy and usage', ['privacy', 'usage']],
+      ['Danger zone', ['danger']],
     ]
     for (const [tab, parts] of expected) {
       openTab(tab)
@@ -357,7 +360,7 @@ describe('Settings tabs', () => {
   it('leaves a tab that has not been opened out of the document, and a part with nothing to keep when its tab is left', async () => {
     render(<SettingsPage />)
     await screen.findByLabelText('Brief time')
-    for (const name of ['engines', 'plugins', 'appearance', 'extension', 'bring-in', 'vault', 'filing', 'privacy', 'usage']) expect(partNamed(name)).toBeNull()
+    for (const name of ['engines', 'plugins', 'appearance', 'extension', 'bring-in', 'vault', 'filing', 'privacy', 'usage', 'danger']) expect(partNamed(name)).toBeNull()
     openTab('Privacy and usage')
     expect(partNamed('privacy')).not.toBeNull()
     openTab('General')
@@ -393,10 +396,11 @@ describe('Settings tabs', () => {
     ['usage', 'Privacy and usage'],
     ['appearance', 'Appearance'],
     ['desktop', 'General'],
+    ['danger', 'Danger zone'],
   ])('opens %s on the tab "%s"', (section, tab) => {
     window.location.hash = `#/settings?section=${section}`
     render(<SettingsPage />)
-    expect(screen.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: tab === 'Danger zone' ? /^Danger zone/ : tab })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('moves to the tab of a part named by a link followed while the page is open', async () => {

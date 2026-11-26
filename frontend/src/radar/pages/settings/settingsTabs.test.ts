@@ -16,6 +16,13 @@ describe('settingsTabs', () => {
     expect(connectorOfSection(undefined)).toBeUndefined()
   })
 
+  it('puts the Danger zone last, marked with an alert, and opens it for its part', () => {
+    const last = SETTINGS_TABS[SETTINGS_TABS.length - 1]
+    expect(last).toMatchObject({ key: 'danger', label: 'Danger zone' })
+    expect(last.alert).toBeTruthy()
+    expect(tabForSection('danger')).toBe('danger')
+  })
+
   it('opens the Plugins and tools tab for the part and for a connector row, and General for anything else', () => {
     expect(tabForSection('plugins')).toBe('plugins')
     expect(tabForSection(pluginSection('mail'))).toBe('plugins')

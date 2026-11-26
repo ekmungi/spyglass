@@ -116,5 +116,19 @@ export const SETTINGS_GROUP: HelpGroup = {
       target: { name: 'settings' },
       keywords: ['privacy', 'theme', 'dark', 'time', 'usage', 'backup'],
     },
+    {
+      id: 'reset-my-data',
+      title: 'Delete my data and start again',
+      purpose: 'Empty Spyglass of your stories and set-up, keeping the AI, or bring it back to the state of its first start.',
+      steps: [
+        'Open {{Settings}}, then the {{Danger zone}} tab.',
+        'Choose {{Reset my data}} to keep your AI engines, keys and settings, or {{Reset everything}} to delete those too.',
+        'A red box repeats what will be deleted. Press {{Yes, delete it}}, or {{Cancel}} to stop.',
+        'When it is done, note the backup file named on the screen, then press {{Go to Today}}.',
+      ],
+      next: 'Spyglass first copies its database into the backups folder under a name that starts with before-reset, then deletes inside one step; if the copy fails, nothing is deleted.',
+      target: { name: 'settings', section: 'danger' },
+      keywords: ['reset', 'delete', 'clear', 'start over', 'wipe', 'clean', 'backup'],
+    },
   ],
 }

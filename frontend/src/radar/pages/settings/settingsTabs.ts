@@ -1,8 +1,8 @@
-// settingsTabs: the seven tabs of the Settings page and which part (section) sits on which tab. A part is
+// settingsTabs: the eight tabs of the Settings page and which part (section) sits on which tab. A part is
 // named by the end of its heading id, so "vault" is the part whose heading id is "settings-vault".
 import type { TabItem } from '../../ui'
 
-export type SettingsTabKey = 'general' | 'engines' | 'plugins' | 'appearance' | 'bring-in' | 'vault' | 'privacy'
+export type SettingsTabKey = 'general' | 'engines' | 'plugins' | 'appearance' | 'bring-in' | 'vault' | 'privacy' | 'danger'
 
 /** The strip, in the order the reader sees it. */
 export const SETTINGS_TABS: TabItem[] = [
@@ -13,6 +13,8 @@ export const SETTINGS_TABS: TabItem[] = [
   { key: 'bring-in', label: 'Bringing things in' },
   { key: 'vault', label: 'Vault and filing' },
   { key: 'privacy', label: 'Privacy and usage' },
+  // Last, and marked with the red exclamation mark: the two resets that delete data live here.
+  { key: 'danger', label: 'Danger zone', alert: 'This tab deletes data', title: 'Reset my data, or reset everything' },
 ]
 
 /** The parts on each tab, in the order they appear inside it. */
@@ -24,6 +26,7 @@ const PARTS_OF_TAB: Record<SettingsTabKey, readonly string[]> = {
   'bring-in': ['extension', 'bring-in'],
   vault: ['vault', 'filing'],
   privacy: ['privacy', 'usage'],
+  danger: ['danger'],
 }
 
 /** The start of the `section` that names one connector's row on the Plugins and tools tab. */
