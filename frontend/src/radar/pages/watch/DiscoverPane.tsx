@@ -2,9 +2,9 @@
 // line while the search runs (it can take a minute), and the outcome in plain words.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, errorMessage } from '../../api/errors'
-import { buildHash, navigate, type Route } from '../../router'
 import { Button, toast } from '../../ui'
 import { useElapsed } from '../sources/useElapsed'
+import { AiSettingsLink } from './AiSettingsLink'
 import type { DiscoverResult } from './api'
 import { describeDiscovery } from './describeDiscovery'
 
@@ -16,9 +16,6 @@ export interface DiscoverPaneProps {
   /** Closes the dialog; called before the link to Settings is followed, so it does not stay open over that page. */
   onLeave?: () => void
 }
-
-/** Where the link after a refused search goes: the AI engines tab of Settings. */
-const AI_SETTINGS: Route = { name: 'settings', section: 'engines' }
 
 /** Subject box plus status line. If the dialog is closed while the search runs, the outcome arrives as a toast. */
 export function DiscoverPane({ discover, onDone, onBack, onLeave }: DiscoverPaneProps) {
@@ -89,16 +86,7 @@ export function DiscoverPane({ discover, onDone, onBack, onLeave }: DiscoverPane
         {!pending && outcome?.needsSetup && (
           <>
             {' '}
-            <a
-              href={buildHash(AI_SETTINGS)}
-              onClick={(event) => {
-                event.preventDefault()
-                onLeave?.()
-                navigate(AI_SETTINGS)
-              }}
-            >
-              Open the AI settings
-            </a>
+            <AiSettingsLink onLeave={onLeave} />
           </>
         )}
       </div>

@@ -1,10 +1,11 @@
 // ReviewPanel: "Review with AI". Asks the service to look over the register and shows what it
 // proposes as checklists. Nothing is ticked at first and nothing changes until "Apply selected".
 import { useEffect, useId, useState } from 'react'
-import { errorMessage } from '../../api/errors'
+import { ApiError, errorMessage } from '../../api/errors'
 import type { WatchApplyResponse, WatchReview } from '../../api/types'
 import { Button, Dialog } from '../../ui'
 import { useElapsed } from '../sources/useElapsed'
+import { AiSettingsLink } from './AiSettingsLink'
 import { applyWatchReview, reviewWatch } from './api'
 import { reviewRows, selectionBody } from './reviewRows'
 
@@ -17,7 +18,8 @@ export interface ReviewPanelProps {
 /** Mount it only while open: it starts the review on mount and forgets everything on close. */
 export function ReviewPanel({ onClose, onApplied }: ReviewPanelProps) {
   const [review, setReview] = useState<WatchReview | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // `needsSetup` is set when the service refused the review (409) because no AI engine is set up.
+  const [error, setError] = useState<{ text: string; needsSetup: boolean } | null>(null)
   const [round, setRound] = useState(0)
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const [applying, setApplying] = useState(false)
@@ -33,7 +35,7 @@ export function ReviewPanel({ onClose, onApplied }: ReviewPanelProps) {
         if (!controller.signal.aborted) setReview(result)
       },
       (cause: unknown) => {
-        if (!controller.signal.aborted) setError(errorMessage(cause))
+        if (!controller.signal.aborted) setError({ text: errorMessage(cause), needsSetup: cause instanceof ApiError && cause.status === 409 })
       },
     )
     return () => controller.abort()
@@ -98,7 +100,15 @@ export function ReviewPanel({ onClose, onApplied }: ReviewPanelProps) {
         </div>
         {error && (
           <div className="rw-error r-appear" role="alert">
-            <p className="r-error-text">{error}</p>
+            <p className="r-error-text">
+              {error.text}
+              {error.needsSetup && (
+                <>
+                  {' '}
+                  <AiSettingsLink onLeave={onClose} />
+                </>
+              )}
+            </p>
             <Button onClick={retry}>Try again</Button>
           </div>
         )}

@@ -142,6 +142,27 @@ describe('Review with AI', () => {
     expect(api.reviewWatch).toHaveBeenCalledTimes(2)
   })
 
+  it('shows the service sentence and a link to the AI settings when the review is refused for lack of an engine', async () => {
+    const reason = 'The review needs an AI engine, and none is set up yet. Set one up in Settings first.'
+    api.reviewWatch.mockRejectedValue(new ApiError(reason, { status: 409, kind: 'http', path: '/watch/review', detail: reason }))
+    renderPage()
+    const panel = await openReview()
+    expect(await within(panel).findByText(reason)).toBeInTheDocument()
+    const link = within(panel).getByRole('link', { name: 'Open the AI settings' })
+    expect(link).toHaveAttribute('href', '#/settings?section=engines')
+    fireEvent.click(link)
+    expect(window.location.hash).toBe('#/settings?section=engines')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Review with AI' })).toBeNull())
+  })
+
+  it('offers no settings link when the review fails for another reason', async () => {
+    api.reviewWatch.mockRejectedValue(new ApiError('The review could not be completed; try again later', { status: 502, kind: 'http', path: '/watch/review' }))
+    renderPage()
+    const panel = await openReview()
+    expect(await within(panel).findByRole('alert')).toBeInTheDocument()
+    expect(within(panel).queryByRole('link', { name: 'Open the AI settings' })).toBeNull()
+  })
+
   it('keeps the panel open and shows the refusal when applying fails', async () => {
     api.reviewWatch.mockResolvedValue(review())
     api.applyWatchReview.mockRejectedValue(new ApiError('A group name must be a single line of text.', { status: 422, kind: 'http', path: '/watch/review/apply' }))
