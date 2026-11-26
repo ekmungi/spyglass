@@ -4,23 +4,56 @@ Inputs are stored with every secret-looking key removed, so the record never hol
 token or a password even if a caller passed one by mistake.
 """
 
+import json
 import logging
 import re
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from spyglass_service.radar.models import ActionLog, dumps
+from spyglass_service.radar.models import ActionLog
 
 logger = logging.getLogger(__name__)
 
-# Words that make a key name secret-looking. The bare name "key" is not one of them, because a
-# profile section is addressed by an input called "key" that must stay readable in the record.
-_SECRET_WORDS = frozenset({"token", "secret", "password", "passwd", "credential", "credentials",
+# Words that make a key name secret-looking. The bare name "key" counts too: a value under it is
+# removed even when it is only a profile section's key, because the record must never hold a secret.
+_SECRET_WORDS = frozenset({"key", "token", "secret", "password", "passwd", "credential", "credentials",
                            "cookie", "bearer", "authorization", "apikey", "passphrase"})
 # The stored inputs are cut here so one very long request cannot bloat the table.
 _MAX_INPUT_CHARS = 4000
+# A single text value is cut at this length, and nesting deeper than this is written as text.
+_MAX_VALUE_CHARS = 1000
+_MAX_DEPTH = 8
+# For an action whose inputs hold names a caller chooses: a function that keeps only what is safe to store.
+INPUT_FILTERS: dict[str, Callable[[dict], dict]] = {}
+
+
+def set_input_filter(action: str, keep: Callable[[dict], dict]) -> None:
+    """Make the record of `action` store `keep(inputs)` instead of the inputs themselves."""
+    INPUT_FILTERS[action] = keep
+
+
+def short(text: object, limit: int = 40) -> str:
+    """`text` cut to `limit` characters (with an ellipsis), for echoing a name a caller chose."""
+    value = str(text)
+    return value if len(value) <= limit else value[:limit] + "..."
+
+
+def jsonable(value: Any, depth: int = 0) -> Any:
+    """A copy of `value` that JSON can always write: odd values become text, deep nesting is cut."""
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, str):
+        return value[:_MAX_VALUE_CHARS]
+    if depth >= _MAX_DEPTH:
+        return short(repr(value), 80)
+    if isinstance(value, dict):
+        return {str(k)[:_MAX_VALUE_CHARS]: jsonable(v, depth + 1) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [jsonable(v, depth + 1) for v in value]
+    return short(repr(value), 200)
 
 
 def looks_secret(name: str) -> bool:
@@ -41,14 +74,22 @@ def redact(value: Any) -> Any:
     return value
 
 
+def inputs_text(action: str, args: Any) -> str:
+    """The JSON text stored for a write's inputs: filtered for the action, written safely, secrets removed."""
+    data = args if isinstance(args, dict) else {}
+    keep = INPUT_FILTERS.get(action)
+    if keep is not None:
+        data = keep(data)
+    text = json.dumps(redact(jsonable(data)), ensure_ascii=False, separators=(",", ":"))
+    return text if len(text) <= _MAX_INPUT_CHARS else json.dumps({"truncated": True})
+
+
 def record_write(engine: Engine, *, actor: str, action: str, args: Any, outcome: str) -> None:
     """Add one row to the record of writes; a failure to record is logged and never raised."""
-    text = dumps(redact(args if isinstance(args, dict) else {}))
-    if len(text) > _MAX_INPUT_CHARS:
-        text = dumps({"truncated": True})
     try:
+        text = inputs_text(action, args)
         with Session(engine) as session:
-            session.add(ActionLog(actor=actor, action=action, inputs=text, outcome=outcome[:500]))
+            session.add(ActionLog(actor=short(actor, 80), action=action, inputs=text, outcome=outcome[:500]))
             session.commit()
     except Exception:  # noqa: BLE001 -- the record must never break the action's answer
         logger.exception("Could not record the write %s", action)

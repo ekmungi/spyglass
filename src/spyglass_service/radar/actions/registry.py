@@ -14,7 +14,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from spyglass_service.radar.actions.log import record_write
+from spyglass_service.radar.actions.log import record_write, short
 
 logger = logging.getLogger(__name__)
 
@@ -100,16 +100,37 @@ def describe(actions: list[Action]) -> list[dict]:
 def _plain_validation(exc: ValidationError) -> str:
     """One plain sentence naming the first input that failed its check."""
     first = exc.errors()[0]
-    where = ".".join(str(p) for p in first.get("loc", ()))
+    where = short(".".join(str(p) for p in first.get("loc", ())))
     message = str(first.get("msg", "is not valid")).removeprefix("Value error, ")
     return f"The input {where} is not valid: {message}." if where else f"The input is not valid: {message}."
+
+
+def _recordable(action: Action, args: Any) -> dict:
+    """The inputs as they are recorded: only the fields the action declares, the rest as a count.
+
+    A caller chooses the names of unknown fields, so they are never stored.
+    """
+    if not isinstance(args, dict):
+        return {}
+    known = set(action.input_model.model_fields)
+    kept = {k: v for k, v in args.items() if k in known}
+    extra = len(args) - len(kept)
+    if extra:
+        kept["unknown"] = f"{extra} unknown field{'s' if extra != 1 else ''}"
+    return kept
+
+
+def _record(action: Action, ctx: ActionContext, actor: str, args: Any, outcome: str) -> None:
+    """Record a write; reads leave no trace."""
+    if action.writes:
+        record_write(ctx.engine, actor=actor, action=action.name, args=_recordable(action, args),
+                     outcome=outcome)
 
 
 def _failed(action: Action, ctx: ActionContext, actor: str, args: Any, error: str,
             *, refused: bool = False) -> ActionResult:
     """A failed result; a write that failed after the checks is recorded."""
-    if action.writes:
-        record_write(ctx.engine, actor=actor, action=action.name, args=args, outcome=f"failed: {error}")
+    _record(action, ctx, actor, args, f"failed: {error}")
     return ActionResult(False, None, error, refused)
 
 
@@ -121,9 +142,19 @@ def run_action(ctx: ActionContext, name: str, args: dict | None, *, actor: str,
     name, a refusal, bad inputs and a failure inside the action all come back as `ok False` with a
     plain `error`. Every write that gets past the name and allowed checks is recorded.
     """
+    try:
+        return _run(ctx, name, args, actor, allowed)
+    except Exception:  # noqa: BLE001 -- the last line of defence: this function never raises
+        logger.exception("Action %s could not be run", name)
+        return ActionResult(False, None, _GENERIC_FAILURE)
+
+
+def _run(ctx: ActionContext, name: str, args: dict | None, actor: str,
+         allowed: frozenset[str] | None) -> ActionResult:
+    """The checks, the run and the record behind `run_action`."""
     action = _ACTIONS.get(name)
     if action is None:
-        return ActionResult(False, None, f"There is no action called {name}.")
+        return ActionResult(False, None, f"There is no action called {short(name)}.")
     if allowed is not None and name not in allowed:
         return ActionResult(False, None, f"The action {name} is not available to you here.", True)
     try:
@@ -139,6 +170,5 @@ def run_action(ctx: ActionContext, name: str, args: dict | None, *, actor: str,
     except Exception:  # noqa: BLE001 -- an action must never take its caller down
         logger.exception("Action %s failed", name)
         return _failed(action, ctx, actor, args, _GENERIC_FAILURE)
-    if action.writes:
-        record_write(ctx.engine, actor=actor, action=name, args=args, outcome="ok")
+    _record(action, ctx, actor, args, "ok")
     return ActionResult(True, result, None, False)
