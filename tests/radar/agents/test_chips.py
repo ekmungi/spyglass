@@ -123,3 +123,28 @@ def test_group_labels_and_the_intro_stay_the_models_but_cut_and_on_one_line():
     result = check_proposal(AGENTS["profile"], parsed.proposal)
     assert result.intro.startswith("Line one line two") and len(result.intro) == 300
     assert result.groups[0]["label"].startswith("Group name") and len(result.groups[0]["label"]) == 80
+
+
+def test_an_item_with_a_user_name_in_its_address_is_dropped_and_the_model_is_told(db, settings):
+    tid = new_thread(db, settings, "sources")
+    events, engine = run_turn(db, settings, tid, "Suggest feeds.", [proposal([
+        {"label": "Good", "selected": True, "action": "sources_add_feed",
+         "args": {"url": "https://site.example/feed"}},
+        {"label": "Hidden", "selected": True, "action": "sources_add_feed",
+         "args": {"url": "https://DATA:DATA@site.example:8443/feed"}}]), "One was left out."])
+    shown = next(e["proposal"] for e in events if e["type"] == "proposal")
+    assert [i["label"] for i in shown["groups"][0]["items"]] == ["Add the feed site.example/feed"]
+    assert "must not hold a user name or password" in engine.calls[1]["messages"][-1]["content"]
+
+
+def test_a_port_that_is_not_the_default_and_a_scheme_that_is_not_https_are_shown():
+    items = flat(checked("sources", [
+        {"label": "x", "selected": True, "action": "sources_add_feed",
+         "args": {"url": "https://site.example:8443/feed"}},
+        {"label": "x", "selected": True, "action": "sources_add_feed",
+         "args": {"url": "http://site.example/feed"}},
+        {"label": "x", "selected": True, "action": "sources_add_feed",
+         "args": {"url": "https://site.example:443/feed"}}]))
+    assert [i["label"] for i in items] == ["Add the feed site.example:8443/feed",
+                                           "Add the feed http://site.example/feed",
+                                           "Add the feed site.example/feed"]

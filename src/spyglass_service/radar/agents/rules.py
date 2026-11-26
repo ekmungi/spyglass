@@ -19,7 +19,7 @@ reply: they were written before the model saw any of their results.
 from dataclasses import dataclass
 
 from spyglass_service.radar.actions.registry import ActionContext, get_action
-from spyglass_service.radar.agents.addresses import addresses_in, host_allowed
+from spyglass_service.radar.agents.addresses import USERINFO, addresses_in, has_userinfo, host_allowed
 from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, returns_outside
 from spyglass_service.radar.agents.naming import is_removal, profile_text_named, target_named
 from spyglass_service.radar.agents.protocol import ActionCall
@@ -69,7 +69,10 @@ class Caution:
     def refusal(self, call: ActionCall) -> str | None:
         """The sentence that refuses a call of the agent's own, or None when it may run."""
         name, writes = call.name, _writes(call.name)
-        unnamed_site = not all(host_allowed(a, self.hosts) for a in addresses_in(call.args))
+        found = addresses_in(call.args)
+        if any(has_userinfo(a) for a in found):
+            return USERINFO  # at every level: a user name or password could carry data out
+        unnamed_site = not all(host_allowed(a, self.hosts) for a in found)
         if self.judged >= MATERIAL:
             if writes:
                 return AFTER_READING

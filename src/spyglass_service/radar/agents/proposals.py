@@ -25,6 +25,7 @@ from spyglass_service.radar.actions.registry import ActionContext, get_action, r
 from spyglass_service.radar.agents.addresses import (
     address_problem,
     addresses_in,
+    has_userinfo,
     host_allowed,
     shown_address,
 )
@@ -67,8 +68,8 @@ DROP_REASONS = {
     "not_allowed": "the action is not one you may offer",
     "not_write": "the action does not change one of your pages",
     "bad_inputs": "the inputs are not valid",
-    "bad_address": "the address is not a public web address, holds a user name or password, "
-                   "or is too long",
+    "userinfo": "the address must not hold a user name or password",
+    "bad_address": "the address is not a public web address, or is too long",
     "unnamed_host": "after reading a page or a file, only addresses the reader gave can be offered",
     "too_long": "it is too long to show",
     "too_many": f"a proposal shows at most {MAX_ITEMS} items",
@@ -105,6 +106,8 @@ def _drop_reason(agent: Agent, item: ProposalItem, named: frozenset[str] | None)
     except ValidationError:
         return "bad_inputs"
     addresses = addresses_in(item.args)
+    if any(has_userinfo(a) for a in addresses):
+        return "userinfo"
     if any(address_problem(a) for a in addresses):
         return "bad_address"
     if named is not None and not all(host_allowed(a, named) for a in addresses):

@@ -131,7 +131,7 @@ def _fallback(action: str, args: dict, where: str) -> str:
 
 def item_label(ctx: ActionContext | None, action: str, args: dict) -> str:
     """The whole label Spyglass writes for an item; a removal's starts with "Remove". Never cut."""
-    where = shown_address(addresses_in(args), limit=None, query=True)
+    where = shown_address(addresses_in(args), limit=None, full=True)
     label = (_sources_label(ctx, action, args, where) or _profile_label(ctx, action, args)
              or _fallback(action, args, where))
     if is_removal(action) and not label.startswith("Remove"):

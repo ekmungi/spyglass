@@ -322,3 +322,13 @@ def test_a_connector_token_in_an_action_result_never_reaches_the_engine(tmp_path
     everything = "".join([c["system"] + "".join(m["content"] for m in c["messages"])
                           for c in engine.calls])
     assert token not in everything and "[removed]" in everything
+
+
+def test_a_direct_call_with_a_user_name_in_its_address_is_refused_at_every_level(db, settings, web):
+    from spyglass_service.radar.agents.addresses import USERINFO
+
+    tid = new_thread(db, settings, "sources")
+    events, _engine = run_turn(db, settings, tid, "Test https://DATA:DATA@site.example/feed please.", [
+        calls(("sources_test_feed", {"url": "https://DATA:DATA@site.example/feed"})), "Refused."])
+    step = steps_of(events)[0]
+    assert step["refused"] and step["detail"] == USERINFO and web == []

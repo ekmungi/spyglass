@@ -94,6 +94,20 @@ def host_allowed(address: str, named: frozenset[str]) -> bool:
     return host is not None and host in named
 
 
+USERINFO = "The address must not hold a user name or password."
+# The port each scheme uses when an address names none; another port is shown in a label.
+_DEFAULT_PORTS = {"http": "80", "https": "443"}
+
+
+def has_userinfo(address: str) -> bool:
+    """Whether an address holds a user name or a password (anything before an "@" in its host part)."""
+    try:
+        parts = urlsplit(_with_scheme(address))
+    except ValueError:
+        return "@" in address
+    return bool(parts.username or parts.password or "@" in parts.netloc)
+
+
 def address_problem(address: str) -> str | None:
     """Why an address may not be offered in a proposal, or None when it is a public web address.
 
@@ -102,6 +116,8 @@ def address_problem(address: str) -> str | None:
     """
     if len(address) > MAX_ADDRESS:
         return "the address is too long"
+    if has_userinfo(address):
+        return USERINFO
     full = _with_scheme(address)
     try:
         parts = urlsplit(full)
@@ -109,8 +125,6 @@ def address_problem(address: str) -> str | None:
         return "the address cannot be read"
     if parts.scheme.lower() not in ("http", "https"):
         return "the address is not a web address"
-    if parts.username or parts.password or "@" in parts.netloc:
-        return "the address holds a user name or password"
     try:
         public = netguard.is_public_url(full)
     except Exception:  # noqa: BLE001 -- the guard raises for some malformed addresses: a refusal
@@ -118,12 +132,21 @@ def address_problem(address: str) -> str | None:
     return None if public else "the address is not a public web address"
 
 
-def shown_address(addresses: list[str], limit: int | None = MAX_SHOWN, *,
-                  query: bool = False) -> str:
-    """Host and path of the addresses, cut to `limit` characters (None: not cut).
+def _host_and_port(scheme: str, netloc: str) -> str:
+    """The host part as written, in lower case, with a port that is not the scheme's default."""
+    host = netloc.rsplit("@", 1)[-1].lower()
+    name, colon, port = host.rpartition(":")
+    if colon and "]" not in port and port == _DEFAULT_PORTS.get(scheme):
+        host = name
+    return host.rstrip(".") if ":" not in host else host
 
-    With `query`, the query and the fragment are shown too, so a label shows everything that
-    opening the address would send.
+
+def shown_address(addresses: list[str], limit: int | None = MAX_SHOWN, *,
+                  full: bool = False) -> str:
+    """Host (with a port that is not the default) and path of the addresses, cut to `limit`.
+
+    With `full`, also the scheme when it is not https, the query and the fragment, so a label shows
+    everything that opening the address sends. `limit` None means not cut.
     """
     shown = []
     for address in addresses:
@@ -131,12 +154,14 @@ def shown_address(addresses: list[str], limit: int | None = MAX_SHOWN, *,
             parts = urlsplit(_with_scheme(address))
         except ValueError:
             continue
-        host = (parts.hostname or "").rstrip(".")
+        scheme = parts.scheme.lower()
+        host = _host_and_port(scheme, parts.netloc)
         path = parts.path if parts.path not in ("", "/") else ""
-        rest = ""
-        if query:
+        lead = rest = ""
+        if full:
+            lead = "" if scheme == "https" else f"{scheme}://"
             rest = (f"?{parts.query}" if parts.query else "") + (
                 f"#{parts.fragment}" if parts.fragment else "")
-        shown.append(f"{host}{path}{rest}")
+        shown.append(f"{lead}{host}{path}{rest}")
     joined = " | ".join(s for s in shown if s)
     return joined if limit is None else joined[:limit]
