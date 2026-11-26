@@ -267,6 +267,35 @@ def test_other_fields_are_saved_the_way_the_settings_page_saves_them(rig) -> Non
     assert row["state"] == "ready" and field(row, "gmail_address")["value"] == "reader@example.com"
 
 
+def test_an_empty_label_falls_back_to_its_default_value(rig) -> None:
+    client, settings, data = rig
+    response = client.put("/api/radar/plugins/mail", json={"fields": {
+        "gmail_address": "reader@example.com", "gmail_app_password": PASSWORD,
+        "gmail_newsletter_label": "  ", "gmail_capture_label": ""}})
+    assert response.status_code == 200, response.text
+    overlay = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert overlay["gmail_newsletter_label"] == "Newsletters"
+    assert overlay["gmail_capture_label"] == "Spyglass"
+    assert settings.gmail_newsletter_label == "Newsletters"
+
+
+def test_the_mail_app_password_is_stored_without_the_spaces_google_shows(rig) -> None:
+    client, settings, _ = rig
+    response = client.put("/api/radar/plugins/mail", json={"fields": {
+        "gmail_address": "reader@example.com", "gmail_app_password": "abcd efgh	ijkl mnop"}})
+    assert response.status_code == 200, response.text
+    assert keyring.get_password("spyglass", "connector:gmail_app_password") == "abcdefghijklmnop"
+    assert settings.gmail_app_password == "abcdefghijklmnop"
+
+
+def test_another_secret_with_a_space_is_still_refused(rig) -> None:
+    client, _, _ = rig
+    response = client.put("/api/radar/plugins/slack", json={"fields": {
+        "slack_bot_token": "xoxb-one two"}})
+    assert response.status_code == 422 and "no spaces" in response.json()["detail"]
+    assert keyring.get_password("spyglass", "connector:slack_bot_token") is None
+
+
 def test_a_key_from_the_environment_cannot_be_changed_here(rig, monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("SPYGLASS_RAINDROP_TOKEN", "from-the-environment")
     settings = Settings(_env_file=None, data_dir=tmp_path / "env", radar_scheduler=False)
@@ -296,7 +325,6 @@ def test_a_built_in_plugin_has_no_form_to_save(rig) -> None:
 @pytest.mark.parametrize("plugin_id, fields, words", [
     ("slack", {"slack_capture_channel": "#general"}, "letters and digits"),
     ("mail", {"gmail_address": "not an address"}, "name@example.com"),
-    ("mail", {"gmail_newsletter_label": "  "}, "cannot be empty"),
     ("mail", {"gmail_capture_label": 5}, "must be text"),
     ("slack", {"slack_app_token": "two\nlines"}, "no spaces"),
     ("slack", {"something_else": "x"}, "not a setting"),

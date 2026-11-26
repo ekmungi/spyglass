@@ -9,7 +9,7 @@ that the environment sets is refused, because the environment would win over any
 import re
 from typing import Any
 
-from spyglass_service.config import save_overlay
+from spyglass_service.config import Settings, save_overlay
 from spyglass_service.radar.assist.secrets_store import SecretStoreError
 from spyglass_service.radar.connector_defs import FieldDef, PluginDef
 from spyglass_service.radar.connector_secrets import (
@@ -26,6 +26,8 @@ _CHANNEL = re.compile(r"^[A-Za-z0-9_-]+$")
 # A key is printable ASCII with no white space: that is what every service issues, and anything
 # else in a pasted value (a space, a line break, an invisible character) would only break the login.
 _KEY = re.compile(r"^[!-~]+$")
+# Secrets that the provider displays in groups; their white space is removed before the check.
+_SPACED_SECRETS = frozenset({"gmail_app_password"})
 
 
 class FieldError(ValueError):
@@ -52,8 +54,9 @@ def _check_plain(field: FieldDef, text: str) -> str:
         raise FieldError("Enter the Gmail address as name@example.com.")
     if field.name == "slack_capture_channel" and text and not _CHANNEL.match(text):
         raise FieldError("The channel ID has letters and digits only, for example C0123456789.")
-    if field.name.endswith("_label") and not text:
-        raise FieldError(f"The {field.label.lower()} cannot be empty.")
+    if not text and field.name.endswith("_label"):
+        # An optional field saved empty goes back to its default, so the reader can clear it.
+        return str(Settings.model_fields[field.name].default)
     return text
 
 
@@ -90,6 +93,9 @@ def _check_secret(settings: object, field: FieldDef, value: Any, secrets: dict,
     if value is not None and not isinstance(value, str):
         raise FieldError(f"The {field.label.lower()} must be text.")
     text = (value or "").strip()
+    if field.name in _SPACED_SECRETS:
+        # Google shows this one in groups separated by spaces; the spaces are not part of it.
+        text = "".join(text.split())
     if value is not None and not text:
         return  # empty: left unchanged
     if connector_secret(settings, field.name)[1] == "env":
