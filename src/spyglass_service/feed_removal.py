@@ -4,6 +4,7 @@ from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from spyglass_service.config import Settings
+from spyglass_service.feed_http import use_browser_user_agent
 from spyglass_service.feed_registry import delete_feed, get_feed
 from spyglass_service.lifecycle import delete_cards
 from spyglass_service.models import Card, Item
@@ -39,6 +40,7 @@ def remove_feed_with_items(engine: Engine, settings: Settings, feed_id: int, *, 
         from reader import make_reader  # noqa: PLC0415 -- imported here, like the feed endpoint did
 
         with make_reader(str(settings.data_dir / "reader.db")) as reader_instance:
+            use_browser_user_agent(reader_instance)  # only deletes, but every reader carries the address guard
             reader_instance.delete_feed(feed_url)
     except Exception:  # noqa: BLE001 -- the reader did not know this feed, or its file is absent: safe to ignore
         pass
