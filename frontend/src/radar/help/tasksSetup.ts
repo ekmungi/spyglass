@@ -1,7 +1,10 @@
-// How-to content: setting up a new Spyglass, the assistant that each of three pages has, the Plugins and
+// How-to content: setting up a new Spyglass, the two jobs of the AI, the assistant that each of three pages has, the Plugins and
 // tools tab, and how an outside AI program can operate Spyglass. Every step was checked against the
 // screens' own labels.
 import type { HelpGroup } from './types'
+
+/** The id of the help item about the two jobs of the AI; the question marks of the AI engines tab open it. */
+export const AI_HELP_TASK = 'what-the-ai-does'
 
 export const SETUP_GROUP: HelpGroup = {
   id: 'setup',
@@ -20,6 +23,21 @@ export const SETUP_GROUP: HelpGroup = {
       next: 'When the three steps are done, Spyglass starts a first collection by itself, and your first brief appears on Today. A link you send in by hand is stored even before that.',
       target: { name: 'today' },
       keywords: ['empty', 'new', 'first', 'start', 'begin', 'onboarding', 'engine', 'interview'],
+    },
+    {
+      id: AI_HELP_TASK,
+      title: 'What the AI does in Spyglass',
+      purpose: 'Spyglass uses AI for two jobs. This says what each job does, what decides the cost, and how to choose the engine for each.',
+      steps: [
+        'The assistant answers your questions about a story, a brief or your Feed, and on Profile, Sources and Settings it carries out what you ask on that page.',
+        'The daily judging runs after each collection: it reads every new story against your profile, decides how much it matters to you, writes what the story says and why it matters, and from the stories that matter it writes your daily brief.',
+        'The two jobs can use different engines. The judging runs on many stories every day, so its engine decides most of the cost.',
+        'To choose, open {{Settings}}, then the {{AI engines}} tab, and press {{Change}} in the row of the job in the block {{Which AI does what}}.',
+        'For the judging, {{Then try}} is the list of engines that Spyglass tries, in order, when the first choice cannot judge because it is out of credit, at its limit or not signed in.',
+      ],
+      next: 'Spyglass sends each question to the engine of the assistant and judges each new story with the first choice. When that engine is out of credit, at its limit or not signed in, it uses the next one in the Then try list.',
+      target: { name: 'settings', section: 'engines' },
+      keywords: ['ai', 'engine', 'judging', 'judge', 'assistant', 'cost', 'brief', 'then try', 'fallback'],
     },
     {
       id: 'use-the-assistant-of-a-page',
