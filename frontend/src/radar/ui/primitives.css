@@ -352,6 +352,29 @@
 .r-menu__check {
   color: var(--accent);
 }
+.r-menu__label {
+  flex: 1;
+  min-width: 0;
+}
+/* A row with a leading mark lines the mark and the text up on their middle, not their baseline. */
+.r-menu__item:has(.rst-tile) {
+  align-items: center;
+}
+/* Text rows of a list: a heading above a group of choices, and one quiet sentence at the end. */
+.r-menu__heading {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.r-menu__note {
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-snug);
+}
 
 /* Select */
 .r-select {

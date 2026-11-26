@@ -55,3 +55,43 @@ describe('Menu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
 })
+
+describe('Menu rows that carry more than a label', () => {
+  const rows = (onSelect = () => undefined) => [
+    { id: 'h', label: 'Engines', kind: 'heading' as const, onSelect },
+    { id: 'a', label: 'Claude Code', kind: 'radio' as const, checked: true, icon: <span data-testid="mark">CC</span>, keepOpen: true, onSelect },
+    { id: 'b', label: 'Gemini', kind: 'radio' as const, checked: false, onSelect },
+    { id: 'n', label: 'This is the same setting as Settings.', kind: 'note' as const, onSelect },
+    { id: 'l', label: 'Set up another engine', onSelect },
+  ]
+
+  it('marks choices as radio entries with their state, and shows the leading mark', () => {
+    render(<Menu label="Engines" items={rows()} trigger={<button type="button">Engine</button>} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Engine' }))
+    expect(screen.getByRole('menuitemradio', { name: /Claude Code/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: 'Gemini' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByTestId('mark')).toBeInTheDocument()
+  })
+
+  it('shows a heading and a note as text, not as entries the arrow keys can reach', () => {
+    render(<Menu label="Engines" items={rows()} trigger={<button type="button">Engine</button>} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Engine' }))
+    expect(screen.getByText('Engines', { selector: '.r-menu__heading' })).toBeInTheDocument()
+    expect(screen.getByText('This is the same setting as Settings.')).toBeInTheDocument()
+    expect(screen.getAllByRole('menuitemradio').length + screen.getAllByRole('menuitem').length).toBe(3)
+  })
+
+  it('stays open after an entry that asks to, and closes after one that does not', () => {
+    const picked: string[] = []
+    const items = rows().map((row) => ({ ...row, onSelect: () => picked.push(row.id) }))
+    render(<Menu label="Engines" items={items} trigger={<button type="button">Engine</button>} />)
+    const trigger = screen.getByRole('button', { name: 'Engine' })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Claude Code/ }))
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Gemini' }))
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(picked).toEqual(['a', 'b'])
+  })
+})
+
