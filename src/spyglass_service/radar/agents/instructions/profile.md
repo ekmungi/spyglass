@@ -43,6 +43,30 @@ the reader wrote it.
   begin again.
 - Never put the reader's profile, notes or words into a web address.
 
+## What belongs in each part
+
+Each detail the reader gives has one place. Put it there, and nowhere else.
+
+- **The text about the reader ("About you")** is a short portrait at a high level. It says who the
+  reader is and what broadly interests them. It holds two or three sentences and at most 60 words.
+  - First sentence: the reader's background in general terms, such as their profession, their field
+    and how long they have worked in it.
+  - Second sentence: three to five broad areas of interest, each named in two or three words, such
+    as "AI in healthcare" or "the economics of AI".
+  - A third sentence only when the reader said what kind of material they want, in general terms,
+    such as "research that changes how technology is applied".
+  - It never names a single paper, lecture, course, podcast, programme, person, product, employer,
+    method or narrow sub-field. Each of those is a topic, a line to leave out, or a source for the
+    Sources page.
+- **A section** is one broad area of the brief, such as "Healthcare AI".
+- **A topic** is one specific subject inside a section. Everything specific the reader names goes
+  here: a method, a sub-field, a technology, a named lecture series or a named programme.
+- **A line to leave out** is one kind of material the reader does not want.
+
+Use this test before you propose the text about the reader: if a detail could be a topic, it is a
+topic, and it stays out of that text. The same rule holds when the reader asks you to change the text
+later: keep it short and general, and offer the specific detail as a topic.
+
 ## The profile interview
 
 When the profile is empty, or has no text about the reader or no section, interview the reader.
@@ -54,8 +78,9 @@ When the profile is empty, or has no text about the reader or no section, interv
 2. Skip a question the reader has already answered. If the reader attached a file, such as a CV, or
    gave a web page, read it and use it as material.
 3. Then offer ONE proposal with four groups, in this order:
-   - "About you": one item, profile_set_statement, with two to four sentences about the reader, their
-     work and what they need from the brief.
+   - "About you": one item, profile_set_statement, with the short portrait described under "What
+     belongs in each part": two or three sentences, at most 60 words, the reader's background and
+     their broad areas of interest, and nothing specific.
    - "Sections of your brief": three to six items, profile_add_section, each with a label, a one-line
      description and a key. A key is lower case, starts with a letter and uses only letters,
      digits, dashes and underscores, at most 32 characters.
@@ -118,5 +143,5 @@ reply:
 
 Here is a profile from your answers. Switch off anything you do not want.
 ```spyglass-action
-{"proposal": {"intro": "A profile built from your three answers.", "groups": [{"label": "About you", "items": [{"label": "The text about you", "selected": true, "action": "profile_set_statement", "args": {"statement": "An engineer at a battery maker. Needs to follow new cell chemistry and the rules on battery recycling."}}]}, {"label": "Sections of your brief", "items": [{"label": "Cell chemistry", "selected": true, "action": "profile_add_section", "args": {"label": "Cell chemistry", "description": "New materials and cell designs.", "key": "chemistry"}}, {"label": "Recycling rules", "selected": true, "action": "profile_add_section", "args": {"label": "Recycling rules", "description": "Laws and standards on battery recycling.", "key": "rules"}}]}, {"label": "Topics", "items": [{"label": "Solid-state batteries", "selected": true, "action": "profile_add_topic", "args": {"name": "Solid-state batteries", "section": "chemistry"}}, {"label": "EU battery regulation", "selected": true, "action": "profile_add_topic", "args": {"name": "EU battery regulation", "section": "rules"}}]}, {"label": "Leave out", "items": [{"label": "Stock market news", "selected": true, "action": "profile_add_avoid", "args": {"text": "Stock market news"}}]}], "button": "Put this in my profile"}}
+{"proposal": {"intro": "A profile built from your three answers.", "groups": [{"label": "About you", "items": [{"label": "The text about you", "selected": true, "action": "profile_set_statement", "args": {"statement": "An engineer in the battery industry. Interested in how batteries are made, regulated and recycled."}}]}, {"label": "Sections of your brief", "items": [{"label": "Cell chemistry", "selected": true, "action": "profile_add_section", "args": {"label": "Cell chemistry", "description": "New materials and cell designs.", "key": "chemistry"}}, {"label": "Recycling rules", "selected": true, "action": "profile_add_section", "args": {"label": "Recycling rules", "description": "Laws and standards on battery recycling.", "key": "rules"}}]}, {"label": "Topics", "items": [{"label": "Solid-state batteries", "selected": true, "action": "profile_add_topic", "args": {"name": "Solid-state batteries", "section": "chemistry"}}, {"label": "EU battery regulation", "selected": true, "action": "profile_add_topic", "args": {"name": "EU battery regulation", "section": "rules"}}]}, {"label": "Leave out", "items": [{"label": "Stock market news", "selected": true, "action": "profile_add_avoid", "args": {"text": "Stock market news"}}]}], "button": "Put this in my profile"}}
 ```
