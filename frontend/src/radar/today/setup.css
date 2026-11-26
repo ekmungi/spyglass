@@ -51,17 +51,17 @@
   gap: var(--space-2);
   align-self: start;
 }
-/* A finished step: a filled success-colour circle with a check. The check takes the on-fill colour of the
-   theme, which is white in the light theme and dark ink in the dark one, where the success green is pale. */
+/* A finished step: a filled green circle with a white check. The fill has its own token, because the
+   success green that text uses is pale in the dark theme and a white check would not read on it. */
 .r-setup__check {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--ok);
-  color: var(--accent-ink);
+  background: var(--ok-fill);
+  color: var(--on-ok-fill);
 }
 
 @media (max-width: 720px) {

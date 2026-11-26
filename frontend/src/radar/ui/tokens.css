@@ -17,6 +17,8 @@
   --accent-soft: #e8ecf8;    /* selection wash, quote chips, active chip fill */
   --danger: #a33a2c;         /* inline errors only, never decoration */
   --ok: #2f6b45;             /* confirmations */
+  --ok-fill: #2f6b45;        /* a filled confirmation mark, such as the circle of a finished step */
+  --on-ok-fill: #ffffff;     /* the check drawn on that fill */
   --overlay: rgb(20 22 26 / 0.32);
   --read-dim: 0.58;          /* opacity of a story the reader already opened */
 
@@ -103,6 +105,8 @@
     --accent-soft: #232c47;
     --danger: #e58b7d;
     --ok: #8fc7a0;
+    --ok-fill: #3a8256;
+    --on-ok-fill: #ffffff;
     --overlay: rgb(0 0 0 / 0.5);
     --read-dim: 0.55;
     --skel-sheen: rgb(255 255 255 / 0.045);
@@ -126,6 +130,8 @@
   --accent-soft: #232c47;
   --danger: #e58b7d;
   --ok: #8fc7a0;
+  --ok-fill: #3a8256;
+  --on-ok-fill: #ffffff;
   --overlay: rgb(0 0 0 / 0.5);
   --read-dim: 0.55;
   --skel-sheen: rgb(255 255 255 / 0.045);
