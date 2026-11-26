@@ -2,9 +2,9 @@
 import { useId, useState, type FormEvent } from 'react'
 import type { Track } from '../../api/types'
 import { errorMessage } from '../../api/errors'
-import { useProfileSections } from '../../hooks/useProfileSections'
+import { useProfileSectionChoices } from '../../hooks/useProfileSections'
 import { Button, Dialog, Select } from '../../ui'
-import { NoSectionsNote } from './NoSectionsNote'
+import { SectionChoiceNote } from './NoSectionsNote'
 
 export interface TrackFields {
   label: string
@@ -29,7 +29,8 @@ export function TrackEditDialog({ track, onClose, onSave }: TrackEditDialogProps
   const labelId = useId()
   const queryId = useId()
   const formId = useId()
-  const known = useProfileSections().map((entry) => ({ value: entry.key, label: entry.label || entry.key }))
+  const loaded = useProfileSectionChoices()
+  const known = loaded.sections.map((entry) => ({ value: entry.key, label: entry.label || entry.key }))
   // A track can carry a section the profile no longer lists; keep it selectable so saving does not move it.
   const sections =
     !track.section || known.some((entry) => entry.value === track.section)
@@ -79,7 +80,7 @@ export function TrackEditDialog({ track, onClose, onSave }: TrackEditDialogProps
           <span className="r-meta">What Spyglass searches the news for each day.</span>
         </div>
         <div className="r-field">
-          {sections.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={sections} /> : <NoSectionsNote onLeave={onClose} />}
+          {sections.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={sections} /> : <SectionChoiceNote status={loaded.status} error={loaded.error} onLeave={onClose} />}
         </div>
         {problem && (
           <p className="r-error-text" role="alert">

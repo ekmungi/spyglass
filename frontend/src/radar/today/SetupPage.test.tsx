@@ -333,6 +333,23 @@ describe('Today after set-up: the notice does not come back', () => {
     expect(screen.queryByText('Collecting and judging')).toBeNull()
   })
 
+  it('shows the set-up page again when set-up stops being ready before the first brief exists', async () => {
+    let setup = NOT_STARTED
+    serve(() => setup, () => NO_BRIEF)
+    const { rerender } = render(<TodayPage active />)
+    await screen.findByRole('heading', { name: 'Set up Spyglass' })
+    setup = READY
+    await act(async () => rerender(<TodayPage active={false} />))
+    await act(async () => rerender(<TodayPage active />))
+    await screen.findByText('Collecting and judging')
+    // The reader removes every source the same day: set-up is not ready any more.
+    setup = { ...READY, sources: false, ready: false, missing: ['sources'] }
+    await act(async () => rerender(<TodayPage active={false} />))
+    await act(async () => rerender(<TodayPage active />))
+    expect(await screen.findByRole('heading', { name: 'Set up Spyglass' })).toBeInTheDocument()
+    expect(screen.queryByText('Collecting and judging')).toBeNull()
+  })
+
   it('drops the notice when the local day changes before any brief has arrived', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 12, 23, 50) })
     let setup = NOT_STARTED

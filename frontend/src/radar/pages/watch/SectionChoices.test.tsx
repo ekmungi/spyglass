@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Track } from '../../api/types'
 import { setFetchForTesting } from '../../api/transport'
+import { clearResourceCache } from '../../hooks/useResource'
 import { FollowPane } from './FollowPane'
 import { serveProfile, TEST_SECTIONS } from './testFixtures'
 import { TrackEditDialog } from './TrackEditDialog'
@@ -96,5 +97,50 @@ describe('TrackEditDialog section choices', () => {
     expect(screen.queryByLabelText('Section')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ label: 'Polyp detection', query: 'polyp detection AI', section: '' }))
+  })
+})
+
+/** Make GET /profile hang, so the profile stays loading. */
+function serveProfileNeverAnswering(): void {
+  clearResourceCache()
+  setFetchForTesting(() => new Promise<Response>(() => undefined))
+}
+
+/** Make GET /profile fail with a server error that carries a sentence. */
+function serveProfileFailing(): void {
+  clearResourceCache()
+  setFetchForTesting(async () => new Response(JSON.stringify({ detail: 'The profile could not be read.' }), { status: 422 }))
+}
+
+describe('Section choices while the profile loads or fails to load', () => {
+  it('FollowPane shows nothing in place of the section choice while the profile loads', () => {
+    serveProfileNeverAnswering()
+    render(<FollowPane onFollow={vi.fn()} onBack={() => {}} />)
+    expect(screen.queryByLabelText('Section')).toBeNull()
+    expect(screen.queryByText(NO_SECTIONS_SENTENCE)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Follow' })).toBeDisabled()
+  })
+
+  it('FollowPane shows the load error, not the Profile page sentence, when the profile cannot be read', async () => {
+    serveProfileFailing()
+    render(<FollowPane onFollow={vi.fn()} onBack={() => {}} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The profile could not be read.')
+    expect(screen.queryByText(NO_SECTIONS_SENTENCE)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Follow' })).toBeDisabled()
+  })
+
+  it('TrackEditDialog shows nothing in place of the section choice while the profile loads', () => {
+    serveProfileNeverAnswering()
+    render(<TrackEditDialog track={{ ...track, section: '' }} onClose={() => {}} onSave={async () => {}} />)
+    expect(screen.queryByLabelText('Section')).toBeNull()
+    expect(screen.queryByText(NO_SECTIONS_SENTENCE)).toBeNull()
+  })
+
+  it('TrackEditDialog shows the load error, not the Profile page sentence, when the profile cannot be read', async () => {
+    serveProfileFailing()
+    render(<TrackEditDialog track={{ ...track, section: '' }} onClose={() => {}} onSave={async () => {}} />)
+    expect(await screen.findByText('The profile could not be read.')).toBeInTheDocument()
+    expect(screen.queryByText(NO_SECTIONS_SENTENCE)).toBeNull()
   })
 })

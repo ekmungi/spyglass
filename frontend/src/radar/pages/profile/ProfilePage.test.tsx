@@ -156,6 +156,23 @@ describe('ProfilePage', () => {
     expect(screen.getAllByLabelText('Section name')).toHaveLength(2)
   })
 
+  it('does not give a new topic the key of a section that was removed', async () => {
+    api.saveProfile.mockResolvedValue(reply(4))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.click(tab(/^Topics/))
+    fireEvent.change(screen.getByLabelText('Section for the new topic'), { target: { value: 'health' } })
+    fireEvent.click(tab(/^Sections/))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove section Health' }))
+    fireEvent.click(tab(/^Topics/))
+    expect(screen.getByLabelText('Section for the new topic')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('New topic'), { target: { value: 'Surgical robots' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add topic' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(1))
+    expect(api.saveProfile.mock.calls[0][0].topics).toContainEqual({ name: 'Surgical robots', section: '' })
+  })
+
   it('removes a section and takes it off the topics that used it', async () => {
     api.saveProfile.mockResolvedValue(reply(4))
     render(<ProfilePage />)

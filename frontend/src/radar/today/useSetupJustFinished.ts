@@ -1,6 +1,6 @@
 // useSetupJustFinished: whether Today should show "Collecting and judging". True only from the moment
-// set-up turned ready (after the page saw it unfinished) until the first brief arrives or the local
-// day changes; never for the rest of the tab's life.
+// set-up turned ready (after the page saw it unfinished) until the first brief arrives, set-up stops
+// being ready, or the local day changes; never for the rest of the tab's life.
 import { useState } from 'react'
 import type { SetupState } from './setupApi'
 
@@ -31,5 +31,6 @@ export function useSetupJustFinished(setup: SetupState | null, hasBrief: boolean
   } else if (setup?.ready && memory.sawUnfinished && memory.finishedDay === null) {
     setMemory({ sawUnfinished: true, finishedDay: localDay() })
   }
-  return !hasBrief && memory.finishedDay !== null && memory.finishedDay === localDay()
+  // Set-up must be ready now: a reader who removes every source the same day gets the set-up page back.
+  return setup?.ready === true && !hasBrief && memory.finishedDay !== null && memory.finishedDay === localDay()
 }

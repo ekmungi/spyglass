@@ -1,9 +1,9 @@
 // FollowPane: the Add dialog's "Follow a topic" step: a name, the phrase to search for, and the section it belongs to.
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/errors'
-import { useProfileSections } from '../../hooks/useProfileSections'
+import { useProfileSectionChoices } from '../../hooks/useProfileSections'
 import { Button, Select } from '../../ui'
-import { NoSectionsNote } from './NoSectionsNote'
+import { SectionChoiceNote } from './NoSectionsNote'
 
 export interface FollowFields {
   label: string
@@ -22,7 +22,8 @@ export function FollowPane({ onFollow, onBack }: FollowPaneProps) {
   const [label, setLabel] = useState('')
   const [query, setQuery] = useState('')
   // The choices are the sections stored in the profile; until one is picked the first is used.
-  const choices = useProfileSections().map((entry) => ({ value: entry.key, label: entry.label || entry.key }))
+  const loaded = useProfileSectionChoices()
+  const choices = loaded.sections.map((entry) => ({ value: entry.key, label: entry.label || entry.key }))
   const [picked, setSection] = useState('')
   const section = choices.some((choice) => choice.value === picked) ? picked : (choices[0]?.value ?? '')
   const [problem, setProblem] = useState<string | null>(null)
@@ -72,7 +73,7 @@ export function FollowPane({ onFollow, onBack }: FollowPaneProps) {
         />
       </div>
       <div className="r-field">
-        {choices.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={choices} /> : <NoSectionsNote />}
+        {choices.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={choices} /> : <SectionChoiceNote status={loaded.status} error={loaded.error} />}
       </div>
       {problem && (
         <p className="r-error-text" role="alert">

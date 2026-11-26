@@ -17,9 +17,12 @@ export interface TopicsEditorProps {
 export function TopicsEditor({ topics, sections, errors, onChange, onRemove, onAdd }: TopicsEditorProps) {
   const base = useId()
   const [name, setName] = useState('')
-  const [section, setSection] = useState('')
+  const [picked, setSection] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const options = [{ value: '', label: 'No section' }, ...sections.map((entry) => ({ value: entry.key, label: entry.label || entry.key }))]
+
+  // The new topic's section is the one picked, unless that section was removed since: then "No section".
+  const section = options.some((option) => option.value === picked) ? picked : ''
 
   const add = (event: FormEvent) => {
     event.preventDefault()
