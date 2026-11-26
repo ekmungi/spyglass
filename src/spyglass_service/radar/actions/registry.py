@@ -1,0 +1,144 @@
+"""The registry of actions: named operations with checked inputs that an agent or the tool server may ask for.
+
+An action calls the same functions the page's own addresses call, so each operation has one
+implementation. `run_action` is the only way to run one: it checks the name, the allowed set and the
+inputs, catches every failure into an `ActionResult`, and records each write.
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import Engine
+from sqlmodel import Session
+
+from spyglass_service.radar.actions.log import record_write
+
+logger = logging.getLogger(__name__)
+
+# What a caller is told when an action fails in a way it should not see the detail of.
+_GENERIC_FAILURE = "That did not work, and nothing was changed."
+
+
+class ActionRefused(Exception):
+    """An action is not allowed; the message is the plain sentence that says why. Never reaches the caller."""
+
+
+class ActionError(Exception):
+    """An action cannot do what was asked; the message is a plain sentence for the caller."""
+
+
+@dataclass(frozen=True)
+class ActionContext:
+    """What an action needs: the database engine, the settings object and the app's state (may be None)."""
+
+    engine: Engine
+    settings: Any
+    app_state: Any = None
+
+    def session(self) -> Session:
+        """A new database session; leaving it without a commit rolls the work back."""
+        return Session(self.engine)
+
+
+@dataclass(frozen=True)
+class Action:
+    """One named operation: its page, a summary for a model, the inputs it takes and the code that runs it."""
+
+    name: str
+    page: str
+    summary: str
+    input_model: type[BaseModel]
+    writes: bool
+    run: Callable[[ActionContext, BaseModel], dict]
+
+
+@dataclass(frozen=True)
+class ActionResult:
+    """The outcome of `run_action`: `result` on success, otherwise `error`; `refused` when not allowed."""
+
+    ok: bool
+    result: dict | None = None
+    error: str | None = None
+    refused: bool = False
+
+
+_ACTIONS: dict[str, Action] = {}
+
+
+def register(action: Action) -> Action:
+    """Add `action` to the registry; a name may be registered once."""
+    if action.name in _ACTIONS:
+        raise ValueError(f"action {action.name!r} is already registered")
+    _ACTIONS[action.name] = action
+    return action
+
+
+def get_action(name: str) -> Action:
+    """The action called `name`; raises KeyError when there is none."""
+    return _ACTIONS[name]
+
+
+def actions_for(page: str) -> list[Action]:
+    """The actions of one page, in registration order."""
+    return [a for a in _ACTIONS.values() if a.page == page]
+
+
+def all_actions() -> list[Action]:
+    """Every registered action, in registration order."""
+    return list(_ACTIONS.values())
+
+
+def describe(actions: list[Action]) -> list[dict]:
+    """The actions as plain data for a model: name, summary, whether it writes, and the JSON form of its inputs."""
+    return [{"name": a.name, "summary": a.summary, "writes": a.writes,
+             "input_schema": a.input_model.model_json_schema()} for a in actions]
+
+
+def _plain_validation(exc: ValidationError) -> str:
+    """One plain sentence naming the first input that failed its check."""
+    first = exc.errors()[0]
+    where = ".".join(str(p) for p in first.get("loc", ()))
+    message = str(first.get("msg", "is not valid")).removeprefix("Value error, ")
+    return f"The input {where} is not valid: {message}." if where else f"The input is not valid: {message}."
+
+
+def _failed(action: Action, ctx: ActionContext, actor: str, args: Any, error: str,
+            *, refused: bool = False) -> ActionResult:
+    """A failed result; a write that failed after the checks is recorded."""
+    if action.writes:
+        record_write(ctx.engine, actor=actor, action=action.name, args=args, outcome=f"failed: {error}")
+    return ActionResult(False, None, error, refused)
+
+
+def run_action(ctx: ActionContext, name: str, args: dict | None, *, actor: str,
+               allowed: frozenset[str] | None = None) -> ActionResult:
+    """Run the action `name` with `args` for `actor`.
+
+    `allowed` limits the names the caller may run (None allows all). Nothing is raised: an unknown
+    name, a refusal, bad inputs and a failure inside the action all come back as `ok False` with a
+    plain `error`. Every write that gets past the name and allowed checks is recorded.
+    """
+    action = _ACTIONS.get(name)
+    if action is None:
+        return ActionResult(False, None, f"There is no action called {name}.")
+    if allowed is not None and name not in allowed:
+        return ActionResult(False, None, f"The action {name} is not available to you here.", True)
+    try:
+        parsed = action.input_model.model_validate(args or {})
+    except ValidationError as exc:
+        return _failed(action, ctx, actor, args, _plain_validation(exc))
+    try:
+        result = action.run(ctx, parsed)
+    except ActionRefused as exc:
+        return _failed(action, ctx, actor, args, str(exc), refused=True)
+    except ActionError as exc:
+        return _failed(action, ctx, actor, args, str(exc))
+    except Exception:  # noqa: BLE001 -- an action must never take its caller down
+        logger.exception("Action %s failed", name)
+        return _failed(action, ctx, actor, args, _GENERIC_FAILURE)
+    if action.writes:
+        record_write(ctx.engine, actor=actor, action=name, args=args, outcome="ok")
+    return ActionResult(True, result, None, False)

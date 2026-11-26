@@ -265,3 +265,18 @@ class ItemEntity(SQLModel, table=True):
     entity_id: int = Field(foreign_key="watchentity.id", index=True)
     # query (found by the entity's news search) / mention (named in the item's text)
     via: str = "query"
+
+
+class ActionLog(SQLModel, table=True):
+    """The record of writes: one row for each change an action made or tried to make.
+
+    `actor` names who asked (a page agent or the tool server); `inputs` is the JSON text of the
+    request with every secret-looking key removed; `outcome` is "ok" or "failed: <plain reason>".
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    at: datetime = Field(default_factory=utcnow, index=True)
+    actor: str = Field(index=True)
+    action: str = Field(index=True)
+    inputs: str = "{}"
+    outcome: str = "ok"
