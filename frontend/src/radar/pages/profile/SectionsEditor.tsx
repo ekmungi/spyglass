@@ -14,7 +14,7 @@ export interface SectionsEditorProps {
   onAdd: (label: string, description: string) => void
 }
 
-/** One row per section: a name field, a description field and Remove; then a form to add a section. */
+/** One box per section: its name on the left, its description on the right and Remove; then a form to add a section. */
 export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: SectionsEditorProps) {
   const base = useId()
   const [name, setName] = useState('')
@@ -47,7 +47,7 @@ export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: 
         const labelId = `${base}-label-${index}`
         const descId = `${base}-desc-${index}`
         return (
-          <li key={section.key} className="rpr-row rpr-row--stack">
+          <li key={section.key} className="rpr-section">
             <div className="rpr-grid">
               <div className="r-field">
                 <label htmlFor={labelId}>
@@ -84,10 +84,12 @@ export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: 
                   </span>
                 )}
               </div>
+              <div className="rpr-grid__act">
+                <Button variant="quiet" size="sm" aria-label={`Remove section ${section.label || index + 1}`} onClick={() => onRemove(index)}>
+                  Remove
+                </Button>
+              </div>
             </div>
-            <Button variant="quiet" size="sm" aria-label={`Remove section ${section.label || index + 1}`} onClick={() => onRemove(index)}>
-              Remove
-            </Button>
           </li>
         )
       })}
@@ -113,10 +115,12 @@ export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: 
               onChange={(event) => setDescription(event.target.value)}
             />
           </div>
+          <div className="rpr-grid__act rpr-grid__act--plain">
+            <Button type="submit" variant="secondary" size="sm">
+              Add section
+            </Button>
+          </div>
         </div>
-        <Button type="submit" variant="secondary" size="sm">
-          Add section
-        </Button>
         {problem && <span className="r-error-text">{problem}</span>}
       </form>
     </div>
