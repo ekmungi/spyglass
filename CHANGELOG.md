@@ -136,6 +136,11 @@ earlier release provided, so what you read does not change.
 - **A finished set-up step shows a green check.** On the set-up page a step that is done now shows a
   filled green circle with a check beside the word "Done", in the light and the dark theme. A step that
   is not done shows no green.
+- **A row of tabs that is wider than its space can be scrolled.** On Settings, whose eight tabs ran off
+  the right edge, an arrow button now shows at each end that hides tabs ("Show more tabs", "Show earlier
+  tabs"). A click moves most of the visible width, smoothly unless you asked your system for reduced
+  motion. The mouse wheel over the row scrolls it sideways, and the chosen tab is scrolled into view,
+  also when the page opens on a hidden one. A row whose tabs fit looks as before.
 
 ### Removed
 - **The built-in profile and sections.** Spyglass has no default statement, no six starting

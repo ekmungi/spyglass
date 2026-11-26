@@ -451,7 +451,39 @@
    on the outer box, so it does not fade; the list inside scrolls sideways, never wraps, and fades
    out over its last stretch, which is padding until the tabs run past the edge. */
 .r-tabs {
+  position: relative;
   box-shadow: inset 0 -1px 0 var(--rule-strong);
+}
+/* The arrow at an end that hides tabs: a button over the strip's edge, as wide as the stretch the list
+   already fades out over. It only exists while tabs are hidden on its side. */
+.r-tabs__arrow {
+  position: absolute;
+  top: 0;
+  bottom: 1px;
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-8);
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-enter);
+}
+.r-tabs__arrow--start {
+  left: 0;
+}
+.r-tabs__arrow--end {
+  right: 0;
+}
+.r-tabs__arrow:hover {
+  color: var(--ink);
+}
+.r-tabs__arrow:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.r-tabs--quiet .r-tabs__arrow {
+  bottom: 0;
 }
 .r-tabs__list {
   display: flex;
