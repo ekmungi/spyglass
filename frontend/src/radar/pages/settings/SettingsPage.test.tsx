@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   loadPrivacy: vi.fn(),
 }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
+// The Plugins and tools tab asks the service for its plug-ins; this file is about the tabs, not their rows.
+vi.mock('./pluginsApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('./pluginsApi')>()), loadPlugins: vi.fn().mockResolvedValue([]) }))
 // The bookmark button section asks the service for its key; this file is not about that.
 vi.mock('../../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/client')>()),
@@ -309,12 +311,13 @@ describe('Settings tabs', () => {
     vi.mocked(client.getCapabilities).mockResolvedValue({ pdf_reading: 'full', local_ai: true, missing: [] })
   })
 
-  it('has the six tabs in order, with General selected and the page in its wide width', () => {
+  it('has the seven tabs in order, with General selected and the page in its wide width', () => {
     const { container } = render(<SettingsPage />)
     const strip = screen.getByRole('tablist', { name: 'Settings' })
     expect(within(strip).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'General',
       'AI engines',
+      'Plugins and tools',
       'Appearance',
       'Bringing things in',
       'Vault and filing',
@@ -330,6 +333,7 @@ describe('Settings tabs', () => {
     await waitFor(() => expect(partsOnScreen()).toEqual(['brief', 'desktop', 'parts']))
     const expected: Array<[string, string[]]> = [
       ['AI engines', ['engines']],
+      ['Plugins and tools', ['plugins']],
       ['Appearance', ['appearance']],
       ['Bringing things in', ['extension', 'bring-in']],
       ['Vault and filing', ['vault', 'filing']],
@@ -347,7 +351,7 @@ describe('Settings tabs', () => {
   it('leaves a tab that has not been opened out of the document, and a part with nothing to keep when its tab is left', async () => {
     render(<SettingsPage />)
     await screen.findByLabelText('Brief time')
-    for (const name of ['engines', 'appearance', 'extension', 'bring-in', 'vault', 'filing', 'privacy', 'usage']) expect(partNamed(name)).toBeNull()
+    for (const name of ['engines', 'plugins', 'appearance', 'extension', 'bring-in', 'vault', 'filing', 'privacy', 'usage']) expect(partNamed(name)).toBeNull()
     openTab('Privacy and usage')
     expect(partNamed('privacy')).not.toBeNull()
     openTab('General')
@@ -375,6 +379,9 @@ describe('Settings tabs', () => {
 
   it.each([
     ['engines', 'AI engines'],
+    ['plugins', 'Plugins and tools'],
+    ['plugin-slack', 'Plugins and tools'],
+    ['plugin-raindrop', 'Plugins and tools'],
     ['extension', 'Bringing things in'],
     ['vault', 'Vault and filing'],
     ['usage', 'Privacy and usage'],

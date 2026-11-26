@@ -11,6 +11,7 @@ import { filingSummaryMock } from './filingRun'
 import { feedTurn, isFeedThread, itemsByIds, relatedToItem, relatedToText, rememberRetrieved, resetFeedMock, retrievedOf } from './feedAssist'
 import { savedView } from './feedViews'
 import { importRoute, resetImportMock } from './importer'
+import { pluginsRoute, resetPluginsMock } from './plugins'
 import { suggestRoute, tracksRoute } from './tracks'
 import { watchManageRoute } from './watchManage'
 import { usageRoute } from './usage'
@@ -32,6 +33,7 @@ export function resetMockState(): void {
   resetClaudeMock()
   resetFilingMock()
   resetFeedMock()
+  resetPluginsMock()
   engines = ENGINES
   profile = PROFILE
 }
@@ -279,6 +281,7 @@ async function route(method: string, path: string, params: URLSearchParams, body
   if ((parts[0] === 'items' && parts[2] === 'file') || parts[0] === 'filing') return filingRoute(method, parts, id, body)
   if (parts[0] === 'items' && parts[2] === 'claude') return claudeRoute(method, id, parts[3] ?? '', body)
   if (parts[0] === 'projects') return projectsRoute(method, body)
+  if (parts[0] === 'plugins') return pluginsRoute(method, parts, body)
   if (method === 'GET' && path === '/privacy/outbound') {
     const topics = profile.topics.map((topic) => `- ${topic.name}`).join('\n')
     return privacyRoute(`${profile.statement}\n\nTopics:\n${topics}\n\nLeave out: ${profile.avoid.join(', ')}`, EXAMPLES.liked, EXAMPLES.disliked)

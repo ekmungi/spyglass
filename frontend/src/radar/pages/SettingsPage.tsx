@@ -1,6 +1,6 @@
-// Settings page: six tabs (General, AI engines, Appearance, Bringing things in, Vault and filing, Privacy and usage).
+// Settings page: seven tabs (General, AI engines, Plugins and tools, Appearance, Bringing things in, Vault and filing, Privacy and usage).
 // Each tab shows its own parts: AI engines (and which AI judges), privacy, the daily brief schedule, the vault folders, filing,
-// the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
+// the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
 // not installed, usage and the theme. Each part saves on its own and reports success or failure beside its own button.
 import './settings/settings.css'
 import { useState, type ReactNode } from 'react'
@@ -14,8 +14,9 @@ import { DesktopSection } from './settings/DesktopSection'
 import { EnginesSection } from './settings/EnginesSection'
 import { FilingSection } from './settings/FilingSection'
 import { PartsSection } from './settings/PartsSection'
+import { PluginsSection } from './settings/PluginsSection'
 import { PrivacySection } from './settings/PrivacySection'
-import { SETTINGS_TABS, tabForSection, type SettingsTabKey } from './settings/settingsTabs'
+import { connectorOfSection, SETTINGS_TABS, tabForSection, type SettingsTabKey } from './settings/settingsTabs'
 import { UsageSection } from './settings/UsageSection'
 import { VaultSection } from './settings/VaultSection'
 import { useLoad } from './sources/useLoad'
@@ -118,6 +119,10 @@ export default function SettingsPage() {
             settings={values}
             onSettingsSaved={merge}
           />
+        </Part>
+
+        <Part {...at('plugins')} holdsInput>
+          <PluginsSection focus={connectorOfSection(section)} />
         </Part>
 
         <Part {...at('appearance')}>
