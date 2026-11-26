@@ -17,6 +17,11 @@ Profile, Sources and Settings it opens an assistant that changes that page for y
 An existing data folder keeps what it had. The first start after the upgrade writes down what the
 earlier release provided, so what you read does not change.
 
+The page assistants have known limits. Four independent reviews each found a way past their
+protection. Every plain defect is fixed, and the limits that remain are listed in
+[docs/privacy-and-safety.md](docs/privacy-and-safety.md) under "Known limits of the page agents in
+this release". Use an assistant only with pages, feeds and files that you trust.
+
 ### Added
 - **An engine menu in the chat of the page assistants.** Under the title of the assistant of
   Profile, Sources and Settings, a control shows which AI engine and model answer, with the engine's

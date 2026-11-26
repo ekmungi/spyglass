@@ -434,6 +434,10 @@ These integrations are off or hidden until you set them up. Spyglass works fully
   provider you trust with that material.
 - **Known limits.** Search services see your topics, sites see your network address, and marking
   web text reduces but does not remove the risk of hidden instructions in a page.
+- **Known limits of the page assistants.** The assistants on Profile, Sources and Settings are new.
+  Four independent reviews each found a way past their protection; the plain defects are fixed, and
+  the limits that remain are listed in the privacy document. Use an assistant only with pages, feeds
+  and files that you trust.
 
 The full account, including every service Spyglass contacts and the switches you can change, is in
 [docs/privacy-and-safety.md](docs/privacy-and-safety.md). The [user guide](docs/user-guide.md)

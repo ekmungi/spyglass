@@ -227,3 +227,45 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
 - **One judging path is not yet fully covered.** One part of the judging code still calls the
   OpenRouter client directly. Keys and personal details are still removed from those messages at
   the client, but the article text in those calls is not yet marked as material.
+
+## Known limits of the page agents in this release
+
+The Profile, Sources and Settings agents are new in this release. Their protection was attacked in
+four independent reviews, and each review found a way through. Every plain defect that was found is
+fixed and is now a permanent test. The limits below remain, and they are stated here so that you can
+decide how to use the agents.
+
+- **No review has yet failed to break the protection.** Until one does, treat it as a reduction of
+  risk and not as a guarantee. Give an agent only pages, feeds and files that you trust.
+- **Data can leave through which addresses an agent opens.** After an agent has read text from
+  outside and has also read your profile or your lists in the same conversation, text planted on a
+  hostile site can make it open allowed addresses, such as that site's own feeds, in an order that
+  spells out pieces of your data to the site's owner. Three things must come together: you point an
+  agent at a hostile site or follow one, the AI model obeys the planted text, and the agent has read
+  your data in that conversation. What can leak is parts of your profile or your list of sources.
+  Keys and passwords cannot leak this way, because an agent never receives them.
+- **Short names from outside reach the agent.** The name of a feed or a site is written by its owner
+  and is shown to the agent. It is kept short and marked as material, and it can still carry a
+  planted instruction.
+- **Text you paste counts as your own words.** If you paste a passage that holds a planted
+  instruction or an address, the agent treats it as coming from you.
+- **Spyglass does not run in a sandbox.** It runs with your rights on your computer. No agent has an
+  action that reads a key, writes a file or runs a command, and the AI model behind the agents and the
+  daily judging runs with all of its own tools switched off. Nothing at the level of the operating
+  system enforces this as well.
+- **Vault filing starts an AI program that can read files and run a limited list of commands.** This
+  happens only when you set up vault filing by hand. It is the one place where an AI program has
+  such rights, so set it up only for a notes folder you are willing to let it read.
+- **Programs you pay for by subscription are used under their makers' terms.** Spyglass can use
+  Claude Code, Codex CLI and Antigravity as engines by starting the program on your computer with
+  its own tools switched off. Google's published answers say that using its program inside another
+  application is not supported on consumer plans, and Anthropic's page does not address this case.
+  Read the terms of a program before you switch it on here. An engine with a key avoids the question.
+
+What is planned and not built: a design in which one AI model reads outside text and holds none of
+your data, a second model holds your data and never sees the outside text, and a fixed rule asks for
+your click before anything is sent out after outside text was read.
+
+Until then, three habits lower the risk: use an agent only with sites you trust, start a new
+conversation after an agent has read a page or a file, and read every chip before you press its
+button.
