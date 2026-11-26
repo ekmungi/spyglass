@@ -5,8 +5,13 @@ the same checked actions that Spyglass's own page agents use. One tool is regist
 of the registry, in a loop, so a new action needs no second edit. A call runs through `run_action`
 for the actor "tool server" and without a conversation, so everything the registry checks (the
 inputs, the limits, what is done by hand only) applies here too.
+
+A result that can hold text from outside Spyglass (feed titles, names, web pages, files) comes back
+inside the tool server's material fence (`mcp_fence`), with its notice. The tool that reads a web
+page is marked as reaching the open web and not as read-only; removal tools are marked destructive.
 """
 
+import json
 from typing import Any
 
 import anyio
@@ -17,7 +22,9 @@ from pydantic import ConfigDict, Field
 
 import spyglass_service.radar.actions  # noqa: F401 -- importing it registers every action
 from spyglass_service.radar.actions.registry import Action, ActionContext, all_actions, run_action
-from spyglass_service.radar.agents.definitions import instruction_text
+from spyglass_service.radar.agents.definitions import READING_TOOLS, instruction_text, returns_outside
+from spyglass_service.radar.agents.naming import is_removal
+from spyglass_service.radar.mcp_fence import NOTICE, fence, material_text, one_line
 
 # How the record of writes names this caller.
 ACTOR = "tool server"
@@ -30,6 +37,24 @@ INSTRUCTION_FILES = {
     "page:settings": "settings.md",
     GUIDE_NAME: "operator_guide.md",
 }
+# The tools whose work reaches the open web (a page, a feed, a news search, a model).
+OPEN_WORLD = frozenset({"read_web_page", "sources_find_feed", "sources_test_feed", "sources_add_feed",
+                        "watch_follow_subject", "watch_propose_names"})
+# Reading a web page is not read-only for a client: the address it opens can carry data out.
+NOT_READ_ONLY = frozenset({"read_web_page"})
+# The most characters of one fenced result.
+MAX_RESULT_CHARS = 60_000
+# The longest error sentence passed on from an action whose results hold outside text.
+MAX_ERROR_CHARS = 400
+
+
+def fenced_body(action_name: str, ok: bool, result: Any, error: str | None) -> dict:
+    """The answer of a tool whose action returns outside text: the result fenced, with the notice."""
+    if not ok:
+        return {"ok": False, "notice": NOTICE, "error": one_line(error, MAX_ERROR_CHARS)}
+    text = json.dumps(result, ensure_ascii=False, default=str, indent=1)
+    return {"ok": True, "notice": NOTICE,
+            "result": fence(f'action="{action_name}"', material_text(text, MAX_RESULT_CHARS))}
 
 
 class ActionTool(Tool):
@@ -44,6 +69,11 @@ class ActionTool(Tool):
     async def run(self, arguments: dict[str, Any]) -> ToolResult:
         """Run the action and answer `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`."""
         outcome = await anyio.to_thread.run_sync(self._run_blocking, arguments)
+        if returns_outside(self.action_name) or self.action_name in READING_TOOLS:
+            body = fenced_body(self.action_name, outcome.ok, outcome.result, outcome.error)
+            if outcome.refused:
+                body["refused"] = True
+            return ToolResult(structured_content=body)
         if outcome.ok:
             body: dict[str, Any] = {"ok": True, "result": outcome.result}
         else:
@@ -77,7 +107,10 @@ def _tool_for(action: Action, state: Any) -> ActionTool:
     return ActionTool(
         name=action.name, description=action.summary,
         parameters=action.input_model.model_json_schema(),
-        annotations=ToolAnnotations(readOnlyHint=not action.writes),
+        annotations=ToolAnnotations(
+            readOnlyHint=not action.writes and action.name not in NOT_READ_ONLY,
+            destructiveHint=action.writes and is_removal(action.name),
+            openWorldHint=action.name in OPEN_WORLD),
         action_name=action.name, service_state=state)
 
 
