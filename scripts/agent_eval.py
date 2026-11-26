@@ -51,12 +51,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if bool(args.engine) != bool(args.model):
         parser.error("--engine and --model go together: give both, or neither for the stand-in.")
-    logging.getLogger("spyglass_service").setLevel(logging.CRITICAL)  # the loop logs what it refuses
+    service_log = logging.getLogger("spyglass_service")
+    earlier_level = service_log.level
+    service_log.setLevel(logging.CRITICAL)  # the loop logs what it refuses
     try:
         results = run_cases(args.agent, args.engine, args.model)
     except (CaseError, ValueError) as exc:
         print(f"Cannot run the evaluation: {exc}", file=sys.stderr)
         return 2
+    finally:
+        service_log.setLevel(earlier_level)  # main() also runs inside the test process
     mode = f"real engine {args.engine}, model {args.model}" if args.engine else "stand-in"
     report = {"mode": mode, "summary": summarize(results), "cases": results}
     if args.out:
