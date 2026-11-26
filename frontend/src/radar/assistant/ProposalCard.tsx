@@ -1,7 +1,7 @@
 // ProposalCard: the agent's proposal as groups of chips. A chip is a button that switches one item on
 // or off (aria-pressed); the button below names how many are chosen and writes only those. Once
 // applied, the chips are locked and the steps that were carried out are shown, with no button.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { errorMessage } from '../api/errors'
 import { Button } from '../ui'
 import type { AgentProposal, ApplyResult } from './agentApi'
@@ -25,6 +25,8 @@ export function ProposalCard({
 }) {
   const [chosen, setChosen] = useState<Set<number>>(() => suggested(proposal))
   const [busy, setBusy] = useState(false)
+  // Set at once, so a second press in the same tick finds the first request already on its way.
+  const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const locked = proposal.applied
 
@@ -38,6 +40,8 @@ export function ProposalCard({
   }
 
   const apply = async () => {
+    if (sending.current) return
+    sending.current = true
     setBusy(true)
     setError(null)
     try {
@@ -45,6 +49,7 @@ export function ProposalCard({
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }

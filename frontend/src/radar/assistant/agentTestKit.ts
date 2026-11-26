@@ -64,9 +64,13 @@ export interface FakeAgents {
 
 export interface FakeAgentsOptions {
   thread?: AgentThread
+  /** The empty conversation a request for a new one answers with. */
+  fresh?: AgentThread
   /** What the message address answers; default is an empty finished answer. */
   messages?: () => Response
   attach?: () => Response
+  /** The set-up state the service answers with; default is 404 (not known). */
+  setup?: () => object
   apply?: (selected: number[]) => ApplyResult
   attachment?: AgentAttachment
 }
@@ -78,7 +82,11 @@ export function serveAgents(options: FakeAgentsOptions = {}): FakeAgents {
   setFetchForTesting(async (url, init) => {
     const method = init?.method ?? 'GET'
     calls.push(`${method} ${url.replace('/api/radar', '')}`)
-    if (/\/agents\/\w+\/thread$/.test(url)) return json(options.thread ?? aThread('profile'))
+    if (/\/agents\/\w+\/thread$/.test(url)) {
+      const wantsNew = JSON.parse(String(init?.body ?? '{}')).new === true
+      return json(wantsNew && options.fresh ? options.fresh : (options.thread ?? aThread('profile')))
+    }
+    if (url.endsWith('/setup') && options.setup) return json(options.setup())
     if (/\/attachments$/.test(url)) return options.attach ? options.attach() : json(options.attachment ?? { id: 21, filename: 'report.pdf', size: 1200 })
     if (/\/messages$/.test(url)) {
       last = JSON.parse(String(init?.body ?? '{}'))
@@ -91,4 +99,17 @@ export function serveAgents(options: FakeAgentsOptions = {}): FakeAgents {
     return json({ detail: 'Not found' }, 404)
   })
   return { calls, lastMessage: () => last }
+}
+
+/** A stream answer that stays open until the reader is cancelled (an answer still being written). */
+export function openStream(): Response {
+  const encoder = new TextEncoder()
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: 'Working' })}
+
+`))
+    },
+  })
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
 }

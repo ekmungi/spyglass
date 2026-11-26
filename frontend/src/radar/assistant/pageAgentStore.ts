@@ -30,19 +30,27 @@ export const PAGE_NAMES: Record<PanelPage, string> = {
 export interface QueuedMessage {
   page: AgentName
   content: string
+  /** When it was queued; a message nobody picked up within QUEUED_MESSAGE_TTL_MS is dropped. */
+  at: number
 }
+
+/** How long a queued first message waits for its panel; later it would be sent by surprise. */
+export const QUEUED_MESSAGE_TTL_MS = 60_000
 
 export interface PageAgentState {
   open: Record<PanelPage, boolean>
   queued: QueuedMessage | null
   /** Bumped when something asks the composer to take focus. */
   focusToken: number
+  /** A request to show a tab of Settings; each request has its own token, so asking twice works twice. */
+  settingsTab: { tab: string; token: number } | null
 }
 
 let state: PageAgentState = {
   open: { profile: false, sources: false, settings: false, papers: false, help: false },
   queued: null,
   focusToken: 0,
+  settingsTab: null,
 }
 const listeners = new Set<() => void>()
 
@@ -82,8 +90,13 @@ export function focusPageAgent(page: PanelPage): void {
 
 /** Go to a page with its panel open and a first message sent for the reader once the panel is ready. */
 export function openPageAgentWith(page: AgentName, content: string): void {
-  set({ open: { ...state.open, [page]: true }, queued: { page, content } })
+  set({ open: { ...state.open, [page]: true }, queued: { page, content, at: Date.now() } })
   navigate({ name: page })
+}
+
+/** Ask the Settings page to show one of its tabs (also when its address already names that tab). */
+export function requestSettingsTab(tab: string): void {
+  set({ settingsTab: { tab, token: (state.settingsTab?.token ?? 0) + 1 } })
 }
 
 /** Hand the queued message to the panel of `page` exactly once. */
@@ -91,11 +104,11 @@ export function takeQueuedMessage(page: AgentName): string | null {
   const queued = state.queued
   if (!queued || queued.page !== page) return null
   set({ queued: null })
-  return queued.content
+  return Date.now() - queued.at <= QUEUED_MESSAGE_TTL_MS ? queued.content : null
 }
 
 /** Back to the starting state (tests). */
 export function resetPageAgentState(): void {
-  state = { open: { profile: false, sources: false, settings: false, papers: false, help: false }, queued: null, focusToken: 0 }
+  state = { open: { profile: false, sources: false, settings: false, papers: false, help: false }, queued: null, focusToken: 0, settingsTab: null }
   listeners.forEach((listener) => listener())
 }

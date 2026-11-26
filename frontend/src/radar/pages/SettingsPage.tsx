@@ -3,7 +3,7 @@
 // the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
 // not installed, usage and the theme. Each part saves on its own and reports success or failure beside its own button.
 import './settings/settings.css'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Button, Skeleton, Tabs } from '../ui'
 import { loadEngines, loadSettings, type EngineRow, type SettingsValues } from './settings/api'
 import { useRoute } from '../router'
@@ -22,6 +22,7 @@ import { VaultSection } from './settings/VaultSection'
 import { useLoad } from './sources/useLoad'
 import { PageTitle } from '../assistant/PageAssistantButton'
 import { PageChangedNote } from '../assistant/PageChangedNote'
+import { usePageAgentState } from '../assistant/pageAgentStore'
 import { useReloadOnAgentChange } from '../assistant/pageSignal'
 
 interface PartProps {
@@ -57,6 +58,14 @@ export default function SettingsPage() {
   // An address that names a part (from a link on another page) opens the tab that holds it. This is
   // done while rendering, by comparing with the address seen last time, so no extra render is needed.
   const [seenSection, setSeenSection] = useState(section)
+  // The assistant's "Go to AI engines" asks for a tab; each request has its own token, so it works even
+  // when the address already names that tab and the reader has moved to another one.
+  const tabRequest = usePageAgentState().settingsTab
+  const [seenRequest, setSeenRequest] = useState(tabRequest?.token ?? 0)
+  if (tabRequest && tabRequest.token !== seenRequest) {
+    setSeenRequest(tabRequest.token)
+    choose(tabRequest.tab as SettingsTabKey)
+  }
   if (section !== seenSection) {
     setSeenSection(section)
     if (section) choose(tabForSection(section))
@@ -70,24 +79,24 @@ export default function SettingsPage() {
   // one of them (then the typing is kept and a quiet line says the page changed).
   const [typed, setTyped] = useState(false)
   const [rebuilt, setRebuilt] = useState(0)
-  // When the assistant last changed the settings (0 when no new data is awaited); data that arrives much
-  // later is the reader's own save, which must not rebuild the parts.
-  const awaiting = useRef(0)
+  // True from the assistant's change until the two loads that change started (the settings and the
+  // engines list) have both finished, whichever answers first and whether or not the data differs.
+  const [waiting, setWaiting] = useState(false)
   const agentChange = useReloadOnAgentChange(
     'settings',
     () => {
-      awaiting.current = typed ? 0 : Date.now()
+      if (!typed) setWaiting(true)
       settings.reload()
       engines.reload()
     },
     typed,
   )
-  useEffect(() => {
-    const since = awaiting.current
-    if (!since) return
-    awaiting.current = 0
-    if (Date.now() - since < 15000) setRebuilt((count) => count + 1)
-  }, [values, engines.data])
+  // Both loads are done: build the parts again from what is stored now (state set while rendering, as
+  // React recommends for a value derived from other state).
+  if (waiting && !settings.loading && !engines.loading) {
+    setWaiting(false)
+    setRebuilt((count) => count + 1)
+  }
   const saved = {
     engine: String(values?.assist_default_engine ?? ''),
     model: String(values?.assist_default_model ?? ''),
@@ -126,6 +135,7 @@ export default function SettingsPage() {
         className="rst-tabpanel"
         aria-label={SETTINGS_TABS.find((entry) => entry.key === tab)?.label}
         onInput={() => setTyped(true)}
+        onChange={() => setTyped(true)}
       >
         <Fragment key={rebuilt}>
           {(tab === 'general' || tab === 'vault') && settingsLoading}

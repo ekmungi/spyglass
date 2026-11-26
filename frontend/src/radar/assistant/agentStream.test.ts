@@ -27,6 +27,21 @@ describe('parseAgentEvent', () => {
     expect(parseAgentEvent('{"type":"done","message_id":9}')).toEqual({ type: 'done', message_id: 9 })
   })
 
+  it('ignores a step without a label and a proposal without groups or with a chip that has no index', () => {
+    expect(parseAgentEvent(JSON.stringify({ type: 'step', step: { action: 'x', ok: true } }))).toBeNull()
+    expect(parseAgentEvent(JSON.stringify({ type: 'proposal', proposal: { ...aProposal(), groups: undefined } }))).toBeNull()
+    expect(parseAgentEvent(JSON.stringify({ type: 'proposal', proposal: { ...aProposal(), groups: [] } }))).toBeNull()
+    const noIndex = { ...aProposal(), groups: [{ label: 'Feeds', items: [{ label: 'A feed', selected: true }] }] }
+    expect(parseAgentEvent(JSON.stringify({ type: 'proposal', proposal: noIndex }))).toBeNull()
+  })
+
+  it('fills the optional parts of a valid step', () => {
+    expect(parseAgentEvent(JSON.stringify({ type: 'step', step: { label: 'Read the page' } }))).toEqual({
+      type: 'step',
+      step: { action: '', label: 'Read the page', detail: null, ok: true, refused: false, writes: false },
+    })
+  })
+
   it('gives null for anything it does not know or cannot read', () => {
     expect(parseAgentEvent('not json')).toBeNull()
     expect(parseAgentEvent('{"type":"mystery"}')).toBeNull()

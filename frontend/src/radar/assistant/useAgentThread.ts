@@ -13,7 +13,12 @@ import {
   type ApplyResult,
 } from './agentApi'
 import { streamAgentMessage, type AgentStreamEvent } from './agentStream'
+import { cleanApplyResult, cleanMessage } from './agentShapes'
+import { getSetup } from '../today/setupApi'
 import { notifyPageChanged } from './pageSignal'
+
+/** How often the panel asks again whether an AI engine is there while it shows that none is. */
+export const ENGINE_RECHECK_MS = 5000
 
 export type AgentMessageStatus = 'done' | 'streaming' | 'error' | 'stopped'
 
@@ -29,8 +34,9 @@ let localKey = 0
 const nextKey = () => `a${++localKey}`
 
 /** Convert a stored message into the panel's message shape. */
-export function fromStored(message: AgentMessage): UiAgentMessage {
-  return { ...message, key: `s${message.id}`, status: message.error ? 'error' : 'done' }
+export function fromStored(message: AgentMessage): UiAgentMessage | null {
+  const clean = cleanMessage(message)
+  return clean ? { ...clean, key: `s${clean.id}`, status: clean.error ? 'error' : 'done' } : null
 }
 
 /** The message after one stream event; a pure step of the answer being built. */
@@ -76,6 +82,8 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
   const [round, setRound] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
   const busyRef = useRef(false)
+  // Counts the answers started; an answer that was stopped by a new conversation must not release a newer one.
+  const generation = useRef(0)
 
   // Open the agent's conversation; a change of agent or a reload opens it again.
   useEffect(() => {
@@ -85,7 +93,7 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
       (opened) => {
         if (controller.signal.aborted) return
         setThread(opened)
-        setMessages(opened.messages.map(fromStored))
+        setMessages((opened.messages ?? []).flatMap((message) => fromStored(message) ?? []))
         setLoadError(null)
         setLoading(false)
       },
@@ -101,10 +109,38 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
     }
   }, [agent, round])
 
+  // While the panel says no AI engine is set up, ask again whenever the window is focused or shown
+  // again and every few seconds, so the block goes away by itself once an engine is added.
+  useEffect(() => {
+    if (!noEngine) return
+    let stopped = false
+    const recheck = () => {
+      getSetup().then(
+        (state) => {
+          if (!stopped && state?.assistant_engine) setNoEngine(false)
+        },
+        () => undefined, // not knowing is not a reason to change what the panel says
+      )
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') recheck()
+    }
+    window.addEventListener('focus', recheck)
+    document.addEventListener('visibilitychange', onVisible)
+    const timer = window.setInterval(recheck, ENGINE_RECHECK_MS)
+    return () => {
+      stopped = true
+      window.removeEventListener('focus', recheck)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.clearInterval(timer)
+    }
+  }, [noEngine])
+
   const send = useCallback(
     (content: string, attachments: AgentAttachment[]) => {
       if (!thread || !agent || busyRef.current) return
       busyRef.current = true
+      const mine = ++generation.current
       const answerKey = nextKey()
       const base = { steps: [], proposal: null, error: null, created_at: '' }
       const question: UiAgentMessage = { ...base, key: nextKey(), id: -1, role: 'user', content, attachments, status: 'done' }
@@ -120,6 +156,8 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
         thread.id,
         { content, attachment_ids: attachments.map((file) => file.id) },
         (event) => {
+          // Any event means the answer was accepted, so an earlier "no engine" no longer holds.
+          setNoEngine(false)
           patch((message) => applyEvent(message, event))
           if (event.type === 'step' && event.step.writes) {
             wrote = true
@@ -143,6 +181,7 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
           patch((message) => ({ ...message, status: 'error', error: errorMessage(cause) }))
         })
         .finally(() => {
+          if (generation.current !== mine) return
           busyRef.current = false
           setStreaming(false)
         })
@@ -154,6 +193,13 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
 
   const startNew = useCallback(() => {
     if (!agent) return
+    // Stop the running answer and free the composer at once; the old thread takes no more messages.
+    abortRef.current?.abort()
+    generation.current += 1
+    busyRef.current = false
+    setStreaming(false)
+    setThread(null)
+    setMessages([])
     openAgentThread(agent, true).then(
       (fresh) => {
         setThread(fresh)
@@ -171,7 +217,7 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
 
   const apply = useCallback(
     async (messageKey: string, proposalId: number, selected: number[]) => {
-      const result = await applyAgentProposal(proposalId, selected)
+      const result = cleanApplyResult(await applyAgentProposal(proposalId, selected))
       setMessages((current) =>
         current.map((message) =>
           message.key === messageKey && message.proposal

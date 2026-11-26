@@ -4,6 +4,7 @@ import { ApiError, httpError, transportError } from '../api/errors'
 import { createSseParser } from '../api/stream'
 import { apiFetch } from '../api/transport'
 import type { AgentProposal, AgentStep } from './agentApi'
+import { cleanProposal, cleanStep } from './agentShapes'
 
 export type AgentStreamEvent =
   | { type: 'delta'; text: string }
@@ -31,8 +32,15 @@ export function parseAgentEvent(data: string): AgentStreamEvent | null {
   if (!value || typeof value !== 'object') return null
   const event = value as Record<string, unknown>
   if (event.type === 'delta' && typeof event.text === 'string') return { type: 'delta', text: event.text }
-  if (event.type === 'step' && event.step && typeof event.step === 'object') return { type: 'step', step: event.step as AgentStep }
-  if (event.type === 'proposal' && event.proposal && typeof event.proposal === 'object') return { type: 'proposal', proposal: event.proposal as AgentProposal }
+  // A step or a proposal that does not have the contract's shape is ignored, never passed on.
+  if (event.type === 'step') {
+    const step = cleanStep(event.step)
+    return step ? { type: 'step', step } : null
+  }
+  if (event.type === 'proposal') {
+    const proposal = cleanProposal(event.proposal)
+    return proposal ? { type: 'proposal', proposal } : null
+  }
   if (event.type === 'error') {
     return { type: 'error', message: typeof event.message === 'string' && event.message ? event.message : 'The assistant stopped with an error.' }
   }

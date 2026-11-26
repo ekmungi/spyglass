@@ -4,9 +4,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
-import { aMessage, aProposal, aStep, aThread, json, serveAgents, sse } from './agentTestKit'
+import { aMessage, aProposal, aStep, aThread, json, openStream, serveAgents, sse } from './agentTestKit'
 import { NO_AGENT_TEXT, PageAgentPanel } from './PageAgentPanel'
-import { openPageAgentWith, resetPageAgentState } from './pageAgentStore'
+import { getPageAgentState, openPageAgentWith, resetPageAgentState } from './pageAgentStore'
 import * as signal from './pageSignal'
 
 beforeEach(() => {
@@ -100,6 +100,32 @@ describe('PageAgentPanel conversation', () => {
     expect(box()).toHaveValue('')
   })
 
+  it('ignores a malformed step and proposal in the stream and still shows the words', async () => {
+    const broken = { ...aProposal(), groups: [{ label: 'Feeds', items: [{ label: 'No index here', selected: true }] }] }
+    serveAgents({
+      messages: () =>
+        sse([{ type: 'step', step: { ok: true } }, { type: 'delta', text: 'Here is what I found.' }, { type: 'proposal', proposal: broken }, { type: 'done', message_id: 9 }]),
+    })
+    render(<PageAgentPanel page="sources" />)
+    await screen.findByLabelText('Message the assistant')
+    say('hello')
+    expect(await screen.findByText('Here is what I found.')).toBeInTheDocument()
+    expect(screen.queryByText('No index here')).toBeNull()
+    expect(screen.queryByRole('list', { name: 'What the assistant did' })).toBeNull()
+  })
+
+  it('ignores a malformed proposal and step in a stored conversation', async () => {
+    const stored = aMessage({ content: 'Stored words.' }) as unknown as Record<string, unknown>
+    stored.proposal = { id: 3, groups: 'nope' }
+    stored.steps = [{ detail: 'no label' }, { label: 'A good step' }]
+    serveAgents({ thread: aThread('sources', [stored as never]) })
+    render(<PageAgentPanel page="sources" />)
+    expect(await screen.findByText('Stored words.')).toBeInTheDocument()
+    expect(screen.getByText('A good step')).toBeInTheDocument()
+    expect(screen.queryByText('no label')).toBeNull()
+    expect(screen.queryByRole('button', { name: /\(\d+\)/ })).toBeNull()
+  })
+
   it('shows a stream error as a sentence in the answer', async () => {
     serveAgents({ messages: () => sse([{ type: 'error', message: 'The engine stopped responding.' }]) })
     render(<PageAgentPanel page="profile" />)
@@ -117,6 +143,38 @@ describe('PageAgentPanel conversation', () => {
     expect(service.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(1)
   })
 
+  it('drops the queued first message when the conversation cannot be loaded, and never sends it later', async () => {
+    let failing = true
+    const calls: string[] = []
+    setFetchForTesting(async (url, init) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`)
+      if (url.endsWith('/thread')) return failing ? json({ detail: 'The conversation could not be opened.' }, 500) : json(aThread('profile'))
+      return sse([{ type: 'done', message_id: 9 }])
+    })
+    act(() => openPageAgentWith('profile', 'Help me set up my profile.'))
+    render(<PageAgentPanel page="profile" />)
+    await screen.findByRole('button', { name: 'Try again' })
+    expect(getPageAgentState().queued).toBeNull()
+    failing = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByLabelText('Message the assistant')
+    await waitFor(() => expect(screen.getByLabelText('Message the assistant')).toBeEnabled())
+    expect(calls.filter((call) => call.endsWith('/messages'))).toHaveLength(0)
+  })
+
+  it('does not send a queued message that nobody picked up for a minute', async () => {
+    const service = serveAgents()
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    act(() => openPageAgentWith('profile', 'Help me set up my profile.'))
+    clock.mockReturnValue(now + 61_000)
+    render(<PageAgentPanel page="profile" />)
+    // The empty conversation shows its starter; had the old message been sent, it would show a message instead.
+    await screen.findByRole('button', { name: 'Help me set up my profile.' })
+    await act(async () => undefined)
+    expect(service.lastMessage()).toBeNull()
+  })
+
   it('shows the no-assistant block with a button to Settings when no AI engine is set up', async () => {
     serveAgents({ messages: () => json({ detail: 'No AI engine is set up. Add one in Settings.' }, 409) })
     render(<PageAgentPanel page="profile" />)
@@ -127,6 +185,97 @@ describe('PageAgentPanel conversation', () => {
     expect(window.location.hash).toBe('#/settings?section=engines')
     // The question did not reach an agent, so it is taken back.
     expect(screen.queryByText('hello')).toBeNull()
+  })
+})
+
+describe('PageAgentPanel new conversation', () => {
+  const startNew = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Assistant options' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New conversation' }))
+  }
+
+  it('stops a running answer, frees the composer at once and sends the next message to the new thread', async () => {
+    let answers = 0
+    const service = serveAgents({
+      thread: aThread('profile'),
+      fresh: { id: 6, agent: 'profile', messages: [] },
+      messages: () => (++answers === 1 ? openStream() : sse([{ type: 'done', message_id: 10 }])),
+    })
+    render(<PageAgentPanel page="profile" />)
+    await screen.findByLabelText('Message the assistant')
+    say('first question')
+    await screen.findByText('Working')
+    startNew()
+    await waitFor(() => expect(screen.queryByText('Working')).toBeNull())
+    await waitFor(() => expect(box()).toBeEnabled())
+    say('second question')
+    await waitFor(() => expect(service.calls).toContain('POST /agents/threads/6/messages'))
+    expect(service.lastMessage()).toEqual({ content: 'second question', attachment_ids: [] })
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
+  })
+
+  it('forgets the files attached in the old conversation', async () => {
+    const service = serveAgents({ thread: aThread('sources', [aMessage({ id: 1, role: 'user', content: 'earlier' })]), fresh: { id: 6, agent: 'sources', messages: [] } })
+    render(<PageAgentPanel page="sources" />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Attach a file' })).toBeEnabled())
+    fireEvent.change(screen.getByLabelText('Choose a file to attach'), { target: { files: [new File(['x'], 'report.pdf')] } })
+    await screen.findByText('report.pdf')
+    startNew()
+    await waitFor(() => expect(screen.queryByText('report.pdf')).toBeNull())
+    await waitFor(() => expect(box()).toBeEnabled())
+    say('a fresh start')
+    await waitFor(() => expect(service.lastMessage()).toEqual({ content: 'a fresh start', attachment_ids: [] }))
+  })
+})
+
+describe('PageAgentPanel without an AI engine', () => {
+  const refuse = () => json({ detail: 'No AI engine is set up. Add one in Settings.' }, 409)
+
+  it('removes the block once a message is accepted, and keeps the composer to try again', async () => {
+    let accepted = false
+    serveAgents({ messages: () => (accepted ? sse([{ type: 'delta', text: 'Now I can.' }, { type: 'done', message_id: 9 }]) : refuse()) })
+    render(<PageAgentPanel page="profile" />)
+    await screen.findByLabelText('Message the assistant')
+    say('hello')
+    expect(await screen.findByText('No assistant is set up yet')).toBeInTheDocument()
+    expect(box()).toBeEnabled()
+    accepted = true
+    say('hello again')
+    expect(await screen.findByText('Now I can.')).toBeInTheDocument()
+    expect(screen.queryByText('No assistant is set up yet')).toBeNull()
+  })
+
+  it('asks again when the window is focused again and removes the block when an engine is there', async () => {
+    let ready = false
+    serveAgents({ messages: refuse, setup: () => ({ assistant_engine: ready, judging_engine: ready, profile: false, sources: false, ready: false, missing: [] }) })
+    render(<PageAgentPanel page="profile" />)
+    await screen.findByLabelText('Message the assistant')
+    say('hello')
+    await screen.findByText('No assistant is set up yet')
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await act(async () => undefined)
+    expect(screen.getByText('No assistant is set up yet')).toBeInTheDocument()
+    ready = true
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(screen.queryByText('No assistant is set up yet')).toBeNull())
+  })
+
+  it('says "Open Settings" on another page and "Go to AI engines" on the Settings page', async () => {
+    serveAgents({ messages: refuse })
+    const first = render(<PageAgentPanel page="sources" />)
+    await screen.findByLabelText('Message the assistant')
+    say('hello')
+    expect(await screen.findByRole('button', { name: 'Open Settings' })).toBeInTheDocument()
+    first.unmount()
+    render(<PageAgentPanel page="settings" />)
+    await screen.findByLabelText('Message the assistant')
+    say('hello')
+    expect(await screen.findByRole('button', { name: 'Go to AI engines' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open Settings' })).toBeNull()
   })
 })
 
@@ -185,6 +334,18 @@ describe('PageAgentPanel proposals', () => {
     expect(await screen.findByText('Added 1 feed')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add to the watch list/ })).toBeNull()
     for (const chip of within(screen.getByRole('group', { name: 'Feeds to read' })).getAllByRole('button')) expect(chip).toBeDisabled()
+  })
+
+  it('sends exactly one apply request when the button is pressed twice within one tick', async () => {
+    const service = serveAgents({ thread: aThread('sources', [aMessage({ proposal: aProposal() })]) })
+    render(<PageAgentPanel page="sources" />)
+    const button = await screen.findByRole('button', { name: 'Add to the watch list (2)' })
+    act(() => {
+      button.click()
+      button.click()
+    })
+    await screen.findByText('Added the feed')
+    expect(service.calls.filter((call) => call.endsWith('/apply'))).toHaveLength(1)
   })
 
   it('keeps the proposal open and shows the sentence when applying fails', async () => {

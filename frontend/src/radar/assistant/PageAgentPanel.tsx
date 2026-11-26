@@ -12,7 +12,7 @@ import { ResizeHandle } from './AssistantPanel'
 import { useAssistState } from './assistStore'
 import { AttachButton } from './AttachButton'
 import { Composer } from './Composer'
-import { agentOf, PAGE_NAMES, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
+import { agentOf, PAGE_NAMES, requestSettingsTab, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
 import { useAgentThread } from './useAgentThread'
 import './assistant.css'
 import './pageAgent.css'
@@ -52,12 +52,27 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
   const [files, setFiles] = useState<AgentAttachment[]>([])
   const [refusal, setRefusal] = useState<string | null>(null)
   const last = conversation.messages[conversation.messages.length - 1]
+  // Files belong to the conversation they were attached in: a new thread starts without them.
+  const threadId = conversation.thread?.id ?? null
+  const [filesThread, setFilesThread] = useState(threadId)
+  if (filesThread !== threadId) {
+    setFilesThread(threadId)
+    setFiles([])
+    setRefusal(null)
+  }
 
   // Keep the newest text in view while an answer streams.
   useEffect(() => {
     const element = threadRef.current
     if (element) element.scrollTop = element.scrollHeight
   }, [conversation.messages.length, last?.content, last?.steps.length])
+
+  /** Begin a new conversation: stop the running answer and forget the files of the old one. */
+  const startNew = () => {
+    setFiles([])
+    setRefusal(null)
+    conversation.startNew()
+  }
 
   /** Send the message with the files attached so far, then forget them. */
   const send = (content: string) => {
@@ -76,6 +91,12 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, ui.queued])
 
+  // A first message that could not be sent because the conversation did not load is dropped, so that
+  // it is never sent later by surprise (for example after "Try again").
+  useEffect(() => {
+    if (agent && conversation.loadError) takeQueuedMessage(agent)
+  }, [agent, conversation.loadError])
+
   const live = conversation.streaming ? 'The assistant is working.' : last?.status === 'error' ? 'The answer stopped with an error.' : last?.role === 'assistant' ? 'Answer ready.' : ''
 
   let body
@@ -83,16 +104,6 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
     body = (
       <div className="r-assist__intro">
         <p className="r-assist__intro-text">{NO_AGENT_TEXT}</p>
-      </div>
-    )
-  } else if (conversation.noEngine) {
-    body = (
-      <div className="r-assist__empty">
-        <EmptyState
-          title="No assistant is set up yet"
-          body="Choose an AI engine and add its key in Settings. Keys are kept in your system's keychain."
-          action={<Button onClick={() => navigate({ name: 'settings', section: 'engines' })}>Open Settings</Button>}
-        />
       </div>
     )
   } else if (conversation.loadError) {
@@ -140,7 +151,7 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
         {agent && (
           <Menu
             label="Assistant options"
-            items={[{ id: 'new', label: 'New conversation', onSelect: conversation.startNew, disabled: !conversation.messages.length }]}
+            items={[{ id: 'new', label: 'New conversation', onSelect: startNew, disabled: !conversation.messages.length }]}
             trigger={<IconButton label="Assistant options" icon={<IconMore size={18} />} tooltipSide="bottom" />}
           />
         )}
@@ -148,12 +159,28 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
       </header>
       {agent && <ScopeLine page={page} />}
       <div className="r-assist__thread" ref={threadRef}>
+        {agent && conversation.noEngine && (
+          <div className="r-assist__empty">
+            <EmptyState
+              title="No assistant is set up yet"
+              body="Choose an AI engine and add its key in Settings. Keys are kept in your system's keychain."
+              action={
+                // Already on Settings: show its AI engines tab; elsewhere: go to Settings.
+                page === 'settings' ? (
+                  <Button onClick={() => requestSettingsTab('engines')}>Go to AI engines</Button>
+                ) : (
+                  <Button onClick={() => navigate({ name: 'settings', section: 'engines' })}>Open Settings</Button>
+                )
+              }
+            />
+          </div>
+        )}
         {body}
       </div>
       <p className="r-sr-only" aria-live="polite">
         {live}
       </p>
-      {agent && !conversation.noEngine && (
+      {agent && (
         <footer className="r-assist__foot">
           <Composer
             placeholder={PLACEHOLDERS[agent]}
