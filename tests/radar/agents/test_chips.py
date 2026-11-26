@@ -74,7 +74,7 @@ def test_labels_say_what_each_item_does(db, settings):
     profile = checked("profile", [{"label": "x", "selected": True, "action": "profile_add_topic",
                                    "args": {"name": "Direct recycling"}}])
     assert [i["label"] for i in flat(sources)] == [
-        "Add the feed bbc.example/news/rss.xml", "Watch Umicore",
+        "Add the feed bbc.example/news/rss.xml?track=1", "Watch Umicore",
         "Follow the subject Battery passport", "Remove the feed BBC News"]
     assert flat(profile)[0]["label"] == "Add the topic Direct recycling"
 

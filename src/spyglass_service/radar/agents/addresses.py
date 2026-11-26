@@ -118,8 +118,13 @@ def address_problem(address: str) -> str | None:
     return None if public else "the address is not a public web address"
 
 
-def shown_address(addresses: list[str], limit: int | None = MAX_SHOWN) -> str:
-    """Host and path of the addresses, without the query, cut to `limit` characters (None: not cut)."""
+def shown_address(addresses: list[str], limit: int | None = MAX_SHOWN, *,
+                  query: bool = False) -> str:
+    """Host and path of the addresses, cut to `limit` characters (None: not cut).
+
+    With `query`, the query and the fragment are shown too, so a label shows everything that
+    opening the address would send.
+    """
     shown = []
     for address in addresses:
         try:
@@ -128,6 +133,10 @@ def shown_address(addresses: list[str], limit: int | None = MAX_SHOWN) -> str:
             continue
         host = (parts.hostname or "").rstrip(".")
         path = parts.path if parts.path not in ("", "/") else ""
-        shown.append(f"{host}{path}")
+        rest = ""
+        if query:
+            rest = (f"?{parts.query}" if parts.query else "") + (
+                f"#{parts.fragment}" if parts.fragment else "")
+        shown.append(f"{host}{path}{rest}")
     joined = " | ".join(s for s in shown if s)
     return joined if limit is None else joined[:limit]
