@@ -5,8 +5,10 @@ reads a compact picture of the register (`review_data`) and proposes, and the re
 to apply (`review_apply`). Every proposal is checked here before it is returned: ids must be in
 the register, group names must be valid, and an added organisation must be new and pass the same
 news-search existence check as discovery, because models invent plausible names. Names from the
-web reach the model only inside the privacy fence. With no model, or when the model fails, a
-plain rule-based review runs instead and says so (`mode` "basic").
+web reach the model only inside the privacy fence. The review address needs an AI engine and
+answers 409 without one; when the model fails during a review, a plain rule-based review runs
+instead and says so (`mode` "basic"). Called without a model, this module runs
+only the basic review.
 """
 
 import json

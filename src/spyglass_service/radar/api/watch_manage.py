@@ -3,7 +3,9 @@
 PATCH /watch/groups, POST /watch/groups/restore, POST /watch/suggestions/status, POST /watch/review
 and POST /watch/review/apply.
 They are included by `api/watch.py` ahead of its `/watch/{id}` routes so "groups" is never read
-as an id. Each change answers with the fresh register (the `GET /watch` payload).
+as an id. Each change answers with the fresh register (the `GET /watch` payload). The review needs an AI
+engine that the reader set up and answers 409 without one; only when the engine fails during the
+review does a plain rule-based review take its place and say so.
 """
 
 import logging
@@ -177,8 +179,10 @@ def set_suggestions_status(body: SuggestionsBody, request: Request) -> dict:
 async def review_watch(request: Request) -> dict:
     """Review the register and propose changes; nothing is changed.
 
-    Answers `mode` ("ai" or "basic"), `summary`, optionally `note`, and the lists `pause`,
-    `remove`, `add`, `regroup` and `merge_groups`. With a model this can take up to a minute.
+    Needs an AI engine: answers 409 when none is set up, before anything is read. Answers `mode`
+    ("ai", or "basic" when the engine failed during the review and the rule-based review ran
+    instead, which the `note` says), `summary`, and the lists `pause`, `remove`, `add`, `regroup`
+    and `merge_groups`. It can take up to a minute.
     """
     engine, settings = request.app.state.engine, request.app.state.settings
     await run_in_threadpool(require_judging_engine, settings)
