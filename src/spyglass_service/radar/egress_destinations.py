@@ -13,6 +13,9 @@ from dataclasses import dataclass
 LINK_ONLY_HOSTS: frozenset[str] = frozenset({
     "mail.google.com",  # "open this newsletter in Gmail" links
     "statnews.com",  # recognising a subscriber-only article on a page already fetched
+    "api.slack.com",  # the connector guides: where to create a Slack app
+    "myaccount.google.com",  # the connector guides: where to turn on 2-Step Verification and make an app password
+    "app.raindrop.io",  # the connector guides: where to make a Raindrop token
 })
 
 
