@@ -9,8 +9,10 @@ export interface Channel {
   keys: string[]
   name: string
   how: string
-  /** What the channel needs, in a few words (shown before the pointer to the settings file). */
+  /** What the channel needs, in a few words (shown before the link that sets it up). */
   needs: string
+  /** The id of the connector on Settings > Plugins and tools that sets this channel up. */
+  connector: string
 }
 
 export const CHANNELS: Channel[] = [
@@ -20,6 +22,7 @@ export const CHANNELS: Channel[] = [
     name: 'Slack channel',
     how: 'Post a link in your Spyglass channel and it appears under From you.',
     needs: 'Slack needs a bot token and the channel to read.',
+    connector: 'slack',
   },
   {
     id: 'raindrop',
@@ -27,6 +30,7 @@ export const CHANNELS: Channel[] = [
     name: 'Raindrop',
     how: 'Bookmark a page in Raindrop and it arrives here.',
     needs: 'Raindrop needs your access token.',
+    connector: 'raindrop',
   },
   {
     id: 'gmail',
@@ -34,6 +38,7 @@ export const CHANNELS: Channel[] = [
     name: 'Gmail label',
     how: 'Mail yourself a link under the label Spyglass, or label newsletters Newsletters.',
     needs: 'Gmail needs your address and an app password.',
+    connector: 'mail',
   },
 ]
 

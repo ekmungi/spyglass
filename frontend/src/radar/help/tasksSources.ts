@@ -66,9 +66,9 @@ export const SOURCES_GROUP: HelpGroup = {
       purpose: 'Send links into Spyglass from your bookmarks, a Slack channel or a Gmail label.',
       steps: [
         'Open {{Sources}}, then the {{From you}} tab.',
-        'Read the row for Raindrop, Slack or {{Gmail label}}: it says what that channel needs and shows a {{setup guide}} link.',
-        'Follow the setup guide. The keys and addresses go in the .env file; the Slack steps are in the user guide, section "Connecting Slack".',
-        'Restart Spyglass, then reopen {{Sources}}. The row should say Configured.',
+        'Read the row for Raindrop, Slack or {{Gmail label}}: press {{Details}} and it says what that channel needs and shows a link that sets it up.',
+        'Follow the link. It opens {{Settings}}, the {{Plugins and tools}} tab, at that connector, with the steps for getting its key. Type the key and the other fields, then press {{Save}} and {{Test}}.',
+        'Reopen {{Sources}}. The row should say Configured. No restart is needed.',
       ],
       next: 'A configured channel is read on each collection, and every link it finds becomes an item marked as sent by you.',
       target: { name: 'sources' },

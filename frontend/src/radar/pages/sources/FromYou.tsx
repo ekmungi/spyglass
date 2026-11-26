@@ -4,6 +4,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/errors'
 import { Button, SectionHeading } from '../../ui'
+import { pluginSection } from '../settings/settingsTabs'
 import { captureLink, type CollectorRow } from './api'
 import { collectorStatus, isNotConfigured } from './describe'
 import { DetailsButton } from './DetailsButton'
@@ -56,7 +57,7 @@ function ChannelRow({ channel, row }: { channel: Channel; row: CollectorRow | un
             <p className="rs-sub">{channel.how}</p>
             {notSet && (
               <p className="r-meta">
-                {channel.needs} This is set once in Spyglass&rsquo;s settings file; see the <a href="#/settings">setup guide</a>.
+                {channel.needs} Set it up once under Plugins and tools in Settings: <a href={`#/settings?section=${pluginSection(channel.connector)}`}>set up {channel.name}</a>.
               </p>
             )}
             {row?.lastRun && !notSet && <p className="r-meta">Last checked {formatWhen(row.lastRun)}</p>}

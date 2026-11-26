@@ -168,14 +168,14 @@ describe('SourcesPage', () => {
     expect(within(fromYou).getByText('Waiting for its first run')).toBeInTheDocument() // Raindrop
     expect(within(fromYou).queryByText(/Slack needs a bot token/)).not.toBeInTheDocument()
     expect(within(fromYou).queryByText(/Post a link in your Spyglass channel/)).not.toBeInTheDocument()
-    expect(within(fromYou).queryByRole('link', { name: 'setup guide' })).not.toBeInTheDocument()
+    expect(within(fromYou).queryByRole('link', { name: /^set up / })).not.toBeInTheDocument()
     expect(within(fromYou).queryByRole('button', { name: 'How to set it up' })).not.toBeInTheDocument()
 
     fireEvent.click(within(fromYou).getAllByRole('button', { name: 'Details' })[0])
     expect(within(fromYou).getByText(/Post a link in your Spyglass channel/)).toBeInTheDocument()
     expect(within(fromYou).getByText(/Slack needs a bot token/)).toBeInTheDocument()
-    expect(within(fromYou).getByText(/set once in Spyglass.s settings file/)).toBeInTheDocument()
-    expect(within(fromYou).getByRole('link', { name: 'setup guide' })).toHaveAttribute('href', '#/settings')
+    expect(within(fromYou).getByText(/Set it up once under Plugins and tools in Settings/)).toBeInTheDocument()
+    expect(within(fromYou).getByRole('link', { name: 'set up Slack channel' })).toHaveAttribute('href', '#/settings?section=plugin-slack')
     expect(fromYou).not.toHaveTextContent('.env')
     fireEvent.click(within(fromYou).getByRole('button', { name: 'Hide details' }))
     expect(within(fromYou).queryByText(/Slack needs a bot token/)).not.toBeInTheDocument()
