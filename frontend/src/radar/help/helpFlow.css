@@ -1,0 +1,12 @@
+/* HelpFlow: boxes joined by arrows, top to bottom. Colours, space and radii come from the tokens only, so the
+   chart follows the light and dark themes; the pair of steps stacks when the window is narrow. */
+.rhf { margin: 0 0 var(--space-4); padding: 0; list-style: none; max-width: var(--measure); }
+.rhf__item { display: flex; flex-direction: column; align-items: stretch; margin: 0; }
+.rhf__box { padding: var(--space-3); border: 1px solid var(--rule-strong); border-radius: var(--radius-md); background: var(--surface); min-width: 0; }
+.rhf__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
+.rhf__name { color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.rhf__tag { flex: none; }
+.rhf__text { margin: 0; color: var(--ink-2); font-size: var(--text-sm); line-height: var(--leading-snug); }
+/* Two boxes side by side while each keeps at least 14rem; below that they stack. */
+.rhf__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-2); }
+.rhf__arrow { display: flex; justify-content: center; padding: var(--space-1) 0; color: var(--muted); }

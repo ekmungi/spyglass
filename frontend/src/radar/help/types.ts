@@ -21,6 +21,47 @@ export interface HelpTask {
    * says it is not set up, unless filing into a notes vault is set up on this Spyglass.
    */
   needs?: 'filing'
+  /** Ids of "How Spyglass works" topics the open task points to ("Read more"). */
+  readMore?: string[]
+}
+
+/** Who does a step of a flow: the reader, Spyglass itself, or an AI model. */
+export type FlowDoer = 'you' | 'spyglass' | 'ai'
+
+/** One step of a flow: a short name, one sentence and, where it helps, who does it. */
+export interface FlowStep {
+  /** Two to five words. */
+  name: string
+  /** One sentence, at most 25 words. */
+  text: string
+  by?: FlowDoer
+}
+
+/** A step, or (with `alongside`) two steps that happen at the same time and are drawn side by side. */
+export interface FlowItem extends FlowStep {
+  alongside?: FlowStep
+}
+
+/** One block of a topic's description: a paragraph or a small table. */
+export type DescriptionBlock = { kind: 'text'; text: string } | { kind: 'table'; caption: string; head: string[]; rows: string[][] }
+
+/** One "How Spyglass works" topic: the answer first, a flowchart, then the description. */
+export interface HelpTopic {
+  /** Stable id, also used in the address (#/help/<id>). Never the same as a task id. */
+  id: string
+  title: string
+  /** One sentence that gives the answer. */
+  answer: string
+  /** Name of the flowchart for screen readers. */
+  flowLabel: string
+  flow: FlowItem[]
+  description: DescriptionBlock[]
+  /** Screens the topic offers a button for. */
+  links?: { label: string; target: Route }[]
+  /** Ids of other topics that explain a neighbouring flow. */
+  related?: string[]
+  /** Extra words the search also matches. */
+  keywords?: string[]
 }
 
 /** A plain heading with the tasks under it. */
