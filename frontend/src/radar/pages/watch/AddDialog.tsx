@@ -1,5 +1,5 @@
 // AddDialog: the one door for adding to Watch. It offers three choices (find who matters for a
-// topic, follow a topic, add one organisation) and shows the chosen step inside the same dialog.
+// subject, follow a subject, add one organisation) and shows the chosen step inside the same dialog.
 import { useId, useState } from 'react'
 import { Button, Dialog } from '../../ui'
 import type { DiscoverResult, EntryFields } from './api'
@@ -11,15 +11,15 @@ import { FollowPane, type FollowFields } from './FollowPane'
 export type AddStep = 'choose' | 'discover' | 'follow' | 'organisation'
 
 const CHOICES: { step: Exclude<AddStep, 'choose'>; title: string; body: string }[] = [
-  { step: 'discover', title: 'Find who matters for a topic', body: 'Name a topic and Spyglass proposes the organisations to watch for it.' },
-  { step: 'follow', title: 'Follow a topic', body: 'Search the news for a subject every day, such as a technique or a product.' },
+  { step: 'discover', title: 'Find who matters for a subject', body: 'Name a subject and Spyglass proposes the organisations to watch for it.' },
+  { step: 'follow', title: 'Follow a subject', body: 'Search the news for a subject every day, such as a technique or a product.' },
   { step: 'organisation', title: 'Add one organisation', body: 'A company, lab or regulator you already know.' },
 ]
 
 const TITLES: Record<AddStep, string> = {
   choose: 'Add to Watch',
-  discover: 'Find who matters for a topic',
-  follow: 'Follow a topic',
+  discover: 'Find who matters for a subject',
+  follow: 'Follow a subject',
   organisation: 'Add one organisation',
 }
 

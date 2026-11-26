@@ -1,5 +1,5 @@
 // FeedsSection: the feeds that need a look, one line of counts that stands in for the feeds that work (with
-// a button to list them), and the add form. Each feed has its health in words, an on/off switch and removal.
+// a button to list them), and the two ways to add (a feed address, or a built-in source by name). Each feed has its health in words, an on/off switch and removal.
 // A feed the reader switches during this visit stays in the list it was in, with the focus, until the
 // reader folds or unfolds the working feeds.
 import { useCallback, useState } from 'react'
@@ -8,6 +8,7 @@ import { useStayListed } from '../../hooks/useStayListed'
 import { Button, Dialog, EmptyState, SectionHeading, toast } from '../../ui'
 import { removeFeed, setFeedEnabled, type FeedRow } from './api'
 import { AddFeed } from './AddFeed'
+import { AddSource } from './AddSource'
 import { FeedRowItem } from './FeedRowItem'
 import { feedGroup, otherFeedsSummary, placeFeeds, splitFeeds, type FeedGroup } from './feedHealth'
 
@@ -67,7 +68,7 @@ export function FeedsSection({ feeds, onChange }: FeedsSectionProps) {
         Feeds
       </SectionHeading>
       {feeds.length === 0 ? (
-        <EmptyState title="No feeds yet" body="Add the address of a blog, newsletter or journal feed below and Spyglass checks it for new items." />
+        <EmptyState title="No feeds yet" body="Add the address of a blog, newsletter or journal feed below, or choose a ready-made source, and Spyglass checks it for new items." />
       ) : (
         <>
           {others.length > 0 && (
@@ -104,7 +105,10 @@ export function FeedsSection({ feeds, onChange }: FeedsSectionProps) {
           )}
         </>
       )}
-      <AddFeed onAdded={add} />
+      <div className="rs-adders">
+        <AddFeed onAdded={add} />
+        <AddSource feeds={feeds} onAdded={add} />
+      </div>
       <Dialog
         open={removing !== null}
         onClose={closeRemove}

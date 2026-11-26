@@ -1,4 +1,4 @@
-// DiscoverPane: the Add dialog's "Find who matters for a topic" step: one input, an honest waiting
+// DiscoverPane: the Add dialog's "Find who matters for a subject" step: one input, an honest waiting
 // line while the search runs (it can take a minute), and the outcome in plain words.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, errorMessage } from '../../api/errors'
@@ -20,7 +20,7 @@ export interface DiscoverPaneProps {
 /** Where the link after a refused search goes: the AI engines tab of Settings. */
 const AI_SETTINGS: Route = { name: 'settings', section: 'engines' }
 
-/** Topic box plus status line. If the dialog is closed while the search runs, the outcome arrives as a toast. */
+/** Subject box plus status line. If the dialog is closed while the search runs, the outcome arrives as a toast. */
 export function DiscoverPane({ discover, onDone, onBack, onLeave }: DiscoverPaneProps) {
   const [topic, setTopic] = useState('')
   const [pending, setPending] = useState(false)
@@ -41,7 +41,7 @@ export function DiscoverPane({ discover, onDone, onBack, onLeave }: DiscoverPane
     event.preventDefault()
     const text = topic.trim()
     if (text.length < 2) {
-      setOutcome({ text: 'Type a topic of at least two letters.', failed: true })
+      setOutcome({ text: 'Type a subject of at least two letters.', failed: true })
       return
     }
     setOutcome(null)
@@ -66,9 +66,9 @@ export function DiscoverPane({ discover, onDone, onBack, onLeave }: DiscoverPane
 
   return (
     <form onSubmit={submit} noValidate>
-      <p className="r-meta rw-pane-lead">Name a topic and Spyglass proposes the companies, labs and regulators that matter for it. You accept the ones you want.</p>
+      <p className="r-meta rw-pane-lead">Name a subject and Spyglass proposes the companies, labs and regulators that matter for it. You accept the ones you want.</p>
       <div className="r-field">
-        <label htmlFor={inputId}>Topic</label>
+        <label htmlFor={inputId}>Subject</label>
         <input
           id={inputId}
           className="r-input"

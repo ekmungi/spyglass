@@ -324,7 +324,7 @@ describe('a reader opened from another page than the reading list', () => {
   it('has no previous and next, no J and K, and no next-story block', async () => {
     // Today set the list; the reader then went to Watch and opened an item that is also in Today's list.
     setReadingList('Today', LIST, 'today')
-    openedFrom('#/watch')
+    openedFrom('#/sources?tab=watch')
     api.getItem.mockResolvedValue(detail('ok'))
     render(<ReaderPage id={5} />)
     await screen.findByText('The article body.')

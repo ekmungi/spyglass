@@ -1,10 +1,14 @@
-// Tests for the Sources page: groups and wording, the feed switch, removal, adding a feed or a
-// page, Collect now (including "already running"), and the error state.
+// Tests for the Sources page: its three tabs (From you, Feeds, Watch) and how the chosen tab lives in the
+// address, wording, the feed switch, removal, adding a feed, a page or a built-in source, Collect now
+// (including "already running"), and the error state.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
+import { ToastViewport } from '../../ui'
 import SourcesPage from '../SourcesPage'
 import type { CollectorRow, FeedRow, SourcesView, StatusView } from './api'
+import { currentRoute } from '../../router'
+import { clearToasts, register, serveProfile } from '../watch/testFixtures'
 import { timing } from './timing'
 import { clearLoadCache } from './useLoad'
 
@@ -17,18 +21,17 @@ const api = vi.hoisted(() => ({
   setFeedEnabled: vi.fn(),
   removeFeed: vi.fn(),
   captureLink: vi.fn(),
+  addBuiltinFeed: vi.fn(),
 }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
-// The FDA group reads the general settings; keep this file offline.
-vi.mock('./fdaApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./fdaApi')>()),
-  loadFdaSettings: vi.fn().mockResolvedValue({ enabled: true, productCodes: '', keywords: '' }),
-}))
+// The Watch tab loads the watch list and the followed subjects; keep this file offline.
+const watchApi = vi.hoisted(() => ({ getWatch: vi.fn(), getTracks: vi.fn() }))
+vi.mock('../watch/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('../watch/api')>()), ...watchApi }))
 
 const recent = new Date(Date.now() - 3600_000).toISOString()
 
 function feed(over: Partial<FeedRow> & { id: number; name: string }): FeedRow {
-  return { url: `https://example.org/${over.id}/feed`, enabled: true, lastFetchAt: recent, status: 'ok', error: null, items: 4, ...over }
+  return { url: `https://example.org/${over.id}/feed`, kind: 'rss', enabled: true, lastFetchAt: recent, status: 'ok', error: null, items: 4, ...over }
 }
 
 function collector(over: Partial<CollectorRow> & { key: string; label: string }): CollectorRow {
@@ -43,7 +46,6 @@ function view(): SourcesView {
     ],
     collectors: [
       collector({ key: 'news', label: 'News search', newItems: 11 }),
-      collector({ key: 'hn', label: 'Hacker News', status: 'error', detail: 'ReadTimeout: HTTPSConnectionPool timed out' }),
       collector({ key: 'gmail', label: 'Email', status: 'ok' }),
       collector({ key: 'slack', label: 'Slack links', status: 'skipped', detail: 'not configured: no token' }),
       collector({ key: 'raindrop', label: 'Raindrop bookmarks', status: 'never', lastRun: null, newItems: null }),
@@ -55,7 +57,12 @@ const idle: StatusView = { lastCollectAt: recent, nextBriefAt: new Date(Date.now
 
 beforeEach(() => {
   clearLoadCache()
+  clearToasts()
+  serveProfile()
+  window.history.replaceState(null, '', '/#/sources')
   vi.clearAllMocks()
+  watchApi.getWatch.mockResolvedValue(register())
+  watchApi.getTracks.mockResolvedValue([])
   timing.pollMs = 20
   api.loadSources.mockResolvedValue(view())
   api.loadStatus.mockResolvedValue(idle)
@@ -67,20 +74,90 @@ beforeEach(() => {
 const openTab = async (name: string) => fireEvent.click(await screen.findByRole('tab', { name: new RegExp(`^${name}`) }))
 
 describe('SourcesPage', () => {
-  it('shows the collecting line above one strip of tabs, and one group at a time', async () => {
+  it('shows the collecting line above one strip of exactly three tabs, and one group at a time', async () => {
     render(<SourcesPage />)
     const line = await screen.findByText(/Last collected/)
     expect(line).toHaveTextContent(/Next brief/)
     const strip = await screen.findByRole('tablist', { name: 'Sources' })
     expect(line.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(strip).getAllByRole('tab').map((entry) => entry.textContent)).toEqual(['From you', 'Feeds', 'Searches', 'FDA decisions'])
+    expect(within(strip).getAllByRole('tab').map((entry) => entry.textContent)).toEqual(['From you', 'Feeds', 'Watch'])
     expect(screen.getByRole('heading', { name: 'From you' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Feeds' })).not.toBeInTheDocument()
-    await openTab('Searches')
-    expect(screen.getByRole('heading', { name: 'Searches and signals' })).toBeInTheDocument()
+    await openTab('Feeds')
+    expect(screen.getByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'From you' })).not.toBeInTheDocument()
-    await openTab('FDA decisions')
-    expect(screen.getByRole('heading', { name: 'FDA device decisions' })).toBeInTheDocument()
+  })
+
+  it('has no tab for the automatic searches or the FDA decisions, and no word FDA anywhere on the page', async () => {
+    render(<SourcesPage />)
+    await screen.findByRole('tab', { name: /^Feeds/ })
+    expect(screen.queryByRole('tab', { name: /^Searches/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /FDA/ })).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/FDA/i)
+    await openTab('Feeds')
+    expect(document.body.textContent).not.toMatch(/FDA/i)
+    // The sample data of the sample mode names no FDA search either; a watched name is not that.
+    await openTab('Watch')
+    await screen.findByText('Subjects you follow: none yet.')
+  })
+
+  it('keeps the chosen tab in the address, so a reload opens on it', async () => {
+    const first = render(<SourcesPage />)
+    await openTab('Feeds')
+    expect(currentRoute()).toEqual({ name: 'sources', tab: 'feeds' })
+    expect(window.location.hash).toBe('#/sources?tab=feeds')
+    await openTab('From you')
+    expect(window.location.hash).toBe('#/sources')
+    first.unmount()
+    // A reload is a fresh mount at the stored address.
+    window.history.replaceState(null, '', '/#/sources?tab=feeds')
+    render(<SourcesPage />)
+    expect(await screen.findByRole('tab', { name: /^Feeds/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
+  })
+
+  it('changes a tab without adding a history entry for each tab', async () => {
+    render(<SourcesPage />)
+    const before = window.history.length
+    await openTab('Feeds')
+    await openTab('Watch')
+    expect(window.history.length).toBe(before)
+  })
+
+  it('shows the present Watch page content in the Watch tab, with its own words for what is followed', async () => {
+    render(
+      <>
+        <SourcesPage />
+        <ToastViewport />
+      </>,
+    )
+    await openTab('Watch')
+    expect(window.location.hash).toBe('#/sources?tab=watch')
+    expect(await screen.findByRole('heading', { name: 'Watch' })).toBeInTheDocument()
+    expect(screen.getByText(/Spyglass searches the news for each of these once a day/)).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Imaging AI' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review with AI' })).toBeInTheDocument()
+    expect(await screen.findByText('Subjects you follow: none yet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Follow a subject/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Find who matters for a subject/ })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/topic/i)
+  })
+
+  it('opens on the Watch tab for the old Watch address, with or without parameters', async () => {
+    window.history.replaceState(null, '', '/#/watch?add=follow')
+    render(<SourcesPage />)
+    expect(await screen.findByRole('tab', { name: /^Watch/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('group', { name: 'Imaging AI' })).toBeInTheDocument()
+    expect(currentRoute()).toEqual({ name: 'sources', tab: 'watch', params: { add: 'follow' } })
+  })
+
+  it('does not load the watch list until the Watch tab is opened', async () => {
+    render(<SourcesPage />)
+    await screen.findByRole('tab', { name: /^Feeds/ })
+    expect(watchApi.getWatch).not.toHaveBeenCalled()
+    await openTab('Watch')
+    await waitFor(() => expect(watchApi.getWatch).toHaveBeenCalled())
   })
 
   it('gives each source its name and state, and keeps the explanation behind Details', async () => {
@@ -102,27 +179,6 @@ describe('SourcesPage', () => {
     expect(fromYou).not.toHaveTextContent('.env')
     fireEvent.click(within(fromYou).getByRole('button', { name: 'Hide details' }))
     expect(within(fromYou).queryByText(/Slack needs a bot token/)).not.toBeInTheDocument()
-  })
-
-  it('shows a search with its name and state, its last run behind Details, and a failure in words', async () => {
-    render(<SourcesPage />)
-    await openTab('Searches')
-    const signals = screen.getByRole('region', { name: 'Searches and signals' })
-    expect(within(signals).getByText('News search')).toBeInTheDocument()
-    expect(within(signals).getByText('Working')).toBeInTheDocument()
-    expect(within(signals).getByText('Failing')).toBeInTheDocument()
-    expect(within(signals).getByText('The site did not answer in time.')).toBeInTheDocument()
-    expect(within(signals).queryByText(/Last run/)).not.toBeInTheDocument()
-    fireEvent.click(within(signals).getAllByRole('button', { name: 'Details' })[0])
-    expect(within(signals).getByText(/Last run .* 11 new items/)).toBeInTheDocument()
-    expect(screen.queryByText(/HTTPError/)).not.toBeInTheDocument()
-  })
-
-  it('offers no Searches tab when the service reports no search', async () => {
-    api.loadSources.mockResolvedValue({ ...view(), collectors: view().collectors.filter((row) => !['news', 'hn'].includes(row.key)) })
-    render(<SourcesPage />)
-    await screen.findByRole('tab', { name: /^Feeds/ })
-    expect(screen.queryByRole('tab', { name: /^Searches/ })).not.toBeInTheDocument()
   })
 
   it('puts an alert on the Feeds tab and a mark on the failing feed, and none on a switched-off feed', async () => {
@@ -150,17 +206,6 @@ describe('SourcesPage', () => {
     expect(screen.getAllByRole('img', { name: 'This feed is failing' })).toHaveLength(1)
   })
 
-  it('puts an alert on the Searches tab for a failing search and on the FDA decisions tab for a failing FDA check', async () => {
-    api.loadSources.mockResolvedValue({
-      ...view(),
-      collectors: [...view().collectors, collector({ key: 'fda', label: 'FDA', status: 'error', detail: 'ReadTimeout: timed out' })],
-    })
-    render(<SourcesPage />)
-    const searches = await screen.findByRole('tab', { name: /^Searches/ })
-    expect(within(searches).getByRole('img', { name: '1 search is failing' })).toBeInTheDocument()
-    expect(within(screen.getByRole('tab', { name: /^FDA decisions/ })).getByRole('img', { name: 'The FDA check is failing' })).toBeInTheDocument()
-  })
-
   it('puts an alert on the From you tab for a channel that is set up but failing, and none for one only not set up', async () => {
     api.loadSources.mockResolvedValue({
       ...view(),
@@ -179,20 +224,6 @@ describe('SourcesPage', () => {
     expect(screen.getByText('Not set up')).toBeInTheDocument()
     // A channel that is not set up reads in the neutral colour, not as a problem.
     expect(screen.getByText('Not set up')).toHaveClass('r-meta')
-  })
-
-  it('puts no alert on a tab whose source is only not set up', async () => {
-    api.loadSources.mockResolvedValue({
-      ...view(),
-      collectors: [
-        collector({ key: 'news', label: 'News search' }),
-        collector({ key: 'hn', label: 'Hacker News', status: 'skipped', detail: 'not configured: switched off' }),
-        collector({ key: 'fda', label: 'FDA', status: 'skipped', detail: 'not configured' }),
-      ],
-    })
-    render(<SourcesPage />)
-    expect(within(await screen.findByRole('tab', { name: /^Searches/ })).queryByRole('img')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('tab', { name: /^FDA decisions/ })).queryByRole('img')).not.toBeInTheDocument()
   })
 
   it('says how many feeds fail when there are several, and has no alert when none does', async () => {
@@ -214,16 +245,12 @@ describe('SourcesPage', () => {
     render(<SourcesPage />)
     await openTab('Feeds')
     fireEvent.change(await screen.findByLabelText('Add a feed'), { target: { value: 'https://half.example/fe' } })
-    await openTab('FDA decisions')
-    const codes = await screen.findByLabelText('Product codes')
-    await waitFor(() => expect(codes).toBeEnabled()) // the settings have loaded; a later load would overwrite the text
-    fireEvent.change(codes, { target: { value: 'QAS, QIH' } })
+    await openTab('Watch')
+    await screen.findByRole('group', { name: 'Imaging AI' })
     await openTab('From you')
     fireEvent.change(screen.getByLabelText('Add a link'), { target: { value: 'https://half.example/story' } })
     await openTab('Feeds')
     expect(screen.getByLabelText('Add a feed')).toHaveValue('https://half.example/fe')
-    await openTab('FDA decisions')
-    expect(screen.getByLabelText('Product codes')).toHaveValue('QAS, QIH')
     await openTab('From you')
     expect(screen.getByLabelText('Add a link')).toHaveValue('https://half.example/story')
   })
@@ -315,6 +342,81 @@ describe('SourcesPage', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove feed' }))
     await waitFor(() => expect(api.removeFeed).toHaveBeenCalledWith(2))
     await waitFor(() => expect(screen.queryByText('Policy Notes')).not.toBeInTheDocument())
+  })
+
+  it('lists Hacker News and the community papers on the Feeds tab with a switch and a remove action', async () => {
+    api.loadSources.mockResolvedValue({
+      ...view(),
+      feeds: [
+        feed({ id: 1, name: 'Signal Ledger' }),
+        feed({ id: 5, name: 'Hacker News', kind: 'hacker_news', url: '', enabled: false }),
+        feed({ id: 6, name: 'Community papers (Hugging Face)', kind: 'community_papers', url: '', status: 'error', error: 'HTTPError: 500' }),
+      ],
+    })
+    render(<SourcesPage />)
+    await openTab('Feeds')
+    const hn = (await screen.findByText('Hacker News')).closest('li') as HTMLElement
+    expect(within(hn).getByRole('switch', { name: 'Hacker News on or off' })).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(within(hn).getByRole('switch', { name: 'Hacker News on or off' }))
+    await waitFor(() => expect(api.setFeedEnabled).toHaveBeenCalledWith(5, true))
+    const papers = screen.getByText('Community papers (Hugging Face)').closest('li') as HTMLElement
+    fireEvent.click(within(papers).getByRole('button', { name: 'Actions for Community papers (Hugging Face)' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove feed' }))
+    await waitFor(() => expect(api.removeFeed).toHaveBeenCalledWith(6))
+  })
+
+  it('offers the two built-in sources by name beside Add a feed, and adds the one the reader picks', async () => {
+    api.addBuiltinFeed.mockResolvedValue({ id: 20, name: 'Hacker News', feed_url: '', kind: 'hacker_news', enabled: true, last_fetch_status: null })
+    render(
+      <>
+        <SourcesPage />
+        <ToastViewport />
+      </>,
+    )
+    await openTab('Feeds')
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose a source' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Hacker News'),
+      expect.stringContaining('Community papers (Hugging Face)'),
+    ])
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Hacker News/ }))
+    await waitFor(() => expect(api.addBuiltinFeed).toHaveBeenCalledWith('hacker_news'))
+    expect(await screen.findByText('Added Hacker News')).toBeInTheDocument()
+    expect(screen.getByText('Hacker News', { selector: '.rs-name' })).toBeInTheDocument()
+    // The one that was added is no longer offered.
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a source' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([expect.stringContaining('Community papers (Hugging Face)')])
+  })
+
+  it('hides a built-in source that is already in the list, and the whole control when both are there', async () => {
+    api.loadSources.mockResolvedValue({
+      ...view(),
+      feeds: [
+        feed({ id: 5, name: 'Hacker News', kind: 'hacker_news', url: '' }),
+        feed({ id: 6, name: 'Community papers (Hugging Face)', kind: 'community_papers', url: '' }),
+      ],
+    })
+    render(<SourcesPage />)
+    await openTab('Feeds')
+    await screen.findByLabelText('Add a feed')
+    expect(screen.queryByRole('button', { name: 'Choose a source' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Add a source')).not.toBeInTheDocument()
+  })
+
+  it('says why a built-in source could not be added and leaves the list as it was', async () => {
+    api.addBuiltinFeed.mockRejectedValue(new ApiError('That source is already in your list.', { status: 409, kind: 'http', path: '/api/feeds/builtin' }))
+    render(
+      <>
+        <SourcesPage />
+        <ToastViewport />
+      </>,
+    )
+    await openTab('Feeds')
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose a source' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Community papers/ }))
+    expect(await screen.findByText('That source is already in your list.')).toBeInTheDocument()
+    expect(screen.queryByText('Community papers (Hugging Face)', { selector: '.rs-name' })).not.toBeInTheDocument()
   })
 
   it('adds a feed from its address', async () => {

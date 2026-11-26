@@ -170,16 +170,24 @@ export const SOURCES: SourcesResponse = {
     last_error: error ?? null,
     item_count: items,
     added_via: 'manual',
-  })),
+  })).concat({
+    // Hacker News comes as a feed row; the community paper picks are left out, so the sample shows "Add a source" with one choice.
+    id: FEED_SEEDS.length + 1,
+    name: 'Hacker News',
+    feed_url: '',
+    kind: 'hacker_news',
+    enabled: true,
+    last_fetch_status: 'ok',
+    last_fetch_at: hoursAgo(1),
+    last_error: null,
+    item_count: 9,
+    added_via: 'builtin',
+  }),
   collectors: [
     { key: 'rss', label: 'RSS feeds', status: 'ok', detail: '34 new of 61 fetched', last_run: hoursAgo(1), new_items: 34 },
     { key: 'news', label: 'News search for watched names', status: 'ok', detail: '11 new', last_run: hoursAgo(2), new_items: 11 },
-    { key: 'hn', label: 'Hacker News front page', status: 'ok', detail: '9 new', last_run: hoursAgo(1), new_items: 9 },
-    // One failing search, so the sample shows the alert mark on the Searches tab and the reason on its row.
-    { key: 'hf_papers', label: 'Community paper picks', status: 'error', detail: 'ReadTimeout: the paper site timed out', last_run: hoursAgo(5), new_items: null },
     { key: 'gmail', label: 'Email newsletters and links', status: 'skipped', detail: 'not configured: Gmail address or app password is not set', last_run: hoursAgo(1), new_items: null },
     { key: 'capture', label: 'Links you send in', status: 'ok', detail: '2 new', last_run: hoursAgo(3), new_items: 2 },
-    { key: 'fda', label: 'FDA device decisions', status: 'ok', detail: '3 new of 8 found', last_run: hoursAgo(4), new_items: 3 },
   ],
 }
 

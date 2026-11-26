@@ -10,12 +10,12 @@ import { TrackRow } from './TrackRow'
 import { entry, recentItem } from './testFixtures'
 
 beforeEach(() => {
-  window.history.replaceState(null, '', '/#/watch')
+  window.history.replaceState(null, '', '/#/sources?tab=watch')
 })
 afterEach(cleanup)
 
 function track(): Track {
-  const item = { id: 41, title: 'A topic story', headline: 'A topic story' } as unknown as RadarItem
+  const item = { id: 41, title: 'A subject story', headline: 'A subject story' } as unknown as RadarItem
   return {
     id: 1, label: 'Foundation models', query: 'foundation models', section: 'ai' as Track['section'],
     section_label: 'AI', kind: 'keyword' as Track['kind'], active: true, created_at: '2026-11-01T00:00:00Z',
@@ -37,17 +37,17 @@ describe('Watch item links', () => {
     )
     fireEvent.click(screen.getByRole('link', { name: 'Acme story' }))
     expect(window.location.hash).toBe('#/item/40')
-    expect(readerOrigin()).toEqual({ name: 'watch' })
+    expect(readerOrigin()).toEqual({ name: 'sources', tab: 'watch' })
   })
 
-  it('a followed topic\'s latest item opens the reader with Watch as its origin', () => {
+  it('a followed subject\'s latest item opens the reader with Watch as its origin', () => {
     render(
       <ul>
         <TrackRow track={track()} busy={false} menu={[]} />
       </ul>,
     )
-    fireEvent.click(screen.getByRole('link', { name: 'A topic story' }))
+    fireEvent.click(screen.getByRole('link', { name: 'A subject story' }))
     expect(window.location.hash).toBe('#/item/41')
-    expect(readerOrigin()).toEqual({ name: 'watch' })
+    expect(readerOrigin()).toEqual({ name: 'sources', tab: 'watch' })
   })
 })

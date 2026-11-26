@@ -121,8 +121,8 @@ describe('arriving at a page', () => {
     layer.scrollTop = 780
     fireEvent.scroll(layer)
 
-    fireEvent.click(rail.getByRole('link', { name: 'Watch' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/watch'))
+    fireEvent.click(rail.getByRole('link', { name: 'Find papers' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/papers'))
     expect(layer.scrollTop).toBe(0)
 
     // Forward again to Sources by a click: always the top, even though 780 was remembered.
@@ -130,9 +130,9 @@ describe('arriving at a page', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/sources'))
     expect(layer.scrollTop).toBe(0)
 
-    // Browser Back to Watch restores Watch's own place.
+    // Browser Back to Find papers restores that page's own place.
     layer.scrollTop = 0
-    fireEvent.click(rail.getByRole('link', { name: 'Watch' }))
+    fireEvent.click(rail.getByRole('link', { name: 'Find papers' }))
     layer.scrollTop = 300
     fireEvent.scroll(layer)
     fireEvent.click(rail.getByRole('link', { name: 'Feed' }))
@@ -140,7 +140,7 @@ describe('arriving at a page', () => {
     const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }))
     window.history.back()
     await popped
-    await waitFor(() => expect(window.location.hash).toBe('#/watch'))
+    await waitFor(() => expect(window.location.hash).toBe('#/papers'))
     expect(layer.scrollTop).toBe(300)
   })
 

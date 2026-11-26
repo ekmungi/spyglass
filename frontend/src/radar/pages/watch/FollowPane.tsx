@@ -1,4 +1,4 @@
-// FollowPane: the Add dialog's "Follow a topic" step: a name, the phrase to search for, and the section it belongs to.
+// FollowPane: the Add dialog's "Follow a subject" step: a name, the phrase to search for, and the section it belongs to.
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/errors'
 import { useProfileSectionChoices } from '../../hooks/useProfileSections'
@@ -12,7 +12,7 @@ export interface FollowFields {
 }
 
 export interface FollowPaneProps {
-  /** Follow the topic; rejects with a readable message on failure. */
+  /** Follow the subject; rejects with a readable message on failure. */
   onFollow: (fields: FollowFields) => Promise<void>
   onBack: () => void
 }
@@ -35,7 +35,7 @@ export function FollowPane({ onFollow, onBack }: FollowPaneProps) {
     event.preventDefault()
     const name = label.trim()
     if (!name) {
-      setProblem('Give the topic a name first.')
+      setProblem('Give the subject a name first.')
       return
     }
     setSaving(true)

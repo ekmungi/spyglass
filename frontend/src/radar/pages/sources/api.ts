@@ -12,6 +12,8 @@ export interface FeedRow {
   id: number
   name: string
   url: string
+  /** What the row reads: "rss" for an ordinary feed, "hacker_news" or "community_papers" for a built-in source. */
+  kind: string
   enabled: boolean
   lastFetchAt: string | null
   status: 'ok' | 'error' | 'never'
@@ -63,6 +65,7 @@ export function toFeedRow(raw: unknown): FeedRow {
     id: num(feed.id) ?? 0,
     name: str(feed.name) ?? str(feed.feed_url) ?? str(feed.url) ?? 'Untitled feed',
     url: str(feed.feed_url) ?? str(feed.url) ?? '',
+    kind: str(feed.kind) ?? 'rss',
     enabled: feed.enabled !== false,
     lastFetchAt: str(feed.last_fetch_at) ?? str(feed.last_fetched_at),
     status: status === 'ok' ? 'ok' : status === 'error' ? 'error' : 'never',
@@ -130,3 +133,9 @@ export const setFeedEnabled = (id: number, enabled: boolean) => requestJson<Raw>
 
 /** Delete a feed and the items it collected. */
 export const removeFeed = (id: number) => requestJson<Raw>('DELETE', `/api/feeds/${id}`)
+
+/** The built-in sources that are not an address the reader pastes: they are added by their kind. */
+export type BuiltinKind = 'hacker_news' | 'community_papers'
+
+/** Add a built-in source; answers with the new row. Rejects with a plain reason when it is already there. */
+export const addBuiltinFeed = (kind: BuiltinKind) => requestJson<Raw>('POST', '/api/feeds/builtin', { kind })

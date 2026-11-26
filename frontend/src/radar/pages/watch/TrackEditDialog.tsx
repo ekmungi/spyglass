@@ -1,4 +1,4 @@
-// TrackEditDialog: change a followed topic's name, the search query run for it, and its section.
+// TrackEditDialog: change a followed subject's name, the search query run for it, and its section.
 import { useId, useState, type FormEvent } from 'react'
 import type { Track } from '../../api/types'
 import { errorMessage } from '../../api/errors'
@@ -40,7 +40,7 @@ export function TrackEditDialog({ track, onClose, onSave }: TrackEditDialogProps
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!label.trim() || !query.trim()) {
-      setProblem('A topic needs a name and a search query.')
+      setProblem('A subject needs a name and a search query.')
       return
     }
     setSaving(true)

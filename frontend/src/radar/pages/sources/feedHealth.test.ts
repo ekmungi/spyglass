@@ -9,6 +9,7 @@ const feed = (over: Partial<FeedRow> = {}): FeedRow => ({
   id: next++,
   name: 'F',
   url: '',
+  kind: 'rss',
   enabled: true,
   lastFetchAt: null,
   status: 'ok',

@@ -1,4 +1,4 @@
-// TrackRow: one followed topic: its name (a link to the Feed searched for it), its section, when
+// TrackRow: one followed subject: its name (a link to the Feed searched for it), its section, when
 // it was last checked and how many items it found, its latest items, and a menu.
 import type { Track } from '../../api/types'
 import { ItemLink } from '../../components/ItemLink'
@@ -14,14 +14,14 @@ export interface TrackRowProps {
   menu: MenuItem[]
 }
 
-/** A row in the "Topics you follow" group. */
+/** A row in the "Subjects you follow" group. */
 export function TrackRow({ track, busy, menu }: TrackRowProps) {
   const recent = track.recent ?? []
   return (
     <li className="rw-row" aria-busy={busy || undefined}>
       <div className="rw-main">
         <div className="rw-line">
-          <a className="r-headline rw-name rw-track-name" href={buildHash({ name: 'feed', params: { q: track.label } })} title="Search the Feed for this topic">
+          <a className="r-headline rw-name rw-track-name" href={buildHash({ name: 'feed', params: { q: track.label } })} title="Search the Feed for this subject">
             {track.label}
           </a>
           {track.section_label && <span className="r-meta">{track.section_label}</span>}

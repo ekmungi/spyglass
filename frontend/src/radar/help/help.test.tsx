@@ -22,6 +22,15 @@ describe('task data', () => {
     for (const id of ids) expect(parseHash(`#/help/${id}`)).toEqual({ name: 'help', task: id })
   })
 
+  it('says nothing about the FDA decisions search, which is gone, and calls a followed search a subject on the Watch tab', () => {
+    expect(JSON.stringify(HELP_TASKS)).not.toMatch(/FDA|openfda/i)
+    for (const id of ['find-organisations-for-a-topic', 'follow-a-topic', 'follow-a-paper-search']) {
+      const task = findTask(id)
+      expect(JSON.stringify([task?.title, task?.steps, task?.next]), id).not.toMatch(/topic/i)
+      expect(task?.target, id).toEqual({ name: 'sources', tab: 'watch' })
+    }
+  })
+
   it('gives every task a purpose, steps, a mechanism sentence and balanced step marks', () => {
     for (const task of HELP_TASKS) {
       expect(task.purpose.length, task.id).toBeGreaterThan(10)
@@ -133,7 +142,7 @@ describe('steps on the rebuilt pages', () => {
     for (const id of ['add-a-feed', 'pause-or-remove-a-feed', 'check-a-feed-delivers']) expect(steps(id), id).toContain('{{Feeds}} tab')
     expect(steps('pause-or-remove-a-feed')).toContain('{{Show the working feeds}}')
     expect(steps('check-a-feed-delivers')).toContain('{{Show the working feeds}}')
-    expect(steps('follow-fda-decisions')).toContain('{{FDA decisions}} tab')
+    expect(steps('add-hacker-news-or-community-papers')).toContain('{{Feeds}} tab')
     expect(steps('set-up-raindrop-slack-mail')).toContain('{{From you}} tab')
   })
 })
@@ -184,8 +193,8 @@ describe('HelpPage', () => {
   it('filters tasks as you type and shows an empty message when nothing matches', () => {
     render(<HelpPage />)
     expect(screen.getByRole('heading', { name: 'How to', level: 1 })).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'fda' } })
-    expect(screen.getByText('Follow FDA decisions by product code or keyword')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'hacker' } })
+    expect(screen.getByText('Add Hacker News or the community papers')).toBeInTheDocument()
     expect(screen.queryByText('Add a feed')).not.toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzzzqqq' } })
     expect(screen.getByText('No task matches that')).toBeInTheDocument()
@@ -202,7 +211,7 @@ describe('HelpPage', () => {
     render(<HelpPage />)
     fireEvent.click(screen.getByRole('button', { name: /Follow a paper search/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Take me there' }))
-    expect(currentRoute()).toEqual({ name: 'watch' })
+    expect(currentRoute()).toEqual({ name: 'sources', tab: 'watch' })
   })
 
   it('takes the Saved task to the Feed with the Saved filter on', () => {

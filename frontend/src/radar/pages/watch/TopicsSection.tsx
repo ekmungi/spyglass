@@ -1,5 +1,5 @@
-// TopicsSection: "Topics you follow", the last section of the Watch page. Each topic can be edited,
-// paused and resumed, or stopped (with an undo). With no topic followed it is one line with a link.
+// TopicsSection: "Subjects you follow", the last section of the Watch page. Each subject can be edited,
+// paused and resumed, or stopped (with an undo). With no subject followed it is one line with a link.
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../../api/errors'
 import type { Track } from '../../api/types'
@@ -10,13 +10,13 @@ import { TrackEditDialog, type TrackFields } from './TrackEditDialog'
 import { TrackRow } from './TrackRow'
 
 export interface TopicsSectionProps {
-  /** Changes whenever the page has followed a topic from outside this section, so the list reloads. */
+  /** Changes whenever the page has followed a subject from outside this section, so the list reloads. */
   refreshToken?: number
-  /** "Follow a topic" on the line shown when no topic is followed: the page opens that step of Add. */
+  /** "Follow a subject" on the line shown when no subject is followed: the page opens that step of Add. */
   onFollow?: () => void
 }
 
-/** The followed-topics section; it loads its own list and refreshes after each change. */
+/** The followed-subjects section; it loads its own list and refreshes after each change. */
 export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps = {}) {
   const { data, error, loading, reload } = useLoad<Track[]>((signal) => getTracks(signal), 'tracks')
   const seenToken = useRef(refreshToken)
@@ -49,7 +49,7 @@ export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps
   const pauseOrResume = (track: Track) =>
     act(track, () => patchTrack(track.id, { active: !track.active }), track.active ? `Paused ${track.label}` : `Following ${track.label} again`)
 
-  // Stopping deletes the topic; Undo creates it again with the same settings (its history of finds starts over).
+  // Stopping deletes the subject; Undo creates it again with the same settings (its history of finds starts over).
   const stop = (track: Track) =>
     act(
       track,
@@ -82,12 +82,12 @@ export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps
   const tracks = data ?? []
   if (data && tracks.length === 0 && !error) {
     return (
-      <section aria-label="Topics you follow" className="rw-section rw-section--line">
+      <section aria-label="Subjects you follow" className="rw-section rw-section--line">
         <p className="rw-topics-line">
-          <span>Topics you follow: none yet.</span>
+          <span>Subjects you follow: none yet.</span>
           {onFollow && (
             <button type="button" className="rw-topics-line__link" onClick={onFollow}>
-              Follow a topic
+              Follow a subject
             </button>
           )}
         </p>
@@ -97,17 +97,17 @@ export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps
   return (
     <section aria-labelledby="watch-topics" className="rw-section">
       <SectionHeading id="watch-topics" note={tracks.length > 0 ? `${tracks.length}` : undefined}>
-        Topics you follow
+        Subjects you follow
       </SectionHeading>
 
       {loading && !data && (
-        <div aria-busy="true" aria-label="Loading the topics you follow" className="rw-skeleton">
+        <div aria-busy="true" aria-label="Loading the subjects you follow" className="rw-skeleton">
           <Skeleton lines={3} />
         </div>
       )}
       {error && (
         <div className="rw-error" role="alert">
-          <p className="r-error-text">{data ? `Could not refresh the topics. ${error}` : error}</p>
+          <p className="r-error-text">{data ? `Could not refresh the subjects. ${error}` : error}</p>
           <Button onClick={reload}>Try again</Button>
         </div>
       )}

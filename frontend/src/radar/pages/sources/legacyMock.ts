@@ -25,9 +25,6 @@ let settings: Json = {
   privacy_proxy_images: true,
   jina_enabled: false,
   privacy_allow_bot_checks: true,
-  radar_fda_enabled: true,
-  radar_fda_product_codes: '',
-  radar_fda_keywords: '',
 }
 
 /** The sample settings as they stand now (the sample privacy overview reads its switches from here). */
@@ -61,6 +58,14 @@ export function legacyMock(method: string, path: string, body: Json): SampleRepl
       return { status: 422, body: { detail: { kind: 'not_a_feed', url, reason: 'That address is a web page, not a feed.' } } }
     }
     const feed: SampleFeed = { id: nextFeedId++, feed_url: url, name: String(body.name ?? 'New feed'), enabled: true, kind: 'rss', last_fetch_status: null, last_fetch_at: null, last_error: null, item_count: 0, added_via: 'manual' }
+    feeds = [...feeds, feed]
+    return { status: 200, body: feed }
+  }
+  if (path === '/api/feeds/builtin' && method === 'POST') {
+    const kind = String(body.kind ?? '')
+    const name = kind === 'hacker_news' ? 'Hacker News' : kind === 'community_papers' ? 'Community papers (Hugging Face)' : null
+    if (!name) return { status: 422, body: { detail: 'That is not a source Spyglass offers.' } }
+    const feed: SampleFeed = { id: nextFeedId++, feed_url: '', name, enabled: true, kind, last_fetch_status: null, last_fetch_at: null, last_error: null, item_count: 0, added_via: 'manual' }
     feeds = [...feeds, feed]
     return { status: 200, body: feed }
   }

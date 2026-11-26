@@ -1,9 +1,14 @@
 /* Watch page: hairline rows, chips for the watched names, small-caps headings, no boxes. Tokens only. */
 .rw-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+}
+/* The section heading bar fills the row; the Review and Add buttons sit at its right end. */
+.rw-head > .r-section-heading {
+  flex: 1;
+  min-width: 0;
 }
 .rw-head__actions {
   display: flex;

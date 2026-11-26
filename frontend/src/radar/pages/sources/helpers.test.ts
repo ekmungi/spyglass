@@ -33,7 +33,9 @@ describe('describeFailure', () => {
 describe('row normalisers', () => {
   it('reads the older feed shape', () => {
     const row = toFeedRow({ id: 3, name: 'A', feed_url: 'https://a/feed', enabled: false, last_fetch_status: 'error', last_error: 'x', item_count: 7, last_fetch_at: '2026-01-01T00:00:00Z' })
-    expect(row).toMatchObject({ id: 3, url: 'https://a/feed', enabled: false, status: 'error', error: 'x', items: 7 })
+    expect(row).toMatchObject({ id: 3, url: 'https://a/feed', kind: 'rss', enabled: false, status: 'error', error: 'x', items: 7 })
+    // A built-in source keeps the kind the service gave it.
+    expect(toFeedRow({ id: 4, name: 'Hacker News', feed_url: '', kind: 'hacker_news' })).toMatchObject({ kind: 'hacker_news', name: 'Hacker News' })
   })
 
   it('reads the shared sample shape and survives missing fields', () => {
@@ -48,7 +50,7 @@ describe('row normalisers', () => {
 })
 
 describe('status wording', () => {
-  const base = { id: 1, name: 'F', url: '', lastFetchAt: null, items: null }
+  const base = { id: 1, name: 'F', url: '', kind: 'rss', lastFetchAt: null, items: null }
   it('describes feeds', () => {
     expect(feedStatus({ ...base, enabled: false, status: 'ok', error: null }).text).toBe('Switched off')
     expect(feedStatus({ ...base, enabled: true, status: 'never', error: null }).text).toBe('Not fetched yet')

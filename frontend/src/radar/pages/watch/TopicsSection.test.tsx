@@ -1,4 +1,4 @@
-// Tests for "Topics you follow" on the Watch page: rows, the Feed link, pause, stop with undo, edit and the one line shown with no topic.
+// Tests for "Subjects you follow" on the Watch page: rows, the Feed link, pause, stop with undo, edit and the one line shown with no subject.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Track } from '../../api/types'
@@ -62,7 +62,7 @@ beforeEach(() => {
 })
 
 describe('TopicsSection', () => {
-  it('shows each topic with its section, last check, recent items and a Feed link', async () => {
+  it('shows each subject with its section, last check, recent items and a Feed link', async () => {
     renderSection()
     const link = await screen.findByRole('link', { name: 'Polyp detection' })
     expect(link).toHaveAttribute('href', '#/feed?q=Polyp+detection')
@@ -71,18 +71,18 @@ describe('TopicsSection', () => {
     expect(screen.getByRole('link', { name: 'Clearance for a detector' })).toHaveAttribute('href', '#/item/55')
   })
 
-  it('is one line with a "Follow a topic" link when no topic is followed', async () => {
+  it('is one line with a "Follow a subject" link when no subject is followed', async () => {
     api.getTracks.mockResolvedValue([])
     const onFollow = vi.fn()
     render(<TopicsSection onFollow={onFollow} />)
-    expect(await screen.findByText('Topics you follow: none yet.')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Topics you follow' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Topics you follow' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Follow a topic' }))
+    expect(await screen.findByText('Subjects you follow: none yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Subjects you follow' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Subjects you follow' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Follow a subject' }))
     expect(onFollow).toHaveBeenCalledTimes(1)
   })
 
-  it('pauses a topic and offers Resume afterwards', async () => {
+  it('pauses a subject and offers Resume afterwards', async () => {
     renderSection()
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Polyp detection' }))
     api.getTracks.mockResolvedValue([track({ active: false })])
@@ -93,7 +93,7 @@ describe('TopicsSection', () => {
     expect(screen.getByRole('menuitem', { name: 'Resume' })).toBeInTheDocument()
   })
 
-  it('stops following and undoes it by creating the topic again with the same settings', async () => {
+  it('stops following and undoes it by creating the subject again with the same settings', async () => {
     renderSection()
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Polyp detection' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Stop following' }))

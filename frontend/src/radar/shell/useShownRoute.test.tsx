@@ -34,15 +34,15 @@ describe('screenKey', () => {
   it('tells pages, days and items apart', () => {
     expect(screenKey({ name: 'today' })).not.toBe(screenKey({ name: 'today', day: '2026-11-11' }))
     expect(screenKey({ name: 'item', id: 1 })).not.toBe(screenKey({ name: 'item', id: 2 }))
-    expect(screenKey({ name: 'watch' })).not.toBe(screenKey({ name: 'feed', params: {} }))
+    expect(screenKey({ name: 'papers' })).not.toBe(screenKey({ name: 'feed', params: {} }))
   })
 })
 
 describe('useShownRoute', () => {
   it('follows the address at once where view transitions are not supported', () => {
     const { result } = renderHook(() => useShownRoute())
-    act(() => navigate({ name: 'watch' }))
-    expect(result.current.name).toBe('watch')
+    act(() => navigate({ name: 'papers' }))
+    expect(result.current.name).toBe('papers')
   })
 
   it('keeps the old page until the transition swaps it, with the root marked meanwhile', async () => {
@@ -56,17 +56,17 @@ describe('useShownRoute', () => {
       const finished = Promise.resolve().then(update)
       return { finished, ready: finished }
     })
-    await act(async () => navigate({ name: 'watch' }))
+    await act(async () => navigate({ name: 'papers' }))
     expect(start).toHaveBeenCalledTimes(1)
     expect(markedDuringUpdate).toBe('true')
     expect(shownDuringCapture).toBe('today')
-    expect(result.current.name).toBe('watch')
+    expect(result.current.name).toBe('papers')
   })
 
   it('clears the root mark when the transition finishes', async () => {
     installViewTransitions()
     renderHook(() => useShownRoute())
-    await act(async () => navigate({ name: 'watch' }))
+    await act(async () => navigate({ name: 'papers' }))
     await act(async () => undefined)
     expect(document.documentElement.dataset.pageTransition).toBeUndefined()
   })
@@ -84,18 +84,18 @@ describe('useShownRoute', () => {
     const start = installViewTransitions()
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query }))
     const { result } = renderHook(() => useShownRoute())
-    act(() => navigate({ name: 'watch' }))
+    act(() => navigate({ name: 'papers' }))
     expect(start).not.toHaveBeenCalled()
-    expect(result.current.name).toBe('watch')
+    expect(result.current.name).toBe('papers')
   })
 
   it('does not wait for a frame when the page is hidden', () => {
     const start = installViewTransitions()
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     const { result } = renderHook(() => useShownRoute())
-    act(() => navigate({ name: 'watch' }))
+    act(() => navigate({ name: 'papers' }))
     expect(start).not.toHaveBeenCalled()
-    expect(result.current.name).toBe('watch')
+    expect(result.current.name).toBe('papers')
     visibility.mockRestore()
   })
 
@@ -105,8 +105,8 @@ describe('useShownRoute', () => {
       throw new Error('InvalidStateError')
     })
     const { result } = renderHook(() => useShownRoute())
-    await act(async () => navigate({ name: 'watch' }))
-    expect(result.current.name).toBe('watch')
+    await act(async () => navigate({ name: 'papers' }))
+    expect(result.current.name).toBe('papers')
     expect(document.documentElement.dataset.pageTransition).toBeUndefined()
   })
 })

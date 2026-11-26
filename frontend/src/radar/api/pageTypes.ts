@@ -43,7 +43,7 @@ export interface FeedSource {
   id: number
   name: string
   feed_url: string
-  /** 'rss' or 'youtube'. */
+  /** 'rss' or 'youtube' for a feed; 'hacker_news' or 'community_papers' for a built-in source. */
   kind: string
   enabled: boolean
   /** 'ok' or 'error' after a fetch; null before the first one. */

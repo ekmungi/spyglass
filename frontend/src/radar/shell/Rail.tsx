@@ -15,7 +15,6 @@ import {
   IconThemeDark,
   IconThemeLight,
   IconToday,
-  IconWatch,
   Tooltip,
 } from '../ui'
 import { AddLinkDialog } from './AddLinkDialog'
@@ -30,7 +29,6 @@ interface NavEntry {
 const MAIN: NavEntry[] = [
   { name: 'today', label: 'Today', icon: <IconToday size={18} />, route: { name: 'today' } },
   { name: 'feed', label: 'Feed', icon: <IconFeed size={18} />, route: { name: 'feed', params: {} } },
-  { name: 'watch', label: 'Watch', icon: <IconWatch size={18} />, route: { name: 'watch' } },
   { name: 'papers', label: 'Find papers', icon: <IconPapers size={18} />, route: { name: 'papers' } },
 ]
 

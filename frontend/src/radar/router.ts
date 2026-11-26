@@ -2,13 +2,21 @@
 // scroll position of each route so Back returns to the same place. No dependency.
 import { useSyncExternalStore } from 'react'
 
+/** The tabs of the Sources page, in the order they are shown. */
+export type SourcesTab = 'from-you' | 'feeds' | 'watch'
+
+export const SOURCES_TABS: readonly SourcesTab[] = ['from-you', 'feeds', 'watch']
+
 export type Route =
   | { name: 'today'; day?: string }
   | { name: 'feed'; params: Record<string, string> }
   | { name: 'item'; id: number }
-  | { name: 'watch' }
   | { name: 'papers' }
-  | { name: 'sources' }
+  /**
+   * Sources: `tab` is the tab shown (the first one when absent) and stays in the address, so a reload
+   * stays on the same tab; `params` are any other query values the address carried.
+   */
+  | { name: 'sources'; tab?: SourcesTab; params?: Record<string, string> }
   | { name: 'profile' }
   /** `section` scrolls Settings to one group, e.g. "bring-in" for the Send to Spyglass button. */
   | { name: 'settings'; section?: string }
@@ -24,7 +32,7 @@ export type Route =
 
 export type RouteName = Route['name']
 
-const SIMPLE: readonly RouteName[] = ['watch', 'papers', 'sources', 'profile']
+const SIMPLE: readonly RouteName[] = ['papers', 'profile']
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 // A staged page's token: 128 random bits as 32 hex characters, exactly as the service makes it.
 const TOKEN_PATTERN = /^[0-9a-f]{32}$/
@@ -40,6 +48,25 @@ function importRoute(query: URLSearchParams): Route {
   if (TOKEN_PATTERN.test(token)) return { name: 'import', token }
   if (WORD_PATTERN.test(error)) return { name: 'import', error }
   return { name: 'import' }
+}
+
+/**
+ * The Sources route for an address's query: the tab it names (`forced` wins, for the old Watch
+ * address) and every other value except the sample-mode flag, which stays out of routes.
+ */
+function sourcesRoute(queryPart: string, forced?: SourcesTab): Route {
+  const params: Record<string, string> = {}
+  let tab: SourcesTab | undefined = forced
+  new URLSearchParams(queryPart).forEach((value, key) => {
+    if (key === 'tab') {
+      if (forced === undefined && (SOURCES_TABS as readonly string[]).includes(value)) tab = value as SourcesTab
+    } else if (key !== 'mock' && value) params[key] = value
+  })
+  return {
+    name: 'sources',
+    ...(tab ? { tab } : {}),
+    ...(Object.keys(params).length > 0 ? { params } : {}),
+  }
 }
 
 /**
@@ -71,7 +98,10 @@ export function parseHash(hash: string): Route {
     const section = new URLSearchParams(queryPart).get('section') ?? ''
     return WORD_PATTERN.test(section) ? { name: 'settings', section } : { name: 'settings' }
   }
-  if (head && (SIMPLE as readonly string[]).includes(head)) return { name: head as 'watch' | 'papers' | 'sources' | 'profile' }
+  if (head === 'sources') return sourcesRoute(queryPart)
+  // The Watch page lives in the Sources page now; its old address opens that tab and keeps its parameters.
+  if (head === 'watch') return sourcesRoute(queryPart, 'watch')
+  if (head && (SIMPLE as readonly string[]).includes(head)) return { name: head as 'papers' | 'profile' }
   return { name: 'notfound' }
 }
 
@@ -85,6 +115,14 @@ export function buildHash(route: Route): string {
     case 'feed': {
       const query = new URLSearchParams(Object.entries(route.params).filter(([, value]) => value !== '')).toString()
       return query ? `#/feed?${query}` : '#/feed'
+    }
+    case 'sources': {
+      // The first tab is the default, so it needs no mention in the address.
+      const query = new URLSearchParams({
+        ...(route.tab && route.tab !== 'from-you' ? { tab: route.tab } : {}),
+        ...route.params,
+      }).toString()
+      return query ? `#/sources?${query}` : '#/sources'
     }
     case 'settings':
       return route.section ? `#/settings?section=${route.section}` : '#/settings'

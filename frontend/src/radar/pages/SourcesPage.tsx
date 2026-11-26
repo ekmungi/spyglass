@@ -1,19 +1,20 @@
 // Sources page: where Spyglass gets its material. A header line (last collection, next brief,
-// Collect now), then one strip of tabs: what the reader sends in, the feeds, the automatic searches
-// and the FDA device decisions. Only the selected group is shown; the others stay in the page, hidden.
+// Collect now), then one strip of three tabs: what the reader sends in, the feeds (with Hacker News and
+// the community paper picks), and the Watch page. The chosen tab is part of the address, so a reload stays on it.
+// The first two tabs stay in the page, hidden, when not selected, so text typed in them is kept; the Watch
+// tab is built when it is opened, because it loads a good deal of its own.
 import './sources/sources.css'
-import { useState, type ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
+import { navigate, useRoute, type SourcesTab } from '../router'
 import { Button, Skeleton, Tabs, type TabItem } from '../ui'
 import { loadSources, loadStatus, type FeedRow, type SourcesView, type StatusView } from './sources/api'
 import { CollectBar } from './sources/CollectBar'
-import { failingSearchesAlert, fdaAlert, fromYouAlert } from './sources/collectorHealth'
-import { FdaSection } from './sources/FdaSection'
+import { fromYouAlert } from './sources/collectorHealth'
 import { failingAlert } from './sources/feedHealth'
 import { FeedsSection } from './sources/FeedsSection'
 import { FromYou } from './sources/FromYou'
-import { SignalsSection } from './sources/SignalsSection'
-import { signalRows } from './sources/signalRows'
 import { useLoad } from './sources/useLoad'
+import WatchPage from './WatchPage'
 
 /** One tab's content. It stays in the page when it is not selected, only hidden, so its state is kept. */
 function Panel({ shown, children }: { shown: boolean; children: ReactNode }) {
@@ -24,26 +25,22 @@ function Panel({ shown, children }: { shown: boolean; children: ReactNode }) {
   )
 }
 
-type SourcesTab = 'from-you' | 'feeds' | 'signals' | 'fda'
-
-/** The Sources page (no props). */
+/** The Sources page (no props). The tab comes from the address and a click on a tab changes the address. */
 export default function SourcesPage() {
+  const route = useRoute()
   const sources = useLoad<SourcesView>((signal) => loadSources(signal), 'sources')
   const status = useLoad<StatusView>((signal) => loadStatus(signal), 'sources-status')
   const view = sources.data
-  const [selected, setSelected] = useState<SourcesTab>('from-you')
+  const tab: SourcesTab = route.name === 'sources' && route.tab ? route.tab : 'from-you'
 
-  // "Searches" is left out when the server reports no such collector, so the strip never opens an empty tab.
-  const hasSignals = view !== null && signalRows(view.collectors).length > 0
-  const tabs: TabItem[] = view
-    ? [
-        { key: 'from-you', label: 'From you', alert: fromYouAlert(view.collectors) },
-        { key: 'feeds', label: 'Feeds', alert: failingAlert(view.feeds) },
-        ...(hasSignals ? [{ key: 'signals', label: 'Searches', alert: failingSearchesAlert(view.collectors) }] : []),
-        { key: 'fda', label: 'FDA decisions', alert: fdaAlert(view.collectors) },
-      ]
-    : []
-  const tab = tabs.some((entry) => entry.key === selected) ? selected : 'from-you'
+  // A tab change replaces the history entry, so Back leaves the page instead of stepping through its tabs.
+  const choose = useCallback((key: string) => navigate({ name: 'sources', tab: key as SourcesTab }, { replace: true }), [])
+
+  const tabs: TabItem[] = [
+    { key: 'from-you', label: 'From you', alert: view ? fromYouAlert(view.collectors) : undefined },
+    { key: 'feeds', label: 'Feeds', alert: view ? failingAlert(view.feeds) : undefined },
+    { key: 'watch', label: 'Watch' },
+  ]
 
   const setFeeds = (feeds: FeedRow[]) => {
     if (view) sources.replace({ ...view, feeds })
@@ -64,7 +61,7 @@ export default function SourcesPage() {
       />
       {status.error && !status.data && <p className="r-meta">The collection status could not be read. {status.error}</p>}
 
-      {sources.loading && !view && (
+      {sources.loading && !view && tab !== 'watch' && (
         <div aria-busy="true" aria-label="Loading your sources" className="rs-skeleton">
           <Skeleton width="25%" height={14} />
           <Skeleton lines={3} />
@@ -73,33 +70,32 @@ export default function SourcesPage() {
         </div>
       )}
 
-      {sources.error && (
+      {sources.error && tab !== 'watch' && (
         <div className="rs-error" role="alert">
           <p className="r-error-text">{view ? `Could not refresh the sources. ${sources.error}` : sources.error}</p>
           <Button onClick={sources.reload}>Try again</Button>
         </div>
       )}
 
+      {/* The strip does not wait for the sources: the Watch tab has its own data, and the others show a
+          skeleton or the error above until theirs arrives. */}
+      <Tabs label="Sources" tabs={tabs} value={tab} onChange={choose} />
+      {/* The first two groups stay mounted and the unselected one is hidden, so text typed and not yet
+          submitted (a feed address, a link) is still there after a visit to another tab. */}
       {view && (
         <>
-          <Tabs label="Sources" tabs={tabs} value={tab} onChange={(key) => setSelected(key as SourcesTab)} />
-          {/* Every group stays mounted and the unselected ones are hidden, so text typed and not yet submitted
-              (a feed address, a link, the FDA codes) is still there after a visit to another tab. */}
           <Panel shown={tab === 'from-you'}>
             <FromYou collectors={view.collectors} />
           </Panel>
           <Panel shown={tab === 'feeds'}>
             <FeedsSection feeds={view.feeds} onChange={setFeeds} />
           </Panel>
-          {hasSignals && (
-            <Panel shown={tab === 'signals'}>
-              <SignalsSection collectors={view.collectors} />
-            </Panel>
-          )}
-          <Panel shown={tab === 'fda'}>
-            <FdaSection collectors={view.collectors} />
-          </Panel>
         </>
+      )}
+      {tab === 'watch' && (
+        <Panel shown>
+          <WatchPage />
+        </Panel>
       )}
     </div>
   )

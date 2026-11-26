@@ -14,11 +14,22 @@ describe('parseHash', () => {
     expect(parseHash('#/today/2026-11-12')).toEqual({ name: 'today', day: '2026-11-12' })
     expect(parseHash('#/item/42')).toEqual({ name: 'item', id: 42 })
     expect(parseHash('#/feed?section=health&tier=all')).toEqual({ name: 'feed', params: { section: 'health', tier: 'all' } })
-    expect(parseHash('#/watch')).toEqual({ name: 'watch' })
     expect(parseHash('#/papers')).toEqual({ name: 'papers' })
     expect(parseHash('#/sources')).toEqual({ name: 'sources' })
     expect(parseHash('#/profile')).toEqual({ name: 'profile' })
     expect(parseHash('#/settings')).toEqual({ name: 'settings' })
+  })
+
+  it('opens a Sources tab named in the address, and the old Watch address opens the Watch tab', () => {
+    expect(parseHash('#/sources?tab=feeds')).toEqual({ name: 'sources', tab: 'feeds' })
+    expect(parseHash('#/sources?tab=watch')).toEqual({ name: 'sources', tab: 'watch' })
+    expect(parseHash('#/sources?tab=from-you')).toEqual({ name: 'sources', tab: 'from-you' })
+    // A tab that does not exist is ignored: Sources opens on its first tab.
+    expect(parseHash('#/sources?tab=searches')).toEqual({ name: 'sources' })
+    expect(parseHash('#/watch')).toEqual({ name: 'sources', tab: 'watch' })
+    // The old address keeps its parameters; a tab named there does not override the Watch tab.
+    expect(parseHash('#/watch?add=follow&tab=feeds')).toEqual({ name: 'sources', tab: 'watch', params: { add: 'follow' } })
+    expect(parseHash('#/sources?tab=feeds&focus=3&mock=1')).toEqual({ name: 'sources', tab: 'feeds', params: { focus: '3' } })
   })
 
   it('shows Today for an empty hash or an in-page anchor, and "not found" for an address that names no page', () => {
@@ -45,8 +56,19 @@ describe('buildHash', () => {
       { name: 'feed', params: {} },
       { name: 'feed', params: { kind: 'paper', q: 'surgical video' } },
       { name: 'settings' },
+      { name: 'sources' },
+      { name: 'sources', tab: 'feeds' },
+      { name: 'sources', tab: 'watch' },
+      { name: 'sources', tab: 'watch', params: { add: 'follow' } },
     ]
     for (const route of routes) expect(parseHash(buildHash(route))).toEqual(route)
+  })
+
+  it('puts the chosen Sources tab in the address, and leaves the first tab out', () => {
+    expect(buildHash({ name: 'sources' })).toBe('#/sources')
+    expect(buildHash({ name: 'sources', tab: 'from-you' })).toBe('#/sources')
+    expect(buildHash({ name: 'sources', tab: 'feeds' })).toBe('#/sources?tab=feeds')
+    expect(buildHash({ name: 'sources', tab: 'watch', params: { add: 'follow' } })).toBe('#/sources?tab=watch&add=follow')
   })
 
   it('omits empty feed parameters', () => {
@@ -88,7 +110,7 @@ describe('scroll memory', () => {
     saveScroll('#/feed', -20)
     expect(getScroll('#/today')).toBe(640)
     expect(getScroll('#/feed')).toBe(0)
-    expect(getScroll('#/watch')).toBe(0)
+    expect(getScroll('#/papers')).toBe(0)
   })
 
   it('restores the offset on the scroll container', () => {
@@ -109,7 +131,7 @@ describe('scroll memory', () => {
 
 describe('how a page was reached', () => {
   it('counts a Back/Forward step, and nothing else, as a return that may restore scroll', () => {
-    navigate({ name: 'watch' })
+    navigate({ name: 'papers' })
     expect(arrivedByHistoryStep()).toBe(false)
     window.dispatchEvent(new PopStateEvent('popstate', { state: { radarIndex: 1 } }))
     expect(arrivedByHistoryStep()).toBe(true)

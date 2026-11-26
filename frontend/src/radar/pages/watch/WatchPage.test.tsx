@@ -1,5 +1,5 @@
 // Tests for the Watch page: the order of its sections, the watched names as chips and the Paused list,
-// the chip menu, the Add dialog's three paths, the Topics line and errors. The suggestions are tested
+// the chip menu, the Add dialog's three paths, the Subjects line and errors. The suggestions are tested
 // in WatchSuggestions.test.tsx and the group actions in WatchGroups.test.tsx.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -61,7 +61,7 @@ beforeEach(() => {
 describe('WatchPage layout', () => {
   it('starts with the title, one explanatory sentence and the Add and Review buttons', async () => {
     renderPage()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Watch' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Watch' })).toBeInTheDocument()
     expect(
       screen.getByText("Spyglass searches the news for each of these once a day. What it finds goes into your Feed, and the important ones appear in your brief under 'On your watch list'."),
     ).toBeInTheDocument()
@@ -69,13 +69,13 @@ describe('WatchPage layout', () => {
     expect(screen.getByRole('button', { name: 'Review with AI' })).toBeInTheDocument()
     // The old bottom button and the separate discovery bar are gone.
     expect(screen.queryByRole('button', { name: 'Add a name' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Find who matters for a topic')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Find who matters for a subject')).not.toBeInTheDocument()
   })
 
-  it('shows Watching first, then Suggested, then Not of interest, then the topics you follow', async () => {
+  it('shows Watching first, then Suggested, then Not of interest, then the subjects you follow', async () => {
     renderPage()
-    await screen.findByText('Topics you follow: none yet.')
-    const order = ['Watching', 'Suggested this month', 'Not of interest', 'Topics you follow'].map((name) => screen.getByRole('region', { name }))
+    await screen.findByText('Subjects you follow: none yet.')
+    const order = ['Watching', 'Suggested this month', 'Not of interest', 'Subjects you follow'].map((name) => screen.getByRole('region', { name }))
     expect(screen.getAllByRole('region')).toEqual(order)
   })
 
@@ -106,11 +106,11 @@ describe('WatchPage layout', () => {
     expect(screen.queryByText(/^Muted \(/)).not.toBeInTheDocument()
   })
 
-  it('is one line with "Follow a topic" at the end when no topic is followed, which opens that step of the Add dialog', async () => {
+  it('is one line with "Follow a subject" at the end when no subject is followed, which opens that step of the Add dialog', async () => {
     renderPage()
-    const topics = (await screen.findByText('Topics you follow: none yet.')).closest('section') as HTMLElement
-    fireEvent.click(within(topics).getByRole('button', { name: 'Follow a topic' }))
-    const dialog = screen.getByRole('dialog', { name: 'Follow a topic' })
+    const subjects = (await screen.findByText('Subjects you follow: none yet.')).closest('section') as HTMLElement
+    fireEvent.click(within(subjects).getByRole('button', { name: 'Follow a subject' }))
+    const dialog = screen.getByRole('dialog', { name: 'Follow a subject' })
     expect(within(dialog).getByLabelText('Search phrase')).toBeInTheDocument()
   })
 
@@ -136,7 +136,7 @@ describe('WatchPage layout', () => {
     renderPage()
     expect(await screen.findByText('Nothing on your watch list yet')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Add something to watch' }))
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Find who matters for a topic/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Find who matters for a subject/ })).toBeInTheDocument()
   })
 })
 
@@ -357,7 +357,7 @@ describe('the Add dialog', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
     const dialog = screen.getByRole('dialog', { name: 'Add to Watch' })
-    for (const name of [/Find who matters for a topic/, /Follow a topic/, /Add one organisation/]) {
+    for (const name of [/Find who matters for a subject/, /Follow a subject/, /Add one organisation/]) {
       expect(within(dialog).getByRole('button', { name })).toBeInTheDocument()
     }
   })
@@ -366,11 +366,11 @@ describe('the Add dialog', () => {
     let finish: (value: DiscoverResult) => void = () => {}
     api.discoverTopic.mockReturnValue(new Promise<DiscoverResult>((resolve) => (finish = resolve)))
     renderPage()
-    const dialog = await openAdd(/Find who matters for a topic/)
-    fireEvent.change(within(dialog).getByLabelText('Topic'), { target: { value: 'surgical robots' } })
+    const dialog = await openAdd(/Find who matters for a subject/)
+    fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: 'surgical robots' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
     expect(await within(dialog).findByText(/usually takes 30 to 60 seconds/)).toBeInTheDocument()
-    expect(within(dialog).getByLabelText('Topic')).toBeDisabled()
+    expect(within(dialog).getByLabelText('Subject')).toBeDisabled()
     finish({ suggested: [entry({ id: 20, name: 'New One', status: 'suggested' })], already_known: 2 })
     expect(await within(dialog).findByText('1 name added to Suggested. 2 were already on your list.')).toBeInTheDocument()
     expect(api.discoverTopic).toHaveBeenCalledWith('surgical robots')
@@ -380,8 +380,8 @@ describe('the Add dialog', () => {
   it('reports a failed discovery in words', async () => {
     api.discoverTopic.mockRejectedValue(new ApiError('The model request failed; try again later', { status: 502, kind: 'http', path: '/watch/discover' }))
     renderPage()
-    const dialog = await openAdd(/Find who matters for a topic/)
-    fireEvent.change(within(dialog).getByLabelText('Topic'), { target: { value: 'agents' } })
+    const dialog = await openAdd(/Find who matters for a subject/)
+    fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: 'agents' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
     expect(await within(dialog).findByText('The model request failed; try again later')).toBeInTheDocument()
   })
@@ -390,22 +390,22 @@ describe('the Add dialog', () => {
     const reason = 'Spyglass has no AI engine to search with yet. Set one up in Settings first.'
     api.discoverTopic.mockRejectedValue(new ApiError(reason, { status: 409, kind: 'http', path: '/watch/discover', detail: reason }))
     renderPage()
-    const dialog = await openAdd(/Find who matters for a topic/)
-    fireEvent.change(within(dialog).getByLabelText('Topic'), { target: { value: 'agents' } })
+    const dialog = await openAdd(/Find who matters for a subject/)
+    fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: 'agents' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
     expect(await within(dialog).findByText(reason)).toBeInTheDocument()
     const link = within(dialog).getByRole('link', { name: 'Open the AI settings' })
     expect(link).toHaveAttribute('href', '#/settings?section=engines')
     fireEvent.click(link)
     expect(window.location.hash).toBe('#/settings?section=engines')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Find who matters for a topic' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Find who matters for a subject' })).toBeNull())
   })
 
   it('offers no settings link when discovery fails for another reason', async () => {
     api.discoverTopic.mockRejectedValue(new ApiError('The model request failed; try again later', { status: 502, kind: 'http', path: '/watch/discover' }))
     renderPage()
-    const dialog = await openAdd(/Find who matters for a topic/)
-    fireEvent.change(within(dialog).getByLabelText('Topic'), { target: { value: 'agents' } })
+    const dialog = await openAdd(/Find who matters for a subject/)
+    fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: 'agents' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
     await within(dialog).findByText('The model request failed; try again later')
     expect(within(dialog).queryByRole('link')).toBeNull()
@@ -415,8 +415,8 @@ describe('the Add dialog', () => {
     let finish: (value: DiscoverResult) => void = () => {}
     api.discoverTopic.mockReturnValue(new Promise<DiscoverResult>((resolve) => (finish = resolve)))
     renderPage()
-    const dialog = await openAdd(/Find who matters for a topic/)
-    fireEvent.change(within(dialog).getByLabelText('Topic'), { target: { value: 'imaging' } })
+    const dialog = await openAdd(/Find who matters for a subject/)
+    fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: 'imaging' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
     await within(dialog).findByText(/usually takes 30 to 60 seconds/)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
@@ -424,12 +424,12 @@ describe('the Add dialog', () => {
     expect(await screen.findByText('1 name added to Suggested.')).toBeInTheDocument()
   })
 
-  it('follows a topic: creates a track with the name, search phrase and section', async () => {
+  it('follows a subject: creates a track with the name, search phrase and section', async () => {
     renderPage()
-    const dialog = await openAdd(/Follow a topic/)
+    const dialog = await openAdd(/Follow a subject/)
     await within(dialog).findByLabelText('Section') // the profile's sections have arrived, so Follow is on
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
-    expect(await within(dialog).findByText('Give the topic a name first.')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Give the subject a name first.')).toBeInTheDocument()
     expect(api.createTrack).not.toHaveBeenCalled()
 
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'AI in drug discovery' } })
@@ -441,13 +441,13 @@ describe('the Add dialog', () => {
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByText('Now following AI in drug discovery')).toBeInTheDocument()
-    await waitFor(() => expect(api.getTracks).toHaveBeenCalledTimes(2)) // the topics list reloads
+    await waitFor(() => expect(api.getTracks).toHaveBeenCalledTimes(2)) // the subjects list reloads
   })
 
   it('searches for the name when the search phrase is left empty, and shows a refusal in the dialog', async () => {
     api.createTrack.mockRejectedValue(new ApiError('You already follow a track with this name.', { status: 409, kind: 'http', path: '/tracks' }))
     renderPage()
-    const dialog = await openAdd(/Follow a topic/)
+    const dialog = await openAdd(/Follow a subject/)
     await within(dialog).findByLabelText('Section')
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Capsule endoscopy' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
@@ -479,6 +479,6 @@ describe('the Add dialog', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     expect(await within(dialog).findByText('Delta Corp is already on your list')).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
-    expect(within(dialog).getByRole('button', { name: /Follow a topic/ })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: /Follow a subject/ })).toBeInTheDocument()
   })
 })

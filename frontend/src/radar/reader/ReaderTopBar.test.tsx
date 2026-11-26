@@ -149,7 +149,7 @@ describe('previous and next story', () => {
   it('shows none of the three controls for a reader opened from another page than the list', () => {
     // Today set the list; the reader went to Watch and opened an item that is also in Today's list.
     setReadingList('Today', IDS, 'today')
-    openedFrom('#/watch', IDS[3])
+    openedFrom('#/sources?tab=watch', IDS[3])
     renderBar({ ...detail, id: IDS[3] })
     expect(screen.queryByRole('button', { name: 'Previous story' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Next story' })).not.toBeInTheDocument()

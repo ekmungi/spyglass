@@ -1,4 +1,4 @@
-// Secondary pages (Watch, Find papers, Sources, Profile, Settings) are built in their own files,
+// Secondary pages (Find papers, Sources, Profile, Settings) are built in their own files,
 // each a default-export component with no props. They are collected with an eager glob so a page
 // that does not exist yet shows a placeholder instead of breaking the build.
 import type { ComponentType } from 'react'
@@ -7,14 +7,13 @@ import { EmptyState } from '../ui'
 type PageModule = { default: ComponentType }
 
 const modules = import.meta.glob<PageModule>(
-  ['../pages/WatchPage.tsx', '../pages/PapersPage.tsx', '../pages/SourcesPage.tsx', '../pages/ProfilePage.tsx', '../pages/SettingsPage.tsx'],
+  ['../pages/PapersPage.tsx', '../pages/SourcesPage.tsx', '../pages/ProfilePage.tsx', '../pages/SettingsPage.tsx'],
   { eager: true },
 )
 
-export type SecondaryName = 'watch' | 'papers' | 'sources' | 'profile' | 'settings'
+export type SecondaryName = 'papers' | 'sources' | 'profile' | 'settings'
 
 const FILES: Record<SecondaryName, { file: string; title: string }> = {
-  watch: { file: '../pages/WatchPage.tsx', title: 'Watch' },
   papers: { file: '../pages/PapersPage.tsx', title: 'Find papers' },
   sources: { file: '../pages/SourcesPage.tsx', title: 'Sources' },
   profile: { file: '../pages/ProfilePage.tsx', title: 'Profile' },

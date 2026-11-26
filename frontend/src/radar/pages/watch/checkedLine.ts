@@ -1,4 +1,4 @@
-// checkedLine: the quiet "Last checked 5 h ago · 2 new" line under a followed topic.
+// checkedLine: the quiet "Last checked 5 h ago · 2 new" line under a followed subject.
 import type { Track } from '../../api/types'
 import { relativeTime } from '../../lib/format'
 

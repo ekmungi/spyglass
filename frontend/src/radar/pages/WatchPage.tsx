@@ -1,13 +1,13 @@
-// Watch page: the companies, labs and regulators Spyglass checks every day as chips, one row per group,
+// Watch: the companies, labs and regulators Spyglass checks every day as chips, one row per group,
 // and the Paused list; then the suggested organisations as chips, one row per profile section; the
-// Not of interest list; and the topics you follow. One click on a chip changes a name in place. One
+// Not of interest list; and the subjects you follow. It is the third tab of the Sources page. One click on a chip changes a name in place. One
 // Add button opens every way to add; a group menu and an AI review tidy the list.
 import './watch/watch.css'
 import { useCallback, useState } from 'react'
 import { errorMessage } from '../api/errors'
 import type { RemovedWatchEntity, SectionKey, WatchApplyResponse, WatchGroupBody, WatchGroupResponse } from '../api/types'
 import { navigate } from '../router'
-import { Button, EmptyState, IconAdd, Skeleton, toast, type MenuItem } from '../ui'
+import { Button, EmptyState, IconAdd, SectionHeading, Skeleton, toast, type MenuItem } from '../ui'
 import {
   addEntry,
   changeEntry,
@@ -53,7 +53,7 @@ function registerOf<T extends WatchRegister>({ categories, suggested, rejected, 
   return { categories, suggested, rejected, sections }
 }
 
-/** The Watch page (no props): the register by group, suggestions, topics, and every way to add or tidy. */
+/** The Watch content (no props): the register by group, suggestions, followed subjects, and every way to add or tidy. */
 export default function WatchPage() {
   const loaded = useLoad<WatchRegister>((signal) => getWatch(signal), 'watch')
   const { data, error, loading } = loaded
@@ -234,9 +234,9 @@ export default function WatchPage() {
   const groupNames = data ? categoryNames(data) : []
 
   return (
-    <div className="r-page rw-page">
+    <div className="rw-page">
       <div className="rw-head">
-        <h1 className="r-page-title">Watch</h1>
+        <SectionHeading id="watch-title">Watch</SectionHeading>
         <div className="rw-head__actions">
           <Button variant="quiet" size="sm" onClick={() => setReviewing(true)}>
             Review with AI
@@ -271,7 +271,7 @@ export default function WatchPage() {
       {empty && (
         <EmptyState
           title="Nothing on your watch list yet"
-          body="Use Add to find who matters for a topic, follow a topic, or add a name yourself."
+          body="Use Add to find who matters for a subject, follow a subject, or add a name yourself."
           action={<Button onClick={() => setAdding('choose')}>Add something to watch</Button>}
         />
       )}

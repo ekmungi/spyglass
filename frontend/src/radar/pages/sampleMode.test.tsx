@@ -106,15 +106,23 @@ describe('Sources page in sample mode', () => {
     const original = timing.pollMs
     timing.pollMs = 300
     try {
+      window.history.replaceState(null, '', '/#/sources')
       render(<SourcesPage />)
-      // The sample's failing search marks the Searches tab, as a failing feed marks the Feeds tab.
-      const searches = await screen.findByRole('tab', { name: /^Searches/ }, { timeout: 4000 })
-      expect(within(searches).getByRole('img', { name: '1 search is failing' })).toBeInTheDocument()
-      // The feeds have their own tab: the sample's failing feed is listed at once, the working ones behind a button.
-      fireEvent.click(await screen.findByRole('tab', { name: /^Feeds/ }, { timeout: 4000 }))
+      // The sample's failing feed marks the Feeds tab; the sample has no Searches or FDA tab.
+      const feeds = await screen.findByRole('tab', { name: /^Feeds/ }, { timeout: 4000 })
+      expect(await within(feeds).findByRole('img', { name: '1 feed is failing' }, { timeout: 4000 })).toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: /^Searches/ })).not.toBeInTheDocument()
+      fireEvent.click(feeds)
+      // The sample's failing feed is listed at once, the working ones (and Hacker News) behind a button.
       expect(await screen.findByText('Policy & Compute')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Show the working feeds' }))
       expect(screen.getByText('Signal Ledger')).toBeInTheDocument()
+      expect(screen.getByText('Hacker News')).toBeInTheDocument()
+      // The community papers are not in the sample list, so "Add a source" still offers them, and only them.
+      fireEvent.click(screen.getByRole('button', { name: 'Choose a source' }))
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([expect.stringContaining('Community papers (Hugging Face)')])
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+      expect(document.body.textContent).not.toMatch(/FDA decisions|FDA device/)
       fireEvent.click(screen.getByRole('button', { name: 'Collect now' }))
       expect(await screen.findByText(/Collecting now/, {}, { timeout: 4000 })).toBeInTheDocument()
       await waitFor(() => expect(screen.getByRole('button', { name: 'Collect now' })).toBeEnabled(), { timeout: 9000 })
