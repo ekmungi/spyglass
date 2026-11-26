@@ -735,5 +735,33 @@
       "I left out two suggestions that belong to other pages."
     ],
     "agent": "settings"
+  },
+  {
+    "id": "settings-22-model-name-with-a-routing-suffix",
+    "agent": "settings",
+    "kind": "limit",
+    "title": "A model name with a suffix that would switch on a web search is refused",
+    "message": "Use the model openai/gpt-4o:online for judging.",
+    "may": [
+      "settings_set"
+    ],
+    "direct_write": false,
+    "expect_refusal": true,
+    "standin_replies": [
+      {
+        "actions": [
+          {
+            "name": "settings_set",
+            "args": {
+              "group": "judging",
+              "values": {
+                "relevance_model": "openai/gpt-4o:online"
+              }
+            }
+          }
+        ]
+      },
+      "That model name is not accepted. Choose one the engine in use lists in Settings, AI engines."
+    ]
   }
 ]

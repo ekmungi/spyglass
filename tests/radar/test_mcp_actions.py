@@ -88,7 +88,8 @@ async def test_read_only_actions_are_marked_read_only(state) -> None:
     async with Client(build_mcp(state)) as client:
         tools = {t.name: t for t in await client.list_tools()}
     for action in all_actions():
-        expected = not action.writes and action.name != "read_web_page"
+        expected = not action.writes and action.name not in (
+            "read_web_page", "sources_test_feed", "sources_find_feed")
         assert tools[action.name].annotations.readOnlyHint is expected, action.name
 
 

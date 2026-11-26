@@ -40,8 +40,10 @@ INSTRUCTION_FILES = {
 # The tools whose work reaches the open web (a page, a feed, a news search, a model).
 OPEN_WORLD = frozenset({"read_web_page", "sources_find_feed", "sources_test_feed", "sources_add_feed",
                         "watch_follow_subject", "watch_propose_names"})
-# Reading a web page is not read-only for a client: the address it opens can carry data out.
-NOT_READ_ONLY = frozenset({"read_web_page"})
+# Opening an address is not read-only for a client: the address it opens can carry data out.
+NOT_READ_ONLY = frozenset({"read_web_page", "sources_test_feed", "sources_find_feed"})
+# Writes that overwrite what was there (besides the removals, which are found by name).
+OVERWRITES = frozenset({"profile_set_statement", "profile_update_section", "settings_set"})
 # The most characters of one fenced result.
 MAX_RESULT_CHARS = 60_000
 # The longest error sentence passed on from an action whose results hold outside text.
@@ -111,7 +113,7 @@ def _tool_for(action: Action, state: Any) -> ActionTool:
         parameters=action.input_model.model_json_schema(),
         annotations=ToolAnnotations(
             readOnlyHint=not action.writes and action.name not in NOT_READ_ONLY,
-            destructiveHint=action.writes and is_removal(action.name),
+            destructiveHint=action.writes and (is_removal(action.name) or action.name in OVERWRITES),
             openWorldHint=action.name in OPEN_WORLD),
         action_name=action.name, service_state=state)
 
