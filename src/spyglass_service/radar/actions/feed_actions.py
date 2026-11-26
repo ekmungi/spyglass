@@ -8,12 +8,13 @@ import logging
 import tempfile
 from typing import Any
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import select
 
-from spyglass_service import feed_registry
+from spyglass_service import feed_discovery, feed_registry
 from spyglass_service.collectors.rss import resolve_feed_url
-from spyglass_service.feed_discovery import discover
+from spyglass_service.feed_discovery import DiscoverResult, discover
 from spyglass_service.feed_http import classify_feed_error, is_web_feed_address, use_browser_user_agent
 from spyglass_service.feed_registry import NotAFeedError, add_feed, get_feed, update_feed
 from spyglass_service.feed_removal import remove_feed_with_items
@@ -124,8 +125,22 @@ def _probe(url: str) -> tuple[str, str, str]:
 
 
 def _discover(url: str, deep: bool, registry_urls: set[str]) -> Any:
-    """Look on a page for feeds (the same search the page's address runs)."""
-    return discover(url, 1 if deep else 0, registry_urls=registry_urls)
+    """Look on a page for feeds (the same search the page's address runs), through a guarded client.
+
+    The client checks every redirect hop and every resolved address, so a public page that sends
+    the search to this computer or a private network is refused. A refusal is reported as one, not as
+    a site that could not be reached.
+    """
+    client = netguard.page_client(timeout=httpx.Timeout(connect=5.0, read=10.0, write=5.0, pool=5.0))
+    try:
+        found = discover(url, 1 if deep else 0, registry_urls=registry_urls, client=client)
+        if not found.candidates and netguard.was_blocked(client):
+            # The search remembers its answer for a minute; a refusal must not be remembered as "unreachable".
+            feed_discovery._CACHE.pop((url, 1 if deep else 0), None)
+            return DiscoverResult(reason=_PRIVATE, reason_code="private_address")
+        return found
+    finally:
+        client.close()
 
 
 def _find(ctx: ActionContext, args: FindInput) -> dict:

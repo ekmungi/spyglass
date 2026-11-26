@@ -181,22 +181,24 @@ def save_attachment(data_dir: Path, thread_id: int, filename: str, data: bytes) 
     return {"id": attachment_id, "filename": shown, "size": len(data)}
 
 
-def _find(data_dir: Path, attachment_id: int, thread_id: int | None) -> tuple[Path, dict]:
-    """The folder and record of an attachment; raises AttachmentError when there is none."""
-    root = _root(data_dir)
-    folders = [_thread_dir(data_dir, thread_id)] if thread_id is not None else sorted(root.glob("*/"))
-    for folder in folders:
-        record = _load_names(folder).get(str(attachment_id))
-        if isinstance(record, dict) and (folder / str(record.get("stored", ""))).is_file():
-            return folder, record
+def _find(data_dir: Path, attachment_id: int, thread_id: int) -> tuple[Path, dict]:
+    """The folder and record of an attachment of this conversation; raises AttachmentError when there is none.
+
+    Only the conversation's own folder is looked at: an attachment of another conversation is never found.
+    """
+    folder = _thread_dir(data_dir, thread_id)
+    record = _load_names(folder).get(str(attachment_id))
+    if isinstance(record, dict) and (folder / str(record.get("stored", ""))).is_file():
+        return folder, record
     raise AttachmentError("There is no attachment with that number in this conversation.")
 
 
-def read_attachment_text(data_dir: Path, attachment_id: int, thread_id: int | None = None) -> tuple[str, str]:
-    """The text of a stored attachment and its shown name.
+def read_attachment_text(data_dir: Path, attachment_id: int, thread_id: int) -> tuple[str, str]:
+    """The text of an attachment of one conversation, and its shown name.
 
-    `thread_id`, when given, limits the search to that conversation. Raises AttachmentError when
-    there is no such attachment or a PDF has no text to read (for instance a scan).
+    The conversation must be given and owns the file; there is no search across conversations.
+    Raises AttachmentError when there is no such attachment in that conversation or a PDF has no
+    text to read (for instance a scan).
     """
     folder, record = _find(data_dir, attachment_id, thread_id)
     data = (folder / record["stored"]).read_bytes()

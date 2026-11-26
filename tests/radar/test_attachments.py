@@ -45,7 +45,7 @@ def test_ids_are_never_reused_across_conversations(tmp_path) -> None:
     first = save_attachment(tmp_path, 1, "a.txt", b"one")
     second = save_attachment(tmp_path, 2, "b.txt", b"two")
     assert first["id"] != second["id"]
-    assert read_attachment_text(tmp_path, second["id"])[0] == "two"
+    assert read_attachment_text(tmp_path, second["id"], 2)[0] == "two"
 
 
 def test_the_shown_name_is_cleaned_of_path_parts(tmp_path) -> None:
@@ -99,14 +99,14 @@ def test_a_pdf_over_the_page_limit_is_refused(tmp_path, monkeypatch) -> None:
 
 def test_a_pdf_is_read_as_text(tmp_path) -> None:
     saved = save_attachment(tmp_path, 3, "paper.pdf", _pdf(2))
-    text, name = read_attachment_text(tmp_path, saved["id"])
+    text, name = read_attachment_text(tmp_path, saved["id"], 3)
     assert name == "paper.pdf" and "Hello from a PDF 0" in text and "Hello from a PDF 1" in text
 
 
 def test_reading_an_unknown_id_or_another_conversations_file_is_refused(tmp_path) -> None:
     saved = save_attachment(tmp_path, 3, "a.txt", b"words")
     with pytest.raises(AttachmentError, match="no attachment"):
-        read_attachment_text(tmp_path, saved["id"] + 50)
+        read_attachment_text(tmp_path, saved["id"] + 50, 3)
     with pytest.raises(AttachmentError, match="no attachment"):
         read_attachment_text(tmp_path, saved["id"], thread_id=4)
     assert read_attachment_text(tmp_path, saved["id"], thread_id=3)[0] == "words"
@@ -117,7 +117,7 @@ def test_a_pdf_with_no_text_says_so(tmp_path) -> None:
     doc.new_page()
     saved = save_attachment(tmp_path, 1, "scan.pdf", doc.tobytes())
     with pytest.raises(AttachmentError, match="no text"):
-        read_attachment_text(tmp_path, saved["id"])
+        read_attachment_text(tmp_path, saved["id"], 1)
 
 
 def test_deleting_a_conversation_removes_its_attachments_only(tmp_path) -> None:
@@ -125,7 +125,7 @@ def test_deleting_a_conversation_removes_its_attachments_only(tmp_path) -> None:
     save_attachment(tmp_path, 1, "a.txt", b"one")
     save_attachment(tmp_path, 1, "b.txt", b"two")
     assert delete_thread_attachments(tmp_path, 1) == 2
-    assert read_attachment_text(tmp_path, keep["id"])[0] == "keep"
+    assert read_attachment_text(tmp_path, keep["id"], 2)[0] == "keep"
     assert not (tmp_path / attachments.FOLDER / "1").exists()
     assert delete_thread_attachments(tmp_path, 1) == 0
 

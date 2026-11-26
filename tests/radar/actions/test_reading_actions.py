@@ -8,7 +8,7 @@ from spyglass_service.radar.actions import reading_actions
 from spyglass_service.radar.actions.registry import ActionContext
 from spyglass_service.radar.attachments import save_attachment
 
-from .conftest import run
+from .conftest import in_conversation, run
 
 PAGE = "https://example.org/article"
 KEYS = {"source", "material", "truncated", "characters"}
@@ -123,31 +123,84 @@ def _pdf(text: str) -> bytes:
 
 def test_an_attached_text_file_is_returned_as_material(source_ctx) -> None:
     saved = save_attachment(source_ctx.settings.data_dir, 4, "notes.txt", b"My notes about robots.")
-    result = run(source_ctx, "read_attachment", id=saved["id"])
+    result = run(in_conversation(source_ctx, 4), "read_attachment", id=saved["id"])
     assert result.ok and result.result == {"source": "notes.txt", "material": "My notes about robots.",
                                            "truncated": False, "characters": 22}
 
 
 def test_an_attached_pdf_is_read_and_a_long_file_is_cut(source_ctx) -> None:
-    pdf = save_attachment(source_ctx.settings.data_dir, 4, "paper.pdf", _pdf("Findings of the paper."))
-    assert "Findings of the paper." in run(source_ctx, "read_attachment", id=pdf["id"]).result["material"]
-    big = save_attachment(source_ctx.settings.data_dir, 4, "big.md", ("word " * 6000).encode())
-    got = run(source_ctx, "read_attachment", id=big["id"]).result
+    ctx = in_conversation(source_ctx, 4)
+    pdf = save_attachment(ctx.settings.data_dir, 4, "paper.pdf", _pdf("Findings of the paper."))
+    assert "Findings of the paper." in run(ctx, "read_attachment", id=pdf["id"]).result["material"]
+    big = save_attachment(ctx.settings.data_dir, 4, "big.md", ("word " * 6000).encode())
+    got = run(ctx, "read_attachment", id=big["id"]).result
     assert got["truncated"] is True and len(got["material"]) == 20_000 and set(got) == KEYS
 
 
-def test_an_attachment_of_another_conversation_or_a_missing_one_is_refused(source_ctx) -> None:
-    saved = save_attachment(source_ctx.settings.data_dir, 4, "notes.txt", b"private notes")
-    other = run(source_ctx, "read_attachment", id=saved["id"], thread_id=5)
-    assert not other.ok and "no attachment" in other.error.lower()
-    assert run(source_ctx, "read_attachment", id=saved["id"], thread_id=4).ok
-    assert not run(source_ctx, "read_attachment", id=999).ok
+def test_an_attachment_cannot_be_read_from_another_conversation_or_without_one(source_ctx) -> None:
+    saved = save_attachment(source_ctx.settings.data_dir, 1, "notes.txt", b"private notes")
+    assert run(in_conversation(source_ctx, 1), "read_attachment", id=saved["id"]).ok
+    other = run(in_conversation(source_ctx, 2), "read_attachment", id=saved["id"])
+    assert not other.ok and "no attachment" in other.error.lower() and "private notes" not in str(other)
+    none = run(in_conversation(source_ctx, None), "read_attachment", id=saved["id"])
+    assert not none.ok and "only inside the conversation" in none.error
+    assert not run(source_ctx, "read_attachment", id=saved["id"]).ok  # a context with no conversation at all
+
+
+def test_the_model_cannot_name_the_conversation(source_ctx) -> None:
+    saved = save_attachment(source_ctx.settings.data_dir, 1, "notes.txt", b"private notes")
+    result = run(in_conversation(source_ctx, 2), "read_attachment", id=saved["id"], thread_id=1)
+    assert not result.ok and "thread_id" in result.error
+
+
+def test_the_summary_says_the_tool_works_only_inside_a_conversation() -> None:
+    from spyglass_service.radar.actions.registry import get_action
+
+    assert "only" in get_action("read_attachment").summary and "tool server" in get_action("read_attachment").summary
 
 
 def test_attachments_of_a_deleted_conversation_can_no_longer_be_read(source_ctx) -> None:
     saved = save_attachment(source_ctx.settings.data_dir, 4, "notes.txt", b"words")
     attachments.delete_thread_attachments(source_ctx.settings.data_dir, 4)
-    assert not run(source_ctx, "read_attachment", id=saved["id"]).ok
+    assert not run(in_conversation(source_ctx, 4), "read_attachment", id=saved["id"]).ok
+
+
+def test_five_megabytes_of_unclosed_script_openings_are_cleaned_within_a_second(source_ctx, page) -> None:
+    import time
+
+    hostile = "<script " * (5 * 1024 * 1024 // 8)
+    started = time.monotonic()
+    assert reading_actions.material_result("x", hostile)["material"] == ""
+    page["result"] = _fetched(hostile + "tail")
+    result = run(source_ctx, "read_web_page", url=PAGE)
+    assert time.monotonic() - started < 1.0
+    assert result.ok and result.result["truncated"] is True
+
+
+def test_other_hostile_markup_is_cleaned_in_linear_time(source_ctx) -> None:
+    import time
+
+    started = time.monotonic()
+    for hostile in ("<!--" * 1_000_000, "<a " * 2_000_000, "<a " + "x" * 5_000_000, "<" * 5_000_000,
+                    "<style>" * 700_000, "<iframe " + "<" * 5_000_000):
+        reading_actions.material_result("x", hostile)
+    assert time.monotonic() - started < 1.0
+
+
+def test_the_cleaning_runs_inside_the_time_limit(source_ctx, monkeypatch) -> None:
+    import time
+
+    monkeypatch.setattr(reading_actions, "READ_LIMIT", 0.2)
+    monkeypatch.setattr(reading_actions, "_fetch_page", lambda ctx, url: _fetched("text"))
+    monkeypatch.setattr(reading_actions, "material_result", lambda source, text: time.sleep(1.5))
+    started = time.monotonic()
+    result = run(source_ctx, "read_web_page", url=PAGE)
+    assert time.monotonic() - started < 1.0 and not result.ok and "in time" in result.error
+
+
+def test_clean_text_keeps_ordinary_text_around_removed_markup() -> None:
+    cleaned = reading_actions.clean_material("a <b>bold</b> <scriptx>y</scriptx> <SCRIPT type=x>no</SCRIPT> z < 5 > 3")
+    assert cleaned == "a bold y  z < 5 > 3"
 
 
 def test_reading_is_not_recorded_as_a_write(source_ctx, page) -> None:
