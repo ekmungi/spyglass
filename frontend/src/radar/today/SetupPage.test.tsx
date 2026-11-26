@@ -45,6 +45,11 @@ describe('setupStepStates', () => {
     expect(setupStepStates(onlyAssistant)[0]).toBe('current')
   })
 
+  it('opens steps 2 and 3 once the assistant works, and leaves the primary mark on step 1', () => {
+    const onlyAssistant: SetupState = { ...NOT_STARTED, assistant_engine: true, missing: ['engine', 'profile', 'sources'] }
+    expect(setupStepStates(onlyAssistant)).toEqual(['current', 'open', 'open', 'waiting'])
+  })
+
   it('shows a later step as done when it is not missing, even if an earlier one is', () => {
     const noProfile: SetupState = { ...READY, ready: false, profile: false, missing: ['profile'] }
     expect(setupStepStates(noProfile)).toEqual(['done', 'current', 'done', 'waiting'])
@@ -121,9 +126,19 @@ describe('SetupPage', () => {
     expect(screen.getByRole('button', { name: 'Choose sources' })).not.toHaveClass('r-btn--primary')
   })
 
-  it('switches steps 2 and 3 off whenever the engine step is not done, whatever their own state reads', () => {
-    const half: SetupState = { assistant_engine: true, judging_engine: false, profile: true, sources: true, ready: false, missing: ['engine'] }
+  it('switches steps 2 and 3 on as soon as the assistant works, even before the judging engine does', () => {
+    const half: SetupState = { ...NOT_STARTED, assistant_engine: true, judging_engine: false, missing: ['engine', 'profile', 'sources'] }
     render(<SetupPage state={half} />)
+    expect(screen.getByRole('button', { name: 'Start the interview' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Choose sources' })).toBeEnabled()
+    // Step 1 is still the one to do, so it keeps the primary button.
+    expect(screen.getByRole('button', { name: 'Set up the AI' })).toHaveClass('r-btn--primary')
+    expect(screen.getByRole('button', { name: 'Start the interview' })).not.toHaveClass('r-btn--primary')
+  })
+
+  it('keeps steps 2 and 3 off while the assistant has no engine', () => {
+    const none: SetupState = { assistant_engine: false, judging_engine: true, profile: true, sources: true, ready: false, missing: ['engine'] }
+    render(<SetupPage state={none} />)
     expect(screen.getByRole('button', { name: 'Start the interview' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Choose sources' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Set up the AI' })).toBeEnabled()

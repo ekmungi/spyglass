@@ -43,24 +43,26 @@ export function isPartDone(state: SetupState, part: SetupPart): boolean {
 
 /**
  * The state of the four steps (the AI, the profile, the sources, the first brief), in page order.
- * Step 1 is the current one until the engine is done. Steps 2 and 3 are waiting (switched off)
- * whenever the engine step is not done, unless their own part is already done; once it is done they
- * are open for work, and the first one still to do is the current one. Step 3 depends on step 1
- * only, so it is open even before the profile exists. The last step has no part of its own: it is
- * the current one once the other three are done, and never done while the page shows.
+ * Step 1 is the current one until the engine is done (both flags). Steps 2 and 3 need only the
+ * assistant: they are waiting (switched off) while the assistant has no engine, unless their own
+ * part is already done, and open for work once it has one. They carry the current mark only after
+ * step 1 is done; the first one still to do is then the current one. Step 3 does not depend on the
+ * profile, so it is open even before the profile exists. The last step has no part of its own: it
+ * is the current one once the other three are done, and never done while the page shows.
  */
 export function setupStepStates(state: SetupState): [StepState, StepState, StepState, StepState] {
   const engineDone = isPartDone(state, 'engine')
   const profileDone = isPartDone(state, 'profile')
   const sourcesDone = isPartDone(state, 'sources')
+  const assistant = state.assistant_engine
   const first: StepState = engineDone ? 'done' : 'current'
-  const second: StepState = profileDone ? 'done' : engineDone ? 'current' : 'waiting'
-  const third: StepState = sourcesDone ? 'done' : !engineDone ? 'waiting' : profileDone ? 'current' : 'open'
+  const second: StepState = profileDone ? 'done' : !assistant ? 'waiting' : engineDone ? 'current' : 'open'
+  const third: StepState = sourcesDone ? 'done' : !assistant ? 'waiting' : engineDone && profileDone ? 'current' : 'open'
   const last: StepState = engineDone && profileDone && sourcesDone ? 'current' : 'waiting'
   return [first, second, third, last]
 }
 
-/** Whether a step's button is switched off: steps 2 and 3 are off until the AI step is done, whatever their own state. */
+/** Whether a step's button is switched off: steps 2 and 3 are off until the assistant has an engine. */
 export function isStepDisabled(index: number, state: SetupState): boolean {
-  return (index === 1 || index === 2) && !isPartDone(state, 'engine')
+  return (index === 1 || index === 2) && !state.assistant_engine
 }

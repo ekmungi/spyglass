@@ -1,6 +1,6 @@
 // SetupPage: what Today shows on a new, empty Spyglass. Four steps (the AI, the profile, the sources,
 // the first brief), each with what it is for and what the reader does. Only the current step can be
-// started; a later step is switched off until the earlier ones are done.
+// started; steps 2 and 3 are switched off until the assistant has an engine.
 import { Button } from '../ui'
 import { STEP_ACTIONS } from './setupActions'
 import { isStepDisabled, setupStepStates, type SetupState, type StepState } from './setupApi'
