@@ -63,6 +63,8 @@ _ADDED_COLUMNS = [
     ("watchentity", "suggest_count", "INTEGER NOT NULL DEFAULT 0"),
     # Feed list: the search a Hacker News entry runs besides the front page (empty = none).
     ("feed", "search_text", "VARCHAR NOT NULL DEFAULT ''"),
+    # Assistant conversations: the page agent a conversation belongs to (null = not an agent's).
+    ("assistthread", "agent", "VARCHAR"),
 ]
 
 

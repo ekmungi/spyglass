@@ -191,11 +191,16 @@ class RadarBrief(SQLModel, table=True):
 
 
 class AssistThread(SQLModel, table=True):
-    """One assistant conversation, attached to an item, to a day's brief, or to neither."""
+    """One assistant conversation, attached to an item, to a day's brief, or to neither.
+
+    `agent` names the page agent a conversation belongs to ("profile", "sources", "settings"); it is
+    None for every conversation about an item, a brief or the feed, which never mix with an agent's.
+    """
 
     id: int | None = Field(default=None, primary_key=True)
     item_id: int | None = Field(default=None, index=True)
     brief_day: str | None = Field(default=None, index=True)
+    agent: str | None = Field(default=None, index=True)
     title: str = ""
     engine: str | None = None
     model: str | None = None
@@ -280,3 +285,39 @@ class ActionLog(SQLModel, table=True):
     action: str = Field(index=True)
     inputs: str = "{}"
     outcome: str = "ok"
+
+
+class AgentMessageDetail(SQLModel, table=True):
+    """What a page agent's message holds besides its words.
+
+    `attachments` is the JSON list of the files sent with a reader's message ({"id", "filename",
+    "size"}); `steps` is the JSON list of the actions an answer carried out or was refused.
+    """
+
+    message_id: int = Field(primary_key=True, foreign_key="assistmessage.id")
+    attachments: str = "[]"
+    steps: str = "[]"
+
+
+class AgentProposal(SQLModel, table=True):
+    """A proposal a page agent offered, with the calls that choosing each item runs.
+
+    `groups` is JSON: [{"label", "items": [{"label", "detail", "selected", "action", "args"}]}]. The
+    action and its inputs stay here; the interface only ever receives labels and indexes. Once
+    applied, `selected` holds the chosen indexes, `applied_steps` the steps and `applied_message` the
+    sentence of the first apply, which every later apply returns unchanged.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    thread_id: int = Field(foreign_key="assistthread.id", index=True)
+    message_id: int | None = Field(default=None, foreign_key="assistmessage.id", index=True)
+    agent: str
+    intro: str = ""
+    button: str = ""
+    groups: str = "[]"
+    applied: bool = False
+    applied_at: datetime | None = None
+    selected: str = "[]"
+    applied_steps: str = "[]"
+    applied_message: str = ""
+    created_at: datetime = Field(default_factory=utcnow)

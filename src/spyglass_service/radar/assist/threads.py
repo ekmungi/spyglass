@@ -59,14 +59,19 @@ def message_dict(message: AssistMessage) -> dict:
 
 def create_or_get_thread(db: DbEngine, *, item_id: int | None = None, brief_day: str | None = None,
                          new: bool = False) -> dict:
-    """The latest thread for the target, or a fresh one when none exists or `new` is true."""
+    """The latest thread for the target, or a fresh one when none exists or `new` is true.
+
+    A page agent's conversation is never returned here: it has neither an item nor a day, but it
+    is not the conversation about the feed.
+    """
     with Session(db) as session:
         if not new:
             query = select(AssistThread).where(
                 AssistThread.item_id == item_id if item_id is not None
                 else AssistThread.item_id.is_(None),
                 AssistThread.brief_day == brief_day if brief_day
-                else AssistThread.brief_day.is_(None))
+                else AssistThread.brief_day.is_(None),
+                AssistThread.agent.is_(None))
             latest = session.exec(
                 query.order_by(AssistThread.updated_at.desc(), AssistThread.id.desc())).first()
             if latest is not None:
@@ -82,10 +87,11 @@ def thread_detail(db: DbEngine, thread_id: int) -> dict | None:
     """{"thread", "messages"} for a thread, or None when it does not exist.
 
     A thread about the feed also has "retrieved": [{"id", "headline"}] for the items cited so far.
+    A page agent's conversation is not shown here (None); it has its own addresses.
     """
     with Session(db) as session:
         thread = session.get(AssistThread, thread_id)
-        if thread is None:
+        if thread is None or thread.agent is not None:
             return None
         rows = session.exec(select(AssistMessage).where(AssistMessage.thread_id == thread_id)
                             .order_by(AssistMessage.id)).all()
@@ -119,6 +125,16 @@ def _resolve(settings: Settings, session: Session, thread: AssistThread, engine_
     if not row["available"]:
         return None, wanted, chosen_model, f"{row['label']} is not available: {row['reason']}"
     return registry.get_engine(settings, wanted, session, transport), wanted, chosen_model, None
+
+
+def resolve_engine(settings: Settings, session: Session,
+                   transport: httpx.BaseTransport | None = None, *, content: str = ""):
+    """The default engine and its default model, chosen the way every conversation chooses them.
+
+    The page agents use it; they have no engine picker, so they always follow the default.
+    Returns (engine object or None, engine id, model, problem text).
+    """
+    return _resolve(settings, session, AssistThread(), None, None, transport, content=content)
 
 
 def _store_user_turn(session: Session, thread: AssistThread, content: str, selection: str | None,
@@ -214,7 +230,7 @@ def run_turn(db: DbEngine, settings: Settings, thread_id: int, *, content: str,
     """
     with Session(db) as session:
         thread = session.get(AssistThread, thread_id)
-        if thread is None:
+        if thread is None or thread.agent is not None:
             raise ThreadNotFound(thread_id)
         engine, used_engine, used_model, problem = _resolve(
             settings, session, thread, engine_id, model, transport, action=action, content=content)

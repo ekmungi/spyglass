@@ -211,7 +211,9 @@ async def post_message(thread_id: int, body: MessageIn, request: Request) -> Str
     """Ask a question in a thread; the answer streams back as Server-Sent Events."""
     db = _db(request)
     with Session(db) as session:
-        if session.get(AssistThread, thread_id) is None:
+        thread = session.get(AssistThread, thread_id)
+        # A page agent's conversation is answered only at the agents' own addresses.
+        if thread is None or thread.agent is not None:
             raise HTTPException(status_code=404, detail="No such thread.")
         if body.engine and body.engine not in registry.known_engine_ids(session):
             raise HTTPException(status_code=422, detail="Unknown engine.")
