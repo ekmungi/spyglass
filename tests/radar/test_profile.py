@@ -79,8 +79,8 @@ def test_save_profile_bumps_the_version_and_stores_the_body(engine) -> None:
 
 @pytest.mark.parametrize(("doc", "message"), [
     ("not a dict", "JSON object"),
-    (_doc(statement=""), "statement"),
-    (_doc(sections=[]), "sections"),
+    (_doc(statement="x" * 2001), "statement"),
+    (_doc(sections=[{"key": f"s{n}", "label": "S"} for n in range(21)]), "sections"),
     (_doc(sections=[{"key": "a", "label": "A"}, {"key": "a", "label": "B"}]), "unique"),
     (_doc(sections=[{"key": "Bad Key", "label": "A"}]), "sections.0.key"),
     (_doc(topics=[{"name": "X", "section": "nowhere"}]), "unknown section"),
@@ -97,7 +97,8 @@ def test_save_profile_stores_nothing_when_invalid(engine) -> None:
     with Session(engine) as session:
         before = session.get(RadarDoc, PROFILE_KEY).body
         with pytest.raises(ProfileError):
-            save_profile(session, _doc(statement=""))
+            save_profile(session, _doc(sections=[{"key": "a", "label": "A"},
+                                                 {"key": "a", "label": "B"}]))
         assert session.get(RadarDoc, PROFILE_KEY).body == before
 
 

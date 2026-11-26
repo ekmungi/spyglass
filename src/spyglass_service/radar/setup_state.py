@@ -66,7 +66,7 @@ def setup_state(engine: Engine, settings) -> dict:
         assistant = _assistant_engine(settings, session)
         profile = profile_complete(load_profile(session))
         sources = _has_feed_or_subject(session) or _from_you_channel(settings)
-    judging = llm_chain.any_available(settings)[0]
+    judging = llm_chain.any_configured(settings)  # a paused engine is still set up
     missing = [name for name, ok in (("engine", judging), ("profile", profile),
                                      ("sources", sources)) if not ok]
     return {"assistant_engine": assistant, "judging_engine": judging, "profile": profile,
@@ -95,5 +95,5 @@ def require_assistant_engine(engine: Engine, settings) -> None:
 
 def require_judging_engine(settings) -> None:
     """Raise HTTP 409 when no engine of the judging chain can answer (discovery, the review)."""
-    if not llm_chain.any_available(settings)[0]:
+    if not llm_chain.any_configured(settings):
         raise HTTPException(status_code=409, detail=NO_ENGINE_DETAIL)

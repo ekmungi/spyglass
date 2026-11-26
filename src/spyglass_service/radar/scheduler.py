@@ -298,12 +298,18 @@ class RadarScheduler(StagesMixin):
         normal rhythm alone; only a change from not ready to ready starts a cycle. Returns True
         when it started one.
         """
-        ready = bool(setup_state(self._engine, self._settings)["ready"])
-        was, self._was_ready = self._was_ready, ready
-        if ready and was is False:
-            logger.info("Spyglass is now set up; starting the first collection")
-            return self.start_cycle_in_background("set-up")
-        return False
+        if not setup_state(self._engine, self._settings)["ready"]:
+            self._was_ready = False
+            return False
+        started = False
+        if self._was_ready is False:
+            # The start stays pending until a cycle really starts (one may be running now).
+            if not self.start_cycle_in_background("set-up"):
+                return False
+            started = True
+            logger.info("Spyglass is now set up; the first collection started")
+        self._was_ready = True
+        return started
 
     def _scheduled_cycle(self) -> None:
         """Interval job: a plain cycle, unless one finished a moment ago.

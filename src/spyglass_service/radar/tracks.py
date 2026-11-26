@@ -124,7 +124,7 @@ def validate_section(session: Session, section: str) -> str:
     keys = section_keys(load_profile(session))
     if section not in keys:
         if not keys:
-            raise TrackError("There are no sections yet. Write your profile first.")
+            raise TrackError("There are no sections yet. Add a section on the Profile page first.")
         raise TrackError(f"unknown section {section!r}; use one of: {', '.join(keys)}")
     return section
 

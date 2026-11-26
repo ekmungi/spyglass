@@ -104,7 +104,8 @@ async def generate_brief(body: GenerateBody, request: Request) -> dict:
     Answers 409 naming the missing steps until Spyglass is set up.
     """
     engine, settings = request.app.state.engine, request.app.state.settings
-    require_ready(engine, settings)
+    # Listing the engines can probe local servers, so it must not run on the event loop.
+    await run_in_threadpool(require_ready, engine, settings)
     try:
         index = request.app.state.service_state.ensure_index()
     except Exception:

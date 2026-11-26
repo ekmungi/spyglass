@@ -19,6 +19,13 @@ LINK_ONLY_HOSTS: frozenset[str] = frozenset({
 })
 
 
+def _judges_with(settings: object, provider: str) -> bool:
+    """Whether the daily judging really uses `provider`: chosen, implied or named as a fallback."""
+    from spyglass_service.radar.llm_chain import provider_order
+
+    return provider in provider_order(settings)
+
+
 @dataclass(frozen=True)
 class Destination:
     """One outside service: who it is, what it is for, and what it is sent.
@@ -121,7 +128,7 @@ DESTINATIONS: tuple[Destination, ...] = (
                 "Judging or assistant answers through your Claude subscription.",
                 "The same material as for OpenRouter; the program runs with every tool off.",
                 None, "Not applicable: this is the model.",
-                lambda s: getattr(s, "radar_llm_provider", "") == "claude_code"
+                lambda s: _judges_with(s, "claude_code")
                 or bool(getattr(s, "assist_claude_code_enabled", False))),
     Destination("anthropic", "Anthropic API (assistant)", ("api.anthropic.com",),
                 "Assistant answers with your own API key.",

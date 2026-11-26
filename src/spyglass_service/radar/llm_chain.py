@@ -22,6 +22,7 @@ from spyglass_service.radar.llm_errors import LlmUnavailable
 logger = logging.getLogger(__name__)
 
 __all__ = ["COOLDOWN_SECONDS", "COOLDOWNS", "PROVIDERS", "Cooldowns", "any_available",
+           "any_configured",
            "call_with_fallback", "model_for_provider", "provider_order", "status"]
 
 # How long a provider that could not be used is left alone. Ten minutes outlasts one pass over
@@ -187,6 +188,15 @@ def any_available(settings, *, cooldowns: Cooldowns | None = None) -> tuple[bool
             return True, None
         first_reason = first_reason or why or book.reason(name)
     return False, first_reason or "No model provider is configured."
+
+
+def any_configured(settings) -> bool:
+    """Whether some provider in the order has what it needs (a key or a command), cooling down or not.
+
+    A provider paused after one failed call is still set up; only the absence of every
+    configured provider means there is no engine.
+    """
+    return any(provider_ready(settings, name)[0] for name in provider_order(settings))
 
 
 def status(settings, *, cooldowns: Cooldowns | None = None) -> list[dict]:

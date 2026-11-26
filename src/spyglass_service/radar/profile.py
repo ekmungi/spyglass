@@ -67,13 +67,18 @@ class ProfileTopic(BaseModel):
 
 
 class ProfileDoc(BaseModel):
-    """The whole profile document. Unknown keys are dropped; `version` is set on save."""
+    """The whole profile document. Unknown keys are dropped; `version` is set on save.
+
+    The statement and the sections may be empty (see `profile_complete`); the length and count
+    limits, the unique section keys and the topics' section check always apply.
+    """
 
     model_config = ConfigDict(extra="ignore")
 
     version: int = 0
-    statement: str = Field(min_length=1, max_length=2000)
-    sections: list[ProfileSection] = Field(min_length=1, max_length=20)
+    # A profile may be stored with only some parts; it counts as done only when complete.
+    statement: str = Field(default="", max_length=2000)
+    sections: list[ProfileSection] = Field(default_factory=list, max_length=20)
     topics: list[ProfileTopic] = Field(default_factory=list, max_length=100)
     avoid: list[ShortText] = Field(default_factory=list, max_length=50)
 

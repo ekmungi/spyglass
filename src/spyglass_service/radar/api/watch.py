@@ -66,7 +66,7 @@ def get_watch(request: Request) -> dict:
 async def discover_watch(body: DiscoverBody, request: Request) -> dict:
     """Ask the model for organisations for a topic, verify them, and store them as suggested."""
     engine, settings = request.app.state.engine, request.app.state.settings
-    require_judging_engine(settings)
+    await run_in_threadpool(require_judging_engine, settings)
     try:
         result = await run_in_threadpool(discover_detailed, engine, settings, body.topic.strip())
     except RuntimeError as exc:

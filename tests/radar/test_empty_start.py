@@ -5,7 +5,7 @@ import logging
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -226,3 +226,127 @@ def test_the_first_save_on_an_empty_database_is_version_one(tmp_path, db) -> Non
     with Session(db) as session:
         assert save_profile(session, SAMPLE_PROFILE)["version"] == 1
         assert get_profile(session)["statement"] == SAMPLE_PROFILE["statement"]
+
+
+def _claude_row(settings) -> dict:
+    """The privacy listing's row for Claude Code."""
+    from spyglass_service.radar.egress_destinations import destinations_for
+
+    return next(r for r in destinations_for(settings) if r["key"] == "claude_code")
+
+
+def test_the_privacy_listing_shows_claude_code_when_it_is_the_implicit_judge(
+        tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("spyglass_service.radar.llm_chain._find_claude", lambda s: "claude")
+    assert _claude_row(make_settings(tmp_path))["enabled"] is True
+
+
+def test_the_privacy_listing_follows_the_fallback_list_and_an_explicit_choice(
+        tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("spyglass_service.radar.llm_chain._find_claude", lambda s: "claude")
+    chosen = make_settings(tmp_path, radar_llm_provider="openrouter")
+    assert _claude_row(chosen)["enabled"] is False
+    with_fallback = make_settings(tmp_path, radar_llm_provider="openrouter",
+                                  radar_llm_fallback="claude_code")
+    assert _claude_row(with_fallback)["enabled"] is True
+
+
+def test_an_engine_in_cooldown_still_counts_as_set_up(tmp_path, db) -> None:
+    """One failed call pauses a provider for a while; that must not turn Spyglass back to "not set up"."""
+    from spyglass_service.radar import llm_chain
+    from spyglass_service.radar.setup_state import require_judging_engine, setup_state
+
+    settings = with_secrets(make_settings(tmp_path), openrouter_api_key="sk-or-test")
+    llm_chain.COOLDOWNS.mark("openrouter", "Out of credit.")
+    assert setup_state(db, settings)["judging_engine"] is True
+    require_judging_engine(settings)  # raises nothing
+    with pytest.raises(HTTPException):
+        require_judging_engine(make_settings(tmp_path))  # no engine configured at all
+
+
+def test_the_first_collection_waits_for_a_running_cycle_instead_of_being_lost(tmp_path, db) -> None:
+    """When the last step is done while a cycle runs, the first collection starts after it ends."""
+    calls: list[str] = []
+    scheduler = _scheduler(db, with_secrets(make_settings(tmp_path), openrouter_api_key="sk-or-test"),
+                           calls)
+    store_sample_profile(db)
+    assert scheduler.check_setup() is False  # not ready: no source yet
+    with Session(db) as session:
+        session.add(Feed(feed_url="https://example.test/g.xml", name="G", kind="rss",
+                         added_via="manual"))
+        session.commit()
+    assert scheduler._cycle_lock.acquire(blocking=False)
+    try:
+        assert scheduler.check_setup() is False  # ready, but a cycle is running
+    finally:
+        scheduler._cycle_lock.release()
+    assert scheduler.check_setup() is True  # still pending, so it starts now
+    for _ in range(100):
+        if "radar" in calls and not scheduler.running:
+            break
+        scheduler._stop_event.wait(0.05)
+    assert "radar" in calls
+    assert scheduler.check_setup() is False
+
+
+def _records_loop(monkeypatch, target: str) -> list[bool]:
+    """Replace a set-up check with one that notes whether it ran on the event loop's thread."""
+    import asyncio
+
+    seen: list[bool] = []
+
+    def check(*_args, **_kwargs):
+        """Record whether an event loop is running in this thread, then allow the request."""
+        try:
+            asyncio.get_running_loop()
+            seen.append(True)
+        except RuntimeError:
+            seen.append(False)
+
+    monkeypatch.setattr(target, check)
+    return seen
+
+
+def test_the_brief_address_checks_set_up_off_the_event_loop(tmp_path, db, monkeypatch) -> None:
+    seen = _records_loop(monkeypatch, "spyglass_service.radar.api.briefs.require_ready")
+    monkeypatch.setattr("spyglass_service.radar.api.briefs.compose_brief",
+                        lambda *a, **k: {"ok": True})
+    state = SimpleNamespace(ensure_index=lambda: None)
+    app = _app(db, make_settings(tmp_path), briefs_api.router)
+    app.state.service_state = state
+    with TestClient(app) as client:
+        assert client.post("/api/radar/briefs/generate", json={}).status_code == 200
+    assert seen == [False]
+
+
+def test_the_message_address_checks_engines_off_the_event_loop(tmp_path, db, monkeypatch) -> None:
+    from spyglass_service.radar.models import AssistThread
+
+    seen = _records_loop(monkeypatch, "spyglass_service.radar.api.assist.require_assistant_engine")
+    monkeypatch.setattr("spyglass_service.radar.api.assist.threads.run_turn",
+                        lambda *a, **k: (e for e in [{"type": "done"}]))
+    with Session(db) as session:
+        session.add(AssistThread(id=1))
+        session.commit()
+    app = _app(db, make_settings(tmp_path), assist_api.router)
+    with TestClient(app) as client:
+        client.post("/api/radar/threads/1/messages", json={"content": "Hello"})
+    assert seen == [False]
+
+
+def test_the_follow_error_asks_for_a_profile_only_when_there_is_no_section(tmp_path, db) -> None:
+    from spyglass_service.radar.tracks import TrackError, validate_section
+
+    with Session(db) as session:
+        with pytest.raises(TrackError, match="no sections yet") as none:
+            validate_section(session, "health")
+        assert "Profile page" in str(none.value)
+    store_sample_profile(db)
+    with Session(db) as session:
+        with pytest.raises(TrackError, match="unknown section") as wrong:
+            validate_section(session, "nowhere")
+        assert "Profile" not in str(wrong.value)
+    store_sample_profile(db, {"statement": "I follow AI.", "sections": []})
+    with Session(db) as session:
+        with pytest.raises(TrackError, match="no sections yet"):
+            validate_section(session, "health")

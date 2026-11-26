@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlmodel import Session
@@ -214,7 +215,8 @@ async def post_message(thread_id: int, body: MessageIn, request: Request) -> Str
             raise HTTPException(status_code=404, detail="No such thread.")
         if body.engine and body.engine not in registry.known_engine_ids(session):
             raise HTTPException(status_code=422, detail="Unknown engine.")
-    require_assistant_engine(db, request.app.state.settings)
+    # Listing the engines can probe local servers, so it must not run on the event loop.
+    await run_in_threadpool(require_assistant_engine, db, request.app.state.settings)
     state = getattr(request.app.state, "service_state", None)
     loop = asyncio.get_running_loop()
     out: asyncio.Queue = asyncio.Queue()

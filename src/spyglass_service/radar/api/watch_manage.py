@@ -181,7 +181,7 @@ async def review_watch(request: Request) -> dict:
     `remove`, `add`, `regroup` and `merge_groups`. With a model this can take up to a minute.
     """
     engine, settings = request.app.state.engine, request.app.state.settings
-    require_judging_engine(settings)
+    await run_in_threadpool(require_judging_engine, settings)
     try:
         return await run_in_threadpool(review.review, engine, settings)
     except Exception as exc:
