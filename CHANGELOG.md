@@ -126,6 +126,9 @@ earlier release provided, so what you read does not change.
   that points into a section, such as the set-up link for Slack, opens it and scrolls to it. On the
   Watch tab, the Not of interest list is now a row like the others. The AI engines and Danger zone
   tabs keep their own design.
+- **Antigravity shows its own icon** on the AI engines tab, taken unchanged from the owner's press
+  page. OpenAI and Codex CLI keep their two letters, because OpenAI gives out its logo files only
+  after its terms are accepted on its brand page.
 
 ### Removed
 - **The built-in profile and sections.** Spyglass has no default statement, no six starting

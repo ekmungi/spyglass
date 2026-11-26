@@ -1,5 +1,5 @@
 // EngineTile: an engine's mark, a small square tile on a colour of its own: the service's official mark
-// in one colour where the icon set holds one, and its two letters otherwise.
+// in one colour where one is bundled, and its two letters otherwise.
 import type { CSSProperties } from 'react'
 import type { EngineRow } from './api'
 import { BRAND_MARKS } from './brandMarks'
@@ -19,7 +19,7 @@ export function EngineTile({ engine, size = 'md' }: EngineTileProps) {
   return (
     <span className={classes} style={style} aria-hidden="true">
       {mark ? (
-        <svg viewBox="0 0 24 24" fill="currentColor" focusable="false" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox={mark.viewBox ?? '0 0 24 24'} fill="currentColor" focusable="false" xmlns="http://www.w3.org/2000/svg">
           <path d={mark.path} />
         </svg>
       ) : (
