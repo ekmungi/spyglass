@@ -148,9 +148,18 @@ def test_which_engine_gets_the_readers_data_is_chosen_by_hand(keyed, group, valu
     assert settings_actions.BY_HAND[field] == settings_actions.REASON_DESTINATION
 
 
-def test_a_model_of_the_engine_in_use_may_still_be_chosen(keyed) -> None:
+def test_a_model_of_the_engine_in_use_may_still_be_chosen(keyed, monkeypatch) -> None:
+    monkeypatch.setattr(settings_actions, "_engine_models", lambda ctx: {"some/model"})
     assert _set(keyed, "judging", radar_triage_model="some/model").ok
     assert _set(keyed, "assistant", assist_default_model="some/model").ok
+    other = _set(keyed, "assistant", assist_default_model="other/model")
+    assert other.refused and other.error == settings_actions.MODEL_SENTENCE
+
+
+@pytest.mark.parametrize("value", ["openai/gpt-4o:online", "a/b/c", "model name", "x:y"])
+def test_a_model_name_must_be_plain(keyed, value) -> None:
+    result = _set(keyed, "judging", relevance_model=value)
+    assert result.refused and result.error == settings_actions.MODEL_SENTENCE
 
 
 def test_nothing_is_stored_when_one_value_of_the_request_is_not_configured(ctx) -> None:

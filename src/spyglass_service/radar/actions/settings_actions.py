@@ -3,10 +3,14 @@
 `settings_set` accepts only the fields the page saves today (the model of `PATCH /api/settings`),
 grouped as the page groups them. It never accepts a secret, and it leaves out what is done by hand:
 addresses, commands, the vault folder and every path, the filing settings, the connector fields and
-switching a privacy protection off. An engine can only be chosen when it is configured now, so an
-action never opens a new destination for the reader's data. Each refusal is a plain sentence.
+switching a privacy protection off. Which engine judges and which answers in the assistant are
+chosen by hand. A model name must be a plain name (letters, digits, dot, dash, underscore and one
+slash, no colon), and the assistant's model one the engine in use lists, so an action never opens a
+new destination for the reader's data (a suffix such as ":online" would switch on a web search).
+Each refusal is a plain sentence.
 """
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -15,6 +19,7 @@ from spyglass_service import capabilities
 from spyglass_service.api_settings import SettingsPatch
 from spyglass_service.config import save_overlay
 from spyglass_service.radar.actions.log import looks_secret, set_input_filter, short
+from spyglass_service.radar.assist import registry as engine_registry
 from spyglass_service.radar.actions.registry import (
     Action,
     ActionContext,
@@ -43,6 +48,14 @@ REASON_IDENTITY = "it decides whose messages are yours or what is scrubbed from 
 REASON_DESTINATION = "it decides where the reader's data is sent"
 # The longest value any text field accepts through an action.
 MAX_VALUE_CHARS = 200
+# The fields that name a model, and the form a model name through an action must have.
+MODEL_FIELDS = frozenset({"relevance_model", "radar_triage_model", "radar_digest_model",
+                          "radar_writer_model", "radar_claude_triage_model",
+                          "radar_claude_digest_model", "radar_claude_writer_model",
+                          "radar_antigravity_model", "assist_default_model", "chat_model"})
+PLAIN_MODEL = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?")
+MODEL_SENTENCE = ("That model name is not accepted here. Choose a model that the engine in use lists in "
+                  "Settings, AI engines.")
 
 # The fields the assistant may change, in the groups the Settings page keeps them in.
 GROUPS: dict[str, tuple[str, ...]] = {
@@ -151,12 +164,33 @@ def _apply(ctx: ActionContext, updates: dict) -> dict:
     return {"changed": updates}
 
 
+def _engine_models(ctx: ActionContext) -> set[str]:
+    """The models the assistant's engine in use lists, as the Settings page shows them (may be empty)."""
+    with ctx.session() as session:
+        rows = engine_registry.list_engines(ctx.settings, session)
+    row = next((r for r in rows if r.get("is_default")), None)
+    return {str(m.get("id")) for m in (row or {}).get("models") or [] if m.get("id")}
+
+
+def _check_models(ctx: ActionContext, updates: dict) -> None:
+    """Refuse a model name that is not plain, or an assistant model the engine in use does not list."""
+    for field, value in updates.items():
+        if field in MODEL_FIELDS and value != "" and not PLAIN_MODEL.fullmatch(str(value)):
+            raise ActionRefused(MODEL_SENTENCE)
+    if "assist_default_model" in updates:
+        listed = _engine_models(ctx)
+        if listed and updates["assist_default_model"] not in listed:
+            raise ActionRefused(MODEL_SENTENCE)
+
+
 def _set(ctx: ActionContext, args: SetInput) -> dict:
     """Change fields of one group. A privacy protection is only switched on; engines are chosen by hand."""
+    _check_models(ctx, {k: v for k, v in args.values.items() if k != "assist_default_model"})
     updates = _validated(args.values, GROUPS[args.group], f"the group {args.group}")
     for field, value in updates.items():
         if field in PROTECTED_VALUE and value != PROTECTED_VALUE[field]:
             raise ActionRefused(PRIVACY_OFF_SENTENCE)
+    _check_models(ctx, updates)
     return _apply(ctx, updates)
 
 
@@ -187,8 +221,8 @@ register(Action("settings_read", PAGE, "Read the settings the assistant may chan
                 ReadInput, False, _read))
 register(Action("settings_set", PAGE,
                 "Change settings of one group (brief, judging, assistant, reading or privacy). Never a "
-                "key, address, command or path, a privacy protection can only be switched on, and an "
-                "engine can only be chosen when it is already set up.",
+                "key, address, command, path or engine; a privacy protection can only be switched on; a "
+                "model must be one the engine in use offers.",
                 SetInput, True, _set))
 register(Action("settings_plugin_state", PAGE,
                 "Read which optional parts are installed and how to add the missing ones.",
