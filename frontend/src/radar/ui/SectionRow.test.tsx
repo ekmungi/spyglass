@@ -216,7 +216,7 @@ describe('SectionRow', () => {
     act(() => revealSection('settings-vault'))
     expect(screen.getByRole('button', { name: 'Vault' })).toHaveAttribute('aria-expanded', 'true')
     expect(scroll).toHaveBeenCalledTimes(1)
-    expect(scroll.mock.contexts[0]).toBe(document.getElementById('settings-vault'))
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole('button', { name: 'Vault' }).closest('section'))
   })
 
   it('opens and scrolls to a section that is built after the link was followed', () => {

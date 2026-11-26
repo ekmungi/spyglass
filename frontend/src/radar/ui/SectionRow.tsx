@@ -31,7 +31,7 @@ export function useKeepOpen(active: boolean): void {
 }
 
 export interface SectionRowProps {
-  /** A stable name for the section, unique in the interface. It is the element id and the key of the remembered state. */
+  /** A stable name for the section, unique in the interface. It is the id of the title and the key of the remembered state. */
   id: string
   /** The section's own name. */
   title: string
@@ -53,10 +53,12 @@ export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = fa
   const [problem, setProblem] = useState(false)
   const rowRef = useRef<HTMLElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const titleId = `${id}-title`
-  const noteId = `${id}-note`
-  const bodyId = `${id}-body`
-  const hintId = `${id}-hint`
+  // The title keeps the section's own id (the heading id the pages and their tests have always used); the
+  // other parts are named from it with a prefix, so no other id starts the way a section's id does.
+  const titleId = id
+  const noteId = `note-${id}`
+  const bodyId = `body-${id}`
+  const hintId = `hint-${id}`
 
   const hold = useCallback<Hold>((token, active) => {
     setHolds((current) => {
@@ -98,7 +100,7 @@ export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = fa
   })
 
   return (
-    <section ref={rowRef} id={id} className={`r-srow${open ? ' r-srow--open' : ''}`}>
+    <section ref={rowRef} className={`r-srow${open ? ' r-srow--open' : ''}`}>
       <Heading className="r-srow__heading">
         <button
           type="button"
