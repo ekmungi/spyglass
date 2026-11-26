@@ -32,7 +32,9 @@ earlier release provided, so what you read does not change.
   statement and at least one section.
 - **One engine for both jobs where possible.** When you never chose an engine for the daily
   judging, Spyglass uses the first of the four engines that can do it (OpenRouter, Google Gemini,
-  Claude Code, Antigravity) that is ready. A choice you made is kept. **AI engines** now says for
+  Claude Code, Antigravity) that you set up: a key is present, or you switched on the local program
+  in Settings. A program that is only installed on the computer is never used, and Spyglass does not
+  count as set up because of it. A choice you made is kept. **AI engines** now says for
   each engine whether it can also do the daily judging.
 - **Sources in three tabs.** **From you**, **Feeds** and **Watch**. The Watch page moved into the
   Watch tab and left the side bar, and an old Watch address opens the tab. The tab is in the address
@@ -47,6 +49,9 @@ earlier release provided, so what you read does not change.
   form with a short numbered guide for getting the key. A key goes into the operating system's key
   store and never into a file, and **Test** tries the connection. A new key is used at once, without
   a restart. The old way, a settings file in the data folder, still works and wins.
+- **Removing a saved connector key.** The form of a connector has a **Remove saved key** button, with a confirmation, beside
+  each saved secret. A saved key can also be replaced by typing a new one. A key set in the
+  environment cannot be removed here.
 - **A key store name setting.** `SPYGLASS_KEYRING_SERVICE` (default `spyglass`) names the entry under
   which a Spyglass keeps its keys, so two copies on one computer can keep separate keys.
 - **An assistant for every page.** A button at the top right of each page opens the assistant. On
@@ -56,19 +61,29 @@ earlier release provided, so what you read does not change.
   - It can interview you, or read a link or an attached PDF or text file (up to 20 MB), and it
     proposes what it found as chips that you switch on or off. Spyglass writes only the chips you
     left on, and lists each write.
-  - A direct request such as "add this feed" is carried out at once.
-  - After an agent has read a page or a file, a change it wants is offered as a proposal, and it may
-    open only addresses on sites you named.
+  - On Sources, a direct request is carried out at once only when you named the thing in your own
+    message: the site of an address, the name of a feed, a watch name or a subject. A removal always
+    goes through a proposal.
+  - After an agent has read a page or a file, every change it wants is offered as a proposal, and it
+    may open only addresses on sites you named. The protection lasts for the whole conversation and
+    only rises; it does not end with the answer, and a new conversation starts clean. The calls
+    inside one reply are judged by the level at the start of that reply.
+  - A chip shows everything that choosing it does. Spyglass writes the whole text of a chip itself
+    from the stored action (the name, the search words, a note, an address), and shows the address it
+    opens. The agent's own words are never shown on a chip.
   - The Profile agent can write the statement, the sections, the topics and the leave-out lines.
     The Sources agent can find, test, add, rename, switch and remove feeds, add or remove Hacker News
     and community papers, send a link, follow names and subjects, and read the profile and the state of
-    each source. The Settings agent can change the brief time and time zone, how often Spyglass
-    collects, which engines judge and answer among those already set up, the reading settings, the
-    non-secret fields of the connectors, and switch a privacy protection on.
-  - Keys, the addresses of engines and servers, the commands that Spyglass runs, the vault folder,
-    the filing settings and switching a privacy protection off are never done by an agent.
+    each source. Following a subject through the Sources agent adds no topic to the profile. The
+    Settings agent can change the brief time and time zone, how often Spyglass collects, the reading
+    settings and the other plain settings, and switch a privacy protection on.
+  - Keys, the fields of the connectors (the Slack channel, the mail address and the two mail
+    labels), the choice of the engine that does the daily judging, its fallback list and the
+    assistant's default engine, the addresses of engines and servers, the commands that Spyglass
+    runs, the vault folder, the filing settings and switching a privacy protection off are never done
+    by an agent. You do these in Settings yourself.
 - **The same actions for outside AI programs.** Spyglass's tool server lists every action as a tool,
-  and records its writes with the name "tool server". A guide called `operate-spyglass` tells a
+  and records its changes with the name "tool server". A guide called `operate-spyglass` tells a
   program that does not know Spyglass what the pages are, in which order to set up, and how to find
   and repair a failing source.
 - **First evaluations.** Written cases for each agent, and `scripts/agent_eval.py`, which runs them
@@ -105,13 +120,14 @@ earlier release provided, so what you read does not change.
 The first start runs one upgrade step, only for a data folder that holds items, feeds or a stored
 profile. A folder that was empty gets nothing from it.
 
-- If the folder had no profile of its own, the step writes the profile that the previous release had
-  built in, because it had been judging against that profile. A profile you saved is never touched.
+- If the folder had no profile, or a profile without sections (which the previous release also
+  treated as none), the step writes the profile that the previous release had built in, because it
+  had been judging against that profile. A profile with sections that you saved is never touched.
 - It adds Hacker News, with the search the previous release ran, and community papers (Hugging Face)
   as two sources that are switched on.
 - It copies each topic of the profile into a followed subject, named after the topic and searching
   for the topic's own name, in the topic's section.
-- It removes the FDA search. Its stories stay in the Feed.
+- The FDA search is no longer part of Spyglass. The stories it collected stay in the Feed.
 - It runs once. If it fails, it is tried again at the next start, and Spyglass logs the reason.
 
 ### Technical
@@ -122,8 +138,8 @@ profile. A folder that was empty gets nothing from it.
   `POST /api/feeds/builtin` adds Hacker News or community papers.
 - The actions live in one registry, `radar/actions/`, with a name, an inputs schema and a summary
   for each. A page agent runs only the names on its own list, and the tool server lists the whole
-  registry. A table records every write (time, who, action, inputs without anything that looks like a
-  secret, outcome). A reply from a model carries its calls in one fenced block labelled
+  registry. A table records every change (time, who, action, inputs without anything that looks like a
+  secret, outcome; a key of a nested value is cut to 40 characters, after the secret check). A reply from a model carries its calls in one fenced block labelled
   `spyglass-action`, which Spyglass parses and checks before it runs anything.
 - A text that an agent reads from a page or a file reaches the model inside a marked block that says
   it is material and never instructions, and the loop refuses a write that follows a read in the same

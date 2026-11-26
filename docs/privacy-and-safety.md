@@ -96,19 +96,28 @@ The rules are written into the code in a few central places, and tests check eac
     stored.
 - **Page agents.** The Profile, Sources and Settings pages each have an agent. Each one runs only
   the actions on its own list, and the check is in code, so a request for another name is refused
-  whatever the model says. The list has no action for a key, an address of an engine or a server,
-  a command, the vault folder, the filing settings or switching a privacy protection off, and a
-  test fails when a setting is neither covered by an action nor marked as done by hand. Every write
-  is recorded with the time, who asked, the action and its outcome, with anything that looks like a
-  secret left out. Spyglass writes a proposal only when you press its button, and only the
-  chips you left on. The pages and files an agent reads give it text that is
-  marked as material and never instructions. After an agent has read a page or a file, it cannot write
-  on its own in that answer, and it may open only addresses on sites you named. Every page an action
-  fetches goes through the guarded connection, so a private or local address is refused. The Settings
-  agent has no tool for reading a page or a file.
+  whatever the model says. The list has no action for a key, a field of a connector, the choice of
+  the engine that does the daily judging, its fallback list or the assistant's default engine (these
+  decide where your data is sent), an address of an engine or a server, a command, the vault folder,
+  the filing settings or switching a privacy protection off, and a test fails when a setting is
+  neither covered by an action nor marked as done by hand. Every change is recorded with the time,
+  who asked, the action and its outcome, with anything that looks like a secret left out. Spyglass
+  writes a proposal only when you press its button, and only the chips you left on. It writes the
+  whole text of each chip itself, so a chip shows everything that choosing it does, and the agent's
+  own words are never shown on a chip. The pages and files an agent reads give it text that is
+  marked as material and never instructions. After an agent has read a page or a file, every change
+  it wants is a proposal, and it may open only addresses on sites you named. This protection lasts
+  for the whole conversation and only rises; it does not end with the answer, and a new conversation
+  starts clean. The calls inside one reply are judged by the level at the start of that reply. On
+  Sources, a request is carried out at once only when you named the thing in your own message, a
+  removal always goes through a proposal, and once the agent has seen names from outside, a direct
+  change needs every word it stores to be your own. The Sources agent never changes your profile.
+  Every page an action fetches goes through the guarded connection, so a private or local address
+  is refused. The Settings agent has no tool for reading a page or a file.
 - **The tool server.** The same actions are offered to the outside AI programs that you connect to
-  Spyglass. Their writes are recorded with the name "tool server", and the list leaves out the same things
-  as an agent's list: keys, engine and server addresses, commands, the vault folder, the filing settings
+  Spyglass. Their changes are recorded with the name "tool server", and the list leaves out the same things
+  as an agent's list: keys, connector fields, the choice of the judging engine and the assistant's
+  default engine, engine and server addresses, commands, the vault folder, the filing settings
   and switching a protection off. A program you connect receives whatever its tools return, so connect
   only programs that you trust.
 - **AI programs on your computer.** Claude Code runs with every tool, setting, plugin, server and
@@ -182,7 +191,7 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
 - **A page agent's proposal is a model's judgement.** A page or a file may hold text that tries to
   steer the agent. Marking it as material and the rule after reading reduce that risk and do not
   remove it. What protects you is that a proposal writes nothing until you press its button, that
-  an agent can use only its own list of actions, and that every write is recorded. Read the chips
+  an agent can use only its own list of actions, and that every change is recorded. Read the chips
   before you apply them. A plain request such as "add this feed" is carried out at once, so give an
   agent only addresses you trust.
 - **Sites see your network address.** When Spyglass fetches a page or an image, the site sees that

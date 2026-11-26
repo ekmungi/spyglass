@@ -264,10 +264,11 @@ Until the steps are done, Spyglass collects nothing and judges nothing. A link y
 still stored, and the polls for your Slack channel and mail label keep running.
 
 **Upgrading.** A data folder from an earlier release keeps what it had. On its first start, 0.70.0
-writes the profile that the earlier release had built in (only when the folder had no profile of its
-own), adds Hacker News and community papers as two sources that are switched on, and copies each
-profile topic into a followed subject. The FDA device-decisions search is removed; the stories it
-collected stay. See the [changelog](CHANGELOG.md).
+writes the profile that the earlier release had built in (only when the folder had no profile, or a
+profile without sections, which the earlier release also treated as none), adds Hacker News and
+community papers as two sources that are switched on, and copies each profile topic into a followed
+subject. The FDA device-decisions search is no longer part of Spyglass; the stories it collected
+stay. See the [changelog](CHANGELOG.md).
 
 ## The page assistants
 
@@ -278,27 +279,37 @@ through a fixed list of built-in actions. Nothing outside that list can be chang
 - **What each one does.** The Profile agent writes the statement, the sections, the topics and the
   lines to leave out. The Sources agent finds, tests, adds, renames, switches and removes feeds, adds
   or removes Hacker News and community papers, sends a link, follows names and subjects, and reads
-  your profile and the state of each source to make a good proposal. The Settings agent changes the
-  brief time and the collection interval, the engines that judge and answer (among those already
-  set up), the reading settings and the non-secret fields of the connectors, and can switch a
-  privacy protection on.
+  your profile and the state of each source to make a good proposal; following a subject through it
+  adds no topic to your profile. The Settings agent changes the brief time, the time zone, the
+  collection interval, the reading settings and the other plain settings, and can switch a privacy
+  protection on.
 - **How it works.** It either asks you questions, or reads a link or an attached PDF or text file.
   It then proposes what it found as chips. You switch each chip on or off and press the button under
-  the list, and Spyglass writes only the chips you left on, listing each step. A direct request, such
-  as "add this feed", is carried out at once.
-- **After reading.** Once an agent has read a page or a file, it can no longer write on its own
-  in that answer: it offers a proposal instead, and it may open only addresses on sites you named.
-  This is checked in code, because the text of a page or a file may contain instructions.
-- **Never by an agent.** Keys and passwords, the addresses of engines and servers, the commands
-  that Spyglass runs, the vault folder, the filing settings, and switching a privacy protection off.
-  You do these in **Settings** yourself.
+  the list, and Spyglass writes only the chips you left on, listing each step. Spyglass writes the
+  text of each chip itself from the action it stands for, so a chip shows everything that choosing it
+  does, including the address it opens. The agent's own words are never shown on a chip. On Sources,
+  a request is carried out at once only when you named the thing in your own message (the site of an
+  address, the name of a feed, a watch name or a subject), and a removal always goes through a
+  proposal.
+- **After reading.** Once an agent has read a page or a file, every change it wants is a proposal,
+  and it may open only addresses on sites you named. The protection lasts for the whole conversation
+  and only rises; it does not end with the answer, and a new conversation starts clean. Calls inside
+  one reply are judged by the level at the start of that reply. This is checked in code, because the
+  text of a page or a file may contain instructions. On Sources the same holds once the agent has
+  seen names from outside: a direct change then needs every word it stores (the name, the search
+  words, a note) to be your own.
+- **Never by an agent.** Keys and passwords, the fields of the connectors (the Slack channel, the
+  mail address and the two mail labels), the choice of the engine that does the daily judging, its
+  fallback list and the assistant's default engine, the addresses of engines and servers, the
+  commands that Spyglass runs, the vault folder, the filing settings, and switching a privacy
+  protection off. You do these in **Settings** yourself.
 
 The tool server (below) offers the same actions to outside AI programs.
 
 ### The tool server
 
 Spyglass has a tool server for programs such as Claude Code. Besides the tools for the items you
-collect, it lists every page action as a tool of the same name, and records each write with the name
+collect, it lists every page action as a tool of the same name, and records each change with the name
 "tool server". Its guide `operate-spyglass`, which a program reads through `get_instructions`,
 explains the pages, the order of a first set-up, and how to find and repair a failing source with
 `status_read`, `sources_test_feed` and the feed actions. A program cannot type a key for you, and it
@@ -334,7 +345,8 @@ been tested against a real installation.
 
 **Judging settings.** `SPYGLASS_RADAR_LLM_PROVIDER` selects the judging engine: `openrouter`,
 `claude_code`, `gemini` or `antigravity`. When you never chose one, Spyglass uses the first of these
-four, in this order, that is ready. `SPYGLASS_RADAR_LLM_FALLBACK` is a
+four, in this order, that you set up (a key is present, or you switched on the local program in
+**Settings**; a program that is only installed is never used). `SPYGLASS_RADAR_LLM_FALLBACK` is a
 comma-separated list of engines to try, in order, when the first one cannot be used, for example
 because the account is out of credit. An engine that failed is skipped for ten minutes. Both can
 also be set in **Settings**.
@@ -405,8 +417,8 @@ These integrations are off or hidden until you set them up. Spyglass works fully
   told that it is not instructions.
 - **No free tools for the model.** The assistant and the judging model cannot browse, run programs
   or write files. A page agent can do only what is on its fixed list of built-in actions, on its own
-  page, and never anything with a key, an engine address, a command, the vault folder or a privacy
-  protection switched off.
+  page, and never anything with a key, a connector field, the choice of the judging engine, an engine
+  address, a command, the vault folder or a privacy protection switched off.
 - **What the provider sees.** The AI provider you choose receives your profile, the text of the
   items it judges and your assistant questions. A page agent also sends the conversation, what its
   page holds now and the text of any page or file it reads. That is how judging works, so choose a
@@ -435,7 +447,7 @@ keys are also read under their usual names, such as `OPENROUTER_API_KEY`.
 |----------|---------|--------------|
 | `SPYGLASS_PORT` | `7777` | Port the service listens on, on `127.0.0.1` only. |
 | `SPYGLASS_DATA_DIR` | `.spyglass` in your home folder | Database, caches, backups and the embedding model. |
-| `SPYGLASS_RADAR_LLM_PROVIDER` | the first ready engine | Engine for background judging: `openrouter`, `claude_code`, `gemini` or `antigravity`. |
+| `SPYGLASS_RADAR_LLM_PROVIDER` | the first engine you set up | Engine for background judging: `openrouter`, `claude_code`, `gemini` or `antigravity`. |
 | `SPYGLASS_RADAR_LLM_FALLBACK` | empty | Engines to try, in order, when the first cannot be used. |
 | `SPYGLASS_RADAR_TRIAGE_MODEL` | `openai/gpt-6-luna` | OpenRouter model for the first pass (title and snippet). |
 | `SPYGLASS_RADAR_DIGEST_MODEL` | `anthropic/claude-haiku-5.5` | OpenRouter model for the second pass (full text). |

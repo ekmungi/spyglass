@@ -50,8 +50,9 @@ collected, judged or composed. A button that needs a missing step says which one
 
 If you used an earlier release, none of this applies to your data folder. On its first start, 0.70.0
 keeps what you had: it writes the profile that the earlier release had built in (only when you had
-saved none), adds Hacker News and community papers as two sources that are switched on, and turns
-each topic of your profile into a followed subject. The FDA device-decisions search is gone; the
+saved none, or a profile without sections, which the earlier release also treated as none), adds
+Hacker News and community papers as two sources that are switched on, and turns each topic of your
+profile into a followed subject. The FDA device-decisions search is no longer part of Spyglass; the
 stories it collected stay in the Feed.
 
 ## 2. The daily routine
@@ -303,8 +304,10 @@ The judging that happens in the background, before you see anything, has its own
 the engines list, **AI for the daily judging** lets you choose which engine does it and the order
 of the engines to fall back to. You can also set it in the `.env` file. Four engines can do this job
 (OpenRouter, Google Gemini, Claude Code and Antigravity), and each engine on the list says whether it
-is one of them. When you have never chosen, Spyglass uses the first of the four that is ready; a
-choice you make is kept.
+is one of them. When you have never chosen, Spyglass uses the first of the four that you set up, which
+means a key is present or you switched on the program in Settings; a program that is only installed
+on your computer is never used. A choice you make is kept. You make this choice yourself, in
+Settings: an agent never changes it.
 
 ### AI usage
 
@@ -546,10 +549,10 @@ under the panel's title says so.
     topic or a line to leave out.
   - On **Sources**: to find the feed of a site, test a feed, add, rename, switch or remove a feed,
     add Hacker News or community papers, send a link, follow a name or a subject, or say why a
-    source fails. It may read your profile to do this well.
-  - On **Settings**: to change the brief time, how often Spyglass collects, which engines judge and
-    answer (among those already set up), the reading settings or the non-secret fields of a
-    connector, or to switch a privacy protection on.
+    source fails. It may read your profile to do this well. Following a subject through it adds no
+    topic to your profile.
+  - On **Settings**: to change the brief time, the time zone, how often Spyglass collects, the
+    reading settings or the other plain settings, or to switch a privacy protection on.
 - **Giving it something to read.** Paste an address, or press the paperclip **Attach a file** to give
   it a PDF, a plain text or a Markdown file (up to 20 MB, and a PDF up to 200 pages). A file belongs
   to the conversation it was attached in.
@@ -557,16 +560,25 @@ under the panel's title says so.
   that is on is part of the proposal. Press a chip to switch it off or on, then press the button
   under the list, for example **Add to the watch list (2)**. Spyglass writes only the chips left on,
   and lists each step it took: what it did, and what it was about. A step it could not do says why.
-  A proposal can be used once.
-- **A direct request.** "Add this feed" is carried out at once, with no proposal, and the answer
-  shows the step.
-- **After reading.** Once an agent has read a page or a file, it can no longer write on its own in
-  that answer. It offers a proposal, and it may open only addresses on sites you named. This is
-  checked in code, because a page or a file may contain text that tries to give orders. The text is
-  treated as material to read, never as instructions.
-- **What an agent never does.** Keys and passwords, the addresses of engines and servers, the
-  commands that Spyglass runs, the vault folder, the filing settings, and switching a privacy
-  protection off are done by you, in **Settings**. An agent that is asked says so.
+  A proposal can be used once. Spyglass writes the whole text of a chip itself from the action it
+  stands for, so a chip shows everything that choosing it does: the name, the search words, a note
+  and the address it opens. The agent's own words are never shown on a chip.
+- **A direct request.** On **Sources**, a request is carried out at once, with no proposal, only
+  when you named the thing in your own message: the site of an address, the name of a feed, a watch
+  name or a subject. The answer shows the step. A removal always goes through a proposal.
+- **After reading.** Once an agent has read a page or a file, every change it wants is a proposal,
+  and it may open only addresses on sites you named. The protection lasts for the whole
+  conversation and only rises; it does not end with the answer, and a new conversation starts clean.
+  The calls inside one reply are judged by the level at the start of that reply. On **Sources** the
+  same holds once the agent has seen names from outside: a direct change then needs every word it
+  stores (the name, the search words, a note) to be your own. This is checked in code, because a
+  page or a file may contain text that tries to give orders. The text is treated as material to
+  read, never as instructions.
+- **What an agent never does.** Keys and passwords, the fields of the connectors (the Slack
+  channel, the mail address and the two mail labels), the choice of the engine that does the daily
+  judging, its fallback list and the assistant's default engine, the addresses of engines and
+  servers, the commands that Spyglass runs, the vault folder, the filing settings, and switching a
+  privacy protection off are done by you, in **Settings**. An agent that is asked says so.
 - **No engine yet.** The panel says "No assistant is set up yet" and offers **Open Settings**.
 
 The page changes while the agent works. Typed text you have not saved on **Profile** or **Settings**
@@ -590,7 +602,9 @@ connector, the mail connector, the Raindrop connector and the video transcriber.
 getting the key, then its fields. A secret field never shows a value: it says **Set**, **Set outside
 Spyglass** or **Not set**. Leave a secret field empty to keep the saved one. **Save** puts the keys
 into the operating system's key store, not into a file, and **Test** tries the connection and says
-what happened in a plain sentence. A new key is used at once.
+what happened in a plain sentence. A new key is used at once. To take a saved key away, press
+**Remove saved key** beside the field and confirm. A key set outside Spyglass cannot be removed here. A mail label left empty goes back to its usual name, and the
+mail app password may be typed with the spaces that Google shows.
 
 A value that you set in a settings file or in the environment wins over a saved one, and its field is
 switched off with the words **Set outside Spyglass**. If you run two copies of Spyglass on one
@@ -599,7 +613,7 @@ computer and want them to keep separate keys, give each its own `SPYGLASS_KEYRIN
 ## 15. Outside AI programs
 
 A program such as Claude Code can operate Spyglass through its tool server, with the same actions
-that the page assistants have. Each action is a tool, the program's writes are recorded with the name
+that the page assistants have. Each action is a tool, the program's changes are recorded with the name
 "tool server", and the program cannot type a key for you or change anything outside the listed
 actions. If the program does not know Spyglass, tell it to read the guide `operate-spyglass` first. It
 explains the pages, the order of a first set-up, and how to find and repair a failing source.
