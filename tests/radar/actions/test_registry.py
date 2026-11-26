@@ -256,3 +256,8 @@ def test_an_input_filter_limits_what_is_stored(reg, ctx) -> None:
     finally:
         log.INPUT_FILTERS.pop("test_write", None)
     assert json.loads(_log(ctx.engine)[0].inputs) == {"text": "hi", "dropped": 1}
+
+
+def test_the_context_carries_an_optional_conversation_that_defaults_to_none(engine, tmp_path) -> None:
+    assert ActionContext(engine, make_settings(tmp_path), None).thread_id is None
+    assert ActionContext(engine, make_settings(tmp_path), None, thread_id=7).thread_id == 7

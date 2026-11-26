@@ -32,11 +32,15 @@ class ActionError(Exception):
 
 @dataclass(frozen=True)
 class ActionContext:
-    """What an action needs: the database engine, the settings object and the app's state (may be None)."""
+    """What an action needs: the database engine, the settings object and the app's state (may be None).
+
+    `thread_id` is the conversation an agent's action runs in (None for the tool server).
+    """
 
     engine: Engine
     settings: Any
     app_state: Any = None
+    thread_id: int | None = None
 
     def session(self) -> Session:
         """A new database session; leaving it without a commit rolls the work back."""
