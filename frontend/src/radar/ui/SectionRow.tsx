@@ -3,8 +3,9 @@
 // note and an arrow; the open row shows its content under the heading. Open or closed is remembered per
 // section, and a row never hides a problem (see below).
 import './sectionRow.css'
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IconExpand } from './icons'
+import { HoldContext, type Hold } from './keepOpen'
 import { takePendingScroll, subscribeSections, useSectionOpen } from './sectionStore'
 
 /**
@@ -12,23 +13,6 @@ import { takePendingScroll, subscribeSections, useSectionOpen } from './sectionS
  * something is not working. A row with one of these in it is open, and cannot be closed, until it is gone.
  */
 const PROBLEM = '[role="alert"], .r-error-text, .rs-problem, .rpl-problem, [aria-invalid="true"]'
-
-type Hold = (token: string, active: boolean) => void
-const HoldContext = createContext<Hold | null>(null)
-
-/**
- * Hold the surrounding SectionRow open while `active` is true (text typed and not saved, a form with a
- * failed save). Does nothing outside a row. Call it from the component that knows the state.
- */
-export function useKeepOpen(active: boolean): void {
-  const hold = useContext(HoldContext)
-  const token = useId()
-  useEffect(() => {
-    if (!hold || !active) return
-    hold(token, true)
-    return () => hold(token, false)
-  }, [hold, token, active])
-}
 
 export interface SectionRowProps {
   /** A stable name for the section, unique in the interface. It is the id of the title and the key of the remembered state. */

@@ -4,7 +4,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SectionRow, useKeepOpen } from './SectionRow'
+import { useKeepOpen } from './keepOpen'
+import { SectionRow } from './SectionRow'
 import { readSectionOpen, resetSectionState, revealSection, writeSectionOpen } from './sectionStore'
 
 afterEach(() => {
