@@ -7,6 +7,135 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-11-26
+
+A new Spyglass starts empty. It has no built-in profile, sections, topics, feeds or searches, and it
+collects and judges nothing until you have set up an AI engine, written a profile and added at least
+one source. The assistant helps with all three. Every page now has an assistant button, and on
+Profile, Sources and Settings it opens an assistant that changes that page for you.
+
+An existing data folder keeps what it had. The first start after the upgrade writes down what the
+earlier release provided, so what you read does not change.
+
+### Added
+- **An empty start.** Until an AI engine, a profile and a source exist, **Today** shows "Set up
+  Spyglass" with four steps, each saying what it is for and what you do: set up the AI, introduce
+  yourself, choose where your material comes from, and your first brief, which starts by itself.
+  Until then no collector runs for news, Hacker News, community papers, the watch list, feeds,
+  Raindrop or newsletter mail, and nothing is judged and no brief is composed. The polls that pick up
+  links you send in (the Slack channel and the mail label), the live Slack connection, embeddings and
+  backups keep running, and a link you send in by hand is stored. A request that needs a missing
+  step answers with a plain sentence that says which one. When the last step is done, a first
+  collection starts within half a minute.
+- **A profile in parts.** The Profile page can save a statement without sections, or sections
+  without a statement, and says what is still missing. A profile counts as complete when it has a
+  statement and at least one section.
+- **One engine for both jobs where possible.** When you never chose an engine for the daily
+  judging, Spyglass uses the first of the four engines that can do it (OpenRouter, Google Gemini,
+  Claude Code, Antigravity) that is ready. A choice you made is kept. **AI engines** now says for
+  each engine whether it can also do the daily judging.
+- **Sources in three tabs.** **From you**, **Feeds** and **Watch**. The Watch page moved into the
+  Watch tab and left the side bar, and an old Watch address opens the tab. The tab is in the address
+  (`#/sources?tab=feeds`), so a reload stays on it.
+- **Hacker News and community papers as feed-list entries.** Under **Feeds**, **Add a source** offers
+  the two by name. Each is a row you can switch off or remove, like any feed. An entry you add reads
+  the Hacker News front page, and an entry can carry its own search text.
+- **A Plugins and tools tab in Settings.** It lists the pieces of code that let Spyglass reach a
+  kind of source (the feed reader, the web page reader, the file reader, the news search, the Slack,
+  mail and Raindrop connectors, and the video transcriber), each with a state: Ready, Needs a key,
+  Not installed or Failing, with the reason when it fails. The three connectors are set up there in a
+  form with a short numbered guide for getting the key. A key goes into the operating system's key
+  store and never into a file, and **Test** tries the connection. A new key is used at once, without
+  a restart. The old way, a settings file in the data folder, still works and wins.
+- **A key store name setting.** `SPYGLASS_KEYRING_SERVICE` (default `spyglass`) names the entry under
+  which a Spyglass keeps its keys, so two copies on one computer can keep separate keys.
+- **An assistant for every page.** A button at the top right of each page opens the assistant. On
+  the Feed, Today and the reader it is the assistant that answers about your material. On Profile,
+  Sources and Settings it is that page's agent, with one conversation of its own. An agent changes
+  only its own page, through a fixed list of built-in actions, and it lists each step it took.
+  - It can interview you, or read a link or an attached PDF or text file (up to 20 MB), and it
+    proposes what it found as chips that you switch on or off. Spyglass writes only the chips you
+    left on, and lists each write.
+  - A direct request such as "add this feed" is carried out at once.
+  - After an agent has read a page or a file, a change it wants is offered as a proposal, and it may
+    open only addresses on sites you named.
+  - The Profile agent can write the statement, the sections, the topics and the leave-out lines.
+    The Sources agent can find, test, add, rename, switch and remove feeds, add or remove Hacker News
+    and community papers, send a link, follow names and subjects, and read the profile and the state of
+    each source. The Settings agent can change the brief time and time zone, how often Spyglass
+    collects, which engines judge and answer among those already set up, the reading settings, the
+    non-secret fields of the connectors, and switch a privacy protection on.
+  - Keys, the addresses of engines and servers, the commands that Spyglass runs, the vault folder,
+    the filing settings and switching a privacy protection off are never done by an agent.
+- **The same actions for outside AI programs.** Spyglass's tool server lists every action as a tool,
+  and records its writes with the name "tool server". A guide called `operate-spyglass` tells a
+  program that does not know Spyglass what the pages are, in which order to set up, and how to find
+  and repair a failing source.
+- **First evaluations.** Written cases for each agent, and `scripts/agent_eval.py`, which runs them
+  against a stand-in or a real model and reports which actions the agent asked for. See
+  [docs/agent-evaluations.md](docs/agent-evaluations.md). This is a first set and will grow.
+
+### Changed
+- A followed search is called a **subject** everywhere. "Topic" is a word of the Profile page only.
+  The follow-from-an-article dialog, its message ("Following 2 subjects") and the reader's menu entry
+  ("Follow subjects from this article") use the new word.
+- The news search looks for the subjects you follow and for nothing else. A topic of your profile no
+  longer searches by itself.
+- **Not set up** replaces "Not configured" on the From you rows, and each one that is not set up
+  links to its form under Plugins and tools.
+- Removing Hacker News or the community papers removes only the source. The items it already
+  collected stay.
+- The Feed's section tabs come from your own profile and show none while there is no profile.
+- The help page has a group "Setting up Spyglass" and every task that named a settings file for
+  Raindrop, Slack or the mail label now points to Settings, Plugins and tools.
+- Privacy and safety now describes what an agent sends to the AI service. The sample subject in the
+  interface's demonstration data no longer names a regulator.
+
+### Removed
+- **The built-in profile and sections.** Spyglass has no default statement, no six starting
+  sections and no list of starting topics. The step that filled an empty feed list from a note in
+  your vault and the second built-in profile text that was used when that note was missing are
+  gone, so Spyglass takes no input from the vault.
+- **The FDA device-decisions search**, with its collector, its Sources tab, its settings
+  (an old settings file or environment that names them is still accepted, and they are ignored) and its
+  address. Stories it collected earlier stay.
+- The **Searches** tab of Sources, the **Watch** entry of the side bar and the built-in feed seed.
+
+### What an existing user sees on upgrade
+The first start runs one upgrade step, only for a data folder that holds items, feeds or a stored
+profile. A folder that was empty gets nothing from it.
+
+- If the folder had no profile of its own, the step writes the profile that the previous release had
+  built in, because it had been judging against that profile. A profile you saved is never touched.
+- It adds Hacker News, with the search the previous release ran, and community papers (Hugging Face)
+  as two sources that are switched on.
+- It copies each topic of the profile into a followed subject, named after the topic and searching
+  for the topic's own name, in the topic's section.
+- It removes the FDA search. Its stories stay in the Feed.
+- It runs once. If it fails, it is tried again at the next start, and Spyglass logs the reason.
+
+### Technical
+- New addresses under `/api/radar`: `GET /setup`, `GET /plugins`, `PUT /plugins/{id}`,
+  `POST /plugins/{id}/test`, `GET /agents`, `POST /agents/{name}/thread`,
+  `GET /agents/threads/{id}`, `POST /agents/threads/{id}/attachments`,
+  `POST /agents/threads/{id}/messages` (a stream) and `POST /agents/proposals/{id}/apply`. A new
+  `POST /api/feeds/builtin` adds Hacker News or community papers.
+- The actions live in one registry, `radar/actions/`, with a name, an inputs schema and a summary
+  for each. A page agent runs only the names on its own list, and the tool server lists the whole
+  registry. A table records every write (time, who, action, inputs without anything that looks like a
+  secret, outcome). A reply from a model carries its calls in one fenced block labelled
+  `spyglass-action`, which Spyglass parses and checks before it runs anything.
+- A text that an agent reads from a page or a file reaches the model inside a marked block that says
+  it is material and never instructions, and the loop refuses a write that follows a read in the same
+  turn. Every fetch an action makes goes through the guarded connection.
+- Attachments of an agent conversation live in the data folder under `agent_attachments`. They are
+  PDF, plain text or Markdown, at most 20 MB and 200 pages, and are read only in their own
+  conversation.
+- The feed table gains `search_text`, the conversation table gains `agent`, and there are new tables
+  for proposals and for the record of writes. An older database gains them at start.
+- `Settings.keyring_service` and `connector:<field>` entries in the key store. A saved connector secret
+  is copied into the settings when they load and after a save, and a value from the environment wins.
+
 ## [0.43.0] - 2026-11-25
 
 The Watch page becomes short enough to read in one screen. Your watched names are chips in groups,

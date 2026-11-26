@@ -9,6 +9,11 @@ Each item opens in a clean reader with a summary and an assistant that answers q
 Spyglass is for one person who follows a fast-moving field, such as AI, medical technology or a
 group of companies, and who wants a short, finite reading list instead of an endless stream.
 
+A new Spyglass starts empty. It has no profile, no sources and no searches of its own, and it
+collects and judges nothing until you have set up an AI engine, written your profile and added at
+least one source. An assistant on each page helps with all three. See
+[Set up Spyglass in the app](#set-up-spyglass-in-the-app).
+
 Spyglass is a background service with a web interface. It needs no account and has no server of
 its own. Your data stays in a database on your computer, and Spyglass sends out only the requests
 listed in [Privacy and safety](#privacy-and-safety).
@@ -17,9 +22,9 @@ listed in [Privacy and safety](#privacy-and-safety).
 
 ### The core loop
 
-1. **You choose the sources.** RSS and Atom feeds, news searches on your topics, Hacker News, the
-   daily list of new papers on Hugging Face and arXiv keyword searches. A starting set of feeds is
-   installed on the first run.
+1. **You choose the sources.** RSS and Atom feeds, news searches on the subjects you follow, Hacker
+   News and the daily list of new papers on Hugging Face (both are entries of the feed list that you
+   add yourself), arXiv keyword searches, and the links you send in. Nothing is chosen for you.
 2. **Spyglass collects on a schedule.** It collects every two hours while it runs.
 3. **An AI model judges each item in two passes.** A low-cost first pass reads the title and the
    snippet. Items that score high enough get a second pass, which reads the full text and writes a
@@ -47,6 +52,9 @@ listed in [Privacy and safety](#privacy-and-safety).
 
 ### Around the core
 
+- **Sources, in three tabs.** **From you** shows the Slack channel, the Raindrop bookmarks and the
+  Gmail label. **Feeds** lists your feeds, with Hacker News and community papers among them once you
+  add them. **Watch** holds the watch list and the subjects you follow.
 - **Watch.** A list of companies, labs and regulators, searched every day. Each name is a chip in
   its group: one click pauses it, and one more click watches it again. Paused names wait in a
   collapsed Paused list. Below the groups, Spyglass suggests at most five organisations for each
@@ -61,12 +69,19 @@ listed in [Privacy and safety](#privacy-and-safety).
 - **Missed** is a tab of the Feed. It shows the top and notable items of the last seven days that
   you have not opened, saved or filed. In the reader, **More** has **Show related in the Feed**,
   which lists the items close in meaning to the one you are reading.
+- **An assistant on every page.** A button at the top right of each page opens an assistant. On
+  Profile, Sources and Settings it is an agent for that page: it interviews you, or reads a link or
+  an attached PDF or text file, and proposes what it found as chips that you switch on or off. See
+  [The page assistants](#the-page-assistants).
+- **Plugins and tools.** A tab of **Settings** lists the pieces that let Spyglass reach a kind of
+  source, each with a state, and sets up the Slack, mail and Raindrop connectors in a form.
 - **Settings, Profile and Sources** each keep their parts on one strip of tabs, at one page width.
   The Profile has one **Save profile** bar for all its tabs. A tab of Sources carries a red mark
   only when a source on it is set up and failing.
 - **A browser extension** sends the page you are reading to Spyglass. See
   [Sending things in](#sending-things-in).
-- **Capture** from Raindrop bookmarks, a Slack channel and a Gmail label.
+- **Capture** from Raindrop bookmarks, a Slack channel and a Gmail label, set up under **Plugins and
+  tools** in **Settings**.
 - **A usage record** of every model call (tokens read, tokens written, cost reported by the
   provider), shown as a table for the last seven days on the **Privacy and usage** tab of
   **Settings**.
@@ -115,8 +130,8 @@ A developer install from the source code needs the following:
 | Python | 3.12 or newer (uv can install it for you). |
 | [Node.js](https://nodejs.org/) | 20.19 or newer, or 22.12 or newer. It is needed once, to build the interface. |
 
-Both need an AI engine for judging, the brief and the assistant. Without one, collection and search
-work, but no item is judged. See [Choosing an AI engine](#choosing-an-ai-engine).
+Spyglass needs an AI engine for judging, the brief and the assistants. Until one is set up, nothing
+is collected or judged. See [Choosing an AI engine](#choosing-an-ai-engine).
 
 ## Install and first run
 
@@ -214,8 +229,8 @@ on the plugin's **Connect only** setting.
    ```
 
    The log ends with a line saying that the server is running on `http://127.0.0.1:7777`. The first
-   start creates the data folder and the database, installs the starting feeds and begins the
-   first collection.
+   start creates the data folder and the database. Nothing is collected until the set-up below is
+   done.
 
 5. Open `http://127.0.0.1:7777/` in your browser.
 
@@ -230,14 +245,70 @@ powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1
 
 ### Set up Spyglass in the app
 
-- Open **Settings**, choose the **AI engines** tab and add an AI engine (the next section explains
-  the choices).
-- Open **Profile** and replace the example profile with your own interests. The profile is what
-  every item is judged against.
-- Open **Sources** and add or remove feeds. Open **Watch** and add the organisations you follow.
-- Wait for the next collection, or press the collect button on **Sources** to start one now. When
-  the last collection is older than the collection interval, one starts about a minute after
-  Spyglass opens. The first brief is composed at 06:30 the next morning by default.
+A new Spyglass opens on **Today**, which shows "Set up Spyglass" with four steps.
+
+1. **Set up the AI.** Open **Settings**, choose the **AI engines** tab and add an AI engine (the
+   next section explains the choices). The list says which engines can also do the daily judging;
+   one of them is needed.
+2. **Introduce yourself.** Press **Start the interview**. The assistant of the Profile page asks a
+   few questions, one at a time, and proposes your profile: a statement, sections, topics and things
+   to leave out. The profile is what every item is judged against. You can also write it by hand.
+3. **Choose where your material comes from.** Press **Choose sources**. The assistant of the
+   Sources page proposes feeds, names to watch and subjects to follow from your profile, or from a
+   link or a file you give it. You can also add a source yourself, on any of the three tabs.
+4. **Your first brief.** Nothing to do. When the first three steps are done, a first collection
+   starts within half a minute, and the first brief appears on **Today**. After that, Spyglass
+   collects every two hours and composes the brief at 06:30 by default.
+
+Until the steps are done, Spyglass collects nothing and judges nothing. A link you send in by hand is
+still stored, and the polls for your Slack channel and mail label keep running.
+
+**Upgrading.** A data folder from an earlier release keeps what it had. On its first start, 0.70.0
+writes the profile that the earlier release had built in (only when the folder had no profile of its
+own), adds Hacker News and community papers as two sources that are switched on, and copies each
+profile topic into a followed subject. The FDA device-decisions search is removed; the stories it
+collected stay. See the [changelog](CHANGELOG.md).
+
+## The page assistants
+
+Every page has an assistant button at the top right. On **Profile**, **Sources** and **Settings** it
+opens an agent for that page. An agent has one conversation of its own and changes only its own page,
+through a fixed list of built-in actions. Nothing outside that list can be changed.
+
+- **What each one does.** The Profile agent writes the statement, the sections, the topics and the
+  lines to leave out. The Sources agent finds, tests, adds, renames, switches and removes feeds, adds
+  or removes Hacker News and community papers, sends a link, follows names and subjects, and reads
+  your profile and the state of each source to make a good proposal. The Settings agent changes the
+  brief time and the collection interval, the engines that judge and answer (among those already
+  set up), the reading settings and the non-secret fields of the connectors, and can switch a
+  privacy protection on.
+- **How it works.** It either asks you questions, or reads a link or an attached PDF or text file.
+  It then proposes what it found as chips. You switch each chip on or off and press the button under
+  the list, and Spyglass writes only the chips you left on, listing each step. A direct request, such
+  as "add this feed", is carried out at once.
+- **After reading.** Once an agent has read a page or a file, it can no longer write on its own
+  in that answer: it offers a proposal instead, and it may open only addresses on sites you named.
+  This is checked in code, because the text of a page or a file may contain instructions.
+- **Never by an agent.** Keys and passwords, the addresses of engines and servers, the commands
+  that Spyglass runs, the vault folder, the filing settings, and switching a privacy protection off.
+  You do these in **Settings** yourself.
+
+The tool server (below) offers the same actions to outside AI programs.
+
+### The tool server
+
+Spyglass has a tool server for programs such as Claude Code. Besides the tools for the items you
+collect, it lists every page action as a tool of the same name, and records each write with the name
+"tool server". Its guide `operate-spyglass`, which a program reads through `get_instructions`,
+explains the pages, the order of a first set-up, and how to find and repair a failing source with
+`status_read`, `sources_test_feed` and the feed actions. A program cannot type a key for you, and it
+cannot change anything outside the listed actions.
+
+### Evaluations
+
+The first written cases for each agent are in
+[docs/agent-evaluations.md](docs/agent-evaluations.md). `uv run python scripts/agent_eval.py` runs them
+and reports which actions an agent asked for. It uses a stand-in model unless you name an engine.
 
 ## Choosing an AI engine
 
@@ -247,7 +318,7 @@ own setting.
 
 | Engine | What you need | What it costs you | Judging | Assistant |
 |--------|---------------|-------------------|---------|-----------|
-| OpenRouter | `OPENROUTER_API_KEY` | Pay per use. One key reaches many models. | Yes (default) | Yes |
+| OpenRouter | `OPENROUTER_API_KEY` | Pay per use. One key reaches many models. | Yes | Yes |
 | Google Gemini API | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Pay per use | Yes | Yes |
 | Claude Code command | Claude Code installed and signed in | Your existing Claude plan | Yes | Yes, once switched on |
 | Antigravity command | Google's Antigravity command installed and signed in | Your existing Google plan | Yes | Yes, once switched on |
@@ -256,12 +327,14 @@ own setting.
 | Ollama, LM Studio or another OpenAI-compatible server | The server running on your computer | Nothing beyond your own hardware | No | Yes |
 
 You can type a key into **Settings**, where Spyglass stores it in the operating system's
-credential store, or set it as an environment variable or in a `.env` file. A key is only ever
+credential store, or set it as an environment variable or in a `.env` file. Two copies of Spyglass
+on one computer share that store unless each has its own entry name (`SPYGLASS_KEYRING_SERVICE`). A key is only ever
 sent to its own provider's address. Support for the Codex command is also included, but it has not
 been tested against a real installation.
 
-**Judging settings.** `SPYGLASS_RADAR_LLM_PROVIDER` selects the judging engine: `openrouter` (the
-default), `claude_code`, `gemini` or `antigravity`. `SPYGLASS_RADAR_LLM_FALLBACK` is a
+**Judging settings.** `SPYGLASS_RADAR_LLM_PROVIDER` selects the judging engine: `openrouter`,
+`claude_code`, `gemini` or `antigravity`. When you never chose one, Spyglass uses the first of these
+four, in this order, that is ready. `SPYGLASS_RADAR_LLM_FALLBACK` is a
 comma-separated list of engines to try, in order, when the first one cannot be used, for example
 because the account is out of credit. An engine that failed is skipped for ten minutes. Both can
 also be set in **Settings**.
@@ -287,11 +360,16 @@ again.
 The other routes:
 
 - **Add link.** The button in the left rail accepts any public web address.
-- **Raindrop.** Set `SPYGLASS_RAINDROP_TOKEN`, and your bookmarks are collected.
+- **Raindrop.** Add your Raindrop token under **Plugins and tools** in **Settings**, and your
+  bookmarks are collected.
 - **Slack.** Post a link, a PDF or a picture into one private channel, and it arrives as your own
   item. Setup is in the [user guide](docs/user-guide.md#8-connecting-slack).
 - **Gmail.** Newsletters with one label, and links you mail to yourself with another, become items.
   Setup is in the [user guide](docs/user-guide.md#10-connecting-gmail).
+
+The three connectors are set up in a form on **Plugins and tools**, which keeps the tokens in the
+operating system's key store and has a **Test** button. Setting them in a settings file or as
+environment variables still works, and a value set that way wins.
 
 Items you send in are always read in full and never filtered out.
 
@@ -325,11 +403,14 @@ These integrations are off or hidden until you set them up. Spyglass works fully
 - **Prompts.** Keys, your e-mail address and paths on your computer are removed from every message
   before it reaches a model. Text from the web is marked as material to analyse, and the model is
   told that it is not instructions.
-- **No tools for the model.** The assistant and the judging model cannot browse, run programs or
-  write files. Their answers are shown to you as text.
+- **No free tools for the model.** The assistant and the judging model cannot browse, run programs
+  or write files. A page agent can do only what is on its fixed list of built-in actions, on its own
+  page, and never anything with a key, an engine address, a command, the vault folder or a privacy
+  protection switched off.
 - **What the provider sees.** The AI provider you choose receives your profile, the text of the
-  items it judges and your assistant questions. That is how judging works, so choose a provider you
-  trust with that material.
+  items it judges and your assistant questions. A page agent also sends the conversation, what its
+  page holds now and the text of any page or file it reads. That is how judging works, so choose a
+  provider you trust with that material.
 - **Known limits.** Search services see your topics, sites see your network address, and marking
   web text reduces but does not remove the risk of hidden instructions in a page.
 
@@ -354,7 +435,7 @@ keys are also read under their usual names, such as `OPENROUTER_API_KEY`.
 |----------|---------|--------------|
 | `SPYGLASS_PORT` | `7777` | Port the service listens on, on `127.0.0.1` only. |
 | `SPYGLASS_DATA_DIR` | `.spyglass` in your home folder | Database, caches, backups and the embedding model. |
-| `SPYGLASS_RADAR_LLM_PROVIDER` | `openrouter` | Engine for background judging: `openrouter`, `claude_code`, `gemini` or `antigravity`. |
+| `SPYGLASS_RADAR_LLM_PROVIDER` | the first ready engine | Engine for background judging: `openrouter`, `claude_code`, `gemini` or `antigravity`. |
 | `SPYGLASS_RADAR_LLM_FALLBACK` | empty | Engines to try, in order, when the first cannot be used. |
 | `SPYGLASS_RADAR_TRIAGE_MODEL` | `openai/gpt-6-luna` | OpenRouter model for the first pass (title and snippet). |
 | `SPYGLASS_RADAR_DIGEST_MODEL` | `anthropic/claude-haiku-5.5` | OpenRouter model for the second pass (full text). |
@@ -371,7 +452,8 @@ keys are also read under their usual names, such as `OPENROUTER_API_KEY`.
 | `SPYGLASS_PRIVACY_SEND_EXAMPLES` | `true` | Send titles of items you saved or turned down to the judging model as examples. |
 | `SPYGLASS_PRIVACY_PROXY_IMAGES` | `true` | Fetch article images through the service, so your browser never contacts the image hosts. |
 | `SPYGLASS_PRIVACY_ALLOW_BOT_CHECKS` | `true` | Let the hidden browser complete a site's automated bot check. |
-| `SPYGLASS_RAINDROP_TOKEN` | empty | Collect your Raindrop bookmarks. |
+| `SPYGLASS_KEYRING_SERVICE` | `spyglass` | The entry name under which this Spyglass keeps its keys in the operating system's key store. |
+| `SPYGLASS_RAINDROP_TOKEN` | empty | Collect your Raindrop bookmarks. Overrides a token saved under **Plugins and tools**. |
 | `SPYGLASS_SLACK_BOT_TOKEN`, `SPYGLASS_SLACK_CAPTURE_CHANNEL`, `SPYGLASS_SLACK_APP_TOKEN` | empty | Slack capture. |
 | `SPYGLASS_GMAIL_ADDRESS`, `SPYGLASS_GMAIL_APP_PASSWORD` | empty | Gmail capture. |
 
@@ -436,7 +518,7 @@ setting anything up.
 - `tests/` holds the Python tests.
 - `docs/` holds the user guide and the privacy and safety description.
 - `plugin/` and `skills/` hold the legacy Obsidian plugin and its Claude skills.
-- `scripts/` holds the Windows start scripts and an optional git pre-push check
+- `scripts/` holds the Windows start scripts, `agent_eval.py` (the agent evaluations) and an optional git pre-push check
   (`scripts/pre_push_guard.py`) that refuses commits with personal paths, e-mail addresses or
   terms you list.
 - `assets/icon/` holds the Spyglass icon as an SVG master; `scripts/make_icons.py` renders the
@@ -444,9 +526,9 @@ setting anything up.
 
 ## Status and limits
 
-- This version is a redesign. Today, the Feed, the reader with its assistant, Watch, Find papers,
-  the browser extension, FDA device decisions, the usage record and the in-app Help page are new.
-  The [changelog](CHANGELOG.md) lists every change.
+- This version starts empty and adds the page assistants, the set-up page and the Plugins and tools
+  tab. The page assistants and the tool-server actions are new and have had only a first set of
+  evaluations. The [changelog](CHANGELOG.md) lists every change.
 - Spyglass is built and tested on Windows 11 only. Other systems are untested.
 - The installer is for Windows only, and it is not signed. Browser extension setup covers Chromium
   browsers only; Firefox is not supported yet.

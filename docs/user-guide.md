@@ -1,8 +1,8 @@
 # Spyglass user guide
 
 This guide is for someone who uses Spyglass but does not write code. It explains the daily routine,
-how to follow subjects, how to connect Slack and Gmail, and what to do when something does not
-work. Words in **bold** are buttons or headings on the screen. Menu names in other programs, such
+how to set up an empty Spyglass, how to follow subjects, how to talk to the assistant of a page, how
+to connect Slack and Gmail, and what to do when something does not work. Words in **bold** are buttons or headings on the screen. Menu names in other programs, such
 as Slack and Gmail, change from time to time, so the names below may differ slightly from what you
 see.
 
@@ -22,6 +22,37 @@ parts to install, such as PDF reading, the local AI model and YouTube transcript
 one later, choose Spyglass in **Settings > Apps > Installed apps** in Windows, then **Modify**.
 The **General** tab of Spyglass's own **Settings** page lists the parts that are not installed and
 what each one changes.
+
+### The first set-up
+
+A new Spyglass starts empty. It has no profile, no sources and no searches of its own, and it
+collects and judges nothing until three things are set: an AI engine, a profile and at least one
+source. Until then **Today** shows **Set up Spyglass** with four steps. Each says what it is for and
+what you do.
+
+1. **Set up the AI.** Press **Set up the AI**. It opens **Settings**, on the **AI engines** tab. Add
+   an engine and its key, or choose a program that is already signed in on this computer. The list
+   says which engines can also do the daily judging; you need one of them. The key goes into a field
+   that only you see, and the assistant never sees it.
+2. **Introduce yourself.** Press **Start the interview**. The Profile page opens with its assistant,
+   which asks what you do, what you want to keep up with and what you want left out, one question at
+   a time, and then proposes your profile. Correct it and press the button under it.
+3. **Choose where your material comes from.** Press **Choose sources**. The Sources page opens
+   with its assistant, which proposes sources and names and subjects to follow from your profile.
+   You can also give it a link, a PDF or a text file. Switch each proposal on or off, and press the
+   button under the list.
+4. **Your first brief.** There is nothing to do. When the three steps above are done, Spyglass
+   starts a first collection within half a minute and writes the first brief on **Today**.
+
+Until the steps are done, a link that you send in by hand is still stored. The polls that pick up
+links from your Slack channel and your mail label keep running, and so do backups. Nothing else is
+collected, judged or composed. A button that needs a missing step says which one.
+
+If you used an earlier release, none of this applies to your data folder. On its first start, 0.70.0
+keeps what you had: it writes the profile that the earlier release had built in (only when you had
+saved none), adds Hacker News and community papers as two sources that are switched on, and turns
+each topic of your profile into a followed subject. The FDA device-decisions search is gone; the
+stories it collected stay in the Feed.
 
 ## 2. The daily routine
 
@@ -83,21 +114,26 @@ this list stays in it, shown as read, until you open the list again.
 
 ## 3. Following subjects
 
-A followed subject is a topic Spyglass searches the news for on every collection, and favours when
-it judges items.
+A followed subject is a search that Spyglass runs in the news on every collection. What it finds is
+favoured when Spyglass judges items. The news search looks for the subjects you follow and for
+nothing else.
 
 - **From an article.** Open an article and press **Follow**. Spyglass reads the article, lists the
   subjects it found as a short checklist, and follows the ones you tick.
 - **From a link.** Press **Add link** in the left rail, paste an address, and choose to follow
   subjects from it as well.
-- **Seeing and removing them.** Open **Watch**. The topics you follow are listed at the bottom of
-  the page, under **Topics you follow**, and each one has a menu with **Edit**, **Pause** and
-  **Stop following**. When you follow none, the page shows one line with a **Follow a topic** link.
+- **Seeing and removing them.** Open **Sources** and choose the **Watch** tab. The subjects you
+  follow are listed at the bottom of the page, under **Subjects you follow**, and each one has a
+  menu with **Edit**, **Pause** and **Stop following**. When you follow none, the page shows one line
+  with a **Follow a subject** link.
 
 The **Profile** page holds your interests in your own words, on six tabs: **About you**,
-**Sections**, **Topics**, **Your projects**, **Leave out** and **Learned**. The sections start as
-models, labs, agents, health, industry and direction. You can rename each one and say what belongs
-in it. The **Topics** tab shows how many topics you have, and **Your projects** shows how many
+**Sections**, **Topics**, **Your projects**, **Leave out** and **Learned**. A new Spyglass has no
+sections: you write them, or the Profile assistant proposes them in the interview. Each section has
+a name and a line on what belongs in it. A topic is something your profile says you follow, and
+"topic" is a word of this page only: what Spyglass searches the news for is a subject. You can save a
+profile in parts, such as a statement with no section yet, and the page says what is still missing.
+A profile is complete when it has a statement and at least one section. The **Topics** tab shows how many topics you have, and **Your projects** shows how many
 projects have a line the assistant may see ("2 shared"). That count comes from what is saved, so it
 changes only after you save. One **Save profile** bar at the bottom serves every tab. It saves the project lines together
 with the rest, and **Discard changes** undoes everything you have not saved. If a tab holds
@@ -106,9 +142,11 @@ lists the titles that your saves, votes and links taught Spyglass. Changing the 
 how everything is judged from the next collection onward. Edit it whenever your focus changes.
 
 The **Sources** page shows where your material comes from and whether each source works. Its parts
-are tabs on one strip: **From you** (Slack, Raindrop and Gmail) and **Feeds**. Hacker News and
-community papers (Hugging Face) are entries of the feed list: you add each with one click, switch it
-off or remove it like any feed. A tab shows a red mark only when a source on it is set up and failing, and a screen
+are three tabs on one strip: **From you** (Slack, Raindrop and Gmail), **Feeds** and **Watch**. The
+Watch page, which used to be in the side bar, is the third tab, and an old Watch address opens it.
+Hacker News and community papers (Hugging Face) are entries of the feed list: under **Feeds**, press
+**Choose a source** beside **Add a source** to add each one, then switch it off or remove it like any
+feed. Removing one of these two removes only the source; the items it already collected stay. A tab shows a red mark only when a source on it is set up and failing, and a screen
 reader reads out how many ("1 feed is failing"). A source that is only not set up gets no mark, and
 neither does a feed you switched off. Under **Feeds**, the feeds that need a look are listed first, and one
 line of counts stands in for the feeds that work; press **Show the working feeds** to list them. A
@@ -117,9 +155,9 @@ that list, so it does not move under your pointer.
 
 ## 4. The watch list
 
-**Watch** lists the companies, labs and regulators Spyglass checks every day. The page has these
-parts, from the top: **Watching**, with its **Paused** list; **Suggested this month**; **Not of
-interest**; and **Topics you follow**.
+**Watch**, the third tab of **Sources**, lists the companies, labs and regulators Spyglass checks
+every day. The page has these parts, from the top: **Watching**, with its **Paused** list;
+**Suggested this month**; **Not of interest**; and **Subjects you follow**.
 
 **Watching.** Each name is a chip, and the chips sit in groups such as "AI labs". A green
 chip is watched. Click it once to pause it: it turns grey where it is, and a message offers
@@ -164,15 +202,16 @@ starting.
 - **Hide the rest for good** says the same for every suggestion you have not decided on, with one
   **Undo** for all of them. That message stays for ten seconds.
 
-Names that a topic search found (see below) wait in their own row, "From your search", for 30 days.
+Names that a search for a subject found (see below) wait in their own row, "From your search", for
+30 days.
 
 **Not of interest.** This closed list shows every name you have marked not of interest. A name you
 strike on this visit joins it at once, while its chip stays struck in its row. Press **Take back**
 on a name to allow it to be suggested again.
 
-To find who matters for a subject, press **Add**, then **Find who matters for a topic**. Spyglass
+To find who matters for a subject, press **Add**, then **Find who matters for a subject**. Spyglass
 proposes organisations, which appear in the "From your search" row of **Suggested this month**. You
-click the ones you want to watch. **Add** also lets you follow a topic or
+click the ones you want to watch. **Add** also lets you follow a subject or
 add one organisation yourself, and **Review with AI** suggests changes to the whole list.
 
 What the watched organisations publish appears in the brief under "On your watch list".
@@ -180,6 +219,8 @@ What the watched organisations publish appears in the brief under "On your watch
 Each group on **Watch** shows how many items it brought in this week ("6 items this week"). Click
 that number to open the Feed with exactly those items, under a "Watch: AI labs" chip. **Clear** on
 the chip goes back to the whole Feed.
+
+The assistant of the Sources page can also add names and subjects for you (see section 13).
 
 **Find papers** is separate: type a topic and Spyglass returns the few papers that matter, each with
 one line on how it relates to your field.
@@ -233,9 +274,9 @@ and update its notes. Restart Spyglass after you change them.
 
 ## 6. Appearance
 
-Open **Settings** and choose the **Appearance** tab. The page has six tabs on one strip, at the
-same width as **Profile** and **Sources**: **General**, **AI engines**, **Appearance**, **Bringing
-things in**, **Vault and filing** and **Privacy and usage**. Text boxes and menus on these pages
+Open **Settings** and choose the **Appearance** tab. The page has seven tabs on one strip, at the
+same width as **Profile** and **Sources**: **General**, **AI engines**, **Plugins and tools**,
+**Appearance**, **Bringing things in**, **Vault and filing** and **Privacy and usage**. Text boxes and menus on these pages
 share one text size and one shade. On **Appearance**, every change applies at once and is remembered
 on the device you made it on. Other parts save with their own button, and report success or failure
 beside it.
@@ -260,8 +301,10 @@ the assistant panel.
 
 The judging that happens in the background, before you see anything, has its own setting: under
 the engines list, **AI for the daily judging** lets you choose which engine does it and the order
-of the engines to fall back to. You can also set it in the `.env` file (section 8 explains how to
-edit it). The default is OpenRouter.
+of the engines to fall back to. You can also set it in the `.env` file. Four engines can do this job
+(OpenRouter, Google Gemini, Claude Code and Antigravity), and each engine on the list says whether it
+is one of them. When you have never chosen, Spyglass uses the first of the four that is ready; a
+choice you make is kept.
 
 ### AI usage
 
@@ -328,20 +371,17 @@ your Slack workspace.
    **Allow**. Copy the **Bot User OAuth Token**, which starts with `xoxb-`. This is the second
    token.
 7. **Invite the app to the channel.** In your channel, type `/invite @Spyglass` and send it.
-8. **Give the details to Spyglass.** Open the `.env` file in the Spyglass folder with Notepad. If
-   the file does not exist, copy `.env.example` to `.env` first. Add three lines, using your own
-   values:
+8. **Give the details to Spyglass.** Open **Settings**, then the **Plugins and tools** tab, and press
+   **Set up** on the Slack connector. The form has the same numbered steps as above. Type the
+   app token, the bot token and the channel ID, press **Save**, then press **Test**. The tokens go
+   into the Windows credential store, not into a file, and a new token is used at once.
+9. **Check it.** Open **Sources**. On the **From you** tab, the Slack row should say "Configured".
+   Post a link in the channel to test it.
 
-   ```
-   SPYGLASS_SLACK_APP_TOKEN=xapp-your-token
-   SPYGLASS_SLACK_BOT_TOKEN=xoxb-your-token
-   SPYGLASS_SLACK_CAPTURE_CHANNEL=C0123456789
-   ```
-
-9. **Restart Spyglass** (section 9 explains how), then open **Sources**. On the **From you** tab,
-   the Slack row should say "Configured". Post a link in the channel to test it.
-
-Keep the two tokens private. They are as sensitive as a password, and `.env` is excluded from git.
+Keep the two tokens private. They are as sensitive as a password. The older way still works: put
+`SPYGLASS_SLACK_APP_TOKEN`, `SPYGLASS_SLACK_BOT_TOKEN` and `SPYGLASS_SLACK_CAPTURE_CHANNEL` in the
+`.env` file of the data folder and restart Spyglass. A value set that way wins over one saved in the
+form, and the form then shows it as set outside Spyglass.
 If you leave out the app token (step 3), Spyglass still works, but it checks the channel once a
 minute instead of at once.
 
@@ -405,18 +445,13 @@ your normal password is never used.
      put several addresses in **From** separated by `OR`.
    - For links you email to yourself: create a second filter with your own address in both **From**
      and **To**, and apply a new label named `Spyglass`.
-4. **Give the details to Spyglass.** Add these lines to your `.env` file, using your own values.
-   The app password is the 16 letters, with or without spaces:
-
-   ```
-   SPYGLASS_GMAIL_ADDRESS=you@example.com
-   SPYGLASS_GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
-   ```
-
-   If you chose other label names, also add `SPYGLASS_GMAIL_NEWSLETTER_LABEL=...` and
-   `SPYGLASS_GMAIL_CAPTURE_LABEL=...`.
-5. **Restart Spyglass** and look at the **From you** tab of **Sources**. The Gmail row should say
-   "Configured".
+4. **Give the details to Spyglass.** Open **Settings**, then the **Plugins and tools** tab, and press
+   **Set up** on the mail connector. Type your address and the app password (the 16 letters, with or
+   without spaces), and the two label names if you chose others. Press **Save**, then **Test**. The
+   password goes into the Windows credential store, not into a file.
+5. **Check it.** Look at the **From you** tab of **Sources**. The Gmail row should say "Configured".
+   No restart is needed. The older way, the `SPYGLASS_GMAIL_*` settings in the `.env` file, still
+   works and wins over the form.
 
 Spyglass only reads the two labels. It never marks a message as read and never moves, deletes or
 sends anything. Each newsletter becomes one item that you can open in the reader. For a message in
@@ -433,6 +468,8 @@ new version does not need either.
   on its **Connect only** setting. Two copies cannot use the same port.
 - Your feeds, Raindrop token and key settings carry over because they live in `.env` and in the
   database. Check them on **Sources** and **Settings**.
+- A data folder made by an earlier release is upgraded once, on the first start of 0.70.0, as the
+  first-set-up section above describes.
 - Notes the old version wrote into your vault stay where they are.
 - The old plugin and Claude skills remain in the repository. You may use or delete them; the new
   version does not call them.
@@ -444,6 +481,8 @@ When there is no brief for today, **Today** says so and offers **Compose now**. 
 in order of likelihood:
 - The computer was off or asleep at the brief time. Spyglass composes a missed brief shortly after
   it is running again, so wait a few minutes. To make one at once, press **Compose now**.
+- Spyglass was not set up. **Today** then shows "Set up Spyglass" and names the step that is
+  missing: an AI engine, a profile or a source.
 - Spyglass was not running. Check that it is started (section 9).
 - The AI had no credit or was not signed in. Open **Settings** and look at the AI engines. A
   message such as "out of credit" or "not signed in" names the fix. Add credit, or sign in the
@@ -480,7 +519,8 @@ copy and the **Activity** list says so.
 The row on the **From you** tab of **Sources** shows the reason, and the tab carries a red mark
 while a channel on it fails. For Slack the usual cause is that the app was not invited
 to the channel (step 7) or a permission is missing (step 4 or 5). For Gmail it is usually a wrong
-app password, or a label name that does not match the one in `.env`.
+app password, or a label name that does not match the one in the form. Press **Test** on the
+connector under **Plugins and tools** to see the reason.
 
 **The page will not load at all.**
 Spyglass is not running. Start it with `scripts\spyglass.cmd`, or see section 9.
@@ -490,3 +530,79 @@ Spyglass tidies itself once a week: it removes the stored text of old items you 
 saved or sent in, trims its caches and clears old logs. The length of time it keeps that text is
 `SPYGLASS_RADAR_RETENTION_DAYS` in `.env` (120 by default; 0 keeps everything). The items and their
 judgements are always kept.
+
+## 13. The assistant of a page
+
+Every page has an assistant button at the top right, with the tip "Assistant for this page". On the
+Feed, Today and the reader it opens the assistant that answers questions about your material
+(section 7). On **Profile**, **Sources** and **Settings** it opens an agent for that page.
+
+An agent has one conversation of its own, separate from your conversations about an item or the
+Feed, and it changes only its own page. It does so through a fixed list of built-in actions, and a line
+under the panel's title says so.
+
+- **What you can ask for.**
+  - On **Profile**: an interview that ends in a profile, or a change to the statement, a section, a
+    topic or a line to leave out.
+  - On **Sources**: to find the feed of a site, test a feed, add, rename, switch or remove a feed,
+    add Hacker News or community papers, send a link, follow a name or a subject, or say why a
+    source fails. It may read your profile to do this well.
+  - On **Settings**: to change the brief time, how often Spyglass collects, which engines judge and
+    answer (among those already set up), the reading settings or the non-secret fields of a
+    connector, or to switch a privacy protection on.
+- **Giving it something to read.** Paste an address, or press the paperclip **Attach a file** to give
+  it a PDF, a plain text or a Markdown file (up to 20 MB, and a PDF up to 200 pages). A file belongs
+  to the conversation it was attached in.
+- **Proposals.** When the agent has found several things, it shows them as chips, grouped. A chip
+  that is on is part of the proposal. Press a chip to switch it off or on, then press the button
+  under the list, for example **Add to the watch list (2)**. Spyglass writes only the chips left on,
+  and lists each step it took: what it did, and what it was about. A step it could not do says why.
+  A proposal can be used once.
+- **A direct request.** "Add this feed" is carried out at once, with no proposal, and the answer
+  shows the step.
+- **After reading.** Once an agent has read a page or a file, it can no longer write on its own in
+  that answer. It offers a proposal, and it may open only addresses on sites you named. This is
+  checked in code, because a page or a file may contain text that tries to give orders. The text is
+  treated as material to read, never as instructions.
+- **What an agent never does.** Keys and passwords, the addresses of engines and servers, the
+  commands that Spyglass runs, the vault folder, the filing settings, and switching a privacy
+  protection off are done by you, in **Settings**. An agent that is asked says so.
+- **No engine yet.** The panel says "No assistant is set up yet" and offers **Open Settings**.
+
+The page changes while the agent works. Typed text you have not saved on **Profile** or **Settings**
+is kept, and a short line says that the page changed.
+
+## 14. Plugins and tools
+
+Open **Settings** and choose **Plugins and tools**. The tab lists the pieces of code that let Spyglass
+reach a kind of source. One piece serves many sources: the feed reader reads every site that
+publishes a feed, and the sources themselves are on **Sources**.
+
+The pieces are the feed reader, the web page reader, the file reader, the news search, the Slack
+connector, the mail connector, the Raindrop connector and the video transcriber. Each has a state:
+
+- **Ready**: it works.
+- **Needs a key**: a connector that is missing its key. Press **Set up**.
+- **Not installed**: an optional part is missing. **How to install** says what it needs.
+- **Failing**: it was set up and its last run failed. The row shows the reason.
+
+**Setting up a connector.** Press **Set up** on its row. The form shows a short numbered guide for
+getting the key, then its fields. A secret field never shows a value: it says **Set**, **Set outside
+Spyglass** or **Not set**. Leave a secret field empty to keep the saved one. **Save** puts the keys
+into the operating system's key store, not into a file, and **Test** tries the connection and says
+what happened in a plain sentence. A new key is used at once.
+
+A value that you set in a settings file or in the environment wins over a saved one, and its field is
+switched off with the words **Set outside Spyglass**. If you run two copies of Spyglass on one
+computer and want them to keep separate keys, give each its own `SPYGLASS_KEYRING_SERVICE`.
+
+## 15. Outside AI programs
+
+A program such as Claude Code can operate Spyglass through its tool server, with the same actions
+that the page assistants have. Each action is a tool, the program's writes are recorded with the name
+"tool server", and the program cannot type a key for you or change anything outside the listed
+actions. If the program does not know Spyglass, tell it to read the guide `operate-spyglass` first. It
+explains the pages, the order of a first set-up, and how to find and repair a failing source.
+
+The first written test cases for the agents are in
+[agent-evaluations.md](agent-evaluations.md). They are a first set, and they will grow.

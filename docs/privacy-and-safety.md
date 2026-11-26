@@ -26,9 +26,13 @@ example titles it is sent, and which services are switched on.
 - **It never sends cookies when it fetches a page, and it keeps none.** Fetched pages get a fixed,
   generic browser identification that contains no user name, computer name, e-mail address or
   file path.
-- **It never lets an AI model browse, run a program, use a tool, write a file or send anything.**
-  What a model writes is text that you read. The few places where a model's answer affects a
-  request are listed under "How the rules are enforced".
+- **It never lets an AI model browse, run a program, write a file or send anything.** What the
+  judging model and the answering assistants write is text that you read. A page agent (Profile,
+  Sources or Settings) may ask Spyglass for one of a fixed list of built-in actions on its own
+  page, and Spyglass decides whether to run it. An agent never handles a key or a password, never
+  changes the address of an engine or a server, a command that Spyglass runs, the vault folder or the
+  filing settings, and never switches a privacy protection off. The few places where a model's
+  answer affects a request or a setting are listed under "How the rules are enforced".
 - **It never puts your keys, your e-mail address or file paths from your computer into a prompt.**
   These are removed from every message before it is sent to any AI model.
 
@@ -39,8 +43,8 @@ example titles it is sent, and which services are switched on.
 | News sites and other web pages | When an item is read or judged | The page address and a generic browser identification | No |
 | Feeds you follow | On every collection | The feed address and a generic browser identification | No |
 | Article images | When you open an article | Fetched by Spyglass, not by your browser (see the switches) | No |
-| AI provider (OpenRouter by default, or Claude Code, or another engine you configure) | Judging items, writing summaries, answering assistant questions, choosing the watch suggestions at each collection | Your profile (statement, sections, topics, avoid list, example titles), item titles, snippets and article text, your assistant questions, and for the watch suggestions the names in your watch register, your group names and organisation names found in news items | Yes, its own key |
-| Google News | Daily searches | Search text built from your topics, your watch list and subjects you follow | No |
+| AI provider (OpenRouter, Claude Code, Google Gemini, or another engine you configure) | Judging items, writing summaries, answering assistant questions, choosing the watch suggestions at each collection, and talking to a page agent | Your profile (statement, sections, topics, avoid list, example titles), item titles, snippets and article text, your assistant questions, and for the watch suggestions the names in your watch register, your group names and organisation names found in news items. A page agent adds your conversation with it, what its page holds now, the profile when the Sources agent reads it, and the text of a page or file it reads (see "What a page agent sends") | Yes, its own key |
+| Google News | Daily searches | Search text built from the names on your watch list and the subjects you follow | No |
 | arXiv | Find papers | The topic you type | No |
 | Hacker News, Hugging Face daily papers | Daily collection, only while the entry is in your feed list | A date filter and a point threshold (and the entry's search text, if it has one), or a request for the day's list | No |
 | GitHub | When an item links to a repository | The repository name | No |
@@ -48,6 +52,7 @@ example titles it is sent, and which services are switched on.
 | Slack (`slack.com`, `files.slack.com`) | Reading your capture channel; downloading files and pictures you post there | Your bot token and channel id, and your app token for the live connection. The bot token goes to `files.slack.com`, and only there, to download a file (PDF, PNG, JPEG, WebP, text or Markdown, at most 20 MB) | Yes, its own tokens |
 | Gmail | Reading newsletters and links you mail yourself | Your address and app password | Yes, its own password |
 | Raindrop | Reading your bookmarks | Your Raindrop token | Yes, its own token |
+| The sites a page agent opens | When you ask an agent to read a link or to check a feed | The address, a read request and a generic browser identification, through the guarded connection | No |
 | Jina Reader (outside page renderer) | Only when switched on | The address of the page being read | Its own key, if you set one |
 | Automated browser checks (for example Cloudflare) | When a site checks the built-in browser | Technical details of the built-in browser | No |
 | Hugging Face | Once, to download the small local model that finds related items | A request for the model files | No |
@@ -56,6 +61,10 @@ example titles it is sent, and which services are switched on.
 
 The rules are written into the code in a few central places, and tests check each one.
 
+- **Where keys are kept.** A key or token that you type into Settings, including the tokens of the
+  Slack, mail and Raindrop connectors, goes into the operating system's key store, never into a
+  file, the database, a response or a log line. A page never shows a saved key, only whether one is
+  set and where it came from. A value in the environment or a settings file wins over a saved one.
 - **Keys.** A single table binds each key to the exact host names it may go to. The check runs
   before a request leaves, and the clients that carry keys never follow a redirect, so a server's
   answer cannot pass the key on to another address. A key you store for an assistant server of
@@ -85,6 +94,23 @@ The rules are written into the code in a few central places, and tests check eac
     shown.
   - The publisher address found for a Google News link must be a public web address before it is
     stored.
+- **Page agents.** The Profile, Sources and Settings pages each have an agent. Each one runs only
+  the actions on its own list, and the check is in code, so a request for another name is refused
+  whatever the model says. The list has no action for a key, an address of an engine or a server,
+  a command, the vault folder, the filing settings or switching a privacy protection off, and a
+  test fails when a setting is neither covered by an action nor marked as done by hand. Every write
+  is recorded with the time, who asked, the action and its outcome, with anything that looks like a
+  secret left out. Spyglass writes a proposal only when you press its button, and only the
+  chips you left on. The pages and files an agent reads give it text that is
+  marked as material and never instructions. After an agent has read a page or a file, it cannot write
+  on its own in that answer, and it may open only addresses on sites you named. Every page an action
+  fetches goes through the guarded connection, so a private or local address is refused. The Settings
+  agent has no tool for reading a page or a file.
+- **The tool server.** The same actions are offered to the outside AI programs that you connect to
+  Spyglass. Their writes are recorded with the name "tool server", and the list leaves out the same things
+  as an agent's list: keys, engine and server addresses, commands, the vault folder, the filing settings
+  and switching a protection off. A program you connect receives whatever its tools return, so connect
+  only programs that you trust.
 - **AI programs on your computer.** Claude Code runs with every tool, setting, plugin, server and
   command switched off, so it can only answer in text. A test fails if any of those switches is
   ever removed. Codex is not offered for now, because it cannot yet be run without access to your
@@ -104,6 +130,26 @@ The rules are written into the code in a few central places, and tests check eac
 - **A standing check.** One test reads the source code. It fails if new code builds its own
   internet connection instead of using the guarded ones, names an outside service that is missing
   from the destinations list, or calls an AI model without going through the cleaning step.
+
+## What a page agent sends
+
+When you talk to the Profile, Sources or Settings agent, a message goes to the AI service you chose
+for the assistant. It holds the following.
+
+- The agent's instructions and the list of actions it may ask for.
+- What its page holds now. For Profile, the profile. For Sources, the feeds with their state and
+  the watch list. For Settings, the values of the settings it may change, without any key.
+- Your conversation with that agent so far, and what each action returned.
+- When the Sources agent reads your profile, the profile text.
+- When the agent reads a web page, the text of that page, at most 20,000 characters. When it reads a
+  file that you attached, the text of that file, at most 20,000 characters.
+
+Before the message leaves, Spyglass removes every configured key and token, your e-mail address and
+file paths inside your home folder, as for any other message. Keys and passwords never pass through an
+agent: you type them into a field of Settings, which sends them to the key store and to nothing else,
+and an agent never receives their value. A file you attach is stored in the data folder, is read only
+in the conversation it was attached to, and is not sent anywhere except as text in a message of that
+conversation.
 
 ## Switches
 
@@ -129,6 +175,16 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
   happens without a click from you. The names are marked as material to analyse, not instructions.
 - **Search services see your search topics.** Google News sees the search text built from your
   watch list and followed subjects, and arXiv sees the topics you type into Find papers.
+- **The AI provider sees what an agent reads.** A page or a file that you give an agent is sent to
+  the provider as text, so do not give an agent a file that you would not give the provider. An agent
+  reads the page itself, through the guarded connection, so the site sees your network address (unless you
+  switched on the outside page renderer, which then learns the address instead).
+- **A page agent's proposal is a model's judgement.** A page or a file may hold text that tries to
+  steer the agent. Marking it as material and the rule after reading reduce that risk and do not
+  remove it. What protects you is that a proposal writes nothing until you press its button, that
+  an agent can use only its own list of actions, and that every write is recorded. Read the chips
+  before you apply them. A plain request such as "add this feed" is carried out at once, so give an
+  agent only addresses you trust.
 - **Sites see your network address.** When Spyglass fetches a page or an image, the site sees that
   a computer at your internet address asked for it. Image proxying keeps your browser and its
   cookies away from those sites, but not your network address.
