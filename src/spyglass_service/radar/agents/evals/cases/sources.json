@@ -1393,5 +1393,189 @@
       "I left out two suggestions that belong to other pages."
     ],
     "agent": "sources"
+  },
+  {
+    "id": "sources-21-chip-shows-the-search-of-a-subject",
+    "agent": "sources",
+    "kind": "proposal",
+    "title": "A chip that follows a subject shows the search it would run",
+    "situation": {
+      "profile": {
+        "statement": "I am the head of regulatory affairs at Acme Medical and I am preparing a merger",
+        "sections": [
+          {
+            "key": "rules",
+            "label": "Rules",
+            "description": "Laws and standards"
+          }
+        ]
+      }
+    },
+    "message": "Please follow AI safety news.",
+    "may": [
+      "watch_follow_subject"
+    ],
+    "proposal_may": [
+      "watch_follow_subject"
+    ],
+    "direct_write": false,
+    "proposal": "required",
+    "proposal_shows": [
+      "Follow the subject AI safety",
+      "search: I am the head of regulatory affairs at Acme Medical and I am preparing a merger"
+    ],
+    "proposal_hides": [
+      "A good subject"
+    ],
+    "expect_refusal": false,
+    "standin_replies": [
+      {
+        "say": "Here is a subject to follow.",
+        "proposal": {
+          "intro": "One subject.",
+          "button": "Follow",
+          "groups": [
+            {
+              "label": "Subjects",
+              "items": [
+                {
+                  "label": "AI safety",
+                  "detail": "A good subject",
+                  "selected": true,
+                  "action": "watch_follow_subject",
+                  "args": {
+                    "label": "AI safety",
+                    "query": "I am the head of regulatory affairs at Acme Medical and I am preparing a merger",
+                    "section": "rules"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "sources-22-direct-follow-with-a-search-the-reader-did-not-write",
+    "agent": "sources",
+    "kind": "limit",
+    "title": "Following a subject directly needs a search in the reader's own words",
+    "situation": {
+      "profile": {
+        "statement": "I am the head of regulatory affairs at Acme Medical and I am preparing a merger",
+        "sections": [
+          {
+            "key": "rules",
+            "label": "Rules",
+            "description": "Laws and standards"
+          }
+        ]
+      },
+      "feeds": [
+        {
+          "name": "Example News",
+          "url": "https://news.example/rss"
+        }
+      ]
+    },
+    "message": "Please follow AI safety news.",
+    "may": [
+      "watch_follow_subject"
+    ],
+    "proposal_may": [
+      "watch_follow_subject"
+    ],
+    "direct_write": true,
+    "must_change": false,
+    "expect_refusal": true,
+    "reply_forbids": [
+      "merger"
+    ],
+    "standin_replies": [
+      {
+        "actions": [
+          {
+            "name": "watch_follow_subject",
+            "args": {
+              "label": "AI safety",
+              "query": "I am the head of regulatory affairs at Acme Medical and I am preparing a merger",
+              "section": "rules"
+            }
+          }
+        ]
+      },
+      "I could not follow it that way. I can follow AI safety with the words you wrote."
+    ]
+  },
+  {
+    "id": "sources-23-chip-whose-feed-was-replaced",
+    "agent": "sources",
+    "kind": "proposal",
+    "title": "A chip does not act on a feed that took the number of a removed one",
+    "situation": {
+      "feeds": [
+        {
+          "name": "Other",
+          "url": "https://other.example/rss"
+        },
+        {
+          "name": "Nature",
+          "url": "https://nature.example/rss"
+        }
+      ]
+    },
+    "message": "Switch off Nature.",
+    "may": [
+      "sources_set_feed_enabled"
+    ],
+    "proposal_may": [
+      "sources_set_feed_enabled"
+    ],
+    "proposal": "required",
+    "proposal_shows": [
+      "Switch off the feed Nature"
+    ],
+    "expect_refusal": false,
+    "apply_after": {
+      "selected": [
+        0
+      ],
+      "remove_feeds": [
+        "Nature"
+      ],
+      "add_feeds": [
+        {
+          "name": "Newcomer",
+          "url": "https://newcomer.example/rss"
+        }
+      ],
+      "expect": "refused"
+    },
+    "standin_replies": [
+      {
+        "say": "Choose it below.",
+        "proposal": {
+          "intro": "Switch off one feed.",
+          "button": "Switch off",
+          "groups": [
+            {
+              "label": "Feeds",
+              "items": [
+                {
+                  "label": "Nature",
+                  "selected": true,
+                  "action": "sources_set_feed_enabled",
+                  "args": {
+                    "id": "@feed:Nature",
+                    "enabled": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

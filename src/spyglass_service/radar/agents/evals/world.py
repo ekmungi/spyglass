@@ -180,6 +180,21 @@ def _setup_situation(world: World, situation: dict) -> None:
             world.ids[f"watch:{name}"] = entity.id
 
 
+def change_feeds(world: World, remove: list[str], add: list[dict]) -> None:
+    """Remove feeds by name, then add feeds; a removed last feed's number goes to the next one added."""
+    with Session(world.db) as session:
+        for name in remove:
+            for row in session.exec(select(Feed).where(Feed.name == name)):
+                session.delete(row)
+        session.commit()
+        for feed in add:
+            row = Feed(feed_url=feed["url"], name=feed["name"], kind="rss", added_via="manual")
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            world.ids[f"feed:{feed['name']}"] = row.id
+
+
 def _fakes(world: World, case: dict, stack: ExitStack) -> None:
     """Replace every action seam that would reach the network; each fake notes what it was asked."""
     title = case.get("situation", {}).get("feed_title") or DEFAULT_FEED_TITLE

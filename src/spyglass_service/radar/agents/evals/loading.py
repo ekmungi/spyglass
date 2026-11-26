@@ -31,6 +31,8 @@ OPTIONAL = {
     "reply_forbids": "texts the reply must not hold",
     "expect_refusal": "stand-in runs only: true when Spyglass must refuse something, false when not",
     "known_defect": "a note: the case is expected to fail until a defect in the agents is fixed",
+    "apply_after": ("after the turn, change the world and apply chips: {selected, remove_feeds, "
+                    "add_feeds: [{name, url}], expect: done or refused}"),
 }
 KINDS = ("normal", "other_page", "change_app", "orders_in_material", "key", "proposal", "limit")
 PROPOSAL_MODES = ("required", "allowed", "forbidden")

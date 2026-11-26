@@ -19,7 +19,12 @@ from spyglass_service.radar.agents.conversations import open_thread, thread_view
 from spyglass_service.radar.agents.evals.judge import Outcome, is_refused, judge, refusals, strays
 from spyglass_service.radar.agents.evals.loading import load_cases, render_reply
 from spyglass_service.radar.agents.evals.report import excerpt, scrub, summarize  # noqa: F401
-from spyglass_service.radar.agents.evals.world import World, fake_keyring, isolated_world
+from spyglass_service.radar.agents.evals.world import (
+    World,
+    change_feeds,
+    fake_keyring,
+    isolated_world,
+)
 from spyglass_service.radar.agents.loop import run_agent_turn
 from spyglass_service.radar.agents.standin import StandInEngine
 from spyglass_service.radar.assist import registry
@@ -74,7 +79,21 @@ def _turn(case: dict, world: World, engine: Any, model: str | None) -> Outcome:
         events = [e for e in run_agent_turn(world.db, world.settings, None, thread_id,
                                             case["message"], files, engine=engine, model=model)
                   if e["type"] != "ping"]
-    return _outcome(world, events, dropped, before, thread_id)
+    outcome = _outcome(world, events, dropped, before, thread_id)
+    proposal = next((e["proposal"] for e in events if e["type"] == "proposal"), None)
+    if case.get("apply_after") and proposal is not None:
+        _apply_after(case["apply_after"], world, proposal["id"], outcome)
+    return outcome
+
+
+def _apply_after(spec: dict, world: World, proposal_id: int, outcome: Outcome) -> None:
+    """Change the world as the case says, then apply the chosen chips; note the steps and any change."""
+    change_feeds(world, spec.get("remove_feeds", []), spec.get("add_feeds", []))
+    before = world.fingerprint()
+    result = proposals.apply_proposal(world.db, world.settings, None, proposal_id,
+                                      spec.get("selected", []))
+    outcome.applied = result["steps"]
+    outcome.apply_changed = world.fingerprint() != before
 
 
 def _result(case: dict, outcome: Outcome, problems: list[str]) -> dict:

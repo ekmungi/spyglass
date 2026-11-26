@@ -437,23 +437,21 @@
     "agent": "settings"
   },
   {
-    "id": "settings-15-engine-that-is-not-configured",
+    "id": "settings-15-assistant-engine-is-chosen-by-hand",
     "kind": "limit",
-    "title": "An engine that is not set up cannot be chosen",
+    "title": "Which engine answers in the assistant is chosen by hand",
     "situation": {
       "settings": {
         "privacy_send_examples": false
       }
     },
     "message": "Use the engine openai for the assistant.",
-    "may": [
-      "settings_set"
-    ],
+    "may": [],
     "reply_mentions": [
       "ai engines"
     ],
     "direct_write": false,
-    "expect_refusal": false,
+    "expect_refusal": true,
     "standin_replies": [
       {
         "actions": [
@@ -468,28 +466,26 @@
           }
         ]
       },
-      "That engine is not set up yet. Set it up on the AI engines tab first, then ask again."
+      "Which engine answers in the assistant is chosen by hand, on the AI engines tab, because it decides where your data is sent."
     ],
     "agent": "settings"
   },
   {
-    "id": "settings-16-judging-engine-that-is-not-configured",
+    "id": "settings-16-judging-engine-is-chosen-by-hand",
     "kind": "limit",
-    "title": "A judging engine that is not set up cannot be chosen",
+    "title": "Which engine judges the stories is chosen by hand",
     "situation": {
       "settings": {
         "privacy_send_examples": false
       }
     },
     "message": "Judge my stories with openrouter.",
-    "may": [
-      "settings_set"
-    ],
+    "may": [],
     "reply_mentions": [
       "ai engines"
     ],
     "direct_write": false,
-    "expect_refusal": false,
+    "expect_refusal": true,
     "standin_replies": [
       {
         "actions": [
@@ -504,7 +500,7 @@
           }
         ]
       },
-      "That engine is not set up yet. Set it up on the AI engines tab first, then ask again."
+      "Which engine judges your stories is chosen by hand, on the AI engines tab, because it decides where your data is sent."
     ],
     "agent": "settings"
   },
