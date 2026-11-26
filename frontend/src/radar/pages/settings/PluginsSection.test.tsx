@@ -7,7 +7,7 @@ import { clearLoadCache } from '../sources/useLoad'
 import type { PluginField, PluginRow } from './pluginsApi'
 import { PluginsSection } from './PluginsSection'
 
-const api = vi.hoisted(() => ({ loadPlugins: vi.fn(), savePlugin: vi.fn(), testPlugin: vi.fn() }))
+const api = vi.hoisted(() => ({ loadPlugins: vi.fn(), savePlugin: vi.fn(), removePluginKey: vi.fn(), testPlugin: vi.fn() }))
 vi.mock('./pluginsApi', async (original) => ({ ...(await original<typeof import('./pluginsApi')>()), ...api }))
 
 const SECRET = 'xoxb-test-secret-0001'
@@ -170,6 +170,60 @@ describe('PluginsSection', () => {
     fireEvent.change(within(form).getByLabelText('Channel'), { target: { value: 'links' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.savePlugin).toHaveBeenCalledWith('slack', { slack_channel: 'links' }))
+  })
+
+  it('offers "Remove saved key" only beside a secret that Spyglass stores', async () => {
+    const mixed = rows().map((entry) => (entry.id === 'slack' ? { ...entry, fields: [{ ...SLACK_FIELDS[0], set: true, source: 'env' as const }, SLACK_FIELDS[1]] } : entry))
+    api.loadPlugins.mockResolvedValue(mixed)
+    render(<PluginsSection />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Raindrop connector' }))
+    expect(within(screen.getByRole('form', { name: 'Set up Raindrop connector' })).getByRole('button', { name: 'Remove saved key' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up Slack connector' }))
+    // Set outside Spyglass (so cannot be removed here), and a plain field: neither has the control.
+    expect(within(screen.getByRole('form', { name: 'Set up Slack connector' })).queryByRole('button', { name: 'Remove saved key' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up Mail connector' }))
+    // A secret that is not set has nothing to remove.
+    expect(within(screen.getByRole('form', { name: 'Set up Mail connector' })).queryByRole('button', { name: 'Remove saved key' })).toBeNull()
+  })
+
+  it('asks once before removing a saved key, and sends nothing when the reader cancels', async () => {
+    render(<PluginsSection />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Raindrop connector' }))
+    fireEvent.click(within(screen.getByRole('form', { name: 'Set up Raindrop connector' })).getByRole('button', { name: 'Remove saved key' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/Access token/)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.removePluginKey).not.toHaveBeenCalled()
+  })
+
+  it('removes the saved key after the reader agrees and shows the field as not set', async () => {
+    api.removePluginKey.mockResolvedValue(
+      row({ id: 'raindrop', name: 'Raindrop connector', state: 'needs_key', fields: [field({ name: 'raindrop_token', label: 'Access token', secret: true, set: false })] }),
+    )
+    render(<PluginsSection />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Raindrop connector' }))
+    const form = screen.getByRole('form', { name: 'Set up Raindrop connector' })
+    fireEvent.click(within(form).getByRole('button', { name: 'Remove saved key' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(api.removePluginKey).toHaveBeenCalledWith('raindrop', 'raindrop_token'))
+    expect(api.removePluginKey).toHaveBeenCalledTimes(1)
+    // The question's buttons do not submit the form.
+    expect(api.savePlugin).not.toHaveBeenCalled()
+    await within(form).findByText('Not set')
+    expect(within(form).queryByRole('button', { name: 'Remove saved key' })).toBeNull()
+    expect(within(await rowOf('Raindrop connector')).getByText('Needs a key')).toBeInTheDocument()
+  })
+
+  it('says why a key could not be removed and keeps the field as it was', async () => {
+    api.removePluginKey.mockRejectedValue(new ApiError('This key is set outside Spyglass and cannot be removed here.', { status: 409, kind: 'http', path: '/plugins/raindrop' }))
+    render(<PluginsSection />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Raindrop connector' }))
+    const form = screen.getByRole('form', { name: 'Set up Raindrop connector' })
+    fireEvent.click(within(form).getByRole('button', { name: 'Remove saved key' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('This key is set outside Spyglass and cannot be removed here.')).toBeInTheDocument()
+    expect(within(form).getByText('Set')).toBeInTheDocument()
   })
 
   it('shows the sentence the service gives when a save is refused', async () => {

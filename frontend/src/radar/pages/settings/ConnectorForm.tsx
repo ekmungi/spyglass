@@ -2,8 +2,8 @@
 // password field, sent once and never shown again; the form only says whether it is set and where.
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/errors'
-import { Button, IconButton, IconClose } from '../../ui'
-import { savePlugin, testPlugin, type PluginField, type PluginRow, type PluginTestResult } from './pluginsApi'
+import { Button, Dialog, IconButton, IconClose } from '../../ui'
+import { removePluginKey, savePlugin, testPlugin, type PluginField, type PluginRow, type PluginTestResult } from './pluginsApi'
 import { storedNote } from './pluginsRow'
 import { SaveNote } from './SaveNote'
 import { useSaveState } from './useSaveState'
@@ -32,6 +32,8 @@ export function ConnectorForm({ row, onSaved, onClose }: ConnectorFormProps) {
   const [testing, setTesting] = useState(false)
   const [result, setResult] = useState<PluginTestResult | null>(null)
   const save = useSaveState()
+  // The secret the reader is being asked about removing, or null while no question is open.
+  const [removing, setRemoving] = useState<PluginField | null>(null)
 
   const edit = (name: string, text: string) => {
     setValues((current) => ({ ...current, [name]: text }))
@@ -49,6 +51,17 @@ export function ConnectorForm({ row, onSaved, onClose }: ConnectorFormProps) {
       return 'Saved.'
     })
     if (!ok) setValues((current) => ({ ...current, ...Object.fromEntries(row.fields.filter((field) => field.secret).map((field) => [field.name, ''])) }))
+  }
+
+  /** Remove the saved key of `field` after the reader agreed; the answer says the field is not set. */
+  const removeKey = async (target: PluginField) => {
+    setRemoving(null)
+    await save.run(async () => {
+      const updated = await removePluginKey(row.id, target.name)
+      onSaved(updated)
+      setValues(startValues(updated.fields))
+      return 'The saved key was removed.'
+    })
   }
 
   const runTest = async () => {
@@ -95,6 +108,11 @@ export function ConnectorForm({ row, onSaved, onClose }: ConnectorFormProps) {
               onChange={(event) => edit(field.name, event.target.value)}
             />
             {note && <span className={field.set ? 'rst-ok' : 'r-meta'}>{note}</span>}
+            {field.secret && field.set && field.source === 'keyring' && (
+              <Button type="button" variant="quiet" size="sm" disabled={save.status === 'saving'} onClick={() => setRemoving(field)}>
+                Remove saved key
+              </Button>
+            )}
             {(field.help || !field.required) && (
               <p className="r-meta rpl-help">
                 {[field.help, field.required ? null : 'Optional.'].filter(Boolean).join(' ')}
@@ -116,6 +134,25 @@ export function ConnectorForm({ row, onSaved, onClose }: ConnectorFormProps) {
           {result && <span className={result.ok ? 'rst-ok' : 'r-error-text'}>{result.message}</span>}
         </span>
       </div>
+      <Dialog
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        title="Remove the saved key?"
+        footer={
+          <>
+            <Button variant="quiet" onClick={() => setRemoving(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => removing && void removeKey(removing)}>
+              Remove
+            </Button>
+          </>
+        }
+      >
+        <p className="r-meta">
+          Spyglass forgets the {removing?.label} it stored for {row.name}. {row.name} stops working until you add a key again.
+        </p>
+      </Dialog>
     </form>
   )
 }
