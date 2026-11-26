@@ -1,7 +1,7 @@
 // Tests for the assistant's engine choice: stored pick, server default, unavailable engines.
 import { describe, expect, it } from 'vitest'
 import type { Engine } from '../api/types'
-import { decodeChoice, encodeChoice, engineGroups, resolveChoice } from './engineChoice'
+import { decodeChoice, encodeChoice, resolveChoice } from './engineChoice'
 
 /** A minimal engine row. */
 function engine(id: string, overrides: Partial<Engine> = {}): Engine {
@@ -38,16 +38,10 @@ describe('resolveChoice', () => {
   })
 })
 
-describe('select encoding', () => {
-  it('round-trips a choice through the select value', () => {
+describe('value encoding', () => {
+  it('round-trips a choice through its value', () => {
     expect(decodeChoice(encodeChoice({ engine: 'a', model: 'a-m2' }))).toEqual({ engine: 'a', model: 'a-m2' })
     expect(decodeChoice(encodeChoice({ engine: 'local', model: null }))).toEqual({ engine: 'local', model: null })
     expect(decodeChoice('')).toBeNull()
-  })
-
-  it('lists unavailable engines as a disabled option carrying their reason', () => {
-    const groups = engineGroups([engine('a'), engine('b', { available: false, reason: 'No API key saved.' })])
-    expect(groups[0].options.map((option) => option.value)).toEqual(['a::a-m1', 'a::a-m2'])
-    expect(groups[1]).toEqual({ label: 'B (not available)', options: [{ value: 'unavailable::b', label: 'No API key saved.', disabled: true }] })
   })
 })

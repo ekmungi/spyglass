@@ -99,10 +99,12 @@ describe('AssistantPanel', () => {
     failWith('no credit')
     await ask()
     await screen.findByText("This engine's account has no credit left.", {}, { timeout: 6000 })
-    const select = screen.getByLabelText('Engine') as HTMLSelectElement
-    const focus = vi.spyOn(select, 'focus')
+    const control = screen.getByRole('button', { name: /AI engine/ })
+    const focus = vi.spyOn(control, 'focus')
     fireEvent.click(screen.getByRole('button', { name: 'Choose another engine' }))
     expect(focus).toHaveBeenCalled()
+    // The menu is open, so the reader can pick another engine at once.
+    expect(control).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }))
     expect(window.location.hash).toBe('#/settings')
     navigate({ name: 'today' })
@@ -120,8 +122,19 @@ describe('AssistantPanel', () => {
     setFetchForTesting(mockFetch)
     render(<AssistantPanel surface="reader" />)
     await screen.findByRole('button', { name: 'Explain' }, { timeout: 4000 })
-    const select = screen.getByLabelText('Engine') as HTMLSelectElement
     // The sample service marks "claude_code" as its default and "openai" has no key.
-    expect(select.value).toBe('claude_code::sonnet')
+    expect(screen.getByRole('button', { name: /AI engine/ })).toHaveTextContent(/Claude Code/)
+  })
+
+  it('offers the same engine menu as the page assistants, and remembers a pick in this browser only', async () => {
+    setFetchForTesting(mockFetch)
+    render(<AssistantPanel surface="reader" />)
+    await screen.findByRole('button', { name: 'Explain' }, { timeout: 4000 })
+    fireEvent.click(screen.getByRole('button', { name: /AI engine/ }))
+    // This pick is not the saved setting, so the sentence that it is the same as Settings is not shown.
+    expect(screen.queryByText(/same setting/)).toBeNull()
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Opus' }))
+    expect(JSON.parse(window.localStorage.getItem('radar.assist.engine') ?? 'null')).toEqual({ engine: 'claude_code', model: 'opus' })
+    expect(screen.getByRole('button', { name: /AI engine/ })).toHaveTextContent('Claude Code · Opus')
   })
 })

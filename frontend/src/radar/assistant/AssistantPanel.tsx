@@ -5,10 +5,11 @@ import type { AssistAction } from '../api/types'
 import { errorMessage } from '../api/errors'
 import { lookupFeedHeadline } from '../feed/useFeed'
 import { navigate } from '../router'
-import { Button, EmptyState, IconButton, IconClosePanel, IconMore, Menu, Select, Skeleton } from '../ui'
+import { Button, EmptyState, IconButton, IconClosePanel, IconMore, Menu, Skeleton } from '../ui'
 import { clearQuote, setAssistOpen, setAssistWidth, takeQueued, useAssistState, type AssistTarget, type Surface } from './assistStore'
 import { Composer } from './Composer'
-import { engineGroups, encodeChoice, useEngineChoice } from './engineChoice'
+import { EngineMenu } from './EngineMenu'
+import { encodeChoice, useEngineChoice } from './engineChoice'
 import { ACTION_LABELS } from './actionLabels'
 import { useFilingConfigured } from '../state/filingConfigured'
 import { queueItem } from '../state/filingState'
@@ -105,16 +106,13 @@ export function AssistantPanel({ surface }: { surface: Surface }) {
   /** Retry with the engine chosen now, so switching engine after a failure takes effect. */
   const retry = (key: string) => conversation.retry(key, { engine: engines.choice?.engine, model: engines.choice?.model ?? undefined })
 
-  /** Open the engine drop-down (used by "Choose another engine" after a no-credit failure). */
+  /** Open the engine menu (used by "Choose another engine" after a no-credit failure). */
   const openEngineList = () => {
-    const select = engineRef.current?.querySelector('select')
-    if (!select) return
-    select.focus()
-    try {
-      select.showPicker?.() // needs the click that called us; browsers without it keep the focus
-    } catch {
-      /* the picker is optional: focus alone still lets the keyboard open the list */
-    }
+    const control = engineRef.current?.querySelector('button')
+    if (!control) return
+    control.focus()
+    // Called from the click on "Choose another engine", so the menu is closed and this opens it.
+    if (control.getAttribute('aria-expanded') === 'false') control.click()
   }
 
   const subject = target?.kind === 'brief' ? "today's brief" : target?.kind === 'feed' ? 'your feed' : 'this article'
@@ -202,7 +200,14 @@ export function AssistantPanel({ surface }: { surface: Surface }) {
       </header>
       {!noEngine && engines.engines.length > 0 && (
         <div className="r-assist__engine" ref={engineRef}>
-          <Select label="Engine" hideLabel value={encodeChoice(engines.choice)} onChange={engines.setChoice} groups={engineGroups(engines.engines)} />
+          {/* The same menu as in the page assistants; here the pick is remembered by this browser, per message. */}
+          <EngineMenu
+            engines={engines.engines}
+            choice={engines.choice ? { engine: engines.choice.engine, model: engines.choice.model ?? '' } : null}
+            onChoose={(pick) => engines.setChoice(encodeChoice(pick))}
+            onSetUp={() => navigate({ name: 'settings', section: 'engines' })}
+            onOpen={engines.reload}
+          />
         </div>
       )}
       <div className="r-assist__thread" ref={threadRef}>

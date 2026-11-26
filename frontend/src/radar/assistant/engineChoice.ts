@@ -1,11 +1,10 @@
-// Engine choice: which AI engine and model the assistant uses. Remembers the reader's pick and
-// falls back to the server's default engine when the pick is no longer available.
+// Engine choice: which AI engine and model the assistant of Today, the Feed and the reader uses. Remembers the
+// reader's pick in this browser and falls back to the server's default engine when the pick is no longer available.
 import { useCallback } from 'react'
 import { getEngines } from '../api/client'
 import type { Engine } from '../api/types'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { useResource } from '../hooks/useResource'
-import type { SelectGroup } from '../ui'
 
 export interface EngineChoice {
   engine: string
@@ -33,33 +32,16 @@ export function resolveChoice(engines: Engine[], stored: EngineChoice | null): E
   return fallback ? { engine: fallback.id, model: modelFor(fallback) } : null
 }
 
-/** Encode a choice as a single select value. */
+/** Encode a choice as a single value (the form the pick is passed on in). */
 export function encodeChoice(choice: EngineChoice | null): string {
   return choice ? `${choice.engine}${SEPARATOR}${choice.model ?? ''}` : ''
 }
 
-/** Decode a select value back into a choice. */
+/** Decode a value back into a choice. */
 export function decodeChoice(value: string): EngineChoice | null {
   if (!value) return null
   const [engine, model] = value.split(SEPARATOR)
   return { engine, model: model || null }
-}
-
-/** Option groups for the drop-down: one group per engine; unavailable engines show their reason, disabled. */
-export function engineGroups(engines: Engine[]): SelectGroup[] {
-  return engines.map((engine) => {
-    if (!engine.available) {
-      return {
-        label: `${engine.label} (not available)`,
-        options: [{ value: `unavailable${SEPARATOR}${engine.id}`, label: engine.reason || 'Not set up', disabled: true }],
-      }
-    }
-    const models = engine.models.length ? engine.models : [{ id: '', label: engine.label }]
-    return {
-      label: engine.label,
-      options: models.map((model) => ({ value: `${engine.id}${SEPARATOR}${model.id}`, label: model.label })),
-    }
-  })
 }
 
 /** Engines, the effective choice and a setter, for the assistant header. */
