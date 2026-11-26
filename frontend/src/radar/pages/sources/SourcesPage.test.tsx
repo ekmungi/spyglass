@@ -338,6 +338,7 @@ describe('SourcesPage', () => {
     await openTab('Feeds')
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Policy Notes' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }))
+    expect(within(screen.getByRole('dialog')).getByText('The feed and every item it collected are deleted from Spyglass. This cannot be undone.')).toBeInTheDocument()
     expect(api.removeFeed).not.toHaveBeenCalled()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove feed' }))
     await waitFor(() => expect(api.removeFeed).toHaveBeenCalledWith(2))
@@ -362,7 +363,10 @@ describe('SourcesPage', () => {
     const papers = screen.getByText('Community papers (Hugging Face)').closest('li') as HTMLElement
     fireEvent.click(within(papers).getByRole('button', { name: 'Actions for Community papers (Hugging Face)' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove feed' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/This source is removed from the list\. The items it already collected stay in Spyglass/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/every item it collected are deleted/)).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove feed' }))
     await waitFor(() => expect(api.removeFeed).toHaveBeenCalledWith(6))
   })
 

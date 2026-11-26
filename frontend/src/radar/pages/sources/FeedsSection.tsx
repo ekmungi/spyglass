@@ -124,7 +124,11 @@ export function FeedsSection({ feeds, onChange }: FeedsSectionProps) {
           </>
         }
       >
-        <p className="r-meta">The feed and every item it collected are deleted from Spyglass. This cannot be undone.</p>
+        <p className="r-meta">
+          {removing && removing.kind !== 'rss'
+            ? 'This source is removed from the list. The items it already collected stay in Spyglass, and you can add the source again later.'
+            : 'The feed and every item it collected are deleted from Spyglass. This cannot be undone.'}
+        </p>
       </Dialog>
     </section>
   )

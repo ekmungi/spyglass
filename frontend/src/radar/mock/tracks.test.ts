@@ -48,7 +48,7 @@ describe('sample tracks', () => {
   }, 10_000)
 
   it('creates a topic (201 with new_items), then reports it as already followed and refuses a duplicate with 409', async () => {
-    const body = { label: 'Polyp detection clearance', query: 'polyp detection FDA clearance', section: 'health', kind: 'topic', from_item_id: 102 }
+    const body = { label: 'Polyp detection clearance', query: 'polyp detection regulatory clearance', section: 'health', kind: 'topic', from_item_id: 102 }
     const created = await call<TrackCreated>('POST', '/tracks', body)
     expect(created.status).toBe(201)
     expect(created.data.new_items).toBeGreaterThan(0)

@@ -6,7 +6,7 @@ import { HelpPage, NOT_SET_UP } from '../pages/HelpPage'
 import { resetFilingConfigured, setFilingConfigured } from '../state/filingConfigured'
 import { buildHash, parseHash, currentRoute } from '../router'
 import { Rail } from '../shell/Rail'
-import { filterGroups, findTask, HELP_TASKS, splitStep } from './tasks'
+import { filterGroups, findTask, HELP_GROUPS, HELP_TASKS, splitStep } from './tasks'
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/#/help')
@@ -24,11 +24,20 @@ describe('task data', () => {
 
   it('says nothing about the FDA decisions search, which is gone, and calls a followed search a subject on the Watch tab', () => {
     expect(JSON.stringify(HELP_TASKS)).not.toMatch(/FDA|openfda/i)
-    for (const id of ['find-organisations-for-a-topic', 'follow-a-topic', 'follow-a-paper-search']) {
+    for (const id of ['find-organisations-for-a-topic', 'follow-a-topic', 'follow-a-paper-search', 'follow-from-an-article']) {
       const task = findTask(id)
-      expect(JSON.stringify([task?.title, task?.steps, task?.next]), id).not.toMatch(/topic/i)
+      expect(JSON.stringify([task?.title, task?.purpose, task?.steps, task?.next]), id).not.toMatch(/topic/i)
       expect(task?.target, id).toEqual({ name: 'sources', tab: 'watch' })
     }
+  })
+
+  it('opens with the set-up group, which names the buttons of the empty start and the Plugins and tools tab', () => {
+    expect(HELP_GROUPS[0].id).toBe('setup')
+    const setup = JSON.stringify(findTask('set-up-a-new-spyglass')?.steps)
+    for (const label of ['Set up the AI', 'Start the interview', 'Choose sources']) expect(setup).toContain(`{{${label}}}`)
+    expect(findTask('see-the-plugins-and-tools')?.target).toEqual({ name: 'settings', section: 'plugins' })
+    expect(findTask('use-the-assistant-of-a-page')?.steps.join(' ')).toContain('{{Assistant for this page}}')
+    expect(findTask('let-an-outside-ai-program-operate-spyglass')?.steps.join(' ')).toContain('operate-spyglass')
   })
 
   it('gives every task a purpose, steps, a mechanism sentence and balanced step marks', () => {
@@ -97,7 +106,7 @@ describe('steps in the reader', () => {
     expect(steps('reading-width-and-font')).not.toContain('{{More actions}}')
     expect(steps('more-or-less-like-this')).toContain('{{More like this}} or {{Less like this}}')
     expect(steps('more-or-less-like-this')).not.toContain('{{More actions}}')
-    expect(steps('follow-from-an-article')).toContain('{{More}} and choose {{Follow topics from this article}}')
+    expect(steps('follow-from-an-article')).toContain('{{More}} and choose {{Follow subjects from this article}}')
     expect(steps('follow-from-an-article')).not.toContain('{{Follow}}')
     expect(steps('ask-about-an-article')).toContain('{{Ask the assistant about this story}}')
   })

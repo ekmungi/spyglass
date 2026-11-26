@@ -1,11 +1,12 @@
 // The How to content in reading order, plus lookup and search helpers for the page.
 import { ASKING_GROUP, KEEPING_GROUP, SENDING_GROUP } from './tasksWork'
 import { READING_GROUP, SETTINGS_GROUP, TUNING_GROUP } from './tasksReading'
+import { SETUP_GROUP } from './tasksSetup'
 import { PAPERS_GROUP, SOURCES_GROUP, WATCH_GROUP } from './tasksSources'
 import type { HelpGroup, HelpTask } from './types'
 
 /** Every group, in the order the page shows them. */
-export const HELP_GROUPS: HelpGroup[] = [READING_GROUP, ASKING_GROUP, SOURCES_GROUP, WATCH_GROUP, PAPERS_GROUP, SENDING_GROUP, KEEPING_GROUP, TUNING_GROUP, SETTINGS_GROUP]
+export const HELP_GROUPS: HelpGroup[] = [SETUP_GROUP, READING_GROUP, ASKING_GROUP, SOURCES_GROUP, WATCH_GROUP, PAPERS_GROUP, SENDING_GROUP, KEEPING_GROUP, TUNING_GROUP, SETTINGS_GROUP]
 
 /** Whether this Spyglass can offer the task: a task that needs filing is offered only where filing is set up. */
 export function isAvailable(task: HelpTask, filingOn: boolean): boolean {

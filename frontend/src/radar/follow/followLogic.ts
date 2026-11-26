@@ -40,11 +40,11 @@ export function mostSpecific(suggestions: readonly TrackSuggestion[]): TrackSugg
 }
 
 /**
- * "Following 2 topics · 7 new items found; they will be judged in the next collection" (the second
+ * "Following 2 subjects · 7 new items found; they will be judged in the next collection" (the second
  * part only when something was found: new items are not assessed until the next collection runs).
  */
 export function followSummary(followed: number, found: number): string {
-  const head = `Following ${followed} ${followed === 1 ? 'topic' : 'topics'}`
+  const head = `Following ${followed} ${followed === 1 ? 'subject' : 'subjects'}`
   if (found <= 0) return head
   return `${head} · ${found} new ${found === 1 ? 'item' : 'items'} found; ${found === 1 ? 'it' : 'they'} will be judged in the next collection`
 }

@@ -74,12 +74,12 @@ export const TUNING_GROUP: HelpGroup = {
     },
     {
       id: 'follow-from-an-article',
-      title: 'Follow topics from an article',
-      purpose: 'Turn an article into topics Spyglass keeps searching for.',
-      steps: ['Open the article, open {{More}} and choose {{Follow topics from this article}}.', 'Tick the topics in {{Follow more like this}} and confirm.'],
-      next: 'Spyglass reads the article, lists topics it found, and searches the news for each one you keep.',
+      title: 'Follow subjects from an article',
+      purpose: 'Turn an article into subjects Spyglass keeps searching for.',
+      steps: ['Open the article, open {{More}} and choose {{Follow subjects from this article}}.', 'Tick the subjects in {{Follow more like this}} and confirm.'],
+      next: 'Spyglass reads the article, lists the subjects it found, and searches the news for each one you keep.',
       target: { name: 'sources', tab: 'watch' },
-      keywords: ['topics', 'follow'],
+      keywords: ['subjects', 'topics', 'follow'],
     },
     {
       id: 'edit-your-profile',

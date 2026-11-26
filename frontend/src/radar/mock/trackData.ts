@@ -17,7 +17,7 @@ const SECTION_TOPICS: Record<string, string[]> = {
 const FIXTURES: Record<number, Array<[string, string, TrackKind, string]>> = {
   102: [
     ['Endovista', '"Endovista"', 'organisation', 'The company named in the headline.'],
-    ['Polyp detection clearance', 'polyp detection FDA clearance', 'topic', 'The regulatory step this article reports.'],
+    ['Polyp detection clearance', 'polyp detection regulatory clearance', 'topic', 'The regulatory step this article reports.'],
     ['Second-generation endoscopy AI', 'second-generation endoscopy AI detector', 'topic', 'What changed in the cleared update.'],
     ['Meridian Imaging', '"Meridian Imaging"', 'organisation', 'Another endoscopy company in your feed this week.'],
     ['Imaging AI', 'endoscopy artificial intelligence', 'topic', 'The wider field the article belongs to.'],

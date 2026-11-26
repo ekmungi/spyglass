@@ -26,7 +26,7 @@ export const SENDING_GROUP: HelpGroup = {
       steps: [
         'Press {{Add link}} in the left rail.',
         'Paste the address in {{Web address}} and, if you like, write {{Note for yourself (optional)}}.',
-        'Press {{Add}}. When it is done, {{Open}} shows the item and {{Follow more like this}} suggests topics from it.',
+        'Press {{Add}}. When it is done, {{Open}} shows the item and {{Follow more like this}} suggests subjects from it.',
       ],
       next: 'Spyglass reads the page and adds it to today\'s From you section.',
       target: { name: 'feed', params: { from_user: 'true' } },

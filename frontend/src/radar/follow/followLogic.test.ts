@@ -27,9 +27,9 @@ describe('mostSpecific', () => {
 
 describe('followSummary and suggestionKey', () => {
   it('words the result and mentions judging only when items were found', () => {
-    expect(followSummary(2, 7)).toBe('Following 2 topics · 7 new items found; they will be judged in the next collection')
-    expect(followSummary(1, 1)).toBe('Following 1 topic · 1 new item found; it will be judged in the next collection')
-    expect(followSummary(1, 0)).toBe('Following 1 topic')
+    expect(followSummary(2, 7)).toBe('Following 2 subjects · 7 new items found; they will be judged in the next collection')
+    expect(followSummary(1, 1)).toBe('Following 1 subject · 1 new item found; it will be judged in the next collection')
+    expect(followSummary(1, 0)).toBe('Following 1 subject')
   })
 
   it('keys a suggestion by kind and query', () => {

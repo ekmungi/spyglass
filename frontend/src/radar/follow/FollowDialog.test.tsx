@@ -74,7 +74,7 @@ describe('FollowDialog', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(api.createTrack).toHaveBeenCalledTimes(2)
     expect(api.createTrack).toHaveBeenCalledWith({ label: 'Virtuoso Surgical', query: '"Virtuoso Surgical"', section: 'health', kind: 'organisation', from_item_id: 42 })
-    expect(await screen.findByText('Following 2 topics · 6 new items found; they will be judged in the next collection')).toBeInTheDocument()
+    expect(await screen.findByText('Following 2 subjects · 6 new items found; they will be judged in the next collection')).toBeInTheDocument()
   })
 
   it('reports one failure on its own line, keeps it ticked for a retry and summarises on close', async () => {
@@ -92,7 +92,7 @@ describe('FollowDialog', () => {
     expect(screen.getByRole('checkbox', { name: 'Virtuoso Surgical' })).toBeChecked()
     fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement)
     expect(onClose).toHaveBeenCalled()
-    expect(await screen.findByText('Following 1 topic · 4 new items found; they will be judged in the next collection')).toBeInTheDocument()
+    expect(await screen.findByText('Following 1 subject · 4 new items found; they will be judged in the next collection')).toBeInTheDocument()
   })
 
   it('treats a 409 as already following, not as a failure', async () => {
@@ -121,7 +121,7 @@ describe('FollowDialog', () => {
     expect(within(list).getAllByRole('link')).toHaveLength(8)
   })
 
-  it('reads an address, and links the new topics to the item the address became', async () => {
+  it('reads an address, and links the new subjects to the item the address became', async () => {
     open({ kind: 'url', url: 'https://example.org/page' })
     expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Reading the link')
     await screen.findByRole('checkbox', { name: 'Virtuoso Surgical' })

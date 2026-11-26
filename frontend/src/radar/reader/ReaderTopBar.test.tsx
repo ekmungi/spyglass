@@ -297,9 +297,9 @@ describe('the icon bar', () => {
 })
 
 describe('the More menu', () => {
-  it('holds exactly Open in Claude Code…, Follow topics from this article and Show related in the Feed', () => {
+  it('holds exactly Open in Claude Code…, Follow subjects from this article and Show related in the Feed', () => {
     renderBar()
-    expect(moreEntries()).toEqual(['Open in Claude Code…', 'Follow topics from this article', 'Show related in the Feed'])
+    expect(moreEntries()).toEqual(['Open in Claude Code…', 'Follow subjects from this article', 'Show related in the Feed'])
   })
 
   it('opens the Claude Code dialog for this item', () => {
@@ -311,10 +311,10 @@ describe('the More menu', () => {
     closeClaudeDialog()
   })
 
-  it('opens "Follow more like this" for this item from Follow topics from this article', async () => {
+  it('opens "Follow more like this" for this item from Follow subjects from this article', async () => {
     renderBar()
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Follow topics from this article' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Follow subjects from this article' }))
     expect(screen.getByRole('dialog', { name: 'Follow more like this' })).toBeInTheDocument()
     await waitFor(() => expect(api.suggestTracksForItem).toHaveBeenCalledWith(42, expect.anything()))
   })

@@ -1,5 +1,5 @@
 // FollowDialog: "Follow more like this". Reads an article (or a web address), shows what could be
-// followed as a short checklist, creates a tracked topic for each ticked line, and says how it went
+// followed as a short checklist, creates a followed subject for each ticked line, and says how it went
 // line by line. The same dialog serves the reader's Follow button and the Add link dialog.
 import './follow.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -75,7 +75,7 @@ function FollowSession({ source, onClose }: { source: FollowSource; onClose: () 
   const announce = useCallback(() => {
     if (toasted.current || stats.current.followed === 0) return
     toasted.current = true
-    toast(followSummary(stats.current.followed, stats.current.found), { action: { label: 'See topics', onClick: () => navigate({ name: 'sources', tab: 'watch' }) } })
+    toast(followSummary(stats.current.followed, stats.current.found), { action: { label: 'See subjects', onClick: () => navigate({ name: 'sources', tab: 'watch' }) } })
   }, [])
 
   const close = useCallback(() => {
@@ -169,7 +169,7 @@ function FollowSession({ source, onClose }: { source: FollowSource; onClose: () 
         )}
         {busy && (
           <p className="r-meta rf-intro" role="status">
-            Running the first search for each topic. This can take a few seconds.
+            Running the first search for each subject. This can take a few seconds.
           </p>
         )}
         {load.status === 'error' && (

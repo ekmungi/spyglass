@@ -29,7 +29,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'To pause it, switch off the toggle named "[feed name] on or off". Switch it on again later to resume.',
         'To remove it, open the menu named "Actions for [feed name]", choose {{Remove…}} and press {{Remove feed}}.',
       ],
-      next: 'A paused feed is skipped at collection but keeps its items. Removing a feed deletes the feed and every item it collected, and cannot be undone.',
+      next: 'A paused feed is skipped at collection but keeps its items. Removing a feed deletes the feed and every item it collected, and cannot be undone. Removing Hacker News or the community papers removes only the source; the items it already collected stay.',
       target: { name: 'sources', tab: 'feeds' },
       keywords: ['stop', 'delete', 'unsubscribe', 'mute'],
     },
