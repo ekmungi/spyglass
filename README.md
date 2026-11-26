@@ -341,7 +341,11 @@ own setting.
 | Ollama, LM Studio or another OpenAI-compatible server | The server running on your computer | Nothing beyond your own hardware | No | Yes |
 
 The names and marks of the AI services belong to their owners and are shown only to identify each
-service.
+service. On the AI engines tab the marks of Antigravity, Claude (also shown for Claude Code), LM Studio,
+Ollama and OpenRouter are the picture files that their owners publish, kept as given. The Google Gemini
+mark is drawn from the simple-icons icon set, because Google gives out its brand files only after a
+log-in. OpenAI and Codex CLI show two letters, because OpenAI gives out its logo files only after a terms
+box is ticked.
 
 You can type a key into **Settings**, where Spyglass stores it in the operating system's
 credential store, or set it as an environment variable or in a `.env` file. Two copies of Spyglass

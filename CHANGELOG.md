@@ -126,9 +126,13 @@ earlier release provided, so what you read does not change.
   that points into a section, such as the set-up link for Slack, opens it and scrolls to it. On the
   Watch tab, the Not of interest list is now a row like the others. The AI engines and Danger zone
   tabs keep their own design.
-- **Antigravity shows its own icon** on the AI engines tab, taken unchanged from the owner's press
-  page. OpenAI and Codex CLI keep their two letters, because OpenAI gives out its logo files only
-  after its terms are accepted on its brand page.
+- **The AI engines tab shows the owners' own marks.** Antigravity, Claude (also shown for Claude
+  Code, because Anthropic's press kit has no mark of Claude Code on its own), LM Studio, Ollama and
+  OpenRouter show the picture files that their owners publish, unchanged and in their own colours,
+  on a neutral tile. Where an owner gives a second file for dark backgrounds, the dark theme shows
+  it. Google Gemini keeps its one-colour mark from the simple-icons icon set, because Google gives
+  out its brand files only after a log-in. OpenAI and Codex CLI keep their two letters, because
+  OpenAI gives out its logo files only after a terms box is ticked.
 
 ### Removed
 - **The built-in profile and sections.** Spyglass has no default statement, no six starting
