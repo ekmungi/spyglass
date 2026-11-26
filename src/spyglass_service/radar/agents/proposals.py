@@ -2,10 +2,13 @@
 
 Each item of a proposal carries the action and the inputs that choosing it runs. When a proposal
 arrives, an item is dropped (and the drop logged) when its action is not on the agent's list, is not
-a write of the agent's own pages, or its inputs fail the action's input model. An item that holds an
-address gets a detail written by Spyglass (the address's host and path), never the model's, and is
-dropped when the address is not a public web address; after the turn read material, it is also
-dropped when the reader did not name its host. The interface only ever receives labels and indexes.
+a write of the agent's own pages, or its inputs fail the action's input model, or its address is not
+a public web address; after material was read, also when the reader did not name its host.
+
+Spyglass writes each item's label from the action and its inputs (`chips.item_label`). The model's
+own label survives only as the detail of an item without an address, cut and on one line; an item
+with an address shows its host and path. A removal is never pre-selected and sits in a group of its
+own labelled "Remove". The interface only ever receives labels and indexes.
 """
 
 import logging
@@ -25,9 +28,20 @@ from spyglass_service.radar.agents.addresses import (
     host_allowed,
     shown_address,
 )
+from spyglass_service.radar.agents.chips import (
+    MAX_DETAIL,
+    MAX_GROUP_LABEL,
+    MAX_INTRO,
+    MAX_LABEL,
+    content_detail,
+    item_label,
+    one_line,
+    split_item,
+)
 from spyglass_service.radar.agents.definitions import Agent, actor_for, get_agent
 from spyglass_service.radar.agents.labels import step_for
-from spyglass_service.radar.agents.protocol import Proposal, ProposalItem
+from spyglass_service.radar.agents.naming import is_removal
+from spyglass_service.radar.agents.protocol import MAX_ITEMS, Proposal, ProposalItem
 from spyglass_service.radar.models import AgentProposal, dumps, loads, utcnow
 
 logger = logging.getLogger(__name__)
@@ -46,6 +60,7 @@ class ProposalNotFound(LookupError):
 class ProposalChoiceError(ValueError):
     """The chosen indexes do not belong to the proposal; the message is a plain sentence."""
 
+
 # Why an item was dropped, as the model is told.
 DROP_REASONS = {
     "unknown": "there is no action with that name",
@@ -55,6 +70,8 @@ DROP_REASONS = {
     "bad_address": "the address is not a public web address, holds a user name or password, "
                    "or is too long",
     "unnamed_host": "after reading a page or a file, only addresses the reader gave can be offered",
+    "too_long": "it is too long to show",
+    "too_many": f"a proposal shows at most {MAX_ITEMS} items",
 }
 
 
@@ -95,32 +112,72 @@ def _drop_reason(agent: Agent, item: ProposalItem, named: frozenset[str] | None)
     return None
 
 
-def check_proposal(agent: Agent, proposal: Proposal,
-                   named_hosts: frozenset[str] | None = None) -> CheckedProposal:
-    """Keep the items `agent` may offer; `named_hosts` is given when the turn read material.
+def _detail(item: ProposalItem, label: str) -> str | None:
+    """What an item shows under its label.
 
-    An item whose inputs hold an address shows that address's host and path as its detail.
-    Groups left without items are removed. Each drop is logged by action name and reason only.
+    A settings change shows nothing from the model; an address shows its host and path; a text the
+    item stores (the text about the reader, a section's description) is shown whole; otherwise the
+    model's own label, cut and on one line, unless the label already says it.
+    """
+    if item.action == "settings_set":
+        return None
+    addresses = addresses_in(item.args)
+    if addresses:
+        return shown_address(addresses) or None
+    stored = content_detail(item.action, item.args)
+    if stored:
+        return stored
+    own = one_line(item.label, MAX_DETAIL)
+    return None if own.casefold() in label.casefold() else own or None
+
+
+def _shown_item(item: ProposalItem, label: str) -> dict:
+    """A kept item as stored: Spyglass's label, a detail, the choice, and the call it runs."""
+    return {"label": label, "detail": _detail(item, label),
+            "selected": bool(item.selected) and not is_removal(item.action),
+            "action": item.action, "args": dict(item.args)}
+
+
+def _drop(agent: Agent, dropped: list[str], item: ProposalItem, reason: str) -> None:
+    """Count a dropped item and log it by action name and reason only."""
+    dropped.append(reason)
+    logger.warning("Dropped an item of a proposal of the %s agent: %s (%s)",
+                   agent.name, short(item.action), reason)
+
+
+def check_proposal(agent: Agent, proposal: Proposal, named_hosts: frozenset[str] | None = None,
+                   ctx: ActionContext | None = None) -> CheckedProposal:
+    """Keep the items `agent` may offer; `named_hosts` is given once material was read.
+
+    A settings change with several values becomes one item per value. An item whose label, written
+    by Spyglass, would be longer than the limit is dropped, never shortened. `ctx` lets the labels
+    name a feed or a watched name by its id. Groups left without items are removed, and removals
+    are gathered at the end in a group of their own.
     """
     groups: list[dict] = []
+    removals: list[dict] = []
     dropped: list[str] = []
+    count = 0
     for group in proposal.groups:
         kept = []
-        for item in group.items:
+        for item in (part for whole in group.items for part in split_item(whole)):
             reason = _drop_reason(agent, item, named_hosts)
+            label = "" if reason else item_label(ctx, item.action, item.args)
+            if not reason and len(label) > MAX_LABEL:
+                reason = "too_long"
+            if not reason and count >= MAX_ITEMS:
+                reason = "too_many"
             if reason:
-                dropped.append(reason)
-                logger.warning("Dropped an item of a proposal of the %s agent: %s (%s)",
-                               agent.name, short(item.action), reason)
+                _drop(agent, dropped, item, reason)
                 continue
-            addresses = addresses_in(item.args)
-            detail = shown_address(addresses) if addresses else item.detail
-            kept.append({"label": item.label, "detail": detail or None,
-                         "selected": bool(item.selected), "action": item.action,
-                         "args": dict(item.args)})
+            count += 1
+            (removals if is_removal(item.action) else kept).append(_shown_item(item, label))
         if kept:
-            groups.append({"label": group.label, "items": kept})
-    return CheckedProposal(proposal.intro, proposal.button, groups, dropped)
+            groups.append({"label": one_line(group.label, MAX_GROUP_LABEL), "items": kept})
+    if removals:
+        groups.append({"label": "Remove", "items": removals})
+    return CheckedProposal(one_line(proposal.intro, MAX_INTRO),
+                           one_line(proposal.button, MAX_GROUP_LABEL), groups, dropped)
 
 
 def drop_summary(dropped: list[str]) -> str:

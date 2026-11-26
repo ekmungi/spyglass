@@ -59,7 +59,9 @@ def test_a_proposal_is_stored_with_its_items_and_shown_without_calls(db, setting
     assert not shown["applied"] and shown["applied_steps"] == []
     flat = [i for g in shown["groups"] for i in g["items"]]
     assert [(i["index"], i["label"], i["selected"]) for i in flat] == [
-        (0, "Robotics", True), (1, "Imaging", False), (2, "Celebrity news", True)]
+        (0, "Add the topic Robotics", True), (1, "Add the topic Imaging", False),
+        (2, "Leave out Celebrity news", True)]
+    assert all(i["detail"] is None for i in flat)
     assert all(set(i) == {"index", "label", "detail", "selected"} for i in flat)
     assert "action" not in str(shown) and "args" not in str(shown)
     with Session(db) as session:
@@ -80,7 +82,8 @@ def test_items_that_may_not_be_offered_are_dropped_and_logged(caplog):
         {"label": "Bad", "selected": True, "action": "profile_add_topic", "args": {"nam": "x"}},
         {"label": "Ghost", "selected": True, "action": "no_such_action", "args": {}}]))
     checked = check_proposal(AGENTS["profile"], parsed.proposal)
-    assert checked.item_count == 1 and checked.groups[0]["items"][0]["label"] == "Robotics"
+    assert checked.item_count == 1
+    assert checked.groups[0]["items"][0]["label"] == "Add the topic Robotics"
     assert sorted(checked.dropped) == ["bad_inputs", "not_allowed", "not_write", "unknown"]
     assert caplog.text.count("Dropped an item of a proposal") == 4
 
@@ -182,6 +185,7 @@ def test_a_failed_item_is_reported_in_the_message(db, settings):
     shown = offer(db, settings, [{"label": "Drop section", "selected": True,
                                   "action": "profile_remove_section", "args": {"key": "none"}},
                                  topic("A")])
+    assert [g["label"] for g in shown["groups"]] == ["Changes", "Remove"]
     result = apply_proposal(db, settings, None, shown["id"], [0, 1])
-    assert [s["ok"] for s in result["steps"]] == [False, True]
+    assert [s["ok"] for s in result["steps"]] == [True, False]
     assert result["message"].startswith("Made 1 change.") and "could not be made" in result["message"]

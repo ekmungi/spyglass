@@ -54,7 +54,7 @@ def test_the_agents_are_listed_with_their_actions(db, settings):
 def test_each_agent_has_one_conversation_and_new_replaces_it(db, settings):
     client = make_client(db, settings)
     first = open_conversation(client)
-    assert first == {"id": first["id"], "agent": "profile", "messages": []}
+    assert first == {"id": first["id"], "agent": "profile", "messages": [], "level": "zero"}
     assert open_conversation(client)["id"] == first["id"]
     assert open_conversation(client, "sources")["id"] != first["id"]
     fresh = open_conversation(client, new=True)

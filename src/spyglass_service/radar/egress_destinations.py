@@ -115,8 +115,10 @@ DESTINATIONS: tuple[Destination, ...] = (
     Destination("openrouter", "OpenRouter (AI models)", ("openrouter.ai",),
                 "Judge items for relevance, write summaries and answer assistant questions.",
                 "Your profile (statement, sections, topics, avoid list and example titles), item "
-                "titles, snippets and article text, and your assistant questions. Known secrets, "
-                "your e-mail address and local file paths are removed first.",
+                "titles, snippets and article text, and your assistant questions; for a page "
+                "assistant also what that page holds, the results of its actions and the text "
+                "of a web page or a file it reads. Known secrets, your e-mail address and local "
+                "file paths are removed first.",
                 "openrouter_api_key", "Not applicable: this is the model.",
                 _set("openrouter_api_key")),
     Destination("claude_code", "Claude Code on this computer (sends to Anthropic)", (),
@@ -127,21 +129,29 @@ DESTINATIONS: tuple[Destination, ...] = (
                 or bool(getattr(s, "assist_claude_code_enabled", False))),
     Destination("anthropic", "Anthropic API (assistant)", ("api.anthropic.com",),
                 "Assistant answers with your own API key.",
-                "The item you ask about, your profile statement and topics, and the conversation.",
+                "The item you ask about, your profile statement and topics, and the conversation; "
+                "for a page assistant also what that page holds, the results of its actions and "
+                "the text of a web page or a file it reads.",
                 "anthropic_api_key", "Not applicable: this is the model.",
                 _set("anthropic_api_key")),
     Destination("openai", "OpenAI API (assistant)", ("api.openai.com",),
                 "Assistant answers with your own API key.",
-                "The item you ask about, your profile statement and topics, and the conversation.",
+                "The item you ask about, your profile statement and topics, and the conversation; "
+                "for a page assistant also what that page holds, the results of its actions and "
+                "the text of a web page or a file it reads.",
                 "openai_api_key", "Not applicable: this is the model.", _set("openai_api_key")),
     Destination("gemini", "Google Gemini API (assistant)", ("generativelanguage.googleapis.com",),
                 "Assistant answers with your own API key.",
-                "The item you ask about, your profile statement and topics, and the conversation.",
+                "The item you ask about, your profile statement and topics, and the conversation; "
+                "for a page assistant also what that page holds, the results of its actions and "
+                "the text of a web page or a file it reads.",
                 "gemini_api_key", "Not applicable: this is the model.", _set("gemini_api_key")),
     Destination("local_models", "AI servers you add (this computer or your own server)",
                 ("127.0.0.1",), "Assistant answers from a server you configured.",
-                "The item you ask about, your profile statement and topics, and the conversation; "
-                "a key you stored for that server goes only to that server.", None,
+                "The item you ask about, your profile statement and topics, and the conversation "
+                "(for a page assistant also what that page holds, the results of its actions "
+                "and the text of a web page or a file it reads); a key you stored for that "
+                "server goes only to that server.", None,
                 "Not applicable: this is the model.", lambda _s: False),
     Destination("slack", "Slack", ("slack.com", "files.slack.com"),
                 "Read links, pictures and files you post in your capture channel.",

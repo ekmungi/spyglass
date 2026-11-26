@@ -1,13 +1,11 @@
-"""The checks behind the outside-text rules: removals, plain addresses, names and the page description."""
+"""The checks behind the outside-text rules: removals, whole-word names, hosts and the page description."""
 
-import pytest
-
+from spyglass_service.radar.agents.addresses import host_allowed, hosts_named
 from spyglass_service.radar.agents.naming import (
     description_has_outside,
     is_removal,
-    normal_words,
-    plain_address,
     said_has,
+    said_words,
 )
 
 
@@ -17,24 +15,38 @@ def test_removals_are_known_by_name_and_by_their_words():
     assert not is_removal("sources_add_feed") and not is_removal("watch_set_paused")
 
 
-@pytest.mark.parametrize("address", ["https://unnamed.example/rss", "unnamed.example/feed.xml",
-                                     "http://unnamed.example/"])
-def test_plain_addresses(address):
-    assert plain_address(address)
+def test_a_name_must_match_whole_words():
+    said = said_words(["Please start the brief earlier."])
+    assert not said_has(said, "art")
+    assert not said_has(said, "star")
 
 
-@pytest.mark.parametrize("address", [
-    "https://unnamed.example/rss?d=secret", "https://unnamed.example/rss#d=secret",
-    "https://user:pw@unnamed.example/rss", "https://unnamed.example/" + "p" * 101,
-    "ftp://unnamed.example/rss", "https://unnamed.example/rss?"])
-def test_addresses_that_are_not_plain(address):
-    assert not plain_address(address)
+def test_a_short_name_never_counts():
+    said = said_words(["Follow AI and ML news."])
+    assert not said_has(said, "AI") and not said_has(said, "ML")
 
 
-def test_a_name_is_found_in_the_readers_words_without_regard_to_case_or_spacing():
-    said = normal_words("Please   PAUSE umicore\nand add  Battery News.")
-    assert said_has(said, "Umicore") and said_has(said, "battery news")
-    assert not said_has(said, "Acme") and not said_has(said, "") and not said_has(said, None)
+def test_a_name_matches_without_regard_to_case_or_punctuation():
+    said = said_words(["Remove the BBC feed.", "Add solid-state batteries, please."])
+    assert said_has(said, "BBC")
+    assert said_has(said, "Solid-State Batteries")
+    assert not said_has(said, "") and not said_has(said, None)
+
+
+def test_a_name_split_across_two_messages_does_not_match():
+    said = said_words(["I like Battery", "News a lot."])
+    assert not said_has(said, "Battery News")
+    assert said_has(said_words(["I like Battery News a lot."]), "Battery News")
+
+
+def test_a_host_counts_only_as_a_whole_token():
+    named = hosts_named(["See https://www.news.example/path and fakenews.example and "
+                         "news.example.evil.example"])
+    assert host_allowed("https://news.example/rss", named)
+    assert host_allowed("https://fakenews.example/rss", named)
+    assert not host_allowed("https://evil.example/", named)
+    assert not host_allowed("https://example/", named)
+    assert "news.example.evil.example" in named and "evil.example" not in named
 
 
 def test_the_description_holds_outside_names_when_a_feed_or_a_watch_entry_exists():

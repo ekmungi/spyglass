@@ -65,6 +65,8 @@ _ADDED_COLUMNS = [
     ("feed", "search_text", "VARCHAR NOT NULL DEFAULT ''"),
     # Assistant conversations: the page agent a conversation belongs to (null = not an agent's).
     ("assistthread", "agent", "VARCHAR"),
+    # The highest level of outside text a page agent's conversation has taken in (0 = none).
+    ("assistthread", "agent_level", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

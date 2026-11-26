@@ -137,6 +137,18 @@ def resolve_engine(settings: Settings, session: Session,
     return _resolve(settings, session, AssistThread(), None, None, transport, content=content)
 
 
+def agent_stream(engine, settings: Settings, *, system: str, messages: list[dict],
+                 model: str) -> Iterator:
+    """One model call of a page agent, through the assistant's privacy seam.
+
+    The system text (instructions, page description, actions) and every message (the conversation
+    and each action's result) are scrubbed of secrets, the reader's address and personal paths;
+    the standing instruction about material leads the system text. Returns the engine's stream.
+    """
+    clean_system, sent = prepare_assistant_call(system, messages, settings)
+    return engine.stream(system=clean_system, messages=sent, model=model, session=None)
+
+
 def _store_user_turn(session: Session, thread: AssistThread, content: str, selection: str | None,
                      action: str | None, engine_id: str | None, model: str | None) -> list[dict]:
     """Save the reader's message, update the thread, and return the chat history for the engine."""

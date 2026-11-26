@@ -1,15 +1,19 @@
-"""The outside-text rules: when a page agent's direct action is refused, by the level of the turn.
+"""The outside-text rules: when a page agent's direct action is refused, by the level of the conversation.
 
-Level zero: nothing from outside Spyglass is in the turn. Writes run (the Profile agent's only with
-the reader's own words), and addresses may be opened.
+Level zero: nothing from outside Spyglass is in the conversation. Writes run (the Profile agent's
+only with the reader's own words), and addresses may be opened.
 
 Level A, "outside names seen": the page description holds a name from outside (a feed title, a
 watched name), or an action that returns outside text ran. A direct write runs only when it is not a
 removal and the reader named the thing it acts on; any other write is refused and goes through a
-proposal. An address on a host the reader did not name is opened only when it is plain.
+proposal. Only addresses on sites the reader named are opened.
 
-Level B, "material read": the turn read a web page or an attached file. Every direct write is
-refused, and only addresses on hosts the reader named are opened.
+Level B, "material read": a web page or an attached file was read. Every direct write is refused,
+and only addresses on sites the reader named are opened.
+
+The level only rises, and it is kept on the conversation, because earlier answers stay in what the
+next turn sends. The calls of one model reply are all judged by the level at the start of that
+reply: they were written before the model saw any of their results.
 """
 
 from dataclasses import dataclass
@@ -17,19 +21,18 @@ from dataclasses import dataclass
 from spyglass_service.radar.actions.registry import ActionContext, get_action
 from spyglass_service.radar.agents.addresses import addresses_in, host_allowed
 from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, returns_outside
-from spyglass_service.radar.agents.naming import (
-    is_removal,
-    plain_address,
-    profile_text_named,
-    target_named,
-)
+from spyglass_service.radar.agents.naming import is_removal, profile_text_named, target_named
 from spyglass_service.radar.agents.protocol import ActionCall
 
 AFTER_READING = "After reading a page or a file, changes are offered as a proposal."
 AFTER_READING_ADDRESS = "After reading a page or a file, I can only open addresses you gave me."
-NOT_PLAIN = "I can only open a plain address on a site you did not name."
+UNNAMED_SITE = ("I can only open addresses on sites you named; other sites are offered as a "
+                "proposal, and Spyglass tests the ones you choose.")
 PROFILE_DIRECT = ("Only words you wrote yourself go into your profile directly; anything else is "
                   "offered as a proposal.")
+# The levels as numbers (stored on the conversation) and as words (in the conversation's answer).
+ZERO, OUTSIDE, MATERIAL = 0, 1, 2
+LEVEL_NAMES = {ZERO: "zero", OUTSIDE: "outside names seen", MATERIAL: "material read"}
 
 
 def _writes(name: str) -> bool:
@@ -42,51 +45,55 @@ def _writes(name: str) -> bool:
 
 @dataclass
 class Caution:
-    """The level of one turn and the reader's words it is checked against.
+    """The level of a conversation during one turn, and the reader's words it is checked against.
 
-    `hosts` are the hosts and `said` the words (in normal form) of the reader's messages in this
-    conversation. The levels only rise during a turn.
+    `hosts` are the hosts the reader wrote and `said` their messages as lists of words. `level`
+    rises as calls are noted; `judged` is the level the current reply's calls are judged by.
     """
 
     agent: Agent
     ctx: ActionContext
     hosts: frozenset[str]
-    said: str
-    outside_seen: bool = False
-    material_read: bool = False
+    said: tuple[tuple[str, ...], ...]
+    level: int = ZERO
+    judged: int = ZERO
+
+    def begin_reply(self) -> None:
+        """Judge the calls of the next model reply by the level reached before it."""
+        self.judged = self.level
+
+    def raise_to(self, level: int) -> None:
+        """Raise the level; it never goes down."""
+        self.level = max(self.level, level)
 
     def refusal(self, call: ActionCall) -> str | None:
         """The sentence that refuses a call of the agent's own, or None when it may run."""
         name, writes = call.name, _writes(call.name)
-        found = addresses_in(call.args)
-        if self.material_read:
+        unnamed_site = not all(host_allowed(a, self.hosts) for a in addresses_in(call.args))
+        if self.judged >= MATERIAL:
             if writes:
                 return AFTER_READING
-            if not all(host_allowed(a, self.hosts) for a in found):
-                return AFTER_READING_ADDRESS
-            return None
+            return AFTER_READING_ADDRESS if unnamed_site else None
         if writes and self.agent.name == "profile" and not profile_text_named(
                 self.ctx, call, self.said):
             return PROFILE_DIRECT
-        if not self.outside_seen:
+        if self.judged < OUTSIDE:
             return None
         if writes:
             if is_removal(name) or (self.agent.name != "profile"
                                     and not target_named(self.ctx, call, self.said, self.hosts)):
                 return AFTER_READING
             return None
-        if any(not host_allowed(a, self.hosts) and not plain_address(a) for a in found):
-            return NOT_PLAIN
-        return None
+        return UNNAMED_SITE if unnamed_site else None
 
     def note(self, call: ActionCall) -> None:
         """Raise the level after a call of the agent's own (whether it ran or was refused)."""
         if call.name in READING_TOOLS:
-            self.material_read = True
+            self.raise_to(MATERIAL)
         elif returns_outside(call.name):
-            self.outside_seen = True
+            self.raise_to(OUTSIDE)
 
     @property
     def material(self) -> bool:
-        """Whether the turn is at level B (proposal items on unnamed hosts are then dropped)."""
-        return self.material_read
+        """Whether material was read (proposal items on sites the reader did not name are dropped)."""
+        return self.level >= MATERIAL

@@ -118,8 +118,8 @@ def address_problem(address: str) -> str | None:
     return None if public else "the address is not a public web address"
 
 
-def shown_address(addresses: list[str]) -> str:
-    """What a proposal item shows for its addresses: host and path, no query, at most 80 characters."""
+def shown_address(addresses: list[str], limit: int | None = MAX_SHOWN) -> str:
+    """Host and path of the addresses, without the query, cut to `limit` characters (None: not cut)."""
     shown = []
     for address in addresses:
         try:
@@ -129,4 +129,5 @@ def shown_address(addresses: list[str]) -> str:
         host = (parts.hostname or "").rstrip(".")
         path = parts.path if parts.path not in ("", "/") else ""
         shown.append(f"{host}{path}")
-    return " | ".join(s for s in shown if s)[:MAX_SHOWN]
+    joined = " | ".join(s for s in shown if s)
+    return joined if limit is None else joined[:limit]

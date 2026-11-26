@@ -22,11 +22,11 @@ def test_an_older_database_gains_the_agent_column_and_keeps_its_conversations(tm
         init_db(engine)
         columns = {c["name"] for c in inspect(engine).get_columns("assistthread")}
         tables = set(inspect(engine).get_table_names())
-        assert "agent" in columns
+        assert {"agent", "agent_level"} <= columns
         assert {"agentproposal", "agentmessagedetail"} <= tables
         with engine.connect() as conn:
-            rows = conn.exec_driver_sql("SELECT id, agent FROM assistthread").fetchall()
-        assert rows == [(1, None)]
+            rows = conn.exec_driver_sql("SELECT id, agent, agent_level FROM assistthread").fetchall()
+        assert rows == [(1, None, 0)]
         init_db(engine)  # a second start changes nothing
     finally:
         engine.dispose()

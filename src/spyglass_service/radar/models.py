@@ -195,12 +195,15 @@ class AssistThread(SQLModel, table=True):
 
     `agent` names the page agent a conversation belongs to ("profile", "sources", "settings"); it is
     None for every conversation about an item, a brief or the feed, which never mix with an agent's.
+    `agent_level` is the highest level of outside text an agent's conversation has taken in (0 none,
+    1 outside names seen, 2 material read); it never goes down.
     """
 
     id: int | None = Field(default=None, primary_key=True)
     item_id: int | None = Field(default=None, index=True)
     brief_day: str | None = Field(default=None, index=True)
     agent: str | None = Field(default=None, index=True)
+    agent_level: int = 0
     title: str = ""
     engine: str | None = None
     model: str | None = None

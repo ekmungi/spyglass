@@ -3,7 +3,8 @@
 A page agent's conversation is an `AssistThread` whose `agent` names the agent; its messages are
 `AssistMessage` rows, with the attachments and steps in `AgentMessageDetail` and a proposal in
 `AgentProposal`. Each agent has one conversation; starting a new one deletes the old one with its
-attached files. The shapes returned here are the ones the interface is built against.
+attached files. The shapes returned here are the ones the interface is built against, with one
+more field, "level": how much outside text the conversation has taken in.
 """
 
 from dataclasses import dataclass
@@ -11,9 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Engine as DbEngine
-from sqlmodel import Session, delete, select
+from sqlmodel import Session, delete, select, update
 
 from spyglass_service.radar.agents.proposals import proposal_view
+from spyglass_service.radar.agents.rules import LEVEL_NAMES
 from spyglass_service.radar.attachments import AttachmentError, delete_thread_attachments
 # The lookup of one conversation's file is private to attachments.py; it is the one place that
 # knows how files are recorded, so it is reused here rather than copied.
@@ -88,7 +90,24 @@ def thread_view(db: DbEngine, thread_id: int) -> dict | None:
         if thread is None:
             return None
         messages = [message_view(s) for s in stored_messages(session, thread_id)]
-        return {"id": thread.id, "agent": thread.agent, "messages": messages}
+        return {"id": thread.id, "agent": thread.agent, "messages": messages,
+                "level": LEVEL_NAMES.get(thread.agent_level or 0, "zero")}
+
+
+def stored_level(db: DbEngine, thread_id: int) -> int:
+    """The highest level of outside text the conversation has taken in (0 when there is none)."""
+    with Session(db) as session:
+        thread = session.get(AssistThread, thread_id)
+        return int(thread.agent_level or 0) if thread is not None else 0
+
+
+def raise_level(db: DbEngine, thread_id: int, level: int) -> None:
+    """Keep the higher of the stored level and `level` on the conversation; it never goes down."""
+    with Session(db) as session:
+        session.exec(update(AssistThread).where(AssistThread.id == thread_id,
+                                                AssistThread.agent_level < level)
+                     .values(agent_level=level))
+        session.commit()
 
 
 def delete_thread(db: DbEngine, data_dir: Path, thread_id: int) -> None:
@@ -115,7 +134,8 @@ def open_thread(db: DbEngine, data_dir: Path, agent: str, *, new: bool = False) 
             .order_by(AssistThread.updated_at.desc(), AssistThread.id.desc())))
         latest = existing[0].id if existing else None
     if latest is not None and not new:
-        return thread_view(db, latest) or {"id": latest, "agent": agent, "messages": []}
+        return thread_view(db, latest) or {"id": latest, "agent": agent, "messages": [],
+                                           "level": LEVEL_NAMES[0]}
     for thread in existing:
         delete_thread(db, data_dir, thread.id)
     with Session(db) as session:
@@ -126,7 +146,7 @@ def open_thread(db: DbEngine, data_dir: Path, agent: str, *, new: bool = False) 
         thread_id = thread.id
     # A deleted conversation's number can be given out again; files left under it are not this one's.
     delete_thread_attachments(data_dir, thread_id)
-    return {"id": thread_id, "agent": agent, "messages": []}
+    return {"id": thread_id, "agent": agent, "messages": [], "level": LEVEL_NAMES[0]}
 
 
 def attachment_details(data_dir: Path, thread_id: int, ids: list[int]) -> list[dict]:

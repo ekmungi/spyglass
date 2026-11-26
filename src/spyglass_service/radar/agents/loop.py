@@ -28,9 +28,11 @@ from spyglass_service.radar.agents.conversations import (
     AgentThreadNotFound,
     agent_thread,
     attachment_details,
+    raise_level,
     settings_data_dir,
     store_answer,
     store_user_message,
+    stored_level,
     stored_messages,
     user_texts,
 )
@@ -42,19 +44,19 @@ from spyglass_service.radar.agents.proposals import (
     drop_summary,
     new_row,
 )
-from spyglass_service.radar.agents.naming import normal_words
+from spyglass_service.radar.agents.naming import said_words
 from spyglass_service.radar.agents.protocol import ActionCall, BlockFilter, parse_reply
 from spyglass_service.radar.agents.rules import (  # noqa: F401 -- the sentences are part of the loop's interface
     AFTER_READING,
     AFTER_READING_ADDRESS,
-    NOT_PLAIN,
+    OUTSIDE,
     PROFILE_DIRECT,
+    UNNAMED_SITE,
     Caution,
 )
 from spyglass_service.radar.assist import threads
 from spyglass_service.radar.assist.context import trim_history
 from spyglass_service.radar.assist.engines.base import DELTA, DONE, ERROR, PING
-from spyglass_service.radar.privacy import prepare_assistant_call
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +87,8 @@ class _Turn:
         self.db, self.settings, self.agent, self.thread_id = db, settings, agent, thread_id
         self.engine, self.engine_id, self.model = engine, engine_id, model
         self.ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
-        self.caution = Caution(agent, self.ctx, hosts_named(said), normal_words("\n".join(said)))
+        self.caution = Caution(agent, self.ctx, hosts_named(said), said_words(said))
+        self.saved_level = 0
         self.words: list[str] = []
         self.steps: list[dict] = []
         self.bad_replies = 0
@@ -103,10 +106,12 @@ class _Turn:
         yield {"type": "delta", "text": text}
 
     def ask(self, system: str, messages: list[dict]) -> Iterator[dict]:
-        """One model call; streams its words without the block. Returns (raw reply, error or None)."""
-        clean_system, sent = prepare_assistant_call(system, messages, self.settings)
-        stream = self.engine.stream(system=clean_system, messages=sent, model=self.model,
-                                    session=None)
+        """One model call through the assistant's privacy seam; streams its words without the block.
+
+        Returns (raw reply, error or None).
+        """
+        stream = threads.agent_stream(self.engine, self.settings, system=system, messages=messages,
+                                      model=self.model)
         shown, raw = BlockFilter(), []
         self._new_round = True
         try:
@@ -128,6 +133,12 @@ class _Turn:
         finally:
             stream.close()
 
+    def save_level(self) -> None:
+        """Keep a raised level on the conversation at once, so a later turn starts from it."""
+        if self.caution.level > self.saved_level:
+            raise_level(self.db, self.thread_id, self.caution.level)
+            self.saved_level = self.caution.level
+
     def run_call(self, index: int, call: ActionCall) -> tuple[dict, str]:
         """Run or refuse one requested action; return its step and its result text for the model."""
         name, own = call.name, call.name in self.agent.actions
@@ -142,7 +153,8 @@ class _Turn:
             payload = result.result if result.ok else result.error
             text = prompt.result_text(index, call, result.ok, result.refused, payload)
         if own:
-            self.caution.note(call)  # the level rises for the rest of this turn
+            self.caution.note(call)  # the level rises for the next replies and later turns
+            self.save_level()
         return step, text
 
     def end(self, error: str | None, checked: CheckedProposal | None = None) -> Iterator[dict]:
@@ -188,8 +200,8 @@ class _Turn:
             parsed = parse_reply(raw)
             sent_back = parsed.error
             if parsed.proposal is not None:
-                named = self.caution.hosts if self.caution.material_read else None
-                checked = check_proposal(self.agent, parsed.proposal, named)
+                named = self.caution.hosts if self.caution.material else None
+                checked = check_proposal(self.agent, parsed.proposal, named, self.ctx)
                 if checked.item_count:
                     if checked.dropped:
                         yield from self.tell_drops(system, messages, raw, checked,
@@ -214,6 +226,7 @@ class _Turn:
             if round_no == MAX_ROUNDS:
                 break
             parts = []
+            self.caution.begin_reply()  # every call of this reply is judged by the same level
             for index, call in enumerate(parsed.calls, 1):
                 step, text = self.run_call(index, call)
                 self.steps.append(step)
@@ -277,8 +290,12 @@ def _turn_events(db: DbEngine, settings: Any, app_state: Any, agent: Agent, prio
     turn = _Turn(db, settings, app_state, agent, thread_id, engine, engine_id, model,
                  [*user_texts(prior), content])
     try:
+        turn.saved_level = stored_level(db, thread_id)
+        turn.caution.raise_to(turn.saved_level)  # a conversation never goes back to a lower level
         state, outside = prompt.page_state(turn.ctx, agent)
-        turn.caution.outside_seen = outside  # a description with outside names starts at level A
+        if outside:  # a description with outside names starts the turn at level A
+            turn.caution.raise_to(OUTSIDE)
+            turn.save_level()
         system = prompt.build_system(agent, state)
         messages = trim_history([*prompt.history(prior),
                                  {"role": "user", "content": prompt.user_turn(content, attachments)}])

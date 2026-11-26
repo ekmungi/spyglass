@@ -39,7 +39,7 @@ OUTSIDE_NOTE = (
 _DEFUSED = "[an action block was removed from the material]"
 # Each text from outside in an action's result is cut to this many characters and kept on one line.
 OUTSIDE_TEXT_CHARS = 200
-_LINE_BREAKS_AND_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f  ]+")
+_LINE_BREAKS_AND_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}]+")
 _MAX_DEPTH = 8
 
 
@@ -102,21 +102,22 @@ def user_turn(content: str, attachments: list[dict]) -> str:
 
 
 def _done_line(steps: list[dict]) -> str:
-    """One line listing the steps of an earlier answer."""
+    """One line listing the steps of an earlier answer; their details may hold outside names."""
     said = "; ".join(f"{s.get('label')}" + (f" ({s.get('detail')})" if s.get("detail") else "")
-                     for s in steps)
-    return f"[Done in this answer: {said}.]"
+                     for s in outside_text(steps))
+    return "What this answer did:\n" + fence(said)
 
 
 def _proposal_line(stored: StoredMessage) -> str:
-    """One line saying what an earlier answer proposed and what the reader chose."""
+    """What an earlier answer proposed and what the reader chose; the labels are fenced like outside text."""
     row = stored.proposal
-    items = stored_items(row)
+    items = outside_text(stored_items(row))
     labels = ", ".join(i.get("label", "") for i in items)
     if not row.applied:
-        return f"[Offered a proposal ({labels}); the reader has not chosen yet.]"
+        return "This answer offered a proposal; the reader has not chosen yet:\n" + fence(labels)
     chosen = ", ".join(i.get("label", "") for i in items if i.get("selected")) or "nothing"
-    return f"[Offered a proposal ({labels}); the reader chose: {chosen}. {row.applied_message}]"
+    return (f"This answer offered a proposal. {row.applied_message} The items, then the ones the "
+            "reader chose:\n" + fence(labels) + "\n" + fence(chosen))
 
 
 def history(stored: list[StoredMessage]) -> list[dict]:
