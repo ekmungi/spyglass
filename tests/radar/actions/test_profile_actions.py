@@ -193,3 +193,37 @@ def test_reading_changes_nothing_and_adds_no_row(sample) -> None:
     assert result.result["complete"] is True and result.result["profile"]["statement"]
     with Session(sample.engine) as session:
         assert session.exec(select(ActionLog)).all() == []
+
+
+def test_two_writes_at_the_same_moment_both_stay(sample, monkeypatch) -> None:
+    import threading
+    import time
+
+    from spyglass_service.radar.actions import profile_actions
+
+    real = profile_actions.save_profile
+
+    def slow_save(session, doc):
+        """Save after a pause, so two unlocked read-change-save runs would overlap."""
+        time.sleep(0.3)
+        return real(session, doc)
+
+    monkeypatch.setattr(profile_actions, "save_profile", slow_save)
+    outcomes: dict[str, bool] = {}
+
+    def write(action: str, **args) -> None:
+        """Run one action and note whether it worked."""
+        outcomes[args.get("text") or args.get("name") or args["label"]] = _run(sample, action, **args).ok
+
+    threads = [threading.Thread(target=write, args=("profile_add_avoid",), kwargs={"text": "First thing"}),
+               threading.Thread(target=write, args=("profile_add_topic",), kwargs={"name": "Second thing"}),
+               threading.Thread(target=write, args=("profile_add_section",), kwargs={"label": "Third thing"})]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    stored = _stored(sample)
+    assert all(outcomes.values()), outcomes
+    assert "First thing" in stored["avoid"]
+    assert any(t["name"] == "Second thing" for t in stored["topics"])
+    assert any(s["label"] == "Third thing" for s in stored["sections"])

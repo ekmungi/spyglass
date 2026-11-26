@@ -6,6 +6,9 @@ profile may be stored incomplete; the answer of every write says what is still m
 """
 
 import re
+import threading
+from collections.abc import Callable
+from functools import wraps
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlmodel import Session
@@ -19,6 +22,21 @@ MAX_STATEMENT, MAX_SECTIONS, MAX_TOPICS, MAX_AVOID = 2000, 20, 100, 50
 # What is missing from a profile that is not complete, in the words the Profile page uses.
 _NEED_STATEMENT = "a description of you"
 _NEED_SECTION = "at least one section for your brief"
+
+
+# Every write reads the stored profile, changes one part and saves it all, so two writes at the
+# same moment would lose one change. One lock makes them follow each other (Spyglass is one process).
+_WRITE_LOCK = threading.Lock()
+
+
+def _serial(run: Callable[[ActionContext, BaseModel], dict]) -> Callable[[ActionContext, BaseModel], dict]:
+    """`run` made to hold the write lock for the whole read-change-save."""
+    @wraps(run)
+    def locked(ctx: ActionContext, args: BaseModel) -> dict:
+        """Run under the lock."""
+        with _WRITE_LOCK:
+            return run(ctx, args)
+    return locked
 
 
 class _Input(BaseModel):
@@ -282,4 +300,4 @@ for _name, _summary, _model, _writes, _run in (
     ("profile_remove_avoid", "Remove something from the list of things to leave out.",
      AvoidInput, True, _remove_avoid),
 ):
-    register(Action(_name, PAGE, _summary, _model, _writes, _run))
+    register(Action(_name, PAGE, _summary, _model, _writes, _serial(_run) if _writes else _run))
