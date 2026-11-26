@@ -9,6 +9,7 @@ import { captureLink, loadProfileTopics, searchPapers } from './papers/api'
 import { PaperRow } from './papers/PaperRow'
 import { getSnapshot, markAdded, runSearch, subscribe } from './papers/store'
 import { useElapsed } from './sources/useElapsed'
+import { PageTitle } from '../assistant/PageAssistantButton'
 import { useLoad } from './sources/useLoad'
 
 /** How many example chips to offer from the profile topics. */
@@ -61,7 +62,7 @@ export default function PapersPage() {
 
   return (
     <div className="r-page">
-      <h1 className="r-page-title">Find papers</h1>
+      <PageTitle page="papers">Find papers</PageTitle>
       <p className="r-page-meta">The few papers that matter for a topic, ranked against your profile.</p>
 
       <form className="rpp-search" onSubmit={submit} noValidate>

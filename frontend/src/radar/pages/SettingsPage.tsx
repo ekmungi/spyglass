@@ -3,7 +3,7 @@
 // the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
 // not installed, usage and the theme. Each part saves on its own and reports success or failure beside its own button.
 import './settings/settings.css'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Skeleton, Tabs } from '../ui'
 import { loadEngines, loadSettings, type EngineRow, type SettingsValues } from './settings/api'
 import { useRoute } from '../router'
@@ -20,6 +20,9 @@ import { connectorOfSection, SETTINGS_TABS, tabForSection, type SettingsTabKey }
 import { UsageSection } from './settings/UsageSection'
 import { VaultSection } from './settings/VaultSection'
 import { useLoad } from './sources/useLoad'
+import { PageTitle } from '../assistant/PageAssistantButton'
+import { PageChangedNote } from '../assistant/PageChangedNote'
+import { useReloadOnAgentChange } from '../assistant/pageSignal'
 
 interface PartProps {
   /** Whether this part's tab is the selected one. */
@@ -62,6 +65,29 @@ export default function SettingsPage() {
   const engines = useLoad<EngineRow[]>((signal) => loadEngines(signal))
   const settings = useLoad<SettingsValues>(() => loadSettings())
   const values = settings.data
+  // The settings assistant changes settings from the panel beside the page. The data loads again; the parts
+  // start from what is stored, so they are built again once it arrived, unless the reader has typed into
+  // one of them (then the typing is kept and a quiet line says the page changed).
+  const [typed, setTyped] = useState(false)
+  const [rebuilt, setRebuilt] = useState(0)
+  // When the assistant last changed the settings (0 when no new data is awaited); data that arrives much
+  // later is the reader's own save, which must not rebuild the parts.
+  const awaiting = useRef(0)
+  const agentChange = useReloadOnAgentChange(
+    'settings',
+    () => {
+      awaiting.current = typed ? 0 : Date.now()
+      settings.reload()
+      engines.reload()
+    },
+    typed,
+  )
+  useEffect(() => {
+    const since = awaiting.current
+    if (!since) return
+    awaiting.current = 0
+    if (Date.now() - since < 15000) setRebuilt((count) => count + 1)
+  }, [values, engines.data])
   const saved = {
     engine: String(values?.assist_default_engine ?? ''),
     model: String(values?.assist_default_model ?? ''),
@@ -88,64 +114,73 @@ export default function SettingsPage() {
 
   return (
     <div className="r-page r-page--wide rst-page">
-      <h1 className="r-page-title">Settings</h1>
+      <PageTitle page="settings">Settings</PageTitle>
       <p className="r-page-meta">Which AI answers your questions, when the brief is made, and where saved notes go.</p>
 
       <Tabs tabs={SETTINGS_TABS} value={tab} onChange={(key) => choose(key as SettingsTabKey)} label="Settings" />
 
-      <div role="tabpanel" className="rst-tabpanel" aria-label={SETTINGS_TABS.find((entry) => entry.key === tab)?.label}>
-        {(tab === 'general' || tab === 'vault') && settingsLoading}
-        {(tab === 'general' || tab === 'vault' || tab === 'engines') && settingsError}
+      <PageChangedNote show={agentChange.changed} text="The assistant changed these settings. A form you started editing keeps your text; open Settings again to see its new values." />
 
-        <Part {...at('general')} holdsInput>
-          {values && <BriefSection settings={values} onSaved={merge} />}
-        </Part>
-        <Part {...at('general')}>
-          <DesktopSection />
-        </Part>
-        <Part {...at('general')}>
-          <PartsSection />
-        </Part>
+      <div
+        role="tabpanel"
+        className="rst-tabpanel"
+        aria-label={SETTINGS_TABS.find((entry) => entry.key === tab)?.label}
+        onInput={() => setTyped(true)}
+      >
+        <Fragment key={rebuilt}>
+          {(tab === 'general' || tab === 'vault') && settingsLoading}
+          {(tab === 'general' || tab === 'vault' || tab === 'engines') && settingsError}
 
-        <Part {...at('engines')} holdsInput>
-          <EnginesSection
-            engines={engines.data}
-            loading={engines.loading}
-            error={engines.error}
-            onRetry={engines.reload}
-            onEngines={engines.replace}
-            savedDefault={saved}
-            onDefaultSaved={(value) => merge({ assist_default_engine: value.engine, assist_default_model: value.model })}
-            settings={values}
-            onSettingsSaved={merge}
-          />
-        </Part>
+          <Part {...at('general')} holdsInput>
+            {values && <BriefSection settings={values} onSaved={merge} />}
+          </Part>
+          <Part {...at('general')}>
+            <DesktopSection />
+          </Part>
+          <Part {...at('general')}>
+            <PartsSection />
+          </Part>
 
-        <Part {...at('plugins')} holdsInput>
-          <PluginsSection focus={connectorOfSection(section)} />
-        </Part>
+          <Part {...at('engines')} holdsInput>
+            <EnginesSection
+              engines={engines.data}
+              loading={engines.loading}
+              error={engines.error}
+              onRetry={engines.reload}
+              onEngines={engines.replace}
+              savedDefault={saved}
+              onDefaultSaved={(value) => merge({ assist_default_engine: value.engine, assist_default_model: value.model })}
+              settings={values}
+              onSettingsSaved={merge}
+            />
+          </Part>
 
-        <Part {...at('appearance')}>
-          <AppearanceSection />
-        </Part>
+          <Part {...at('plugins')} holdsInput>
+            <PluginsSection focus={connectorOfSection(section)} />
+          </Part>
 
-        <Part {...at('bring-in')}>
-          <BringInSection focus={route.name === 'settings' && route.section === BRING_IN_SECTION} />
-        </Part>
+          <Part {...at('appearance')}>
+            <AppearanceSection />
+          </Part>
 
-        <Part {...at('vault')} holdsInput>
-          {values && (
-            <>
-              <VaultSection settings={values} onSaved={merge} />
-              <FilingSection settings={values} onSaved={merge} />
-            </>
-          )}
-        </Part>
+          <Part {...at('bring-in')}>
+            <BringInSection focus={route.name === 'settings' && route.section === BRING_IN_SECTION} />
+          </Part>
 
-        <Part {...at('privacy')}>
-          <PrivacySection />
-          <UsageSection />
-        </Part>
+          <Part {...at('vault')} holdsInput>
+            {values && (
+              <>
+                <VaultSection settings={values} onSaved={merge} />
+                <FilingSection settings={values} onSaved={merge} />
+              </>
+            )}
+          </Part>
+
+          <Part {...at('privacy')}>
+            <PrivacySection />
+            <UsageSection />
+          </Part>
+        </Fragment>
       </div>
     </div>
   )

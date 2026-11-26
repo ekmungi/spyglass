@@ -3,6 +3,7 @@
 // that does not exist yet shows a placeholder instead of breaking the build.
 import type { ComponentType } from 'react'
 import { EmptyState } from '../ui'
+import { PageTitle } from '../assistant/PageAssistantButton'
 
 type PageModule = { default: ComponentType }
 
@@ -27,7 +28,7 @@ export function SecondaryPage({ name }: { name: SecondaryName }) {
   if (Page) return <Page />
   return (
     <div className="r-page">
-      <h1 className="r-page-title">{entry.title}</h1>
+      <PageTitle page={name}>{entry.title}</PageTitle>
       <EmptyState title="This page is being built" body="It will appear here in the next version of Spyglass." />
     </div>
   )

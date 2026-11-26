@@ -37,6 +37,7 @@ import { TopicsSection } from './watch/TopicsSection'
 import { WatchingSection } from './watch/WatchingSection'
 import { useWatchLayout } from './watch/useWatchLayout'
 import { useLoad } from './sources/useLoad'
+import { useReloadOnAgentChange } from '../assistant/pageSignal'
 
 /** The open per-name dialog; `group` is the group the name is shown in or labelled with. */
 type DialogState =
@@ -75,6 +76,8 @@ export default function WatchPage() {
     restructure()
     loaded.reload()
   }
+  // The sources assistant adds names and subjects to watch from the panel beside the page.
+  useReloadOnAgentChange('sources', reload, false)
   const replace = (next: WatchRegister) => {
     restructure()
     loaded.replace(next)

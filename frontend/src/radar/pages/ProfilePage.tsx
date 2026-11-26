@@ -20,6 +20,9 @@ import { TopicsEditor } from './profile/TopicsEditor'
 import { useProjectsDraft } from './profile/useProjectsDraft'
 import { cleanProfile, countErrors, LIMITS, sameProfile, validateProfile } from './profile/validate'
 import { useLoad } from './sources/useLoad'
+import { PageTitle } from '../assistant/PageAssistantButton'
+import { PageChangedNote } from '../assistant/PageChangedNote'
+import { useReloadOnAgentChange } from '../assistant/pageSignal'
 
 /** What the Save bar says after a save: a confirmation, or which part was not saved and why. */
 type SaveOutcome = { ok: boolean; message: string }
@@ -55,6 +58,8 @@ export default function ProfilePage() {
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null)
   const statementId = useId()
   const [tab, setTab] = useState<ProfileTabKey>('about')
+  // The profile assistant changes this page from the panel beside it: load the data again, and keep the reader's edits.
+  const agentChange = useReloadOnAgentChange('profile', load.reload, changed)
 
   useEffect(() => {
     if (!changed) return
@@ -67,7 +72,7 @@ export default function ProfilePage() {
   if (load.error && !load.data) {
     return (
       <div className="r-page r-page--wide">
-        <h1 className="r-page-title">Profile</h1>
+        <PageTitle page="profile">Profile</PageTitle>
         <div className="rpr-error" role="alert">
           <p className="r-error-text">{load.error}</p>
           <Button onClick={load.reload}>Try again</Button>
@@ -78,7 +83,7 @@ export default function ProfilePage() {
   if (!current || !saved) {
     return (
       <div className="r-page r-page--wide">
-        <h1 className="r-page-title">Profile</h1>
+        <PageTitle page="profile">Profile</PageTitle>
         <div aria-busy="true" aria-label="Loading your profile" className="rpr-skeleton">
           <Skeleton lines={4} />
           <Skeleton width="30%" height={14} />
@@ -175,7 +180,7 @@ export default function ProfilePage() {
 
   return (
     <div className="r-page r-page--wide">
-      <h1 className="r-page-title">Profile</h1>
+      <PageTitle page="profile">Profile</PageTitle>
       <p className="r-page-meta">
         Spyglass judges every item it collects against this profile. The more exactly it describes you and what you want left out, the
         better your daily brief.
@@ -186,6 +191,8 @@ export default function ProfilePage() {
           {gap}
         </p>
       )}
+
+      <PageChangedNote show={agentChange.changed} />
 
       {recalled !== null && edits === null && dirty && (
         <p className="r-meta rpr-restored" role="status">

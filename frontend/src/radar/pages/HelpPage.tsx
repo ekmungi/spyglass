@@ -5,6 +5,7 @@ import { filterGroups, findTask, isAvailable } from '../help/tasks'
 import { HelpTaskCard } from '../help/HelpTaskCard'
 import { useFilingConfiguredState } from '../state/filingConfigured'
 import { EmptyState, IconSearch, SectionHeading } from '../ui'
+import { PageTitle } from '../assistant/PageAssistantButton'
 import '../help/help.css'
 
 /** What a deep link to a task that needs filing shows where filing is not set up. */
@@ -30,7 +31,7 @@ export function HelpPage({ task }: { task?: string }) {
   const groups = filterGroups(query, filingOn)
   return (
     <div className="r-page">
-      <h1 className="r-page-title">How to</h1>
+      <PageTitle page="help">How to</PageTitle>
       <p className="r-page-meta">Short steps for each thing Spyglass can do, and a button that takes you to the right screen.</p>
       <label className="rh-search">
         <IconSearch size={16} />

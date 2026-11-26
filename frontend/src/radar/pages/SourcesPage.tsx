@@ -15,6 +15,8 @@ import { FeedsSection } from './sources/FeedsSection'
 import { FromYou } from './sources/FromYou'
 import { useLoad } from './sources/useLoad'
 import WatchPage from './WatchPage'
+import { PageTitle } from '../assistant/PageAssistantButton'
+import { useReloadOnAgentChange } from '../assistant/pageSignal'
 
 /** One tab's content. It stays in the page when it is not selected, only hidden, so its state is kept. */
 function Panel({ shown, children }: { shown: boolean; children: ReactNode }) {
@@ -31,6 +33,16 @@ export default function SourcesPage() {
   const sources = useLoad<SourcesView>((signal) => loadSources(signal), 'sources')
   const status = useLoad<StatusView>((signal) => loadStatus(signal), 'sources-status')
   const view = sources.data
+  // The sources assistant adds feeds from the panel beside the page: load the lists again. The forms on the
+  // page stay mounted, so nothing typed in them is lost.
+  useReloadOnAgentChange(
+    'sources',
+    () => {
+      sources.reload()
+      status.reload()
+    },
+    false,
+  )
   const tab: SourcesTab = route.name === 'sources' && route.tab ? route.tab : 'from-you'
 
   // A tab change replaces the history entry, so Back leaves the page instead of stepping through its tabs.
@@ -48,7 +60,7 @@ export default function SourcesPage() {
 
   return (
     <div className="r-page r-page--wide">
-      <h1 className="r-page-title">Sources</h1>
+      <PageTitle page="sources">Sources</PageTitle>
       <p className="r-page-meta">Where your material comes from, and whether each source is working.</p>
 
       <CollectBar

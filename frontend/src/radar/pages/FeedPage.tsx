@@ -31,6 +31,7 @@ import { toggleSave } from '../state/itemState'
 import { setReadingList } from '../state/readingList'
 import { Button, EmptyState, Skeleton, type MenuItem } from '../ui'
 import '../feed/feed.css'
+import { PageTitle } from '../assistant/PageAssistantButton'
 
 const KIND_LABELS: Record<string, string> = {
   news: 'News',
@@ -255,7 +256,7 @@ export function FeedPage({ params, active = true }: { params: Record<string, str
   const barStyle = barHeight ? ({ '--feed-bar-h': `${barHeight}px` } as CSSProperties) : undefined
   return (
     <div className="r-page r-page--feed" style={barStyle}>
-      <h1 className="r-page-title">Feed</h1>
+      <PageTitle page="feed">Feed</PageTitle>
       <p className="r-page-meta">{loading ? ' ' : `${total} ${total === 1 ? 'item' : 'items'}${!focused && params.tier === 'all' ? ', including filtered-out' : ''}`}</p>
       <FeedToolbar
         ref={barRef}

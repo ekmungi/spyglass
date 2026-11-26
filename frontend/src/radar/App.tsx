@@ -6,6 +6,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LucideProvider } from 'lucide-react'
 import { AssistantPanel } from './assistant/AssistantPanel'
+import { PageAgentPanel } from './assistant/PageAgentPanel'
+import { panelPageOf, usePageAgentState } from './assistant/pageAgentStore'
 import { ImportPage } from './import/ImportPage'
 import { useAssistState, type Surface } from './assistant/assistStore'
 import { ClaudeDialogHost } from './claude/ClaudeDialogHost'
@@ -76,6 +78,7 @@ function Shell() {
   const pageKeyRef = useRef(pageKey)
   const pageLayerRef = useRef<HTMLDivElement>(null)
   const assist = useAssistState()
+  const pageAgent = usePageAgentState()
 
   // Restore the remembered scroll offset whenever the page under the reader changes.
   useLayoutEffect(() => {
@@ -94,9 +97,12 @@ function Shell() {
 
   const surface: Surface | null = reading ? 'reader' : route.name === 'today' ? 'today' : route.name === 'feed' ? 'feed' : null
   const showAssistant = surface !== null && assist.open[surface] && assist.target !== null
+  // Profile, Sources, Settings, Find papers and How to carry the page assistant instead.
+  const panelPage = reading ? null : panelPageOf(route.name)
+  const showPageAgent = panelPage !== null && pageAgent.open[panelPage]
 
   return (
-    <div className="r-app" data-assistant={showAssistant ? 'open' : 'closed'}>
+    <div className="r-app" data-assistant={showAssistant || showPageAgent ? 'open' : 'closed'}>
       <a
         className="r-skip"
         href="#r-main-content"
@@ -123,6 +129,7 @@ function Shell() {
         {route.name === 'item' && <ReaderPage key={route.id} id={route.id} />}
       </main>
       {showAssistant && surface && <AssistantPanel surface={surface} />}
+      {showPageAgent && panelPage && <PageAgentPanel key={panelPage} page={panelPage} />}
       <ClaudeDialogHost />
       <ToastViewport />
     </div>
