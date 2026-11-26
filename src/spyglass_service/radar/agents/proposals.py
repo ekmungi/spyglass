@@ -14,6 +14,7 @@ removal is never pre-selected and sits in a group of its own labelled "Remove". 
 ever receives labels and indexes.
 """
 
+import dataclasses
 import logging
 import threading
 from dataclasses import dataclass
@@ -97,8 +98,23 @@ class CheckedProposal:
         return sum(len(g["items"]) for g in self.groups)
 
 
+def _strict_args(action, args: dict) -> dict | None:
+    """The inputs as the action reads them, or None when they need converting or are unknown.
+
+    Checked in strict mode (a text is not taken where a switch or a number is expected), so the
+    chip, which is written from these values, and the call, which runs them, read the same thing.
+    """
+    if set(args) - set(action.input_model.model_fields):
+        return None
+    try:
+        parsed = action.input_model.model_validate(args, strict=True)
+    except ValidationError:
+        return None
+    return parsed.model_dump(mode="json", exclude_unset=True)
+
+
 def _drop_reason(agent: Agent, item: ProposalItem, named: frozenset[str] | None) -> str | None:
-    """Why `item` may not be offered by `agent`, or None when it may."""
+    """Why `item` may not be offered by `agent`, or None when it may (its inputs already strict)."""
     try:
         action = get_action(item.action)
     except KeyError:
@@ -107,9 +123,7 @@ def _drop_reason(agent: Agent, item: ProposalItem, named: frozenset[str] | None)
         return "not_allowed"
     if not action.writes or action.page not in agent.write_pages:
         return "not_write"
-    try:
-        action.input_model.model_validate(item.args)
-    except ValidationError:
+    if _strict_args(action, item.args) is None:
         return "bad_inputs"
     addresses = addresses_in(item.args)
     if any(has_userinfo(a) for a in addresses):
@@ -144,6 +158,15 @@ def _text_and_target(ctx: ActionContext | None, item: ProposalItem
     return label, detail, target, None if target else "no_target"
 
 
+def _with_strict_args(item: ProposalItem) -> ProposalItem:
+    """The item with its inputs as the action reads them, when they pass the strict check."""
+    try:
+        clean = _strict_args(get_action(item.action), item.args)
+    except KeyError:
+        return item
+    return dataclasses.replace(item, args=clean) if clean is not None else item
+
+
 def _drop(agent: Agent, dropped: list[str], item: ProposalItem, reason: str) -> None:
     """Count a dropped item and log it by action name and reason only."""
     dropped.append(reason)
@@ -168,6 +191,7 @@ def check_proposal(agent: Agent, proposal: Proposal, named_hosts: frozenset[str]
     for group in proposal.groups:
         kept = []
         for item in (part for whole in group.items for part in split_item(whole)):
+            item = _with_strict_args(item)
             reason = _drop_reason(agent, item, named_hosts)
             label = detail = target = None
             if not reason:

@@ -256,3 +256,73 @@ def test_the_assistants_default_engine_is_chosen_by_hand(db, ready_engine_settin
                                 "values": {"assist_default_engine": "openrouter"}})), "Ok."])
     step = steps_of(events)[0]
     assert not step["ok"] and "by hand" in (step["detail"] or "")
+
+
+# ---- Round 2: a chip and its action read the same inputs; reading the profile raises the level ---
+
+
+def add_watch(db, name: str, status: str = "active") -> int:
+    """Store one watched name; return its id."""
+    from spyglass_service.radar.models import WatchEntity
+
+    with Session(db) as session:
+        entity = WatchEntity(name=name, kind="company", status=status, added_via="user")
+        session.add(entity)
+        session.commit()
+        session.refresh(entity)
+        return entity.id
+
+
+def watch_status(db, entity_id: int) -> str:
+    """The status of a watched name."""
+    from spyglass_service.radar.models import WatchEntity
+
+    with Session(db) as session:
+        return session.get(WatchEntity, entity_id).status
+
+
+def test_a_chip_whose_input_is_text_where_a_switch_is_expected_is_dropped(db, settings):
+    umicore = add_watch(db, "Umicore", "muted")
+    tid = new_thread(db, settings, "sources")
+    events, engine = run_turn(db, settings, tid, "Resume Umicore.", [proposal([
+        {"label": "x", "selected": True, "action": "watch_set_paused",
+         "args": {"id": umicore, "paused": "false"}}]), "None could be offered."])
+    assert not any(e["type"] == "proposal" for e in events)
+    assert "inputs are not valid" in engine.calls[1]["messages"][-1]["content"]
+
+
+def test_a_chip_with_a_real_false_says_resume_and_resumes(db, settings):
+    umicore = add_watch(db, "Umicore", "muted")
+    tid = new_thread(db, settings, "sources")
+    events, _engine = run_turn(db, settings, tid, "Resume Umicore.", [proposal([
+        {"label": "x", "selected": True, "action": "watch_set_paused",
+         "args": {"id": umicore, "paused": False}}])])
+    shown = offered(events)
+    assert shown["groups"][0]["items"][0]["label"] == "Resume Umicore"
+    assert apply_proposal(db, settings, None, shown["id"], [0])["steps"][0]["ok"]
+    assert watch_status(db, umicore) == "active"
+
+
+def test_a_chip_with_an_unknown_input_is_dropped(db, settings):
+    tid = new_thread(db, settings, "profile")
+    events, _engine = run_turn(db, settings, tid, "Add Robotics.", [proposal([
+        {"label": "x", "selected": True, "action": "profile_add_topic",
+         "args": {"name": "Robotics", "secret_extra": "data"}}]), "None could be offered."])
+    assert not any(e["type"] == "proposal" for e in events)
+
+
+def test_after_reading_the_profile_the_sources_agent_opens_only_named_sites(db, settings, monkeypatch):
+    seen: list[str] = []
+    monkeypatch.setattr(reading_actions, "_fetch_and_clean",
+                        lambda ctx, url: seen.append(url) or reading_actions.material_result(url, "x"))
+    store_profile(db, settings)
+    tid = new_thread(db, settings, "sources")
+    events, engine = run_turn(db, settings, tid, "Suggest feeds for me.", [
+        calls(("profile_read", {})),
+        calls(("read_web_page", {"url": "https://chosen.example/?q=merger"})),
+        proposal([{"label": "x", "selected": True, "action": "sources_add_feed",
+                   "args": {"url": "https://chosen.example/rss"}}])])
+    steps = steps_of(events)
+    assert steps[0]["ok"] and steps[1]["refused"] and seen == []
+    assert offered(events)["groups"][0]["items"][0]["label"] == "Add the feed chosen.example/rss"
+    assert "<spyglass_material>" in engine.calls[1]["messages"][-1]["content"]
