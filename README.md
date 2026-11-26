@@ -52,8 +52,8 @@ listed in [Privacy and safety](#privacy-and-safety).
   collapsed Paused list. Below the groups, Spyglass suggests at most five organisations for each
   section of your profile; a click watches a suggestion and a cross says it is not of interest,
   which keeps it from being suggested again. You set the order of the groups, and an AI review of
-  the list suggests changes. For watched companies, Spyglass also reads FDA device decisions
-  (510(k) clearances, De Novo grants, PMA approvals and recalls) from the public openFDA service.
+  the list suggests changes. The daily news search looks for the names on this list and for the
+  subjects you follow, and for nothing else.
 - **Find papers.** You type a topic, and Spyglass returns the few papers that matter, each with one
   line on how it relates to your field.
 - **Ask about the whole Feed.** The assistant also answers questions across the Feed, with numbered
@@ -366,7 +366,6 @@ keys are also read under their usual names, such as `OPENROUTER_API_KEY`.
 | `SPYGLASS_RADAR_BACKUP_TIME` | `03:00` | Local time of the daily database backup. |
 | `SPYGLASS_BACKUP_KEEP` | `7` | Most backups kept. |
 | `SPYGLASS_RADAR_RETENTION_DAYS` | `120` | Days to keep the stored text of items you never opened, saved or sent in. `0` keeps everything. |
-| `SPYGLASS_RADAR_FDA_ENABLED` | `true` | Daily FDA device decisions for watched companies. |
 | `SPYGLASS_BROWSER_ENABLED` | `true` | Use the hidden local browser as the last fetch method. |
 | `SPYGLASS_JINA_ENABLED` | `false` | Use the outside Jina Reader service for pages that refuse every other method. |
 | `SPYGLASS_PRIVACY_SEND_EXAMPLES` | `true` | Send titles of items you saved or turned down to the judging model as examples. |

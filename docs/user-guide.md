@@ -106,8 +106,9 @@ lists the titles that your saves, votes and links taught Spyglass. Changing the 
 how everything is judged from the next collection onward. Edit it whenever your focus changes.
 
 The **Sources** page shows where your material comes from and whether each source works. Its parts
-are tabs on one strip: **From you** (Slack, Raindrop and Gmail), **Feeds**, **Searches** and **FDA
-decisions**. A tab shows a red mark only when a source on it is set up and failing, and a screen
+are tabs on one strip: **From you** (Slack, Raindrop and Gmail) and **Feeds**. Hacker News and
+community papers (Hugging Face) are entries of the feed list: you add each with one click, switch it
+off or remove it like any feed. A tab shows a red mark only when a source on it is set up and failing, and a screen
 reader reads out how many ("1 feed is failing"). A source that is only not set up gets no mark, and
 neither does a feed you switched off. Under **Feeds**, the feeds that need a look are listed first, and one
 line of counts stands in for the feeds that work; press **Show the working feeds** to list them. A
@@ -179,15 +180,6 @@ What the watched organisations publish appears in the brief under "On your watch
 Each group on **Watch** shows how many items it brought in this week ("6 items this week"). Click
 that number to open the Feed with exactly those items, under a "Watch: AI labs" chip. **Clear** on
 the chip goes back to the whole Feed.
-
-**FDA decisions.** Once a day Spyglass also asks the public FDA database (openFDA) whether any
-company on your watch list has had a device decision in the last 30 days: a 510(k) clearance, a De
-Novo grant, a PMA approval or a recall. Each decision becomes one item from the regulator, linked
-to the official FDA record and shown under that company on **Watch**. A name must match the FDA's
-firm name exactly or start with it as whole words, so "Olympus" finds "Olympus Medical Systems" but
-never an unrelated firm. On the **FDA decisions** tab of **Sources**, you can switch this off and
-list FDA product codes or device keywords to follow whoever makes them. At most 120 requests are
-made a day, so a very long watch list is covered over several days.
 
 **Find papers** is separate: type a topic and Spyglass returns the few papers that matter, each with
 one line on how it relates to your field.

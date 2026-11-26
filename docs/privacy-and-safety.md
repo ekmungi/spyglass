@@ -42,8 +42,7 @@ example titles it is sent, and which services are switched on.
 | AI provider (OpenRouter by default, or Claude Code, or another engine you configure) | Judging items, writing summaries, answering assistant questions, choosing the watch suggestions at each collection | Your profile (statement, sections, topics, avoid list, example titles), item titles, snippets and article text, your assistant questions, and for the watch suggestions the names in your watch register, your group names and organisation names found in news items | Yes, its own key |
 | Google News | Daily searches | Search text built from your topics, your watch list and subjects you follow | No |
 | arXiv | Find papers | The topic you type | No |
-| Hacker News search, Hugging Face daily papers | Daily collection | A fixed search phrase, or a request for the day's list | No |
-| FDA device decisions (openFDA, `api.fda.gov`) | Once a day, for the companies on your watch list | The company names (and any product codes or keywords you list) as search text, with a date range. Nothing about you, no key. FDA record pages (`www.accessdata.fda.gov`) are only linked, and are fetched like any other page | No |
+| Hacker News, Hugging Face daily papers | Daily collection, only while the entry is in your feed list | A date filter and a point threshold (and the entry's search text, if it has one), or a request for the day's list | No |
 | GitHub | When an item links to a repository | The repository name | No |
 | YouTube | When an item is a video | The video address. The player in the reader uses YouTube's privacy-enhanced address | No |
 | Slack (`slack.com`, `files.slack.com`) | Reading your capture channel; downloading files and pictures you post there | Your bot token and channel id, and your app token for the live connection. The bot token goes to `files.slack.com`, and only there, to download a file (PDF, PNG, JPEG, WebP, text or Markdown, at most 20 MB) | Yes, its own tokens |
@@ -129,9 +128,7 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
   found in news items to the configured AI provider, which chooses and groups the suggestions. This
   happens without a click from you. The names are marked as material to analyse, not instructions.
 - **Search services see your search topics.** Google News sees the search text built from your
-  topics, watch list and followed subjects, arXiv sees the topics you type into Find papers, and
-  openFDA sees the names of the companies on your watch list and your own product codes and
-  keywords.
+  watch list and followed subjects, and arXiv sees the topics you type into Find papers.
 - **Sites see your network address.** When Spyglass fetches a page or an image, the site sees that
   a computer at your internet address asked for it. Image proxying keeps your browser and its
   cookies away from those sites, but not your network address.
