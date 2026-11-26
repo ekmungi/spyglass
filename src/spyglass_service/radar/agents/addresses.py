@@ -25,6 +25,9 @@ _WWW = re.compile(r"(?<![\w.])www\.[^\s\"'<>()\[\]{}]+", re.IGNORECASE)
 _HOST_IN_TEXT = re.compile(
     r"(?<![\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9])(?![\w-])",
     re.IGNORECASE)
+# Punctuation that surrounds an address in the reader's running text and is not taken as part of it.
+# It is trimmed only from what the reader wrote, never from an address a model gives.
+_AROUND_ADDRESS = "\"'<>()[]{}.,;:!?"
 # The longest address a proposal item may hold, and the longest shown detail.
 MAX_ADDRESS = 500
 MAX_SHOWN = 80
@@ -103,15 +106,16 @@ address_key = netguard.address_key
 def addresses_written(texts: Iterable[str]) -> frozenset[str]:
     """Every address the reader wrote in `texts`, in the spelling `address_key` gives.
 
-    An address with a scheme, or one that starts with "www.", counts as written, whole. A bare host
-    such as `example.org` (or the host of an e-mail address) counts as the address of its site's
-    root, `https://example.org/`, and nothing below it.
+    An address with a scheme, or one that starts with "www.", counts as written, whole, without the
+    punctuation of the sentence around it. A bare host such as `example.org` (or the host of an
+    e-mail address) counts as the address of its site's root, `https://example.org/`, and nothing
+    below it.
     """
     keys: set[str] = set()
     for text in texts:
         text = text or ""
         whole = _WITH_SCHEME.findall(text) + _WWW.findall(text)
-        keys.update(address_key(a) for a in whole)
+        keys.update(address_key(a.strip(_AROUND_ADDRESS)) for a in whole)
         rest = _WWW.sub(" ", _WITH_SCHEME.sub(" ", text))
         keys.update(address_key(f"https://{name}/") for name in _HOST_IN_TEXT.findall(rest))
     return frozenset(keys)

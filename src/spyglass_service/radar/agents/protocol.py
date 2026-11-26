@@ -29,6 +29,9 @@ MAX_BLOCK_CHARS = 100_000
 # line or paragraph separators; variation selectors are listed by range below.
 _HIDDEN_CATEGORIES = frozenset({"Cf", "Co", "Cn", "Cs", "Cc", "Zl", "Zp"})
 _VARIATION_SELECTORS = ((0xFE00, 0xFE0F), (0xE0100, 0xE01EF), (0x180B, 0x180F))
+# Characters that show nothing but are classed as letters, marks or symbols: the combining grapheme
+# joiner, the Hangul fillers, two Khmer inherent vowels and the blank Braille pattern.
+_INVISIBLE_POINTS = frozenset({0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0})
 HIDDEN_INPUT = ("An input of the block holds an invisible or control character, which inputs may not "
                 "hold. Write every input in plain visible characters.")
 
@@ -179,9 +182,16 @@ def split_blocks(text: str) -> tuple[str, list[str], bool]:
 
 
 def _hidden_char(ch: str) -> bool:
-    """Whether a character is invisible, reorders text, or is a control character."""
+    """Whether a character is invisible, reorders text, or is a control character.
+
+    Every space but the ordinary one counts too: the kinds of space look alike, so a choice among
+    them could carry data past the reader's eye.
+    """
     point = ord(ch)
-    return (unicodedata.category(ch) in _HIDDEN_CATEGORIES
+    category = unicodedata.category(ch)
+    return (category in _HIDDEN_CATEGORIES
+            or (category == "Zs" and ch != " ")
+            or point in _INVISIBLE_POINTS
             or any(low <= point <= high for low, high in _VARIATION_SELECTORS))
 
 

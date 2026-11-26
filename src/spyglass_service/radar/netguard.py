@@ -49,8 +49,6 @@ Resolver = Callable[[str], list[str]]
 # `address_key` give); None means no restriction.
 _ONLY_HOSTS: contextvars.ContextVar[tuple[frozenset[str], frozenset[str]] | None] = (
     contextvars.ContextVar("spyglass_only_hosts", default=None))
-# Punctuation that surrounds an address in running text and is never part of it when it ends one.
-_AROUND_ADDRESS = "\"'<>()[]{}.,;:!?"
 
 
 def host_key(host: str) -> str:
@@ -62,11 +60,13 @@ def host_key(host: str) -> str:
 def address_key(address: str) -> str:
     """An address in the one spelling exact comparisons use.
 
-    Surrounding white space and punctuation are trimmed, `https://` is put in front of an address
-    that names no scheme, the scheme and the host part are lower-cased and one trailing slash is
-    dropped. Nothing else changes: the path, the query and the fragment are compared as written.
+    `https://` is put in front of an address that names no scheme, the scheme and the host part are
+    lower-cased and one trailing slash is dropped. Nothing else changes: the path, the query and the
+    fragment are compared as written, and nothing is trimmed. An address a model writes is compared
+    in this spelling, so white space or punctuation around an allowed address makes it a different
+    address; trimming it here would let those characters carry data to the address's server.
     """
-    text = (address or "").strip().strip(_AROUND_ADDRESS)
+    text = address or ""
     if "://" not in text:
         text = f"https://{text}"
     scheme, _, rest = text.partition("://")

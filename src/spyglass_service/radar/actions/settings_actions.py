@@ -13,7 +13,7 @@ a plain sentence.
 """
 
 import re
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -31,6 +31,10 @@ from spyglass_service.radar.actions.registry import (
 )
 
 PAGE = "settings"
+# The plain types a settings field can take, in the order a field's type is named by, and the words
+# a refusal uses for each.
+_PLAIN_TYPES = (bool, int, float)
+_TYPE_WORDS = {bool: "true or false", int: "a whole number", float: "a number", str: "a text"}
 SECRET_SENTENCE = "Type the key into its field in Settings; the assistant never handles keys."
 BY_HAND_SENTENCE = "That setting is changed by hand in Settings; the assistant does not change it."
 PRIVACY_OFF_SENTENCE = ("Switching a privacy protection off is done by hand in Settings, under "
@@ -138,6 +142,28 @@ def _read(ctx: ActionContext, args: ReadInput) -> dict:
             "by_hand": sorted(BY_HAND)}
 
 
+def _wrong_type(field: str, value: Any) -> str | None:
+    """What `field` takes when `value` has another type, or None when the type fits.
+
+    The page's model converts between types (a switch becomes the number 1, a text becomes a number),
+    and the checks the page agents run on a value read it before that conversion. A value of the
+    wrong type is refused here, so the value that was checked is the value that is stored.
+    """
+    info = SettingsPatch.model_fields.get(field)
+    if info is None:
+        return None
+    kinds = {k for k in (get_args(info.annotation) or (info.annotation,)) if k is not type(None)}
+    if isinstance(value, bool):
+        return None if bool in kinds else _TYPE_WORDS.get(next(iter(kinds & set(_TYPE_WORDS)), str))
+    if isinstance(value, int):
+        return None if kinds & {int, float} else _TYPE_WORDS.get(bool if bool in kinds else str)
+    if isinstance(value, float):
+        return None if float in kinds else _TYPE_WORDS.get(int if int in kinds else str)
+    if isinstance(value, str) and kinds and kinds <= set(_PLAIN_TYPES):
+        return _TYPE_WORDS[next(k for k in _PLAIN_TYPES if k in kinds)]
+    return None
+
+
 def _validated(values: dict[str, Any], allowed: tuple[str, ...], where: str) -> dict:
     """Check `values` against what `where` allows and against the page's own model; return the updates.
 
@@ -158,6 +184,9 @@ def _validated(values: dict[str, Any], allowed: tuple[str, ...], where: str) -> 
             raise ActionError(f"Give a value for {field}.")
         if isinstance(value, str) and len(value) > MAX_VALUE_CHARS:
             raise ActionError(f"The value for {field} can be at most {MAX_VALUE_CHARS} characters.")
+        wanted = _wrong_type(field, value)
+        if wanted:
+            raise ActionError(f"The value for {field} must be {wanted}.")
     try:
         patch = SettingsPatch.model_validate(values)
     except ValidationError as exc:
@@ -216,6 +245,22 @@ def _check_models(ctx: ActionContext, updates: dict) -> None:
                 raise ActionRefused(MODEL_SENTENCE)
 
 
+def _as_days(value: Any) -> int | None:
+    """A number of days as a model that converts types would store it, or None when it is no number.
+
+    A switch, a number with a fraction and a text of digits are read as the number they would become,
+    so a lower retention counts as a removal whatever type carries it.
+    """
+    if isinstance(value, int | float):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(float(value.strip()))
+        except ValueError:
+            return None
+    return None
+
+
 def lowers_retention(settings: Any, values: dict) -> bool:
     """Whether a change makes Spyglass delete stored text sooner (a removal for the page agents).
 
@@ -223,8 +268,8 @@ def lowers_retention(settings: Any, values: dict) -> bool:
     A new positive value deletes sooner when it is below the current one or the current one is 0.
     Without settings to compare with, any positive value counts.
     """
-    new = values.get("radar_retention_days")
-    if not isinstance(new, int) or isinstance(new, bool) or new <= 0:
+    new = _as_days(values.get("radar_retention_days"))
+    if new is None or new <= 0:
         return False
     if settings is None:
         return True
