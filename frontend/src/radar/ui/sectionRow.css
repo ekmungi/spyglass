@@ -1,0 +1,141 @@
+/* SectionRow: a section drawn as a row that opens in place. Tokens only, so the light and the dark theme both
+   work. A closed row is one line (heading, note, arrow); an open row has a tinted heading line and its
+   content under it. Rows, forms, names and states inside a row follow the same rules on every page, which
+   is why the lists of the page-specific class names below are here and not in each page's stylesheet. */
+.r-srow {
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+}
+.r-srow--open {
+  padding-bottom: var(--space-4);
+}
+.r-srow__heading {
+  margin: 0;
+  font: inherit;
+}
+.r-srow__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: calc(100% + 2 * var(--space-4));
+  min-height: 52px;
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-enter);
+}
+.r-srow__toggle:hover {
+  background: var(--surface);
+}
+.r-srow__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.r-srow--open > .r-srow__heading > .r-srow__toggle {
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+}
+/* A row held open by a problem cannot be closed: it shows no pointer and a quieter arrow. */
+.r-srow__toggle[aria-disabled="true"] {
+  cursor: default;
+}
+.r-srow__toggle[aria-disabled="true"] .r-srow__chevron {
+  opacity: 0.4;
+}
+.r-srow__title {
+  margin-right: auto;
+  font-family: var(--font-sans);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The accent bar before the heading marks it as a section's name. */
+.r-srow__title::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 0.95em;
+  margin-right: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  vertical-align: -0.1em;
+}
+.r-srow__note {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.r-srow__chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+.r-srow--open > .r-srow__heading .r-srow__chevron {
+  transform: rotate(180deg);
+}
+.r-srow__body[hidden] {
+  display: none;
+}
+
+/* Inside a row: each row divided from the next, its name at heading weight and its state as a badge. */
+.r-srow :is(.rs-name, .rst-name, .rw-group__name) {
+  font-weight: 600;
+}
+.r-srow :is(.rs-row:not(.rs-row--stack), .rpl-row, .rpr-row, .rw-chiprow) {
+  border-bottom: 1px solid var(--rule);
+}
+.r-srow :is(.rs-row:not(.rs-row--stack), .rpl-row, .rpr-row, .rw-chiprow):last-child {
+  border-bottom: 0;
+}
+.r-srow :is(.rs-line > .rs-ok, .rpl-line > .rst-ok, .rs-line > .r-meta, .rpl-line > .r-meta) {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.r-srow :is(.rs-line > .rs-ok, .rpl-line > .rst-ok) {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, var(--paper));
+}
+.r-srow :is(.rs-line > .r-meta, .rpl-line > .r-meta) {
+  color: var(--muted);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+/* A form inside a row is an inset block of its own. */
+.r-srow :is(.rs-adders > *, .rs-row--stack, .rpr-add, .rpl-add) {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4) !important;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.r-srow .rs-form .rs-name {
+  font-size: var(--text-base);
+}
+
+/* A line that is not a section of its own (the Watch page's "Subjects you follow: none yet") sits among the
+   rows as a closed row would, with no arrow because there is nothing to open. */
+.r-srow--line {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-bottom: 0;
+}
+.r-srow--line > * {
+  flex: 1;
+}
