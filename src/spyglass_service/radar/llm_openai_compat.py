@@ -170,7 +170,7 @@ def gemini_chat_json(settings, model: str, messages: list[dict], schema: dict, *
     """`chat_json` against the Gemini API, with the key from the settings or the keyring."""
     from spyglass_service.radar import llm_chain
 
-    key = getattr(settings, "gemini_api_key", None) or llm_chain._stored_key("gemini")  # noqa: SLF001
+    key = getattr(settings, "gemini_api_key", None) or llm_chain._stored_key("gemini", settings)  # noqa: SLF001
     return chat_json(messages, schema, base_url=GEMINI_BASE_URL, api_key=key, model=model,
                      label="Gemini", allowed_hosts=GEMINI_HOSTS, secret_name="gemini_api_key",
                      transport=transport)

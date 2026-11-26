@@ -5,8 +5,9 @@ import pytest
 from sqlmodel import Session
 
 from spyglass_service.radar.assist import context
-from spyglass_service.radar.models import RadarBrief, RadarDoc, dumps
+from spyglass_service.radar.models import RadarBrief, dumps
 
+from .profile_support import store_sample_profile
 from .test_assist_support import add_item, clean_assist_env, db  # noqa: F401
 
 
@@ -58,11 +59,9 @@ def test_system_prompt_budgets_long_text_and_handles_missing_text(db, monkeypatc
 
 
 def test_system_prompt_uses_stored_profile(db):
-    with Session(db) as session:
-        profile = {"version": 2, "statement": "A marine biologist.", "sections": [
-            {"key": "x", "label": "X", "description": ""}], "topics": [{"name": "Coral", "section": "x"}]}
-        session.add(RadarDoc(key="profile", body=dumps(profile)))
-        session.commit()
+    profile = {"version": 2, "statement": "A marine biologist.", "sections": [
+        {"key": "x", "label": "X", "description": ""}], "topics": [{"name": "Coral", "section": "x"}]}
+    store_sample_profile(db, profile)
     system = context.build_system(db)
     assert "A marine biologist." in system and "Coral" in system
 

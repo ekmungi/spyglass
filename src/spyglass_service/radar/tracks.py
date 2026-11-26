@@ -110,7 +110,7 @@ def get_track(engine: Engine, track_id: int) -> dict:
 def followed_names(session: Session) -> tuple[set[str], set[str]]:
     """(normalised labels of tracks, normalised names of profile topics) used for duplicates."""
     labels = {norm_label(str(t.get("label", ""))) for t in _read(session)["tracks"]}
-    topics = {norm_label(str(t.get("name", ""))) for t in load_profile(session).get("topics", [])}
+    topics = {norm_label(str(t.get("name", ""))) for t in (load_profile(session) or {}).get("topics") or []}
     return labels, topics
 
 
@@ -123,6 +123,8 @@ def validate_section(session: Session, section: str) -> str:
     """The section key if the profile defines it, else TrackError."""
     keys = section_keys(load_profile(session))
     if section not in keys:
+        if not keys:
+            raise TrackError("There are no sections yet. Write your profile first.")
         raise TrackError(f"unknown section {section!r}; use one of: {', '.join(keys)}")
     return section
 
@@ -130,18 +132,21 @@ def validate_section(session: Session, section: str) -> str:
 def _topic_index(profile: dict, label: str) -> int | None:
     """Position of the profile topic whose name matches `label`, or None."""
     wanted = norm_label(label)
-    for index, topic in enumerate(profile.get("topics", [])):
+    for index, topic in enumerate(profile.get("topics") or []):
         if norm_label(str(topic.get("name", ""))) == wanted:
             return index
     return None
 
 
 def _add_topic(session: Session, label: str, section: str) -> bool:
-    """Add `label` to the profile topics unless present; True when this call added it."""
+    """Add `label` to the profile topics unless present; True when this call added it.
+
+    Nothing is added when there is no stored profile (a profile is the reader's to write).
+    """
     profile = get_profile(session)
-    if _topic_index(profile, label) is not None:
+    if profile is None or _topic_index(profile, label) is not None:
         return False
-    profile["topics"] = [*profile.get("topics", []), {"name": label, "section": section}]
+    profile["topics"] = [*(profile.get("topics") or []), {"name": label, "section": section}]
     try:
         save_profile(session, profile)
     except ProfileError:
@@ -153,8 +158,8 @@ def _add_topic(session: Session, label: str, section: str) -> bool:
 def _drop_topic(session: Session, label: str) -> None:
     """Remove the profile topic named `label`, when it is still there."""
     profile = get_profile(session)
-    index = _topic_index(profile, label)
-    if index is None:
+    index = _topic_index(profile, label) if profile else None
+    if profile is None or index is None:
         return
     profile["topics"] = [t for i, t in enumerate(profile["topics"]) if i != index]
     try:
@@ -166,8 +171,8 @@ def _drop_topic(session: Session, label: str) -> None:
 def _rename_topic(session: Session, old: str, new: str, section: str) -> None:
     """Rename (and move) the profile topic that a track added."""
     profile = get_profile(session)
-    index = _topic_index(profile, old)
-    if index is None or (norm_label(old) != norm_label(new) and _topic_index(profile, new) is not None):
+    index = _topic_index(profile, old) if profile else None
+    if profile is None or index is None or (norm_label(old) != norm_label(new) and _topic_index(profile, new) is not None):
         return
     topics = list(profile["topics"])
     topics[index] = {"name": new, "section": section}

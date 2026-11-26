@@ -24,7 +24,7 @@ from spyglass_service.radar.brief.document import _opening_messages
 from spyglass_service.radar.papers.search import _messages as paper_messages
 from spyglass_service.radar.privacy import FENCE_TAG, STANDING_INSTRUCTION, fence, scrub
 from spyglass_service.radar.profile import profile_prompt_block
-from spyglass_service.radar.profile_defaults import DEFAULT_PROFILE
+from .profile_support import SAMPLE_PROFILE
 from spyglass_service.radar.track_suggest import build_messages as suggest_messages
 
 from .test_assist_support import add_item, db, make_settings  # noqa: F401 -- fixtures
@@ -117,8 +117,8 @@ def test_prepare_bulk_messages_fences_users_and_leads_with_the_instruction(setti
 
 def _profile() -> dict:
     """A profile whose statement and topics carry personal data the reader typed in."""
-    return {**DEFAULT_PROFILE, "statement": f"I work on endoscopy AI. Mail me at {FAKE_EMAIL}.",
-            "topics": [*DEFAULT_PROFILE["topics"], {"name": "my notes in " + PERSONAL_PATH[:150]}]}
+    return {**SAMPLE_PROFILE, "statement": f"I work on endoscopy AI. Mail me at {FAKE_EMAIL}.",
+            "topics": [*SAMPLE_PROFILE["topics"], {"name": "my notes in " + PERSONAL_PATH[:150]}]}
 
 
 def _builders() -> dict[str, list[dict]]:

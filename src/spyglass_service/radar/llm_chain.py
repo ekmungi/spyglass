@@ -86,9 +86,25 @@ class Cooldowns:
 COOLDOWNS = Cooldowns()
 
 
+def _chose_provider(settings) -> bool:
+    """Whether the reader (or the environment) named a judging provider, as opposed to the default.
+
+    Settings objects that do not track which fields were set (simple stand-ins) count as chosen.
+    """
+    fields = getattr(settings, "model_fields_set", None)
+    return fields is None or "radar_llm_provider" in fields
+
+
 def provider_order(settings) -> list[str]:
-    """The primary provider followed by the fallbacks, without repeats or unknown names."""
+    """The primary provider followed by the fallbacks, without repeats or unknown names.
+
+    When no provider was ever chosen, the primary is the first one in `PROVIDERS` that is ready
+    now (openrouter when none is), so a reader with one working engine needs no further setting.
+    An explicit choice is always kept, ready or not.
+    """
     primary = str(getattr(settings, "radar_llm_provider", "openrouter") or "openrouter").strip()
+    if not _chose_provider(settings):
+        primary = next((n for n in PROVIDERS if provider_ready(settings, n)[0]), primary)
     wanted = [primary, *str(getattr(settings, "radar_llm_fallback", "") or "").split(",")]
     order: list[str] = []
     for raw in wanted:
@@ -135,11 +151,12 @@ def _agy_ready(settings) -> tuple[bool, str | None]:
     return ready(settings)
 
 
-def _stored_key(name: str) -> str | None:
+def _stored_key(name: str, settings=None) -> str | None:
     """A key the reader typed into the app (kept in the operating system's keyring), or None."""
     from spyglass_service.radar.assist import secrets_store
 
-    return secrets_store.get_secret(name)
+    return secrets_store.get_secret(
+        name, str(getattr(settings, "keyring_service", secrets_store.SERVICE)))
 
 
 def provider_ready(settings, name: str) -> tuple[bool, str | None]:
@@ -149,7 +166,7 @@ def provider_ready(settings, name: str) -> tuple[bool, str | None]:
             return False, "The claude command was not found on this computer."
         return True, None
     if name == "gemini":
-        if getattr(settings, "gemini_api_key", None) or _stored_key("gemini"):
+        if getattr(settings, "gemini_api_key", None) or _stored_key("gemini", settings):
             return True, None
         return False, "No Gemini key is set."
     if name == "antigravity":

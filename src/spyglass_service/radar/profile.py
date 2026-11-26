@@ -22,7 +22,11 @@ from sqlmodel import Session, or_, select
 
 from spyglass_service.models import Card, Item
 from spyglass_service.radar.models import Assessment, ItemState, RadarDoc, dumps, utcnow
-from spyglass_service.radar.profile_defaults import PROFILE_KEY, load_profile
+from spyglass_service.radar.profile_defaults import (  # noqa: F401 -- re-exported for callers
+    PROFILE_KEY,
+    load_profile,
+    profile_complete,
+)
 
 # Titles shorter than this carry too little meaning to calibrate on ("Claude Code", a session id).
 MIN_TITLE_CHARS = 15
@@ -97,15 +101,15 @@ def validate_profile(doc: object) -> dict:
         raise ProfileError(f"{where}: {first.get('msg', 'invalid value')}") from exc
 
 
-def get_profile(session: Session) -> dict:
-    """Return the stored profile (or the default) as an independent copy safe to modify."""
+def get_profile(session: Session) -> dict | None:
+    """Return the stored profile as an independent copy safe to modify, or None when none is stored."""
     return copy.deepcopy(load_profile(session))
 
 
 def save_profile(session: Session, doc: object) -> dict:
     """Validate `doc`, set its version to the stored version plus one, store and return it."""
     clean = validate_profile(doc)
-    current = load_profile(session)
+    current = load_profile(session) or {}
     saved = {**clean, "version": int(current.get("version") or 0) + 1}
     row = session.get(RadarDoc, PROFILE_KEY)
     if row is None:
@@ -236,32 +240,37 @@ def _bullets(lines: list[str]) -> str:
     return "\n".join(f"- {line}" for line in lines) if lines else "- (none)"
 
 
-def profile_prompt_block(profile: dict, examples: dict | None) -> str:
+def profile_prompt_block(profile: dict | None, examples: dict | None) -> str:
     """Render the profile and examples as prompt text, most stable parts first.
 
     The statement, sections, topics and avoid-list change rarely; the examples change as the
-    reader votes, so they come last and the long stable prefix stays cacheable.
+    reader votes, so they come last and the long stable prefix stays cacheable. With no profile
+    every list reads "(none)".
     """
+    profile = profile or {}
     sections = [
         f"{s.get('key')} ({s.get('label', s.get('key'))}): {s.get('description', '')}".rstrip(": ")
-        for s in profile.get("sections", [])
+        for s in profile.get("sections") or []
     ]
     topics = [
         f"{t.get('name')}" + (f" [{t['section']}]" if t.get("section") else "")
-        for t in profile.get("topics", [])
+        for t in profile.get("topics") or []
     ]
     examples = examples or {}
     parts = [
         "THE READER\n" + str(profile.get("statement", "")).strip(),
         "SECTIONS (use these keys)\n" + _bullets(sections),
         "TOPICS THE READER FOLLOWS\n" + _bullets(topics),
-        "AVOID (always score under 20)\n" + _bullets([str(a) for a in profile.get("avoid", [])]),
+        "AVOID (always score under 20)\n" + _bullets([str(a) for a in profile.get("avoid") or []]),
         "ITEMS THE READER LIKED (newest first)\n" + _bullets(list(examples.get("liked", []))),
         "ITEMS THE READER DISLIKED (newest first)\n" + _bullets(list(examples.get("disliked", []))),
     ]
     return "\n\n".join(parts)
 
 
-def section_keys(profile: dict) -> list[str]:
-    """The section keys the profile defines, in order."""
-    return [str(s["key"]) for s in profile.get("sections", []) if s.get("key")]
+def section_keys(profile: dict | None) -> list[str]:
+    """The section keys the profile defines, in order; empty when there is no profile."""
+    sections = (profile or {}).get("sections")
+    if not isinstance(sections, list):
+        return []
+    return [str(s["key"]) for s in sections if isinstance(s, dict) and s.get("key")]

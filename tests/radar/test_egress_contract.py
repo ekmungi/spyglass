@@ -34,10 +34,7 @@ CLIENT_ALLOWED = {
 # (a) Known gaps: direct clients in files owned by other work, to be moved to the factories.
 CLIENT_PENDING: dict[str, str] = {}
 # (b) Files whose hosts are data, not destinations chosen in code.
-HOSTS_DATA_FILES = {
-    "radar/sources/seed_feeds.py": "the default feed list: each feed is a source the reader "
-                                   "can remove, covered by the 'Feeds you follow' destination",
-}
+HOSTS_DATA_FILES: dict[str, str] = {}
 # (b) Top-level engine modules that send data out, scanned with the radar package.
 ENGINE_MODULES = ("openrouter.py", "fetch_rungs.py", "fetch_acquire.py", "fetch_bot_check.py",
                   "documents.py", "feed_http.py", "embeddings.py", "collectors", "extractors")

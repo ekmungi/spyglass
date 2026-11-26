@@ -34,7 +34,7 @@ from spyglass_service.radar.brief.llm import LlmFn, json_schema, make_llm
 from spyglass_service.radar.llm_errors import LlmUnavailable
 from spyglass_service.radar.models import RadarDoc, WatchEntity, dumps, loads, utcnow
 from spyglass_service.radar.privacy import fence
-from spyglass_service.radar.profile_defaults import load_profile
+from spyglass_service.radar.profile_defaults import profile_sections
 from spyglass_service.radar.watch import suggest_select
 from spyglass_service.radar.watch.group_order import group_order, ordered
 from spyglass_service.radar.watch.groups import delete_with_links
@@ -287,8 +287,7 @@ def _plan(session: Session, now: datetime, llm: LlmFn | None) -> _Plan:
     followed_ids = {norm_name(e.name): e.id for e in followed}
     register = [e.name for e in known]
     groups = ordered({e.category for e in followed if e.category}, group_order(session))
-    profile_sections = load_profile(session).get("sections", [])
-    sections = list(dict.fromkeys(str(s["key"]) for s in profile_sections if s.get("key")))
+    sections = list(dict.fromkeys(str(s["key"]) for s in profile_sections(session) if s.get("key")))
     items, forms = count_mentions(session, now - WINDOW, tiers=TIERS, sections=sections)
     names = suggest_select.shortlist(items, sections, excluded, SHORTLIST)
     classes = classify(session, [forms[key] for key in names] + young_names, groups=groups,

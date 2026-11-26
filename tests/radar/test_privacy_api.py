@@ -36,7 +36,7 @@ def _client(engine, settings: Settings) -> TestClient:
 def _settings(monkeypatch, tmp_path, **overrides) -> Settings:
     """Settings with a fake OpenRouter key and no keyring access."""
     monkeypatch.setenv("SPYGLASS_OPENROUTER_API_KEY", FAKE_KEY)
-    monkeypatch.setattr(secrets_store, "get_secret", lambda engine_id: None)
+    monkeypatch.setattr(secrets_store, "get_secret", lambda engine_id, *_: None)
     return Settings(_env_file=None, data_dir=tmp_path / "d", **overrides)
 
 

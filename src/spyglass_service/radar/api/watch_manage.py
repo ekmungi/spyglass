@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from spyglass_service.radar.models import WatchEntity
+from spyglass_service.radar.setup_state import require_judging_engine
 from spyglass_service.radar.watch import groups, registry, review, review_apply
 
 logger = logging.getLogger(__name__)
@@ -180,6 +181,7 @@ async def review_watch(request: Request) -> dict:
     `remove`, `add`, `regroup` and `merge_groups`. With a model this can take up to a minute.
     """
     engine, settings = request.app.state.engine, request.app.state.settings
+    require_judging_engine(settings)
     try:
         return await run_in_threadpool(review.review, engine, settings)
     except Exception as exc:

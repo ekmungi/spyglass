@@ -149,8 +149,7 @@ def test_opening_a_day_keeps_the_first_opened_time(env) -> None:
 
 
 def test_story_section_labels_follow_the_profile_after_a_rename(env) -> None:
-    from spyglass_service.radar.models import RadarDoc, dumps
-    from spyglass_service.radar.profile_defaults import DEFAULT_PROFILE, PROFILE_KEY
+    from .profile_support import SAMPLE_PROFILE, store_sample_profile
 
     client, engine = env
     add_item(engine, "News", score=85, section="health")
@@ -161,12 +160,10 @@ def test_story_section_labels_follow_the_profile_after_a_rename(env) -> None:
         return {st["section_label"] for sec in doc["sections"] for st in sec["stories"]}
 
     assert labels() == {"Healthcare AI & medtech"}
-    renamed = {**DEFAULT_PROFILE, "sections": [
+    renamed = {**SAMPLE_PROFILE, "sections": [
         {**s, "label": "Clinical AI" if s["key"] == "health" else s["label"]}
-        for s in DEFAULT_PROFILE["sections"]]}
-    with Session(engine) as session:
-        session.add(RadarDoc(key=PROFILE_KEY, body=dumps(renamed)))
-        session.commit()
+        for s in SAMPLE_PROFILE["sections"]]}
+    store_sample_profile(engine, renamed)
     assert labels() == {"Clinical AI"}
 
 

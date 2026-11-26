@@ -38,7 +38,7 @@ from spyglass_service.radar.assess import Judge, triage_rows
 from spyglass_service.radar.assess_prompt import triage_row
 from spyglass_service.radar.llm_claude import USAGE, claude_chat_json
 from spyglass_service.radar.profile import clean_title, profile_prompt_block, section_keys
-from spyglass_service.radar.profile_defaults import DEFAULT_PROFILE, load_profile
+from spyglass_service.radar.profile_defaults import load_profile
 
 logger = logging.getLogger("radar_eval")
 
@@ -172,12 +172,15 @@ def score_rows(judge: Judge, rows: list[dict], workers: int) -> dict[int, int | 
 
 
 def stored_profile(engine) -> dict:
-    """The reader's saved profile, or the default when none is saved (or no radar tables yet)."""
+    """The reader's saved profile; raises SystemExit when none is saved (Spyglass has no built-in one)."""
     try:
         with Session(engine) as session:
-            return load_profile(session)
+            profile = load_profile(session)
     except OperationalError:
-        return DEFAULT_PROFILE
+        profile = None
+    if profile is None:
+        raise SystemExit("No profile is saved in this database. Write one on the Profile page first.")
+    return profile
 
 
 def evaluate(model: str, sets: dict, profile: dict, args, api_key: str,

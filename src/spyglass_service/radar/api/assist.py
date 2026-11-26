@@ -20,6 +20,7 @@ from spyglass_service.models import Item
 from spyglass_service.radar.assist import registry, threads
 from spyglass_service.radar.assist.engines.safe_args import ENGINE_ID_RE, valid_model
 from spyglass_service.radar.assist.secrets_store import SecretStoreError
+from spyglass_service.radar.setup_state import require_assistant_engine
 from spyglass_service.radar.models import AssistThread
 
 router = APIRouter()
@@ -139,7 +140,8 @@ def delete_engine(engine_id: str, request: Request) -> Response:
     """Remove a custom server entry and its stored key."""
     with Session(_db(request)) as session:
         try:
-            removed = registry.remove_custom(session, engine_id)
+            removed = registry.remove_custom(
+                session, engine_id, request.app.state.settings.keyring_service)
         except SecretStoreError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not removed:
@@ -212,6 +214,7 @@ async def post_message(thread_id: int, body: MessageIn, request: Request) -> Str
             raise HTTPException(status_code=404, detail="No such thread.")
         if body.engine and body.engine not in registry.known_engine_ids(session):
             raise HTTPException(status_code=422, detail="Unknown engine.")
+    require_assistant_engine(db, request.app.state.settings)
     state = getattr(request.app.state, "service_state", None)
     loop = asyncio.get_running_loop()
     out: asyncio.Queue = asyncio.Queue()

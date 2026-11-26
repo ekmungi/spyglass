@@ -223,9 +223,11 @@ def build_system(db: DbEngine, *, item_id: int | None = None, brief_day: str | N
     longer changes the prompt: the text must not depend on the question (see `_item_block`).
     """
     with Session(db) as session:
-        profile = load_profile(session)
-        topics = "; ".join(t.get("name", "") for t in profile.get("topics", []) if t.get("name"))
-        parts = [ROLE, f"About the reader: {profile.get('statement', '')}"]
+        profile = load_profile(session) or {}
+        topics = "; ".join(t.get("name", "") for t in profile.get("topics") or [] if t.get("name"))
+        parts = [ROLE]
+        if str(profile.get("statement") or "").strip():
+            parts.append(f"About the reader: {profile['statement']}")
         if topics:
             parts.append(f"Topics the reader follows: {topics}.")
         projects = projects_block(session)

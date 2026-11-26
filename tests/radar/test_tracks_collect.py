@@ -52,7 +52,7 @@ def test_cycle_runs_active_track_queries_before_the_topic_queries(engine) -> Non
     assert seen[0] == '"capsule endoscopy" AI'
     # The track's own label became a profile topic, so it adds a query of its own as well.
     assert seen.count('"capsule endoscopy" AI') == 1
-    assert "AI regulation law policy" in seen
+    assert '"AI regulation"' in seen
 
 
 def test_cycle_skips_paused_tracks(engine) -> None:

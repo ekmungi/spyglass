@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from spyglass_service.models import Item
 from spyglass_service.radar.models import Assessment, ItemEntity, WatchEntity, dumps, loads, utcnow
-from spyglass_service.radar.profile_defaults import load_profile
+from spyglass_service.radar.profile_defaults import profile_sections
 from spyglass_service.radar.serialize import radar_items
 from spyglass_service.radar.watch.group_order import group_order, ordered
 
@@ -292,6 +292,6 @@ def grouped(session: Session, *, now: datetime | None = None) -> dict:
         "rejected": [entity_dict(e) for e in by_name if e.status == "rejected"],
         "sections": [
             {"key": str(s.get("key")), "label": str(s.get("label") or s.get("key"))}
-            for s in load_profile(session).get("sections", [])
+            for s in profile_sections(session)
         ],
     }

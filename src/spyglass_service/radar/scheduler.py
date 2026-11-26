@@ -10,6 +10,11 @@ time (a PC that slept through the brief time, or a brief that was skipped or fai
 database backup when the newest is over 26 hours old. A daily backup and a weekly upkeep run under
 the cycle lock (see `scheduler_extras`).
 
+Until Spyglass is set up (an AI engine, a profile and a source: see `setup_state`) the cycle, the
+daily brief and the catch-up do nothing but log "not set up". The polls for links the reader
+sent in, the Slack live connection, embeddings and backups keep running. A check every
+`SETUP_CHECK_SECONDS` starts the first collection by itself as soon as the last missing step is done.
+
 Jobs never expire: a job missed while the PC slept runs on wake (`misfire_grace_time=None`),
 and several missed runs collapse into one. Each job runs in a daemon thread, so a stuck cycle
 never keeps the process alive after `stop()`, which asks the running cycle to end between
@@ -32,6 +37,7 @@ from spyglass_service.config import Settings
 from spyglass_service.radar.cycle_lock import CycleFileLock, PidAlive, pid_alive
 from spyglass_service.radar.models import utcnow
 from spyglass_service.radar.scheduler_stages import Stage, StagesMixin
+from spyglass_service.radar.setup_state import setup_state
 from spyglass_service.radar.scheduler_extras import (
     backup_catchup,
     register_maintenance_jobs,
@@ -61,6 +67,10 @@ CYCLE_JOB = "radar-cycle"
 BRIEF_JOB = "radar-brief"
 CAPTURE_JOB = "radar-capture-poll"
 CATCHUP_JOB = "radar-catchup"
+SETUP_JOB = "radar-setup-check"
+# Seconds between looks at whether the last missing set-up step was done, so the first collection
+# starts within a minute of it without a click.
+SETUP_CHECK_SECONDS = 30
 # Minutes between catch-up checks (is today's brief missing although its time has passed?).
 CATCHUP_MINUTES = 30
 # Seconds after start before the first catch-up check, so service startup is never delayed.
@@ -116,6 +126,8 @@ class RadarScheduler(StagesMixin):
         self._last_check: dict | None = None
         self._brief_day: str | None = None
         self._force_watch = False
+        # Whether the last set-up check found Spyglass ready; None until the first check.
+        self._was_ready: bool | None = None
         self.slack_live: Any | None = None
         self._applied = self._wanted_schedule()
         data_dir = getattr(settings, "data_dir", None)
@@ -271,6 +283,28 @@ class RadarScheduler(StagesMixin):
         """The current time in the brief's time zone (read from settings every time)."""
         return self._clock().astimezone(zone_for(self._settings.radar_timezone))
 
+    def _is_ready(self, what: str) -> bool:
+        """True when Spyglass is set up; otherwise logs one "not set up" line for `what`."""
+        state = setup_state(self._engine, self._settings)
+        if not state["ready"]:
+            logger.info("%s skipped: Spyglass is not set up yet (missing: %s)", what,
+                        ", ".join(state["missing"]))
+        return state["ready"]
+
+    def check_setup(self) -> bool:
+        """Start the first collection when the last missing set-up step has just been done.
+
+        Runs every `SETUP_CHECK_SECONDS`. A start with everything already set up leaves the
+        normal rhythm alone; only a change from not ready to ready starts a cycle. Returns True
+        when it started one.
+        """
+        ready = bool(setup_state(self._engine, self._settings)["ready"])
+        was, self._was_ready = self._was_ready, ready
+        if ready and was is False:
+            logger.info("Spyglass is now set up; starting the first collection")
+            return self.start_cycle_in_background("set-up")
+        return False
+
     def _scheduled_cycle(self) -> None:
         """Interval job: a plain cycle, unless one finished a moment ago.
 
@@ -282,6 +316,8 @@ class RadarScheduler(StagesMixin):
         last = self.last_finished()
         if last is not None and self._clock() - last < self._interval() / 2:
             logger.info("scheduled cycle skipped: the last cycle finished at %s", last)
+            return
+        if not self._is_ready("scheduled cycle"):
             return
         self.run_cycle("schedule")
 
@@ -297,6 +333,9 @@ class RadarScheduler(StagesMixin):
         brief is recorded as skipped; the next catch-up check composes it.
         """
         now = self._now()
+        if not self._is_ready("daily brief"):
+            self._set_last_brief(now.date(), "skipped", "Spyglass is not set up yet.")
+            return
         result = self.run_cycle("daily-brief", compose=True, wait_seconds=BRIEF_WAIT_SECONDS,
                                 day=now.date())
         if result["result"] == "busy":
@@ -316,6 +355,9 @@ class RadarScheduler(StagesMixin):
         now = self._now()
         backup_catchup(self._engine, self._settings, self._acquire, self._release, now)  # sleeping PC
         exists = brief_exists(self._engine, now.date())
+        if not self._is_ready("catch-up check"):
+            self._set_last_check(now, "not set up")
+            return False
         if not needs_catchup(now, parse_brief_time(self._settings.radar_brief_time), exists):
             self._set_last_check(now, "brief exists" if exists else "before brief time")
             return False
@@ -374,6 +416,9 @@ class RadarScheduler(StagesMixin):
                 id=CAPTURE_JOB)
         add(self._in_thread(self.catchup, "radar-catchup"), "interval", minutes=CATCHUP_MINUTES,
             id=CATCHUP_JOB, next_run_time=now + timedelta(seconds=CATCHUP_DELAY_SECONDS))
+        add(self._in_thread(self.check_setup, "radar-setup-check"), "interval",
+            seconds=SETUP_CHECK_SECONDS, id=SETUP_JOB,
+            next_run_time=now + timedelta(seconds=SETUP_CHECK_SECONDS / 3))
         register_maintenance_jobs(self._scheduler, self._in_thread, self._engine, self._settings,
                                   self._acquire, self._release, zone_for(self._settings.radar_timezone))
         self._scheduler.start()

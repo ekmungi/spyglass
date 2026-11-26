@@ -90,7 +90,8 @@ def item_context(engine: Engine, item_id: int) -> dict:
 
 def build_messages(context: dict, profile: dict) -> list[dict]:
     """The chat messages for the suggestion call."""
-    sections = "\n".join(f"- {s['key']}: {s.get('label', s['key'])}" for s in profile["sections"])
+    sections = "\n".join(f"- {s['key']}: {s.get('label', s['key'])}"
+                         for s in (profile or {}).get("sections") or [])
     article = "\n".join([
         f"Headline: {context['headline']}",
         "Key points: " + "; ".join(str(p) for p in context["key_points"]),
@@ -138,7 +139,7 @@ def parse_suggestions(raw: object, engine: Engine, default_section: str = "") ->
     seen: set[str] = set()
     with Session(engine) as session:
         keys = section_keys(load_profile(session))
-        fallback_key = default_section if default_section in keys else keys[0]
+        fallback_key = default_section if default_section in keys else (keys[0] if keys else "")
         followed = _followed(session)
         for row in rows:
             if not isinstance(row, dict):
@@ -160,7 +161,7 @@ def fallback_suggestions(context: dict, engine: Engine) -> list[dict]:
     out: list[dict] = []
     with Session(engine) as session:
         keys = section_keys(load_profile(session))
-        section = context["section"] if context["section"] in keys else keys[0]
+        section = context["section"] if context["section"] in keys else (keys[0] if keys else "")
         followed = _followed(session)
         for name in context["entities"]:
             text = " ".join(str(name).split())
@@ -186,9 +187,10 @@ def suggest(engine: Engine, item_id: int, llm: LlmFn | None) -> tuple[list[dict]
     all fall back to the basic list.
     """
     context = item_context(engine, item_id)
-    if llm is not None:
-        with Session(engine) as session:
-            profile = load_profile(session)
+    with Session(engine) as session:
+        profile = load_profile(session)
+    # Without sections the model has none to name, so the basic list is all there is.
+    if llm is not None and section_keys(profile):
         try:
             raw = llm(build_messages(context, profile), _schema(profile))
             parsed = parse_suggestions(raw, engine, context["section"])

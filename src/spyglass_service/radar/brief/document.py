@@ -13,7 +13,7 @@ from spyglass_service.radar.brief.cluster import Candidate, Story, lead_sort_key
 from spyglass_service.radar.brief.llm import LlmFn, json_schema
 from spyglass_service.radar.brief.rank import SectionPlan
 from spyglass_service.radar.models import ItemState, RadarBrief, loads
-from spyglass_service.radar.profile_defaults import load_profile
+from spyglass_service.radar.profile_defaults import profile_sections
 from spyglass_service.radar.serialize import _state_dict
 
 logger = logging.getLogger(__name__)
@@ -199,7 +199,7 @@ def refresh_states(session: Session, doc: dict) -> dict:
             s.item_id: s for s in session.exec(select(ItemState).where(ItemState.item_id.in_(lead_ids))).all()
         }
     labels = {s.get("key"): str(s.get("label") or s.get("key"))
-              for s in load_profile(session).get("sections", [])}
+              for s in profile_sections(session)}
     sections = []
     for sec in doc.get("sections", []):
         # A stored document from before `more` existed has no such key; it stays without one.

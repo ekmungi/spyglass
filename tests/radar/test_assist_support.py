@@ -11,6 +11,7 @@ import pytest
 from keyring.backend import KeyringBackend
 from sqlmodel import Session
 
+from .profile_support import store_sample_profile
 from spyglass_service import content_store
 from spyglass_service.config import Settings
 from spyglass_service.db import create_db_engine, init_db
@@ -72,10 +73,20 @@ def make_settings(tmp_path: Path, **overrides) -> Settings:
 
 
 @pytest.fixture
-def db(tmp_path: Path) -> Iterator:
-    """A fresh database engine with every table, disposed afterwards."""
+def empty_db(tmp_path: Path) -> Iterator:
+    """A fresh database engine with every table and nothing stored, disposed afterwards."""
     engine = create_db_engine(tmp_path / "t.db")
     init_db(engine)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def db(tmp_path: Path) -> Iterator:
+    """A fresh database holding the sample profile (Spyglass has no built-in one)."""
+    engine = create_db_engine(tmp_path / "t.db")
+    init_db(engine)
+    store_sample_profile(engine)
     yield engine
     engine.dispose()
 

@@ -238,7 +238,7 @@ def test_unknown_role_or_provider_is_a_value_error():
 def test_status_lists_every_provider_with_availability_and_cooldown(
         cooldowns, clock, monkeypatch):
     monkeypatch.setattr(llm_chain, "_find_claude", lambda settings: None)
-    monkeypatch.setattr(llm_chain, "_stored_key", lambda name: None)
+    monkeypatch.setattr(llm_chain, "_stored_key", lambda name, *_: None)
     settings = make_settings(radar_llm_fallback="claude_code", gemini_api_key="g")
     cooldowns.mark("openrouter", "The OpenRouter account is out of credit.")
     rows = {r["name"]: r for r in status(settings, cooldowns=cooldowns)}
@@ -254,14 +254,14 @@ def test_status_lists_every_provider_with_availability_and_cooldown(
 
 def test_any_available_is_true_when_a_fallback_can_run(monkeypatch):
     monkeypatch.setattr(llm_chain, "_find_claude", lambda settings: "claude")
-    monkeypatch.setattr(llm_chain, "_stored_key", lambda name: None)
+    monkeypatch.setattr(llm_chain, "_stored_key", lambda name, *_: None)
     settings = make_settings(openrouter_api_key=None, radar_llm_fallback="claude_code")
     assert llm_chain.any_available(settings) == (True, None)
 
 
 def test_any_available_names_the_primary_reason_when_none_can_run(monkeypatch):
     monkeypatch.setattr(llm_chain, "_find_claude", lambda settings: None)
-    monkeypatch.setattr(llm_chain, "_stored_key", lambda name: None)
+    monkeypatch.setattr(llm_chain, "_stored_key", lambda name, *_: None)
     settings = make_settings(openrouter_api_key=None)
     ok, reason = llm_chain.any_available(settings)
     assert ok is False and "OpenRouter" in reason

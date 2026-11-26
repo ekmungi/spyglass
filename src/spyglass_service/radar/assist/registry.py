@@ -30,6 +30,7 @@ from spyglass_service.radar.assist.engines.openai_compat import (
     OpenAICompatEngine,
     clear_probe_cache,
 )
+from spyglass_service.radar.llm_chain import PROVIDERS as JUDGING_ENGINES
 from spyglass_service.radar.models import RadarDoc, dumps, loads, utcnow
 
 DOC_KEY = "engines"
@@ -128,7 +129,7 @@ def resolve_key(settings: Settings, engine_id: str) -> tuple[str | None, str | N
     value = getattr(settings, attr, None) if attr else None
     if value:
         return value, "env"
-    stored = secrets_store.get_secret(engine_id)
+    stored = secrets_store.get_secret(engine_id, settings.keyring_service)
     return (stored, "keyring") if stored else (None, None)
 
 
@@ -217,6 +218,8 @@ def _describe(settings: Settings, engine_id: str, engine: Engine, doc: dict) -> 
         "enabled": not disabled if engine_id not in CLI_ENGINES else bool(
             getattr(engine, "enabled", False)),
         "needs_key": engine_id in ("openrouter", "anthropic", "openai", "gemini"),
+        # Whether the daily judging chain can use this engine as well as the assistant.
+        "can_judge": engine_id in JUDGING_ENGINES,
         "has_key": source is not None, "key_source": source,
         "base_url": effective_base_url(engine_id, conf),
         "custom": engine_id.startswith(CUSTOM_PREFIX),
@@ -284,7 +287,7 @@ def configure_engine(settings: Settings, session: Session, engine_id: str, *,
     conf = dict(doc["engines"].get(engine_id, {}))
     if base_url is not None and base_url != conf.get("base_url") and api_key is None:
         # A stored key was given for the old address; it must not follow the engine to a new one.
-        secrets_store.delete_secret(engine_id)
+        secrets_store.delete_secret(engine_id, settings.keyring_service)
     for name, value in (("enabled", enabled), ("base_url", base_url), ("label", label),
                         ("default_model", default_model)):
         if value is not None:
@@ -293,9 +296,9 @@ def configure_engine(settings: Settings, session: Session, engine_id: str, *,
         conf["models"] = _model_dicts(models)
     if api_key is not None:
         if api_key.strip():
-            secrets_store.set_secret(engine_id, api_key.strip())
+            secrets_store.set_secret(engine_id, api_key.strip(), settings.keyring_service)
         else:
-            secrets_store.delete_secret(engine_id)
+            secrets_store.delete_secret(engine_id, settings.keyring_service)
     new_doc = {**doc, "engines": {**doc["engines"], engine_id: conf}}
     _save_doc(session, new_doc)
     clear_probe_cache()
@@ -306,12 +309,12 @@ def configure_engine(settings: Settings, session: Session, engine_id: str, *,
     return row
 
 
-def remove_custom(session: Session, engine_id: str) -> bool:
+def remove_custom(session: Session, engine_id: str, service: str = secrets_store.SERVICE) -> bool:
     """Delete a custom server entry and its stored key; False when it does not exist."""
     doc = load_doc(session)
     if not engine_id.startswith(CUSTOM_PREFIX) or engine_id not in doc["engines"]:
         return False
-    secrets_store.delete_secret(engine_id)
+    secrets_store.delete_secret(engine_id, service)
     remaining = {k: v for k, v in doc["engines"].items() if k != engine_id}
     _save_doc(session, {**doc, "engines": remaining})
     return True

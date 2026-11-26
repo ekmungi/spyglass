@@ -308,6 +308,9 @@ class Settings(BaseSettings):
     # Google's Antigravity command line, run headless on the reader's own Google plan.
     assist_antigravity_enabled: bool = False
     radar_antigravity_model: str = ""
+    # The name the operating system's keyring files Spyglass's keys under. A second copy of
+    # Spyglass that must not share keys with the first (a test copy, say) sets another name.
+    keyring_service: str = "spyglass"
     # Default engine id and model for a new assistant thread; empty picks the first available.
     assist_default_engine: str = ""
     assist_default_model: str = ""

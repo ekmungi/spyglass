@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from spyglass_service.radar.api.watch_manage import router as manage_router
+from spyglass_service.radar.setup_state import require_judging_engine
 from spyglass_service.radar.watch import registry
 from spyglass_service.radar.watch.discover import discover_detailed
 
@@ -65,6 +66,7 @@ def get_watch(request: Request) -> dict:
 async def discover_watch(body: DiscoverBody, request: Request) -> dict:
     """Ask the model for organisations for a topic, verify them, and store them as suggested."""
     engine, settings = request.app.state.engine, request.app.state.settings
+    require_judging_engine(settings)
     try:
         result = await run_in_threadpool(discover_detailed, engine, settings, body.topic.strip())
     except RuntimeError as exc:

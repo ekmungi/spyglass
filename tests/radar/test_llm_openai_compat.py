@@ -152,11 +152,11 @@ def test_gemini_wrapper_uses_the_settings_key(monkeypatch):
 
 
 def test_gemini_wrapper_falls_back_to_the_keyring_then_fails_plainly(monkeypatch):
-    monkeypatch.setattr(llm_chain, "_stored_key", lambda name: "ring-key" if name == "gemini" else None)
+    monkeypatch.setattr(llm_chain, "_stored_key", lambda name, *_: "ring-key" if name == "gemini" else None)
     server = Server(reply('{"score": 2}'))
     gemini_chat_json(Settings(None), "m", MESSAGES, SCHEMA, transport=server.transport)
     assert server.requests[0].headers["authorization"] == "Bearer ring-key"
-    monkeypatch.setattr(llm_chain, "_stored_key", lambda name: None)
+    monkeypatch.setattr(llm_chain, "_stored_key", lambda name, *_: None)
     with pytest.raises(LlmUnavailable) as caught:
         gemini_chat_json(Settings(None), "m", MESSAGES, SCHEMA, transport=Server().transport)
     assert "Gemini key" in str(caught.value)

@@ -42,6 +42,7 @@ from spyglass_service.radar.llm import LlmUnavailable, chat_json_for, model_for
 from spyglass_service.radar.models import Assessment, ItemState, dumps, utcnow
 from spyglass_service.radar.profile import (
     get_profile,
+    profile_complete,
     profile_prompt_block,
     refresh_examples,
     section_keys,
@@ -103,15 +104,21 @@ def default_llm(settings) -> LlmFn:
 
 
 def make_judge(engine: Engine, settings, *, llm: LlmFn | None = None) -> Judge:
-    """Build the run's Judge from the stored profile and the reader's history."""
+    """Build the run's Judge from the stored profile and the reader's history.
+
+    Raises LlmUnavailable when there is no complete profile: there is nothing to judge against.
+    """
     with Session(engine) as session:
         profile = get_profile(session)
         examples = refresh_examples(session, settings=settings)
+    if not profile_complete(profile):
+        raise LlmUnavailable("Spyglass has no profile yet, so nothing can be judged. "
+                             "Write one on the Profile page.")
     return Judge(
         llm=llm or default_llm(settings),
         block=profile_prompt_block(profile, examples),
         keys=section_keys(profile),
-        version=int(profile.get("version") or 0),
+        version=int((profile or {}).get("version") or 0),
         triage_model=model_for(settings, "triage"),
         digest_model=model_for(settings, "digest"),
         gate=int(settings.radar_digest_gate),

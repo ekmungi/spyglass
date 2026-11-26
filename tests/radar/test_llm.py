@@ -161,7 +161,7 @@ def test_primary_gemini_and_a_ready_fallback_make_the_provider_available(tmp_pat
     assert available(cfg) == (False, "No OpenRouter key is set.")
     gem = make(tmp_path, monkeypatch, radar_llm_provider="gemini")
     assert provider(gem) == "gemini" and model_for(gem, "triage").startswith("gemini")
-    monkeypatch.setattr("spyglass_service.radar.llm_chain._stored_key", lambda _n: None)
+    monkeypatch.setattr("spyglass_service.radar.llm_chain._stored_key", lambda _n, *_: None)
     assert available(gem) == (False, "No Gemini key is set.")
 
 

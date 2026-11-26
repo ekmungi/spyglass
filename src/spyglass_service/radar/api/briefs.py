@@ -12,6 +12,7 @@ from spyglass_service.radar.brief.compose import compose_brief, local_today
 from spyglass_service.radar.brief.document import refresh_states
 from spyglass_service.radar.filing_summary import filing_summary
 from spyglass_service.radar.models import RadarBrief, loads, utcnow
+from spyglass_service.radar.setup_state import require_ready
 
 logger = logging.getLogger(__name__)
 
@@ -98,8 +99,12 @@ def get_brief(day: str, request: Request) -> dict:
 
 @router.post("/briefs/generate")
 async def generate_brief(body: GenerateBody, request: Request) -> dict:
-    """Compose the brief now (replacing that day's brief) and return it."""
+    """Compose the brief now (replacing that day's brief) and return it.
+
+    Answers 409 naming the missing steps until Spyglass is set up.
+    """
     engine, settings = request.app.state.engine, request.app.state.settings
+    require_ready(engine, settings)
     try:
         index = request.app.state.service_state.ensure_index()
     except Exception:

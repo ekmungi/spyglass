@@ -24,7 +24,7 @@ from spyglass_service.ingest import store_items
 from spyglass_service.models import Item
 from spyglass_service.radar import netguard
 from spyglass_service.radar.egress import UnsafeQuery, safe_search_query
-from spyglass_service.radar.profile_defaults import DEFAULT_PROFILE, load_profile
+from spyglass_service.radar.profile_defaults import load_profile
 from spyglass_service.radar.sources._common import (
     http_get_bytes,
     item_ids_by_external,
@@ -47,19 +47,6 @@ QUERY_PAUSE = 1.0
 # it. This cookie is the documented "accepted" marker that skips that page.
 _CONSENT_COOKIE = "SOCS=CAI"
 
-# Ordered (keyword in a profile topic name, queries it contributes). These are optional generic
-# refinements for the default topics: the reader edits topics, so matching is by keyword, and a
-# topic that matches nothing is searched by its own name (see `_own_query`).
-TOPIC_QUERIES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("model release", ("new AI model release", "frontier model launch")),
-    ("open-weight", ("open-weight model release",)),
-    ("agent", ('"coding agent" OR "agent harness"', '"Model Context Protocol"')),
-    ("evaluation", ("AI evaluation benchmark methods",)),
-    ("imaging", ("AI medical imaging clinical",)),
-    ("regulation", ("AI regulation law policy",)),
-    ("science", ("AI scientific discovery research",)),
-    ("adoption", ("enterprise AI adoption use cases",)),
-)
 # Words dropped from a topic's own name before it is searched: they carry no subject, and
 # keeping them only narrows an all-words search.
 _FUNCTION_WORDS = frozenset(
@@ -75,7 +62,7 @@ DecodeFn = Callable[[list[str]], list[str | None]]
 
 
 def _own_query(name: str) -> str:
-    """A search query built from a topic's own text, for a topic with no refinement entry.
+    """A search query built from a topic's own text.
 
     A parenthetical aside is dropped, the rest is split into words, and common function words
     are removed (casing of the remaining words is kept). One or two content words are quoted as
@@ -98,26 +85,22 @@ def _own_query(name: str) -> str:
 
 
 def topic_queries(profile: dict | None = None) -> list[str]:
-    """The news queries for a reader profile: one or two searches per topic, at most 14.
+    """The news queries for a reader profile: one search per topic, at most 14.
 
     Args:
-        profile: A profile document (as `load_profile` returns); the default profile when None.
+        profile: A profile document (as `load_profile` returns); None when nothing is stored.
 
     Returns:
-        De-duplicated queries in topic order, capped at 14. A topic whose name matches none
-        of the refinement keywords contributes a query built from its own name.
+        De-duplicated queries in topic order, capped at 14, each built from the topic's own
+        name. Empty when there is no profile or it has no topics.
     """
-    topics = (profile or DEFAULT_PROFILE).get("topics") or []
+    topics = (profile or {}).get("topics") or []
     queries: list[str] = []
     for topic in topics:
         name = str(topic.get("name", "")).strip()
-        if not name:
-            continue
-        lowered = name.lower()
-        matched = [qs for key, qs in TOPIC_QUERIES if key in lowered]
-        for query in (q for qs in matched for q in qs) if matched else [_own_query(name)]:
-            if query not in queries:
-                queries.append(query)
+        query = _own_query(name) if name else ""
+        if query and query not in queries:
+            queries.append(query)
     return queries[:MAX_QUERIES]
 
 

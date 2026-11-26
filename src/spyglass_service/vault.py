@@ -10,20 +10,15 @@ import frontmatter
 
 from spyglass_service.config import Settings
 
-_DEFAULT_PROFILE = (
-    "No interest profile note is configured yet. Curate conservatively: keep items "
-    "that look substantive (research, engineering, regulation) and drop noise."
-)
-
 # Characters not allowed in Windows filenames.
 _ILLEGAL = re.compile(r'[<>:"/\\|?*]')
 
 
 def read_interest_profile(settings: Settings) -> str:
-    """Return the user's interest note text, or safe default guidance if absent."""
+    """Return the user's interest note text, or an empty string when there is no such note."""
     note = settings.interest_note_path
     if note is None or not note.is_file():
-        return _DEFAULT_PROFILE
+        return ""
     return note.read_text(encoding="utf-8")
 
 

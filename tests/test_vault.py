@@ -34,11 +34,10 @@ def test_interest_profile_reads_the_configured_note(tmp_path: Path) -> None:
     assert "agentic AI" in read_interest_profile(settings)
 
 
-def test_missing_interest_note_returns_helpful_default(tmp_path: Path) -> None:
-    """No profile yet: curation still works, with guidance instead of a crash."""
+def test_missing_interest_note_returns_empty_text(tmp_path: Path) -> None:
+    """No note: an empty text, with no built-in profile standing in for it."""
     settings = make_settings(tmp_path)
-    text = read_interest_profile(settings)
-    assert "interest" in text.lower()
+    assert read_interest_profile(settings) == ""
 
 
 def test_save_briefing_writes_frontmatter_markdown_into_the_vault(tmp_path: Path) -> None:

@@ -78,13 +78,13 @@ def build_picture(session: Session, *, now: datetime | None = None) -> dict:
         }
         for e in entities
     ]
-    profile = load_profile(session)
+    profile = load_profile(session) or {}
     unknown = unknown_mentions(session, UNREGISTERED_MIN_ITEMS, MAX_UNREGISTERED, now=now)
     return {
         "register": register,
         "profile": {
-            "sections": [str(s.get("label") or s.get("key")) for s in profile.get("sections", [])],
-            "topics": [str(t.get("name")) for t in profile.get("topics", []) if t.get("name")],
+            "sections": [str(s.get("label") or s.get("key")) for s in profile.get("sections") or []],
+            "topics": [str(t.get("name")) for t in profile.get("topics") or [] if t.get("name")],
         },
         "unregistered": [{"name": name, "items": count} for name, count in unknown],
     }

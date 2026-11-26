@@ -47,8 +47,7 @@ def _insert_feed(engine, feed_url: str, enabled: bool = True) -> None:
 def test_empty_registry_and_no_note_yields_no_rss_collector(tmp_path: Path) -> None:
     """No Feed rows and no note -> no RSS collector.
 
-    seed_from_note does nothing (empty registry, no note path), so the RSS
-    collector must not appear in the result.
+    An empty registry stays empty, so the RSS collector must not appear in the result.
     """
     settings = Settings(_env_file=None, data_dir=tmp_path)
     engine = _make_engine(tmp_path)
@@ -91,23 +90,20 @@ def test_all_disabled_rows_yields_no_rss_collector(tmp_path: Path) -> None:
     assert collectors == []
 
 
-def test_seed_from_note_populates_registry_before_build(tmp_path: Path) -> None:
-    """A feed note is seeded into an empty registry on the first build_collectors call."""
+def test_feed_note_is_not_read_into_an_empty_registry(tmp_path: Path) -> None:
+    """A feed note in a vault never fills an empty registry: Spyglass takes no input from it."""
     note = tmp_path / "feeds.md"
     note.write_text("- https://example.test/seeded.xml", encoding="utf-8")
     settings = Settings(_env_file=None, data_dir=tmp_path, feed_note_path=note)
     engine = _make_engine(tmp_path)
 
-    # Registry is empty before the call -- build_collectors seeds it.
-    names = [c.name for c in build_collectors(settings, engine)]
-    assert names == ["rss"]
+    assert build_collectors(settings, engine) == []
 
 
 def test_feed_note_ignored_once_registry_is_seeded(tmp_path: Path) -> None:
     """A note URL is not double-collected once registry rows exist.
 
-    When the registry is non-empty, seed_from_note is a no-op. The note path
-    should have NO effect on collection beyond the first (seeding) call.
+    The note path has no effect on collection at all.
     """
     note = tmp_path / "feeds.md"
     note.write_text("- https://example.test/from-note.xml", encoding="utf-8")

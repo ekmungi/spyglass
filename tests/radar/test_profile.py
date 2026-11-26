@@ -19,7 +19,8 @@ from spyglass_service.radar.profile import (
     section_keys,
     validate_profile,
 )
-from spyglass_service.radar.profile_defaults import DEFAULT_PROFILE, PROFILE_KEY
+from spyglass_service.radar.profile_defaults import PROFILE_KEY
+from .profile_support import SAMPLE_PROFILE
 
 from .test_assess_support import (
     BASE_TIME,
@@ -54,15 +55,15 @@ def _sending(tmp_path) -> Settings:
 
 def _doc(**changes) -> dict:
     """A valid profile document with some fields replaced."""
-    return {**copy.deepcopy(DEFAULT_PROFILE), **changes}
+    return {**copy.deepcopy(SAMPLE_PROFILE), **changes}
 
 
-def test_get_profile_returns_an_independent_default(engine) -> None:
-    """With nothing saved the default comes back, and changing it does not change the default."""
+def test_get_profile_returns_an_independent_copy(engine) -> None:
+    """The stored profile comes back as a copy: changing it does not change what is stored."""
     with Session(engine) as session:
         profile = get_profile(session)
         profile["sections"].clear()
-        assert get_profile(session)["sections"] == DEFAULT_PROFILE["sections"]
+        assert get_profile(session)["sections"] == SAMPLE_PROFILE["sections"]
 
 
 def test_save_profile_bumps_the_version_and_stores_the_body(engine) -> None:
@@ -94,9 +95,10 @@ def test_validate_profile_rejects_bad_shapes(doc: object, message: str) -> None:
 def test_save_profile_stores_nothing_when_invalid(engine) -> None:
     """A rejected document leaves the stored profile alone."""
     with Session(engine) as session:
+        before = session.get(RadarDoc, PROFILE_KEY).body
         with pytest.raises(ProfileError):
             save_profile(session, _doc(statement=""))
-        assert session.get(RadarDoc, PROFILE_KEY) is None
+        assert session.get(RadarDoc, PROFILE_KEY).body == before
 
 
 def test_validate_profile_drops_unknown_keys_and_strips_text() -> None:
@@ -166,18 +168,18 @@ def test_clean_title_trims_suffixes_and_long_titles() -> None:
 
 def test_profile_prompt_block_renders_stable_parts_before_examples() -> None:
     """Statement, sections, topics and avoid-list come first; examples last; empty is marked."""
-    block = profile_prompt_block(DEFAULT_PROFILE, {"liked": ["Liked one"], "disliked": []})
-    assert block.startswith("THE READER\n" + DEFAULT_PROFILE["statement"])
+    block = profile_prompt_block(SAMPLE_PROFILE, {"liked": ["Liked one"], "disliked": []})
+    assert block.startswith("THE READER\n" + SAMPLE_PROFILE["statement"])
     assert "- health (Healthcare AI & medtech): AI in healthcare and medical imaging" in block
     assert "- AI in medical imaging [health]" in block
     assert "- Sports" in block
     assert block.index("TOPICS") < block.index("AVOID") < block.index("LIKED")
     assert block.endswith("ITEMS THE READER DISLIKED (newest first)\n- (none)")
-    assert "- Liked one" in profile_prompt_block(DEFAULT_PROFILE, {"liked": ["Liked one"]})
+    assert "- Liked one" in profile_prompt_block(SAMPLE_PROFILE, {"liked": ["Liked one"]})
     assert "(none)" in profile_prompt_block({"sections": []}, None)
 
 
 def test_section_keys_lists_keys_in_order() -> None:
     """The keys come back in profile order; sections without a key are ignored."""
-    assert section_keys(DEFAULT_PROFILE)[:2] == ["models", "labs"]
+    assert section_keys(SAMPLE_PROFILE)[:2] == ["models", "labs"]
     assert section_keys({"sections": [{"label": "no key"}]}) == []

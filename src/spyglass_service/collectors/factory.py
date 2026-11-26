@@ -7,15 +7,14 @@ from spyglass_service.collectors.base import Collector
 from spyglass_service.collectors.raindrop import RaindropCollector
 from spyglass_service.collectors.rss import RssCollector
 from spyglass_service.config import Settings
-from spyglass_service.feed_registry import list_feeds, seed_from_note
+from spyglass_service.feed_registry import list_feeds
 
 
 def build_collectors(settings: Settings, engine: Engine) -> list[Collector]:
     """Return one collector per configured source; unconfigured sources are skipped.
 
-    On the first call the feed note (if present) is seeded into the registry so
-    the old hand-edited note continues to work without manual migration.  After
-    that seed_from_note is a no-op (guard: registry is non-empty).
+    The Feed registry is the only source of feeds: an empty registry stays empty, and no
+    note in a vault is read to fill it.
 
     Only *enabled* Feed rows contribute to the RSS collector; disabled rows are
     silently ignored so the user can pause a feed without losing its history.
@@ -30,9 +29,6 @@ def build_collectors(settings: Settings, engine: Engine) -> list[Collector]:
     collectors: list[Collector] = []
 
     with Session(engine) as session:
-        # One-time migration: if the registry is empty and a note exists, seed it.
-        seed_from_note(settings, session)
-
         feed_urls = [f.feed_url for f in list_feeds(session) if f.enabled]
 
     if feed_urls:

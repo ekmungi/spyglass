@@ -171,7 +171,7 @@ def _neg_date(published: str | None) -> float:
 
 def _messages(topic: str, profile: dict, pool: list[dict], limit: int) -> list[dict]:
     """The prompt asking the model to pick `limit` papers and explain each in a sentence."""
-    topics = ", ".join(t["name"] for t in profile.get("topics", []))
+    topics = ", ".join(t["name"] for t in profile.get("topics") or [] if t.get("name"))
     lines = []
     for n, p in enumerate(pool):
         year = (p.get("published") or "????")[:4]
@@ -282,7 +282,7 @@ def find_papers(
     with Session(engine) as session:
         if (hit := _cached(session, key, limit, moment)) is not None:
             return hit
-        profile = load_profile(session)
+        profile = load_profile(session) or {}
         arxiv_ok = True
         try:
             arxiv = search_arxiv(topic, fetch)

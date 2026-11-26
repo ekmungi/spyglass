@@ -3,7 +3,7 @@
 import pytest
 
 from spyglass_service.radar.models import ItemExtra, loads
-from spyglass_service.radar.profile_defaults import DEFAULT_PROFILE
+from .profile_support import SAMPLE_PROFILE
 from spyglass_service.radar.sources import news_search
 from spyglass_service.radar.sources.news_search import (
     collect_news,
@@ -85,12 +85,17 @@ def test_decode_google_urls_degrades_to_none_on_error(monkeypatch) -> None:
     assert decode_google_urls([]) == []
 
 
-def test_topic_queries_default_profile_has_ten_to_fourteen_distinct() -> None:
-    queries = topic_queries(DEFAULT_PROFILE)
-    assert 8 <= len(queries) <= 14
+def test_topic_queries_of_a_profile_are_distinct_and_capped() -> None:
+    queries = topic_queries(SAMPLE_PROFILE)
+    assert len(queries) == len(SAMPLE_PROFILE["topics"])
     assert len(set(queries)) == len(queries)
-    assert "AI medical imaging clinical" in queries
-    assert "AI regulation law policy" in queries
+    assert '"AI regulation"' in queries
+    many = {"topics": [{"name": f"Subject {chr(97 + n)}{chr(98 + n)}"} for n in range(20)]}
+    assert len(topic_queries(many)) == 14
+
+
+def test_no_profile_means_no_topic_queries() -> None:
+    assert topic_queries(None) == [] and topic_queries({}) == []
 
 
 def test_topic_queries_derive_from_a_saved_topics_own_text() -> None:
@@ -100,7 +105,7 @@ def test_topic_queries_derive_from_a_saved_topics_own_text() -> None:
         {"name": "How large language models are used in logistics planning"},
     ]}
     queries = topic_queries(profile)
-    assert queries[0] == "AI regulation law policy"
+    assert queries[0] == "Regulation AI medical devices"
     assert queries[1:] == ['"Protein folding"',
                            "How large language models are used logistics planning"]
 

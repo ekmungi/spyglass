@@ -57,7 +57,7 @@ def settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> Settings:
     for env, value in FAKES.values():
         monkeypatch.setenv(env, value)
     monkeypatch.setattr(secrets_store, "get_secret",
-                        lambda engine_id: CUSTOM_KEY if engine_id == "custom-lab" else None)
+                        lambda engine_id, *_: CUSTOM_KEY if engine_id == "custom-lab" else None)
     clear_probe_cache()
     return Settings(_env_file=None, data_dir=tmp_path, gmail_address="reader@example.org",
                     slack_capture_channel="C123", jina_enabled=True)

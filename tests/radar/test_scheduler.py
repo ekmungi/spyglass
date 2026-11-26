@@ -16,6 +16,7 @@ from spyglass_service.radar.watch import suggest
 
 from .test_brief_seed import NOW as SEED_NOW
 from .test_brief_seed import add_item
+from .profile_support import store_sample_profile
 from .test_sources_support import make_engine, make_settings
 
 STAGES = ("legacy", "radar", "raindrop", "embed", "pipeline", "watch", "compose")
@@ -95,6 +96,7 @@ def test_a_failing_stage_is_recorded_and_the_rest_still_run(tmp_path) -> None:
 
 def test_the_watch_stage_reports_the_refresh(tmp_path, monkeypatch) -> None:
     engine = make_engine(tmp_path)
+    store_sample_profile(engine)
     try:
         for i in range(3):
             add_item(engine, f"acme {i}", entities=["Acme Org"])

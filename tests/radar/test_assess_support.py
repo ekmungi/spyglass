@@ -11,6 +11,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
+from .profile_support import store_sample_profile
 from spyglass_service import content_store
 from spyglass_service.config import Settings
 from spyglass_service.db import create_db_engine, init_db
@@ -24,9 +25,14 @@ BASE_TIME = datetime.now(UTC).replace(tzinfo=None, microsecond=0) - timedelta(ho
 
 
 def make_engine(tmp_path: Path) -> Engine:
-    """A fresh database with every table; the caller must dispose it."""
+    """A fresh database with every table; the caller must dispose it.
+
+    It holds the sample profile, because Spyglass has no built-in one and most behaviour is judged
+    against a profile.
+    """
     engine = create_db_engine(tmp_path / "t.db")
     init_db(engine)
+    store_sample_profile(engine)
     return engine
 
 

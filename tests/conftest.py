@@ -44,6 +44,47 @@ def _no_real_dns(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _in_memory_keyring():
+    """Keep every test off the real operating-system key store.
+
+    The set-up check and the engine list read the key store, so without this a test would read
+    the real one. A test that wants its own fake installs it on top of this one.
+    """
+    import keyring
+    from keyring.backend import KeyringBackend
+    from keyring.errors import PasswordDeleteError
+
+    class _Memory(KeyringBackend):
+        """An in-memory key store."""
+
+        priority = 1
+
+        def __init__(self) -> None:
+            """Start empty."""
+            super().__init__()
+            self.store: dict[tuple[str, str], str] = {}
+
+        def get_password(self, service, username):
+            """The stored value, or None."""
+            return self.store.get((service, username))
+
+        def set_password(self, service, username, password):
+            """Store a value."""
+            self.store[(service, username)] = password
+
+        def delete_password(self, service, username):
+            """Remove a value; a missing one raises like a real backend."""
+            if (service, username) not in self.store:
+                raise PasswordDeleteError("not found")
+            del self.store[(service, username)]
+
+    previous = keyring.get_keyring()
+    keyring.set_keyring(_Memory())
+    yield
+    keyring.set_keyring(previous)
+
+
+@pytest.fixture(autouse=True)
 def _nullpool_engines(monkeypatch: pytest.MonkeyPatch) -> None:
     """Force every test-created engine onto NullPool so DB connections close on return.
 

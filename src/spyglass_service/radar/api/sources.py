@@ -12,6 +12,7 @@ from spyglass_service.models import Embedding, Feed, Item, RunLog
 from spyglass_service.radar.capture import CaptureError, capture_url
 from spyglass_service.radar.models import Assessment
 from spyglass_service.radar.serialize import radar_items
+from spyglass_service.radar.setup_state import require_ready
 from spyglass_service.radar.sources import COLLECTORS, RUN_SOURCES
 
 logger = logging.getLogger(__name__)
@@ -111,11 +112,12 @@ def collect(request: Request, force_watch: bool = False) -> dict:
     """Start a collection and assessment cycle in the background and return at once.
 
     The watch sweep runs once a day; `?force_watch=true` runs it in this cycle as well, for a
-    reader who explicitly asks for it.
+    reader who explicitly asks for it. Answers 409 naming the missing steps until Spyglass is set up.
     """
     scheduler = getattr(request.app.state, "radar_scheduler", None)
     if scheduler is None:
         raise HTTPException(status_code=503, detail="the scheduler is not running")
+    require_ready(request.app.state.engine, request.app.state.settings)
     extra = {"force_watch": True} if force_watch else {}
     if not scheduler.start_cycle_in_background("manual", **extra):
         raise HTTPException(status_code=409, detail="a collection is already running")

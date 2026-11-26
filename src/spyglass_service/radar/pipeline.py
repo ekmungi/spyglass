@@ -28,6 +28,7 @@ from spyglass_service.radar.assess import (
     triage_fields,
     triage_rows,
 )
+from spyglass_service.radar.profile_defaults import load_profile, profile_complete
 from spyglass_service.radar.assess_attempts import (
     FAILED_STAGE,
     MAX_DIGEST_ATTEMPTS,
@@ -265,6 +266,13 @@ def run_pipeline(engine: Engine, settings, index, *, limit: int = DEFAULT_LIMIT,
     if limit < 1:
         raise ValueError("limit must be at least 1")
     stop = should_stop or _never
+    with Session(engine) as session:
+        has_profile = profile_complete(load_profile(session))
+    if not has_profile:
+        # Nothing to judge against: items wait unjudged until the reader writes a profile.
+        logger.info("radar pipeline: not set up (no complete profile); nothing was judged")
+        return {"triaged": 0, "digested": 0, "failed": 0, "unreachable": 0, "skipped": 0,
+                "stopped": False}
     convert_legacy_failures(engine)
     judge = make_judge(engine, settings, llm=llm)
     with Session(engine) as session:

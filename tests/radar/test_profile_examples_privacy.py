@@ -13,7 +13,7 @@ from spyglass_service.radar.profile import (
     profile_prompt_block,
     refresh_examples,
 )
-from spyglass_service.radar.profile_defaults import DEFAULT_PROFILE
+from .profile_support import SAMPLE_PROFILE
 
 from .test_assess_support import BASE_TIME, add_item, make_engine, set_state, utc
 
@@ -53,7 +53,7 @@ def test_with_the_switch_off_no_title_is_sent(engine, tmp_path) -> None:
     with Session(engine) as session:
         examples = refresh_examples(session, settings=_settings(tmp_path, False))
     assert examples == {"liked": [], "disliked": []}
-    block = profile_prompt_block(DEFAULT_PROFILE, examples)
+    block = profile_prompt_block(SAMPLE_PROFILE, examples)
     assert "surgical robotics" not in block
 
 
