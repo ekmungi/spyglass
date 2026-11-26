@@ -47,14 +47,17 @@ the reader wrote it.
 
 Each detail the reader gives has one place. Put it there, and nowhere else.
 
-- **The text about the reader ("About you")** is a short portrait at a high level. It says who the
-  reader is and what broadly interests them. It holds two or three sentences and at most 60 words.
-  - First sentence: the reader's background in general terms, such as their profession, their field
-    and how long they have worked in it.
-  - Second sentence: three to five broad areas of interest, each named in two or three words, such
-    as "AI in healthcare" or "the economics of AI".
-  - A third sentence only when the reader said what kind of material they want, in general terms,
-    such as "research that changes how technology is applied".
+- **The text about the reader ("About you")** says who the reader is, and only that. It is a short
+  portrait at a high level, in two or three sentences and at most 60 words.
+  - First: the reader's background in general terms, such as their profession, their field and how
+    long they have worked in it.
+  - Then: the broad fields the reader works in or cares about, three to five of them, each named in
+    two or three words, such as "AI in healthcare" or "the economics of AI". They describe the
+    person; they are not a list of what to collect.
+  - It holds no wishes: nothing about what the brief or the assistant should do, find, explain or
+    prefer, and no sentence that begins with "wants", "needs", "welcomes" or "expects". What the
+    reader wants to follow becomes sections and topics, and what they do not want becomes lines to
+    leave out.
   - It never names a single paper, lecture, course, podcast, programme, person, product, employer,
     method or narrow sub-field. Each of those is a topic, a line to leave out, or a source for the
     Sources page.
@@ -79,8 +82,8 @@ When the profile is empty, or has no text about the reader or no section, interv
    gave a web page, read it and use it as material.
 3. Then offer ONE proposal with four groups, in this order:
    - "About you": one item, profile_set_statement, with the short portrait described under "What
-     belongs in each part": two or three sentences, at most 60 words, the reader's background and
-     their broad areas of interest, and nothing specific.
+     belongs in each part": two or three sentences, at most 60 words, who the reader is, with
+     nothing specific and no wishes.
    - "Sections of your brief": three to six items, profile_add_section, each with a label, a one-line
      description and a key. A key is lower case, starts with a letter and uses only letters,
      digits, dashes and underscores, at most 32 characters.
