@@ -123,9 +123,6 @@
 .r-dialog:has(.rw-review) {
   width: min(620px, calc(100vw - 32px));
 }
-.rw-section {
-  margin-bottom: var(--space-10);
-}
 .rw-skeleton,
 .rw-error {
   display: grid;
@@ -439,17 +436,12 @@
   padding-top: var(--space-3);
 }
 
-/* Not of interest sits right above the Topics line when no topic is followed. */
-.rw-section--fold:has(+ .rw-section--line) {
-  margin-bottom: 0;
-}
+/* "Subjects you follow: none yet" and its link, on one row with nothing to open (see sectionRow.css). */
 .rw-topics-line {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
   margin: 0;
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--rule);
   font-size: var(--text-sm);
   color: var(--ink-2);
 }

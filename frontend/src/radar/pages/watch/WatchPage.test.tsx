@@ -75,8 +75,30 @@ describe('WatchPage layout', () => {
   it('shows Watching first, then Suggested, then Not of interest, then the subjects you follow', async () => {
     renderPage()
     await screen.findByText('Subjects you follow: none yet.')
-    const order = ['Watching', 'Suggested this month', 'Not of interest', 'Subjects you follow'].map((name) => screen.getByRole('region', { name }))
-    expect(screen.getAllByRole('region')).toEqual(order)
+    // Each section is a row that opens; with no subject followed the last one is a single line without an arrow.
+    const rows = ['Watching', 'Suggested this month', 'Not of interest (0)'].map((name) => screen.getByRole('button', { name }))
+    const line = screen.getByRole('region', { name: 'Subjects you follow' })
+    const order = [...rows, line]
+    order.slice(1).forEach((node, index) => expect(order[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
+  })
+
+  it('opens only Watching on a first visit; the title of the page stays outside the rows', async () => {
+    renderPage()
+    await screen.findByText('Subjects you follow: none yet.')
+    expect(screen.getByRole('button', { name: 'Watching' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Suggested this month' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Not of interest (0)' })).toHaveAttribute('aria-expanded', 'false')
+    // "Watch" is the page's own heading, not a row: nothing there opens or closes.
+    expect(screen.queryByRole('button', { name: 'Watch' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Watch' }).closest('.r-srow')).toBeNull()
+  })
+
+  it('shows the count in the heading of the Not of interest row, and what is in it when it is opened', async () => {
+    renderPage()
+    // Wait until everything on the page has loaded, so the row is not drawn again after the click.
+    await screen.findByText('Subjects you follow: none yet.')
+    fireEvent.click(screen.getByRole('button', { name: 'Not of interest (0)' }))
+    expect(screen.getByText(/Nothing yet\. A name you mark with the cross/)).toBeVisible()
   })
 
   it('shows each group of Watching as a heading followed by its names as chips', async () => {

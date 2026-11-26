@@ -17,9 +17,6 @@
   font-size: var(--text-xs);
   color: var(--muted);
 }
-.rs-section {
-  margin-bottom: var(--space-10);
-}
 .rs-skeleton,
 .rs-error {
   display: grid;

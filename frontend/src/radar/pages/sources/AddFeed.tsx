@@ -2,7 +2,7 @@
 // searched for feeds and the reader picks one.
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError, errorMessage } from '../../api/errors'
-import { Button } from '../../ui'
+import { Button, useKeepOpen } from '../../ui'
 import { addFeed, discoverFeeds, toFeedRow, type FeedCandidate, type FeedRow } from './api'
 
 export interface AddFeedProps {
@@ -16,6 +16,8 @@ export function AddFeed({ onAdded }: AddFeedProps) {
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null)
   const [candidates, setCandidates] = useState<FeedCandidate[]>([])
   const inputId = useId()
+  // An address typed and not yet sent keeps the Feeds row open, so the text is never hidden.
+  useKeepOpen(url.trim() !== '')
 
   const subscribe = async (address: string): Promise<void> => {
     const feed = toFeedRow(await addFeed(address))

@@ -3,7 +3,7 @@
 // are behind the row's Details button.
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/errors'
-import { Button, SectionHeading } from '../../ui'
+import { Button, SectionRow, useKeepOpen } from '../../ui'
 import { pluginSection } from '../settings/settingsTabs'
 import { captureLink, type CollectorRow } from './api'
 import { collectorStatus, isNotConfigured } from './describe'
@@ -18,8 +18,7 @@ export interface FromYouProps {
 /** The "From you" group. The Add link row works at once; the other three report their setup state. */
 export function FromYou({ collectors }: FromYouProps) {
   return (
-    <section aria-labelledby="sources-from-you" className="rs-section">
-      <SectionHeading id="sources-from-you">From you</SectionHeading>
+    <SectionRow id="sources-from-you" title="From you" defaultOpen>
       <ul className="r-rows">
         {CHANNELS.map((channel) => (
           <ChannelRow key={channel.id} channel={channel} row={channelRow(channel, collectors)} />
@@ -28,7 +27,7 @@ export function FromYou({ collectors }: FromYouProps) {
           <AddLink />
         </li>
       </ul>
-    </section>
+    </SectionRow>
   )
 }
 
@@ -75,6 +74,8 @@ function AddLink() {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null)
   const inputId = useId()
+  // A link typed and not yet sent keeps the From you row open, so the text is never hidden.
+  useKeepOpen(url.trim() !== '')
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()

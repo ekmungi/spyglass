@@ -1,6 +1,6 @@
 // WatchingSection: the watched names, one row of chips per group in the reader's group order, then
 // the collapsed Paused list. It draws the layout it is given; the page decides when that changes.
-import { SectionHeading, type MenuItem } from '../../ui'
+import { SectionRow, type MenuItem } from '../../ui'
 import type { WatchEntry } from './api'
 import { ChipRow } from './ChipRow'
 import { GroupHeading, type GroupMenuAction } from './GroupHeading'
@@ -42,10 +42,7 @@ export function WatchingSection({ layout, busyIds, busyGroup, menuFor, onToggle,
     />
   )
   return (
-    <section aria-labelledby="watch-watching" className="rw-section">
-      <SectionHeading id="watch-watching" note={countLine(layout)}>
-        Watching
-      </SectionHeading>
+    <SectionRow id="watch-watching" title="Watching" note={countLine(layout)} defaultOpen>
       <p className="rw-lead">
         <span className="rw-key">
           <span className="rw-dot rw-dot--on" aria-hidden="true" />
@@ -78,6 +75,6 @@ export function WatchingSection({ layout, busyIds, busyGroup, menuFor, onToggle,
         )
       })}
       <PausedList paused={layout.paused} chip={({ entity, group }) => chip(entity, group, true)} />
-    </section>
+    </SectionRow>
   )
 }

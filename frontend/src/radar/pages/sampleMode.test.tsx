@@ -3,6 +3,7 @@
 // data must also hold every piece the page design shows: "what it says" texts, unpicked stories and votes.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { openSections } from '../../test/sections'
 import { setFetchForTesting } from '../api/transport'
 import { getWatch, parseProfileReply, patchWatchGroup, setSuggestionStatus } from '../api/client'
 import type { ItemState, RadarItem, TodayResponse } from '../api/types'
@@ -17,6 +18,7 @@ import { timing } from './sources/timing'
 import { clearLoadCache } from './sources/useLoad'
 
 beforeEach(() => {
+  openSections('watch-suggested', 'watch-rejected')
   resetMockState()
   clearLoadCache()
   clearResourceCache()

@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Track } from '../../api/types'
+import { openSections } from '../../../test/sections'
 import { ToastViewport } from '../../ui'
 import { clearLoadCache } from '../sources/useLoad'
 import { TopicsSection } from './TopicsSection'
@@ -55,6 +56,8 @@ beforeEach(() => {
   clearLoadCache()
   serveProfile()
   vi.clearAllMocks()
+  // The row of followed subjects starts closed; these tests are about what is in it.
+  openSections('watch-topics')
   api.getTracks.mockResolvedValue([track()])
   api.patchTrack.mockResolvedValue(track())
   api.deleteTrack.mockResolvedValue({ deleted: 7 })

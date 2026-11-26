@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../../api/errors'
 import type { Track } from '../../api/types'
-import { Button, SectionHeading, Skeleton, toast, type MenuItem } from '../../ui'
+import { Button, SectionRow, Skeleton, toast, type MenuItem } from '../../ui'
 import { useLoad } from '../sources/useLoad'
 import { createTrack, deleteTrack, getTracks, patchTrack } from './api'
 import { TrackEditDialog, type TrackFields } from './TrackEditDialog'
@@ -82,7 +82,7 @@ export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps
   const tracks = data ?? []
   if (data && tracks.length === 0 && !error) {
     return (
-      <section aria-label="Subjects you follow" className="rw-section rw-section--line">
+      <section aria-label="Subjects you follow" className="r-srow r-srow--line">
         <p className="rw-topics-line">
           <span>Subjects you follow: none yet.</span>
           {onFollow && (
@@ -95,11 +95,7 @@ export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps
     )
   }
   return (
-    <section aria-labelledby="watch-topics" className="rw-section">
-      <SectionHeading id="watch-topics" note={tracks.length > 0 ? `${tracks.length}` : undefined}>
-        Subjects you follow
-      </SectionHeading>
-
+    <SectionRow id="watch-topics" title="Subjects you follow" note={tracks.length > 0 ? `${tracks.length}` : undefined}>
       {loading && !data && (
         <div aria-busy="true" aria-label="Loading the subjects you follow" className="rw-skeleton">
           <Skeleton lines={3} />
@@ -119,6 +115,6 @@ export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps
         </ul>
       )}
       {editing && <TrackEditDialog key={editing.id} track={editing} onClose={() => setEditing(null)} onSave={save} />}
-    </section>
+    </SectionRow>
   )
 }

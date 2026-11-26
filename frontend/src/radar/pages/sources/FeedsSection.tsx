@@ -5,7 +5,7 @@
 import { useCallback, useState } from 'react'
 import { errorMessage } from '../../api/errors'
 import { useStayListed } from '../../hooks/useStayListed'
-import { Button, Dialog, EmptyState, SectionHeading, toast } from '../../ui'
+import { Button, Dialog, EmptyState, SectionRow, toast } from '../../ui'
 import { removeFeed, setFeedEnabled, type FeedRow } from './api'
 import { AddFeed } from './AddFeed'
 import { AddSource } from './AddSource'
@@ -63,52 +63,51 @@ export function FeedsSection({ feeds, onChange }: FeedsSectionProps) {
   const add = (feed: FeedRow) => onChange([...feeds.filter((row) => row.id !== feed.id), feed].sort((a, b) => a.name.localeCompare(b.name)))
 
   return (
-    <section aria-labelledby="sources-feeds" className="rs-section">
-      <SectionHeading id="sources-feeds" note={feeds.length > 0 ? `${feeds.length}` : undefined}>
-        Feeds
-      </SectionHeading>
-      {feeds.length === 0 ? (
-        <EmptyState title="No feeds yet" body="Add the address of a blog, newsletter or journal feed below, or choose a ready-made source, and Spyglass checks it for new items." />
-      ) : (
-        <>
-          {others.length > 0 && (
-            <ul className="r-rows">
-              {others.map((feed) => (
-                <FeedRowItem key={feed.id} feed={feed} busy={busyId === feed.id} onToggle={(row, enabled) => void toggle(row, enabled)} onRemove={setRemoving} />
-              ))}
-            </ul>
-          )}
-          <div className="rs-feedline">
-            <span className="r-meta">
-              {[otherFeedsSummary(counted.others), counted.working.length > 0 ? `${counted.working.length} working` : ''].filter(Boolean).join('. ')}.
-            </span>
-            {working.length > 0 && (
-              <Button
-                variant="quiet"
-                size="sm"
-                aria-expanded={showWorking}
-                onClick={() => {
-                  setShowWorking((shown) => !shown)
-                  changed.release()
-                }}
-              >
-                {showWorking ? 'Hide the working feeds' : 'Show the working feeds'}
-              </Button>
+    <>
+      <SectionRow id="sources-feeds" title="Feeds" note={feeds.length > 0 ? `${feeds.length}` : undefined} defaultOpen>
+        {feeds.length === 0 ? (
+          <EmptyState title="No feeds yet" body="Add the address of a blog, newsletter or journal feed below, or choose a ready-made source, and Spyglass checks it for new items." />
+        ) : (
+          <>
+            {others.length > 0 && (
+              <ul className="r-rows">
+                {others.map((feed) => (
+                  <FeedRowItem key={feed.id} feed={feed} busy={busyId === feed.id} onToggle={(row, enabled) => void toggle(row, enabled)} onRemove={setRemoving} />
+                ))}
+              </ul>
             )}
-          </div>
-          {showWorking && working.length > 0 && (
-            <ul className="r-rows">
-              {working.map((feed) => (
-                <FeedRowItem key={feed.id} feed={feed} busy={busyId === feed.id} onToggle={(row, enabled) => void toggle(row, enabled)} onRemove={setRemoving} />
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-      <div className="rs-adders">
-        <AddFeed onAdded={add} />
-        <AddSource feeds={feeds} onAdded={add} />
-      </div>
+            <div className="rs-feedline">
+              <span className="r-meta">
+                {[otherFeedsSummary(counted.others), counted.working.length > 0 ? `${counted.working.length} working` : ''].filter(Boolean).join('. ')}.
+              </span>
+              {working.length > 0 && (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  aria-expanded={showWorking}
+                  onClick={() => {
+                    setShowWorking((shown) => !shown)
+                    changed.release()
+                  }}
+                >
+                  {showWorking ? 'Hide the working feeds' : 'Show the working feeds'}
+                </Button>
+              )}
+            </div>
+            {showWorking && working.length > 0 && (
+              <ul className="r-rows">
+                {working.map((feed) => (
+                  <FeedRowItem key={feed.id} feed={feed} busy={busyId === feed.id} onToggle={(row, enabled) => void toggle(row, enabled)} onRemove={setRemoving} />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        <div className="rs-adders">
+          <AddFeed onAdded={add} />
+          <AddSource feeds={feeds} onAdded={add} />
+        </div>
+      </SectionRow>
       <Dialog
         open={removing !== null}
         onClose={closeRemove}
@@ -130,6 +129,6 @@ export function FeedsSection({ feeds, onChange }: FeedsSectionProps) {
             : 'The feed and every item it collected are deleted from Spyglass. This cannot be undone.'}
         </p>
       </Dialog>
-    </section>
+    </>
   )
 }

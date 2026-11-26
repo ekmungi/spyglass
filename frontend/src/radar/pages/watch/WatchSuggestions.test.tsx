@@ -8,6 +8,7 @@ import { ToastViewport } from '../../ui'
 import WatchPage from '../WatchPage'
 import { clearLoadCache } from '../sources/useLoad'
 import type { WatchRegister } from './api'
+import { openSections } from '../../../test/sections'
 import { clearToasts, entry, suggestionRegister } from './testFixtures'
 
 const api = vi.hoisted(() => ({
@@ -53,6 +54,8 @@ beforeEach(() => {
   clearLoadCache()
   clearToasts()
   vi.clearAllMocks()
+  // The suggestions and the Not of interest list are rows that start closed; these tests are about what is in them.
+  openSections('watch-suggested', 'watch-rejected')
   api.getWatch.mockResolvedValue(suggestionRegister())
   api.changeEntry.mockResolvedValue({})
   api.getTracks.mockResolvedValue([])
@@ -63,7 +66,8 @@ describe('Suggested', () => {
   it('shows a row for each profile section that holds names, then the topic search and Other, each chip with its count', async () => {
     renderPage()
     const section = await suggestedSection()
-    expect(within(section).getByText('up to 5 per section of your profile')).toBeInTheDocument()
+    // The note sits on the row's heading line, outside the region that holds the names.
+    expect(screen.getByRole('button', { name: 'Suggested this month' })).toHaveTextContent('up to 5 per section of your profile')
     const labels = within(section)
       .getAllByRole('group')
       .map((node) => within(node).getByRole('heading', { level: 3 }).textContent)
@@ -128,7 +132,7 @@ describe('Suggested', () => {
     const health = row(await suggestedSection(), 'Healthcare AI & medtech')
     expect(screen.getByText('Not of interest (0)')).toBeInTheDocument()
     fireEvent.click(within(health).getByRole('button', { name: 'Not of interest: Oura' }))
-    const list = (await screen.findByText('Not of interest (1)')).closest('details') as HTMLElement
+    const list = (await screen.findByText('Not of interest (1)')).closest('section') as HTMLElement
     expect(within(list).getByRole('button', { name: 'Take back Oura' })).toBeInTheDocument()
     expect(within(list).queryByText(/^Nothing yet/)).not.toBeInTheDocument()
     expect(pill(within(health).getByRole('button', { name: 'Oura, named in 9 items, not of interest' }))).toHaveClass('rw-chip--rej')
@@ -139,7 +143,7 @@ describe('Suggested', () => {
     const health = row(await suggestedSection(), 'Healthcare AI & medtech')
     fireEvent.click(within(health).getByRole('button', { name: 'Not of interest: Oura' }))
     await screen.findByText('Oura will not be suggested again.')
-    const list = screen.getByText('Not of interest (2)').closest('details') as HTMLElement
+    const list = screen.getByText('Not of interest (2)').closest('section') as HTMLElement
     fireEvent.click(within(list).getByRole('button', { name: 'Take back Oura' }))
     await waitFor(() => expect(api.changeEntry).toHaveBeenLastCalledWith(21, { status: 'suggested' }))
     expect(await screen.findByText('Oura is a suggestion again.')).toBeInTheDocument()
@@ -215,7 +219,7 @@ describe('Suggested', () => {
     expect(screen.getByText('Not of interest (1)')).toBeInTheDocument()
     fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
     await screen.findByText('5 names will not be suggested again.')
-    const list = screen.getByText('Not of interest (6)').closest('details') as HTMLElement
+    const list = screen.getByRole('region', { name: 'Not of interest (6)' })
     const names = within(list)
       .getAllByRole('button')
       .map((node) => node.getAttribute('aria-label'))
@@ -363,10 +367,9 @@ describe('Suggested', () => {
 })
 
 describe('Not of interest', () => {
-  it('lists the names rejected on earlier visits in a collapsed list and takes one back, with Undo', async () => {
+  it('lists the names rejected on earlier visits and takes one back, with Undo', async () => {
     renderPage()
-    const list = (await screen.findByText('Not of interest (1)')).closest('details') as HTMLElement
-    expect(list).not.toHaveAttribute('open')
+    const list = (await screen.findByText('Not of interest (1)')).closest('section') as HTMLElement
     expect(within(list).getByText('These are never suggested again. Take a name back to allow it.')).toBeInTheDocument()
     fireEvent.click(within(list).getByRole('button', { name: 'Take back Old News Corp' }))
     await waitFor(() => expect(api.changeEntry).toHaveBeenCalledWith(30, { status: 'suggested' }))
@@ -382,7 +385,7 @@ describe('Not of interest', () => {
   it('says what the list is for while it is empty', async () => {
     api.getWatch.mockResolvedValue({ ...suggestionRegister(), rejected: [] })
     renderPage()
-    const list = (await screen.findByText('Not of interest (0)')).closest('details') as HTMLElement
+    const list = (await screen.findByText('Not of interest (0)')).closest('section') as HTMLElement
     expect(within(list).getByText('Nothing yet. A name you mark with the cross is listed here and is never suggested again.')).toBeInTheDocument()
   })
 })

@@ -2,7 +2,7 @@
 // any, then one per topic search and the Other row, the number still undecided, and "Hide the rest for
 // good". It draws the rows it is given; the page decides when they change.
 import type { SuggestionStatus, WatchStatus } from '../../api/types'
-import { Button, SectionHeading } from '../../ui'
+import { Button, SectionRow } from '../../ui'
 import type { WatchEntry } from './api'
 import { ChipRow } from './ChipRow'
 import type { SuggestionRow } from './organize'
@@ -48,10 +48,7 @@ export function SuggestedSection({ rows, busyIds, change, changeMany }: Suggeste
   const names = shown.flatMap((row) => row.entities)
   const undecided = names.filter((entity) => entity.status === 'suggested' && !busyIds.has(entity.id))
   return (
-    <section aria-labelledby="watch-suggested" className="rw-section">
-      <SectionHeading id="watch-suggested" note="up to 5 per section of your profile">
-        Suggested this month
-      </SectionHeading>
+    <SectionRow id="watch-suggested" title="Suggested this month" note="up to 5 per section of your profile">
       <p className="rw-lead">
         Organisations named most often in your top and notable items over the last 30 days. Click a name to watch it, or the cross if it is not
         of interest.
@@ -72,6 +69,6 @@ export function SuggestedSection({ rows, busyIds, change, changeMany }: Suggeste
           Hide the rest for good
         </Button>
       </div>
-    </section>
+    </SectionRow>
   )
 }

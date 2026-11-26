@@ -535,3 +535,71 @@ describe('SourcesPage', () => {
     expect(await screen.findByText(/Added\. It appears under From you/)).toBeInTheDocument()
   })
 })
+
+describe('SourcesPage sections as rows that open', () => {
+  it('opens the one section of the Feeds tab and of the From you tab on a first visit, with the forms inside it', async () => {
+    render(<SourcesPage />)
+    const feeds = await screen.findByRole('button', { name: 'Feeds' })
+    expect(feeds).toHaveAttribute('aria-expanded', 'true')
+    // "Add a feed" and "Add a source" are forms inside the Feeds row, not rows of their own.
+    const feedsRegion = screen.getByRole('region', { name: 'Feeds' })
+    expect(within(feedsRegion).getByLabelText('Add a feed')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { expanded: true }).filter((node) => node.classList.contains('r-srow__toggle'))).toHaveLength(1)
+    await openTab('From you')
+    expect(screen.getByRole('button', { name: 'From you' })).toHaveAttribute('aria-expanded', 'true')
+    // "Add a link" is a form drawn as a row; it stays inside the From you row and is not a row that opens.
+    const region = screen.getByRole('region', { name: 'From you' })
+    expect(within(region).getByLabelText('Add a link')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a link' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { expanded: true }).filter((node) => node.classList.contains('r-srow__toggle'))).toHaveLength(1)
+  })
+
+  it('remembers a folded section, so a reload keeps the page as the reader left it', async () => {
+    window.history.replaceState(null, '', '/#/sources?tab=from-you')
+    api.loadSources.mockResolvedValue({ ...view(), feeds: [] })
+    const first = render(<SourcesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'From you' }))
+    expect(screen.getByRole('button', { name: 'From you' })).toHaveAttribute('aria-expanded', 'false')
+    first.unmount()
+    render(<SourcesPage />)
+    expect(await screen.findByRole('button', { name: 'From you' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('keeps a row open while a feed in it is failing, because the problem must stay in sight', async () => {
+    render(<SourcesPage />)
+    const feeds = await screen.findByRole('button', { name: 'Feeds' })
+    await waitFor(() => expect(feeds).toHaveAttribute('aria-disabled', 'true'))
+    fireEvent.click(feeds)
+    expect(feeds).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Policy Notes')).toBeVisible()
+  })
+
+  it('keeps From you open while a link is typed and not yet sent, and lets it close once the box is empty', async () => {
+    api.loadSources.mockResolvedValue({ ...view(), collectors: [] })
+    window.history.replaceState(null, '', '/#/sources?tab=from-you')
+    render(<SourcesPage />)
+    const box = await screen.findByLabelText('Add a link')
+    fireEvent.change(box, { target: { value: 'https://example.org/story' } })
+    const row = screen.getByRole('button', { name: 'From you' })
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(box).toBeVisible()
+    fireEvent.change(box, { target: { value: '' } })
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    // The row is closed, and the page still holds the (empty) box, so nothing typed is ever lost.
+    expect(box).not.toBeVisible()
+  })
+
+  it('keeps an address typed into Add a feed when the Feeds row is open, and holds the row open until it is sent', async () => {
+    api.loadSources.mockResolvedValue({ ...view(), feeds: [feed({ id: 1, name: 'Signal Ledger' })] })
+    render(<SourcesPage />)
+    const box = await screen.findByLabelText('Add a feed')
+    const row = screen.getByRole('button', { name: /^Feeds/ })
+    fireEvent.change(box, { target: { value: 'https://example.org/feed' } })
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(box).toHaveValue('https://example.org/feed')
+  })
+})
+
