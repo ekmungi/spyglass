@@ -28,6 +28,7 @@ import {
   FolderInput,
   Hourglass,
   Inbox,
+  Info,
   Landmark,
   Layers,
   Link,
@@ -45,6 +46,7 @@ import {
   RotateCw,
   Rows3,
   Rss,
+  Scale,
   Search,
   Settings,
   Square,
@@ -118,6 +120,8 @@ export const ICON_GLYPHS = {
   warning: TriangleAlert,
   alert: CircleAlert, // something is failing (a feed): drawn red, with its text as the label
   partial: CircleDashed, // only part of the text could be read
+  info: Info, // more about an entry: its tip holds the explanation that does not fit on the line
+  judging: Scale, // the daily judging, which weighs each new story against the profile
 } as const satisfies Record<string, LucideIcon>
 
 export type IconMeaning = keyof typeof ICON_GLYPHS

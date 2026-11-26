@@ -124,6 +124,8 @@ default, 18 in bars and the rail, 20 for emphasis. Icons take `currentColor`. Ne
 | From you | `IconFromYou` | `Inbox` |
 | Warning / partial text | `IconWarning` / `IconPartial` | `TriangleAlert` / `CircleDashed` |
 | Something is failing (red, labelled) | `IconAlert` | `CircleAlert` |
+| More about an entry (its tip holds the explanation) | `IconInfo` | `Info` |
+| The daily judging | `IconJudging` | `Scale` |
 
 Rules:
 

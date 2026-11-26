@@ -80,3 +80,5 @@ export const IconFromYou = (props: IconProps) => <Icon glyph={ICON_GLYPHS.fromYo
 export const IconWarning = (props: IconProps) => <Icon glyph={ICON_GLYPHS.warning} {...props} />
 export const IconAlert = (props: IconProps) => <Icon glyph={ICON_GLYPHS.alert} {...props} />
 export const IconPartial = (props: IconProps) => <Icon glyph={ICON_GLYPHS.partial} {...props} />
+export const IconInfo = (props: IconProps) => <Icon glyph={ICON_GLYPHS.info} {...props} />
+export const IconJudging = (props: IconProps) => <Icon glyph={ICON_GLYPHS.judging} {...props} />
