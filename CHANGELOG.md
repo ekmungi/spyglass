@@ -127,12 +127,12 @@ earlier release provided, so what you read does not change.
   Watch tab, the Not of interest list is now a row like the others. The AI engines and Danger zone
   tabs keep their own design.
 - **The AI engines tab shows the owners' own marks.** Antigravity, Claude (also shown for Claude
-  Code, because Anthropic's press kit has no mark of Claude Code on its own), LM Studio, Ollama and
-  OpenRouter show the picture files that their owners publish, unchanged and in their own colours,
+  Code, because Anthropic's press kit has no mark of Claude Code on its own), LM Studio, Ollama,
+  OpenAI (also shown for Codex CLI, an OpenAI product) and OpenRouter show the picture files that
+  their owners publish, unchanged and in their own colours,
   on a neutral tile. Where an owner gives a second file for dark backgrounds, the dark theme shows
   it. Google Gemini keeps its one-colour mark from the simple-icons icon set, because Google gives
-  out its brand files only after a log-in. OpenAI and Codex CLI keep their two letters, because
-  OpenAI gives out its logo files only after a terms box is ticked.
+  out its brand files only after a log-in.
 - **A finished set-up step shows a green check.** On the set-up page a step that is done now shows a
   filled green circle with a check beside the word "Done", in the light and the dark theme. A step that
   is not done shows no green.

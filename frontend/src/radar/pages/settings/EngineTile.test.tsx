@@ -19,6 +19,8 @@ const OWNER_FILES: Record<string, [string, string | null]> = {
   lmstudio: ['lm-studio-icon-color.svg', 'lm-studio-icon-outline-white.svg'],
   ollama: ['favicon-dark.svg', 'favicon.svg'],
   antigravity: ['antigravity-icon__full-color.svg', 'antigravity-icon__white.svg'],
+  openai: ['OAI_OpenAI-Blossom_Black.svg', 'OAI_OpenAI-Blossom_White.svg'],
+  codex_cli: ['OAI_OpenAI-Blossom_Black.svg', 'OAI_OpenAI-Blossom_White.svg'],
 }
 
 describe('EngineTile', () => {
@@ -57,25 +59,13 @@ describe('EngineTile', () => {
     expect(tile.getAttribute('style')).toContain('--rst-engine-gemini')
   })
 
-  it.each([
-    ['openai', 'OA'],
-    ['codex_cli', 'CX'],
-  ])('keeps the two letters for "%s", whose official mark OpenAI gives out only after its terms box is ticked, and borrows no other mark', (id, letters) => {
-    const tile = tileOf(id)
-    expect(tile.querySelector('svg')).toBeNull()
-    expect(tile.querySelector('img')).toBeNull()
-    expect(tile).toHaveTextContent(letters)
-    expect(tile).not.toHaveClass('rst-tile--mark')
-    expect(tile).not.toHaveClass('rst-tile--image')
-  })
-
-  it('shows each of the nine engines with an owner\'s file, its present icon-set mark, or its letters', () => {
+  it('shows each of the nine engines with an owner\'s file or, for Gemini, its icon-set mark', () => {
     const ids = ['openrouter', 'anthropic', 'gemini', 'claude_code', 'lmstudio', 'ollama', 'antigravity', 'openai', 'codex_cli']
     for (const id of ids) {
       const tile = tileOf(id)
       const hasImage = tile.querySelector('img') !== null
       const hasPath = tile.querySelector('svg path') !== null
-      expect(hasImage || hasPath || (tile.textContent ?? '').length === 2).toBe(true)
+      expect(hasImage || hasPath).toBe(true)
       cleanup()
     }
   })
@@ -86,7 +76,7 @@ describe('EngineTile', () => {
     expect(tile.getAttribute('style')).toContain('--rst-engine-other')
   })
 
-  it('holds one path mark (Gemini) and six image marks', () => {
+  it('holds one path mark (Gemini) and an image mark for each of the other eight engines', () => {
     expect(Object.keys(BRAND_MARKS)).toEqual(['gemini'])
     expect(Object.keys(IMAGE_MARKS).sort()).toEqual(Object.keys(OWNER_FILES).sort())
   })
@@ -103,6 +93,8 @@ describe('EngineTile', () => {
       'lmstudio/lm-studio-icon-outline-white.svg',
       'ollama/favicon.svg',
       'ollama/favicon-dark.svg',
+      'openai/OAI_OpenAI-Blossom_Black.svg',
+      'openai/OAI_OpenAI-Blossom_White.svg',
     ]
     for (const name of files) {
       const svg = readFileSync(resolve(dir, name), 'utf8')

@@ -154,10 +154,10 @@ describe('the engines in three groups', () => {
     expect(within(card('Codex CLI')).queryByText('Can judge')).not.toBeInTheDocument()
 
     expect(within(card('LM Studio')).getByLabelText('Server address for LM Studio (this computer)')).toHaveValue('http://localhost:1234/v1')
-    // The owner's own file ('image'), Gemini's mark from the icon set ('mark'), the two letters where the owner gives out no file.
+    // The owner's own file ('image') on eight tiles, and Gemini's mark from the icon set ('mark').
     const kind = (tile: Element) => (tile.querySelector('img') ? 'image' : tile.querySelector('svg') ? 'mark' : tile.textContent)
     const tiles = Array.from(document.querySelectorAll('.rst-card:not(.rst-card--add) .rst-tile')).map(kind)
-    expect(tiles).toEqual(['image', 'image', 'OA', 'mark', 'image', 'image', 'CX', 'image', 'image'])
+    expect(tiles).toEqual(['image', 'image', 'image', 'mark', 'image', 'image', 'image', 'image', 'image'])
   })
 
   it('keeps the long explanations behind the info icon of each card', () => {
