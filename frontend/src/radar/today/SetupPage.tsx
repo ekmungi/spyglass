@@ -3,12 +3,12 @@
 // started; a later step is switched off until the earlier ones are done.
 import { Button } from '../ui'
 import { STEP_ACTIONS } from './setupActions'
-import { setupStepStates, type SetupState, type StepState } from './setupApi'
+import { isStepDisabled, setupStepStates, type SetupState, type StepState } from './setupApi'
 import { SETUP_LEAD, SETUP_STEPS, stepStateText } from './setupSteps'
 import './setup.css'
 
 /** One step: its number, name, what it is for, what to do, where it stands, and its button. */
-function SetupStepRow({ index, state }: { index: number; state: StepState }) {
+function SetupStepRow({ index, state, setup }: { index: number; state: StepState; setup: SetupState }) {
   const step = SETUP_STEPS[index]
   return (
     <li className={`r-setup__step r-setup__step--${state}`}>
@@ -23,10 +23,10 @@ function SetupStepRow({ index, state }: { index: number; state: StepState }) {
         </p>
       </div>
       <span className="r-meta r-setup__state" data-testid="setup-state">
-        {stepStateText(index, state)}
+        {stepStateText(index, state, setup)}
       </span>
       {step.button ? (
-        <Button variant={state === 'current' ? 'primary' : 'secondary'} size="sm" disabled={state === 'waiting'} onClick={STEP_ACTIONS[index]}>
+        <Button variant={state === 'current' ? 'primary' : 'secondary'} size="sm" disabled={isStepDisabled(index, setup)} onClick={STEP_ACTIONS[index]}>
           {step.button}
         </Button>
       ) : (
@@ -47,7 +47,7 @@ export function SetupPage({ state }: { state: SetupState }) {
       <p className="r-page-meta">{SETUP_LEAD}</p>
       <ol className="r-setup">
         {SETUP_STEPS.map((step, index) => (
-          <SetupStepRow key={step.name} index={index} state={states[index]} />
+          <SetupStepRow key={step.name} index={index} state={states[index]} setup={state} />
         ))}
       </ol>
     </section>

@@ -1,8 +1,9 @@
 // FollowPane: the Add dialog's "Follow a topic" step: a name, the phrase to search for, and the section it belongs to.
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/errors'
-import { DEFAULT_SECTIONS } from '../../lib/sections'
+import { useProfileSections } from '../../hooks/useProfileSections'
 import { Button, Select } from '../../ui'
+import { NoSectionsNote } from './NoSectionsNote'
 
 export interface FollowFields {
   label: string
@@ -16,13 +17,14 @@ export interface FollowPaneProps {
   onBack: () => void
 }
 
-const SECTIONS = DEFAULT_SECTIONS.map((section) => ({ value: section.key, label: section.label }))
-
 /** A small form. The search phrase falls back to the name when left empty. */
 export function FollowPane({ onFollow, onBack }: FollowPaneProps) {
   const [label, setLabel] = useState('')
   const [query, setQuery] = useState('')
-  const [section, setSection] = useState(SECTIONS[0]?.value ?? '')
+  // The choices are the sections stored in the profile; until one is picked the first is used.
+  const choices = useProfileSections().map((entry) => ({ value: entry.key, label: entry.label || entry.key }))
+  const [picked, setSection] = useState('')
+  const section = choices.some((choice) => choice.value === picked) ? picked : (choices[0]?.value ?? '')
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const labelId = useId()
@@ -70,7 +72,7 @@ export function FollowPane({ onFollow, onBack }: FollowPaneProps) {
         />
       </div>
       <div className="r-field">
-        <Select label="Section" value={section} onChange={setSection} options={SECTIONS} />
+        {choices.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={choices} /> : <NoSectionsNote />}
       </div>
       {problem && (
         <p className="r-error-text" role="alert">
@@ -81,7 +83,7 @@ export function FollowPane({ onFollow, onBack }: FollowPaneProps) {
         <Button variant="quiet" onClick={onBack} disabled={saving}>
           Back
         </Button>
-        <Button variant="primary" type="submit" disabled={saving}>
+        <Button variant="primary" type="submit" disabled={saving || choices.length === 0}>
           Follow
         </Button>
       </div>

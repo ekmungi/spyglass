@@ -6,6 +6,7 @@ import { ToastViewport } from '../../ui'
 import { clearLoadCache } from '../sources/useLoad'
 import { TopicsSection } from './TopicsSection'
 import { checkedLine } from './checkedLine'
+import { serveProfile } from './testFixtures'
 
 const api = vi.hoisted(() => ({
   getTracks: vi.fn(),
@@ -52,6 +53,7 @@ function renderSection() {
 
 beforeEach(() => {
   clearLoadCache()
+  serveProfile()
   vi.clearAllMocks()
   api.getTracks.mockResolvedValue([track()])
   api.patchTrack.mockResolvedValue(track())
@@ -109,7 +111,7 @@ describe('TopicsSection', () => {
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Colonoscopy AI' } })
     fireEvent.change(within(dialog).getByLabelText('Search query'), { target: { value: 'colonoscopy AI' } })
-    fireEvent.change(within(dialog).getByLabelText('Section'), { target: { value: 'models' } })
+    fireEvent.change(await within(dialog).findByLabelText('Section'), { target: { value: 'models' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(api.patchTrack).toHaveBeenCalledWith(7, { label: 'Colonoscopy AI', query: 'colonoscopy AI', section: 'models' }))
   })

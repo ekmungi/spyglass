@@ -8,7 +8,7 @@
 }
 .r-setup__step {
   display: grid;
-  grid-template-columns: 34px 1fr 110px 160px;
+  grid-template-columns: 34px 1fr 160px 160px;
   gap: var(--space-4);
   align-items: start;
   padding: var(--space-5) 0;

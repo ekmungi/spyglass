@@ -1,19 +1,47 @@
-// SectionsEditor: the brief's sections. The key is fixed (shown small); the name and description are editable.
-import { useId } from 'react'
+// SectionsEditor: the brief's sections. The name and description are editable, a section can be removed,
+// and a new one is added from a name and a description; its key is made from the name and never shown.
+import { useId, useState, type FormEvent } from 'react'
 import type { ProfileSection } from '../../api/types'
+import { Button } from '../../ui'
 import type { ProfileErrors } from './validate'
 
 export interface SectionsEditorProps {
   sections: readonly ProfileSection[]
   errors: ProfileErrors['sections']
   onChange: (index: number, patch: Partial<ProfileSection>) => void
+  onRemove: (index: number) => void
+  /** Add a section with this name and description (both already trimmed). */
+  onAdd: (label: string, description: string) => void
 }
 
-/** One row per section: a name field, a description field, and the fixed key in small type. */
-export function SectionsEditor({ sections, errors, onChange }: SectionsEditorProps) {
+/** One row per section: a name field, a description field and Remove; then a form to add a section. */
+export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: SectionsEditorProps) {
   const base = useId()
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const add = (event: FormEvent) => {
+    event.preventDefault()
+    const label = name.trim()
+    if (!label) {
+      setProblem('Write a name for the section first.')
+      return
+    }
+    if (sections.some((section) => section.label.trim().toLowerCase() === label.toLowerCase())) {
+      setProblem('There is already a section with this name.')
+      return
+    }
+    onAdd(label, description.trim())
+    setName('')
+    setDescription('')
+    setProblem(null)
+  }
+
   return (
-    <ul className="r-rows">
+    <div>
+      {sections.length === 0 && <p className="r-meta rpr-empty">No sections yet. Add the sections your brief is organised into.</p>}
+      <ul className="r-rows">
       {sections.map((section, index) => {
         const problem = errors[index] ?? {}
         const labelId = `${base}-label-${index}`
@@ -57,9 +85,40 @@ export function SectionsEditor({ sections, errors, onChange }: SectionsEditorPro
                 )}
               </div>
             </div>
+            <Button variant="quiet" size="sm" aria-label={`Remove section ${section.label || index + 1}`} onClick={() => onRemove(index)}>
+              Remove
+            </Button>
           </li>
         )
       })}
-    </ul>
+      </ul>
+      <form className="rpr-add" onSubmit={add} noValidate>
+        <div className="rpr-grid">
+          <div className="r-field">
+            <label htmlFor={`${base}-new-name`} className="r-sr-only">
+              New section name
+            </label>
+            <input id={`${base}-new-name`} className="r-input" value={name} placeholder="Name of a new section" onChange={(event) => setName(event.target.value)} />
+          </div>
+          <div className="r-field">
+            <label htmlFor={`${base}-new-description`} className="r-sr-only">
+              What belongs in the new section
+            </label>
+            <textarea
+              id={`${base}-new-description`}
+              className="r-textarea"
+              rows={2}
+              value={description}
+              placeholder="What belongs here"
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </div>
+        </div>
+        <Button type="submit" variant="secondary" size="sm">
+          Add section
+        </Button>
+        {problem && <span className="r-error-text">{problem}</span>}
+      </form>
+    </div>
   )
 }

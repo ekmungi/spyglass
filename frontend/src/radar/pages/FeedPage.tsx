@@ -4,7 +4,6 @@
 // assistant answer cited, the items close to one item, the items close in meaning to the text of a
 // `related` address parameter, or one Watch group's week. The assistant panel is available here as on Today.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { getProfile } from '../api/client'
 import { ITEM_KINDS } from '../api/types'
 import { setAssistTarget } from '../assistant/assistStore'
 import { openItem } from '../components/openItem'
@@ -24,7 +23,7 @@ import { useFocusedFeed } from '../feed/useFocusedFeed'
 import { useMissedCount } from '../feed/useMissedCount'
 import { useDebounced } from '../hooks/useDebounced'
 import { useListKeys } from '../hooks/useListKeys'
-import { useResource } from '../hooks/useResource'
+import { useProfileSections } from '../hooks/useProfileSections'
 import { navigate } from '../router'
 import { useFilingConfiguredState } from '../state/filingConfigured'
 import { effectiveFiling, loadFilingCount, useFilingCount, useFilingVersion } from '../state/filingState'
@@ -72,10 +71,9 @@ export function FeedPage({ params, active = true }: { params: Record<string, str
   const missedCount = useMissedCount(active)
   const barRef = useRef<HTMLDivElement>(null)
   const barHeight = useElementHeight(barRef)
-  const profile = useResource('profile', getProfile)
   // The strip carries the profile's own sections. With no profile, or one without a section, there is
   // no strip: the built-in AI sections belong to no reader.
-  const sections = profile.data?.profile.sections ?? []
+  const sections = useProfileSections()
   // An address with `related` (a link from the reader's "Show related in the Feed") searches by meaning:
   // the box then holds that text, and typing replaces it in the address instead of using `q`.
   const textKey = params.related !== undefined ? 'related' : 'q'

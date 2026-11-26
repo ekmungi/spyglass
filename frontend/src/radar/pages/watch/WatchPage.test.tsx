@@ -8,7 +8,7 @@ import { ToastViewport } from '../../ui'
 import WatchPage from '../WatchPage'
 import { clearLoadCache } from '../sources/useLoad'
 import type { DiscoverResult, WatchRegister } from './api'
-import { clearToasts, entry, register } from './testFixtures'
+import { clearToasts, entry, register, serveProfile } from './testFixtures'
 
 const api = vi.hoisted(() => ({
   getWatch: vi.fn(),
@@ -48,6 +48,7 @@ async function openAdd(path: string | RegExp) {
 beforeEach(() => {
   clearLoadCache()
   clearToasts()
+  serveProfile()
   vi.clearAllMocks()
   api.getWatch.mockResolvedValue(register())
   api.changeEntry.mockResolvedValue({})
@@ -426,13 +427,14 @@ describe('the Add dialog', () => {
   it('follows a topic: creates a track with the name, search phrase and section', async () => {
     renderPage()
     const dialog = await openAdd(/Follow a topic/)
+    await within(dialog).findByLabelText('Section') // the profile's sections have arrived, so Follow is on
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
     expect(await within(dialog).findByText('Give the topic a name first.')).toBeInTheDocument()
     expect(api.createTrack).not.toHaveBeenCalled()
 
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'AI in drug discovery' } })
     fireEvent.change(within(dialog).getByLabelText('Search phrase'), { target: { value: '"drug discovery" AI' } })
-    fireEvent.change(within(dialog).getByLabelText('Section'), { target: { value: 'industry' } })
+    fireEvent.change(await within(dialog).findByLabelText('Section'), { target: { value: 'industry' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
     await waitFor(() =>
       expect(api.createTrack).toHaveBeenCalledWith({ label: 'AI in drug discovery', query: '"drug discovery" AI', section: 'industry', kind: 'topic' }),
@@ -446,6 +448,7 @@ describe('the Add dialog', () => {
     api.createTrack.mockRejectedValue(new ApiError('You already follow a track with this name.', { status: 409, kind: 'http', path: '/tracks' }))
     renderPage()
     const dialog = await openAdd(/Follow a topic/)
+    await within(dialog).findByLabelText('Section')
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Capsule endoscopy' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
     await waitFor(() => expect(api.createTrack).toHaveBeenCalledWith(expect.objectContaining({ query: 'Capsule endoscopy' })))

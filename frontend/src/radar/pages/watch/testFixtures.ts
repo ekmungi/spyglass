@@ -1,7 +1,30 @@
 // Shared builders for the Watch page tests: a register entry, a recent item and a small register, and
 // a way to clear the toasts an earlier test left on screen.
+import type { ProfileSection } from '../../api/types'
+import { setFetchForTesting } from '../../api/transport'
+import { clearResourceCache } from '../../hooks/useResource'
 import { dismissToast, subscribeToasts, type ToastMessage } from '../../ui/toastStore'
 import type { WatchEntry, WatchRegister } from './api'
+
+/** Example sections a test stores in the profile; the interface has no built-in list of its own. */
+export const TEST_SECTIONS: ProfileSection[] = [
+  { key: 'models', label: 'Models and platforms', description: '' },
+  { key: 'health', label: 'Healthcare and devices', description: '' },
+  { key: 'industry', label: 'Industry and use cases', description: '' },
+]
+
+/**
+ * Make the service answer GET /profile with these stored sections (and nothing else), after clearing
+ * any profile an earlier test cached. Pair it with setFetchForTesting(null) when the test ends.
+ */
+export function serveProfile(sections: ProfileSection[] = TEST_SECTIONS): void {
+  clearResourceCache()
+  setFetchForTesting(async (url) =>
+    url.endsWith('/profile')
+      ? new Response(JSON.stringify({ profile: { version: 1, statement: 'A reader.', sections, topics: [], avoid: [] }, examples: { liked: [], disliked: [] } }), { status: 200 })
+      : new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 }),
+  )
+}
 
 /** Dismiss every toast still queued, so a test never finds an earlier test's message or Undo. */
 export function clearToasts(): void {

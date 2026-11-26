@@ -2,8 +2,9 @@
 import { useId, useState, type FormEvent } from 'react'
 import type { Track } from '../../api/types'
 import { errorMessage } from '../../api/errors'
-import { DEFAULT_SECTIONS } from '../../lib/sections'
+import { useProfileSections } from '../../hooks/useProfileSections'
 import { Button, Dialog, Select } from '../../ui'
+import { NoSectionsNote } from './NoSectionsNote'
 
 export interface TrackFields {
   label: string
@@ -28,11 +29,12 @@ export function TrackEditDialog({ track, onClose, onSave }: TrackEditDialogProps
   const labelId = useId()
   const queryId = useId()
   const formId = useId()
-  const known = DEFAULT_SECTIONS.map((entry) => ({ value: entry.key, label: entry.label }))
+  const known = useProfileSections().map((entry) => ({ value: entry.key, label: entry.label || entry.key }))
   // A track can carry a section the profile no longer lists; keep it selectable so saving does not move it.
-  const sections = known.some((entry) => entry.value === track.section)
-    ? known
-    : [{ value: track.section, label: track.section_label || track.section }, ...known]
+  const sections =
+    !track.section || known.some((entry) => entry.value === track.section)
+      ? known
+      : [{ value: track.section, label: track.section_label || track.section }, ...known]
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -77,7 +79,7 @@ export function TrackEditDialog({ track, onClose, onSave }: TrackEditDialogProps
           <span className="r-meta">What Spyglass searches the news for each day.</span>
         </div>
         <div className="r-field">
-          <Select label="Section" value={section} onChange={setSection} options={sections} />
+          {sections.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={sections} /> : <NoSectionsNote onLeave={onClose} />}
         </div>
         {problem && (
           <p className="r-error-text" role="alert">

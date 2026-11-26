@@ -1,11 +1,9 @@
 // Brief states: the "You are caught up" end marker, the no-brief empty state with Compose now,
 // and the loading skeleton.
-import { useState } from 'react'
-import { generateBrief } from '../api/client'
-import { errorMessage } from '../api/errors'
 import type { BriefDoc } from '../api/types'
 import { buildHash, navigate } from '../router'
 import { Button, EmptyState, Skeleton } from '../ui'
+import { useCompose } from './useCompose'
 
 /** The end of the brief: caught up, how much was filtered, and the way to the Feed. */
 export function CaughtUp({ filteredOut }: { filteredOut: number }) {
@@ -31,22 +29,7 @@ export function CaughtUp({ filteredOut }: { filteredOut: number }) {
 
 /** No brief yet: explain, offer Compose now, and show progress while it runs. */
 export function EmptyBrief({ onComposed, title = 'No brief yet today' }: { onComposed: (brief: BriefDoc) => void; title?: string }) {
-  const [composing, setComposing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const compose = async () => {
-    setComposing(true)
-    setError(null)
-    try {
-      const brief = await generateBrief(null)
-      if (!brief) throw new Error('Nothing new has been collected yet, so there is nothing to compose.')
-      onComposed(brief)
-    } catch (cause) {
-      setError(errorMessage(cause))
-    } finally {
-      setComposing(false)
-    }
-  }
+  const { composing, error, compose } = useCompose(onComposed)
 
   if (composing) {
     return (

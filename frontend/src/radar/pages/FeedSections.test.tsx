@@ -5,9 +5,18 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
 import { clearResourceCache, peekResource } from '../hooks/useResource'
-import { DEFAULT_SECTIONS } from '../lib/sections'
 import { mockFetch, resetMockState } from '../mock'
 import { FeedPage } from './FeedPage'
+
+/** The section names of the sample service's profile, in order. */
+const SAMPLE_SECTION_LABELS = [
+  'Models & platforms',
+  'Labs & research',
+  'Building with agents',
+  'Healthcare AI & medtech',
+  'Industry & use cases',
+  'Where AI is heading',
+]
 
 const PROFILE_SECTIONS = [
   { key: 'models', label: 'Models, platforms and tooling', description: 'Releases that change what you can build.' },
@@ -77,6 +86,6 @@ describe('Feed sections strip', () => {
     await screen.findByPlaceholderText(/Search titles/)
     // The description reaches the tab only once the sample profile has loaded, so this wait is the signal that it did.
     await waitFor(() => expect(within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name: 'Where AI is heading' })).toHaveAttribute('title', expect.stringContaining('Sample description')))
-    expect(chipNames()).toEqual(DEFAULT_SECTIONS.map((section) => section.label))
+    expect(chipNames()).toEqual(SAMPLE_SECTION_LABELS)
   })
 })

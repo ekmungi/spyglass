@@ -16,8 +16,11 @@ export interface SetupState {
   missing: SetupPart[]
 }
 
-/** Where one step stands: finished, the one to do now, or still waiting for an earlier step. */
-export type StepState = 'done' | 'current' | 'waiting'
+/**
+ * Where one step stands: finished, the one to do now, open (it can be started but is not the one to
+ * do now), or waiting for the AI step, which switches it off.
+ */
+export type StepState = 'done' | 'current' | 'open' | 'waiting'
 
 /**
  * Read the set-up state. Resolves to null when this copy of the service does not offer it (404), so
@@ -32,25 +35,32 @@ export async function getSetup(signal?: AbortSignal): Promise<SetupState | null>
   }
 }
 
-/** Whether the service lists a part as still missing. The flags decide for the engine, so both are read. */
-function isDone(state: SetupState, part: SetupPart): boolean {
+/** Whether the service counts a part as done. The engine needs both flags: the assistant and the judging. */
+export function isPartDone(state: SetupState, part: SetupPart): boolean {
   if (part === 'engine') return state.assistant_engine && state.judging_engine
   return part === 'profile' ? state.profile : state.sources
 }
 
 /**
- * The state of the four steps (the AI, the profile, the sources, the first brief), in page order. A
- * step is done when its part is done, the first part that is not done is the current one, and every
- * step after it waits. The last step has no part of its own: it is the current one once the other three are done, and never done while the page shows.
+ * The state of the four steps (the AI, the profile, the sources, the first brief), in page order.
+ * Step 1 is the current one until the engine is done. Steps 2 and 3 are waiting (switched off)
+ * whenever the engine step is not done, unless their own part is already done; once it is done they
+ * are open for work, and the first one still to do is the current one. Step 3 depends on step 1
+ * only, so it is open even before the profile exists. The last step has no part of its own: it is
+ * the current one once the other three are done, and never done while the page shows.
  */
 export function setupStepStates(state: SetupState): [StepState, StepState, StepState, StepState] {
-  const parts: SetupPart[] = ['engine', 'profile', 'sources']
-  let currentTaken = false
-  const states = parts.map((part): StepState => {
-    if (isDone(state, part)) return 'done'
-    if (currentTaken) return 'waiting'
-    currentTaken = true
-    return 'current'
-  })
-  return [states[0], states[1], states[2], states.every((step) => step === 'done') ? 'current' : 'waiting']
+  const engineDone = isPartDone(state, 'engine')
+  const profileDone = isPartDone(state, 'profile')
+  const sourcesDone = isPartDone(state, 'sources')
+  const first: StepState = engineDone ? 'done' : 'current'
+  const second: StepState = profileDone ? 'done' : engineDone ? 'current' : 'waiting'
+  const third: StepState = sourcesDone ? 'done' : !engineDone ? 'waiting' : profileDone ? 'current' : 'open'
+  const last: StepState = engineDone && profileDone && sourcesDone ? 'current' : 'waiting'
+  return [first, second, third, last]
+}
+
+/** Whether a step's button is switched off: steps 2 and 3 are off until the AI step is done, whatever their own state. */
+export function isStepDisabled(index: number, state: SetupState): boolean {
+  return (index === 1 || index === 2) && !isPartDone(state, 'engine')
 }

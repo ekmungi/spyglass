@@ -20,10 +20,15 @@ describe('firstTabWithProblem', () => {
   })
 
   it('names the tab of the first problem in strip order', () => {
-    expect(check({ ...good, statement: ' ', avoid: [''] })).toBe('about')
+    expect(check({ ...good, statement: 'x'.repeat(2001), avoid: [''] })).toBe('about')
     expect(check({ ...good, sections: [{ key: 'models', label: '', description: '' }], avoid: [''] })).toBe('sections')
     expect(check({ ...good, topics: [{ name: '', section: '' }], avoid: [''] })).toBe('topics')
     expect(check({ ...good, avoid: [''] })).toBe('avoid')
+  })
+
+  it('does not count an empty statement or an empty section list as a problem', () => {
+    expect(check({ ...good, statement: ' ' })).toBeNull()
+    expect(check({ ...good, sections: [], topics: [] })).toBeNull()
   })
 
   it('sends a too-long list to its own tab', () => {

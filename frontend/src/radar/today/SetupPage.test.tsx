@@ -4,12 +4,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
-import type { TodayResponse } from '../api/types'
+import type { BriefDoc, TodayResponse } from '../api/types'
 import { clearResourceCache } from '../hooks/useResource'
 import { buildBrief } from '../mock/brief'
 import { buildItems } from '../mock/items'
 import { TodayPage } from '../pages/TodayPage'
-import { CollectingNotice, COLLECTING_POLL_MS } from './CollectingNotice'
+import { COLLECTING_COMPOSE_AFTER_MS, COLLECTING_POLL_MS, CollectingNotice } from './CollectingNotice'
 import { SetupPage } from './SetupPage'
 import { getSetup, setupStepStates, type SetupState } from './setupApi'
 
@@ -37,7 +37,7 @@ afterEach(() => {
 describe('setupStepStates', () => {
   it('marks the first missing step as the current one and the later ones as waiting', () => {
     expect(setupStepStates(NOT_STARTED)).toEqual(['current', 'waiting', 'waiting', 'waiting'])
-    expect(setupStepStates(ENGINE_DONE)).toEqual(['done', 'current', 'waiting', 'waiting'])
+    expect(setupStepStates(ENGINE_DONE)).toEqual(['done', 'current', 'open', 'waiting'])
   })
 
   it('counts the engine as done only when both the assistant and the judging engine are set', () => {
@@ -48,6 +48,10 @@ describe('setupStepStates', () => {
   it('shows a later step as done when it is not missing, even if an earlier one is', () => {
     const noProfile: SetupState = { ...READY, ready: false, profile: false, missing: ['profile'] }
     expect(setupStepStates(noProfile)).toEqual(['done', 'current', 'done', 'waiting'])
+  })
+
+  it('makes step 3 current only once the profile is done, and open (not primary) before that', () => {
+    expect(setupStepStates({ ...ENGINE_DONE, profile: true, missing: ['sources'] })).toEqual(['done', 'done', 'current', 'waiting'])
   })
 })
 
@@ -84,7 +88,16 @@ describe('SetupPage', () => {
     const states = () => screen.getAllByRole('listitem').map((step) => within(step).getByTestId('setup-state').textContent)
     expect(states()).toEqual(['Not set', 'After step 1', 'After step 2', 'After step 3'])
     rerender(<SetupPage state={ENGINE_DONE} />)
-    expect(states()).toEqual(['Done', 'Not started', 'After step 2', 'After step 3'])
+    expect(states()).toEqual(['Done', 'Not started', 'Not started', 'After step 3'])
+  })
+
+  it('says what is left when the assistant works but the judging engine does not', () => {
+    const half: SetupState = { ...NOT_STARTED, assistant_engine: true, judging_engine: false }
+    render(<SetupPage state={half} />)
+    const first = screen.getAllByRole('listitem')[0]
+    expect(within(first).getByTestId('setup-state')).toHaveTextContent(
+      'The assistant works. The daily judging still needs an engine that can judge.',
+    )
   })
 
   it('gives step 1 the primary button and switches steps 2 and 3 off until the engine is set', () => {
@@ -98,12 +111,22 @@ describe('SetupPage', () => {
     expect(within(screen.getAllByRole('listitem')[3]).queryByRole('button')).toBeNull()
   })
 
-  it('moves the primary button to step 2 once the engine is set, and keeps step 3 off until the profile is done', () => {
+  it('moves the primary button to step 2 once the engine is set, and switches step 3 on even with no profile', () => {
     render(<SetupPage state={ENGINE_DONE} />)
     expect(screen.getByRole('button', { name: 'Set up the AI' })).not.toHaveClass('r-btn--primary')
     expect(screen.getByRole('button', { name: 'Start the interview' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Start the interview' })).toHaveClass('r-btn--primary')
+    // Step 3 is tied to step 1 only, not to the profile.
+    expect(screen.getByRole('button', { name: 'Choose sources' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Choose sources' })).not.toHaveClass('r-btn--primary')
+  })
+
+  it('switches steps 2 and 3 off whenever the engine step is not done, whatever their own state reads', () => {
+    const half: SetupState = { assistant_engine: true, judging_engine: false, profile: true, sources: true, ready: false, missing: ['engine'] }
+    render(<SetupPage state={half} />)
+    expect(screen.getByRole('button', { name: 'Start the interview' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Choose sources' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Set up the AI' })).toBeEnabled()
   })
 
   it('takes each button to its page', () => {
@@ -113,7 +136,6 @@ describe('SetupPage', () => {
     rerender(<SetupPage state={ENGINE_DONE} />)
     fireEvent.click(screen.getByRole('button', { name: 'Start the interview' }))
     expect(window.location.hash).toBe('#/profile')
-    rerender(<SetupPage state={{ ...ENGINE_DONE, profile: true, missing: ['sources'] }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Choose sources' }))
     expect(window.location.hash).toBe('#/sources')
   })
@@ -189,20 +211,142 @@ describe('Today before set-up is finished', () => {
   })
 })
 
+/** Serve /status (the running flag) and /briefs/generate for the notice's own calls. */
+function serveStatus(running: boolean, generated?: BriefDoc): string[] {
+  const calls: string[] = []
+  setFetchForTesting(async (url, init) => {
+    calls.push(`${init?.method ?? 'GET'} ${url}`)
+    if (url.endsWith('/status')) return new Response(JSON.stringify({ cycle_running: running }), { status: 200 })
+    if (url.endsWith('/briefs/generate') && generated) return new Response(JSON.stringify(generated), { status: 200 })
+    return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 })
+  })
+  return calls
+}
+
 describe('CollectingNotice', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('asks the page to look again every few seconds, and stops when it goes away', () => {
     vi.useFakeTimers()
-    try {
-      const poll = vi.fn()
-      const { unmount } = render(<CollectingNotice onPoll={poll} />)
-      expect(poll).not.toHaveBeenCalled()
-      vi.advanceTimersByTime(COLLECTING_POLL_MS * 2)
-      expect(poll).toHaveBeenCalledTimes(2)
-      unmount()
-      vi.advanceTimersByTime(COLLECTING_POLL_MS * 2)
-      expect(poll).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.useRealTimers()
-    }
+    serveStatus(true)
+    const poll = vi.fn()
+    const { unmount } = render(<CollectingNotice active onPoll={poll} onComposed={() => {}} />)
+    expect(poll).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(COLLECTING_POLL_MS * 2)
+    expect(poll).toHaveBeenCalledTimes(2)
+    unmount()
+    vi.advanceTimersByTime(COLLECTING_POLL_MS * 2)
+    expect(poll).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not poll while the page is not active', () => {
+    vi.useFakeTimers()
+    const calls = serveStatus(true)
+    const poll = vi.fn()
+    render(<CollectingNotice active={false} onPoll={poll} onComposed={() => {}} />)
+    vi.advanceTimersByTime(COLLECTING_COMPOSE_AFTER_MS * 2)
+    expect(poll).not.toHaveBeenCalled()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('offers Compose now after about thirty seconds, and composes on a click', async () => {
+    vi.useFakeTimers()
+    const brief = buildBrief(buildItems(), '2026-11-12')
+    const calls = serveStatus(true, brief)
+    const onComposed = vi.fn()
+    render(<CollectingNotice active onPoll={() => {}} onComposed={onComposed} />)
+    expect(screen.queryByRole('button', { name: 'Compose now' })).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(COLLECTING_COMPOSE_AFTER_MS)
+    })
+    const button = screen.getByRole('button', { name: 'Compose now' })
+    expect(screen.getByText('Collecting and judging')).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(button)
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(calls).toContain('POST /api/radar/briefs/generate')
+    expect(onComposed).toHaveBeenCalledWith(brief)
+  })
+
+  it('offers Compose now sooner when the service says no collection is running', async () => {
+    vi.useFakeTimers()
+    serveStatus(false)
+    render(<CollectingNotice active onPoll={() => {}} onComposed={() => {}} />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(COLLECTING_POLL_MS + 50)
+    })
+    expect(screen.getByRole('button', { name: 'Compose now' })).toBeInTheDocument()
+  })
+
+  it('keeps waiting without a button while the service says a collection is running', async () => {
+    vi.useFakeTimers()
+    serveStatus(true)
+    render(<CollectingNotice active onPoll={() => {}} onComposed={() => {}} />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(COLLECTING_POLL_MS * 2 + 50)
+    })
+    expect(screen.queryByRole('button', { name: 'Compose now' })).toBeNull()
+  })
+
+  it('shows the reason when composing is refused', async () => {
+    vi.useFakeTimers()
+    setFetchForTesting(async (url) => {
+      if (url.endsWith('/briefs/generate')) return new Response(JSON.stringify({ detail: 'Nothing has been collected yet.' }), { status: 409 })
+      return new Response(JSON.stringify({ cycle_running: false }), { status: 200 })
+    })
+    render(<CollectingNotice active onPoll={() => {}} onComposed={() => {}} />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(COLLECTING_POLL_MS + 50)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Compose now' }))
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('Nothing has been collected yet.')
+  })
+})
+
+describe('Today after set-up: the notice does not come back', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('does not show the notice again when a later day has no brief yet', async () => {
+    let setup = NOT_STARTED
+    let today: TodayResponse = NO_BRIEF
+    serve(() => setup, () => today)
+    const { rerender } = render(<TodayPage active />)
+    await screen.findByRole('heading', { name: 'Set up Spyglass' })
+    setup = READY
+    await act(async () => rerender(<TodayPage active={false} />))
+    await act(async () => rerender(<TodayPage active />))
+    await screen.findByText('Collecting and judging')
+    // The first brief arrives and is shown.
+    today = { brief: buildBrief(buildItems(), '2026-11-12'), days: ['2026-11-12'], status: {} }
+    await act(async () => rerender(<TodayPage active={false} />))
+    await act(async () => rerender(<TodayPage active />))
+    await screen.findByText('Top stories')
+    // Next day: the service has no brief yet. The page is an ordinary empty Today, not the notice.
+    today = NO_BRIEF
+    await act(async () => rerender(<TodayPage active={false} />))
+    await act(async () => rerender(<TodayPage active />))
+    expect(await screen.findByText('No brief yet today')).toBeInTheDocument()
+    expect(screen.queryByText('Collecting and judging')).toBeNull()
+  })
+
+  it('drops the notice when the local day changes before any brief has arrived', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 12, 23, 50) })
+    let setup = NOT_STARTED
+    serve(() => setup, () => NO_BRIEF)
+    const { rerender } = render(<TodayPage active />)
+    await screen.findByRole('heading', { name: 'Set up Spyglass' })
+    setup = READY
+    await act(async () => rerender(<TodayPage active={false} />))
+    await act(async () => rerender(<TodayPage active />))
+    await screen.findByText('Collecting and judging')
+    vi.setSystemTime(new Date(2026, 10, 13, 8, 0))
+    await act(async () => rerender(<TodayPage active={false} />))
+    await act(async () => rerender(<TodayPage active />))
+    expect(await screen.findByText('No brief yet today')).toBeInTheDocument()
+    expect(screen.queryByText('Collecting and judging')).toBeNull()
   })
 })

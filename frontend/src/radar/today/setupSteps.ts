@@ -1,5 +1,5 @@
 // The words of the four set-up steps: what each is for, what the reader does, and its button.
-import type { StepState } from './setupApi'
+import type { SetupState, StepState } from './setupApi'
 
 export interface SetupStep {
   name: string
@@ -45,9 +45,16 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   },
 ]
 
-/** The words in a step's state column: Done, the current step's own words, or "After step N". */
-export function stepStateText(index: number, state: StepState): string {
+/** Said in step 1's state column when the assistant has an engine but the daily judging has none. */
+export const JUDGING_MISSING_TEXT = 'The assistant works. The daily judging still needs an engine that can judge.'
+
+/**
+ * The words in a step's state column: Done, the step's own words while it is current or open, or "After
+ * step N" while it waits. Step 1 says what is left when only the assistant has an engine.
+ */
+export function stepStateText(index: number, state: StepState, setup: SetupState): string {
   if (state === 'done') return 'Done'
-  if (state === 'current') return SETUP_STEPS[index].currentText
+  if (index === 0 && setup.assistant_engine && !setup.judging_engine) return JUDGING_MISSING_TEXT
+  if (state === 'current' || state === 'open') return SETUP_STEPS[index].currentText
   return `After step ${index}`
 }

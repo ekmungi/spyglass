@@ -14,6 +14,7 @@ import { LearnedBlock } from './profile/LearnedBlock'
 import { profileGap } from './profile/profileGap'
 import { firstTabWithProblem, PROFILE_TABS, type ProfileTabKey } from './profile/profileTabs'
 import { ProjectsSection } from './profile/ProjectsSection'
+import { makeSectionKey } from './profile/sectionKey'
 import { SectionsEditor } from './profile/SectionsEditor'
 import { TopicsEditor } from './profile/TopicsEditor'
 import { useProjectsDraft } from './profile/useProjectsDraft'
@@ -231,6 +232,23 @@ export default function ProfilePage() {
             errors={shown.sections}
             onChange={(index, patch) =>
               change((profile) => ({ ...profile, sections: profile.sections.map((section, i) => (i === index ? { ...section, ...patch } : section)) }))
+            }
+            onAdd={(label, description) =>
+              change((profile) => ({
+                ...profile,
+                sections: [...profile.sections, { key: makeSectionKey(label, profile.sections.map((section) => section.key)), label, description }],
+              }))
+            }
+            onRemove={(index) =>
+              change((profile) => {
+                const removed = profile.sections[index]?.key
+                return {
+                  ...profile,
+                  sections: profile.sections.filter((_, i) => i !== index),
+                  // A topic that sat in the removed section is left without one, not pointing at nothing.
+                  topics: profile.topics.map((topic) => (topic.section === removed ? { ...topic, section: '' } : topic)),
+                }
+              })
             }
           />
         </section>

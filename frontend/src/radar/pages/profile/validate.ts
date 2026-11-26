@@ -29,9 +29,10 @@ export function countErrors(errors: ProfileErrors): number {
 /** Check a draft profile; an empty result (countErrors 0) means it can be saved. */
 export function validateProfile(draft: Profile): ProfileErrors {
   const errors: ProfileErrors = { sections: {}, topics: {}, avoid: {}, lists: [] }
+  // A profile may be saved without a statement or without a section; the page says what is still
+  // missing for a complete one. Only the limits can refuse a save.
   const statement = draft.statement.trim()
-  if (!statement) errors.statement = 'Describe who you are and what you need to know; Spyglass cannot judge without it.'
-  else if (statement.length > LIMITS.statement) errors.statement = `Keep this under ${LIMITS.statement} characters (it is ${statement.length}).`
+  if (statement.length > LIMITS.statement) errors.statement = `Keep this under ${LIMITS.statement} characters (it is ${statement.length}).`
 
   draft.sections.forEach((section, index) => {
     const entry: { label?: string; description?: string } = {}

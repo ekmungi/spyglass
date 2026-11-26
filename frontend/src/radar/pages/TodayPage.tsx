@@ -22,6 +22,7 @@ import { Masthead } from '../today/Masthead'
 import { orderedSections, sectionStories } from '../today/sections'
 import { getSetup } from '../today/setupApi'
 import { SetupPage } from '../today/SetupPage'
+import { useSetupJustFinished } from '../today/useSetupJustFinished'
 import { Button, EmptyState } from '../ui'
 import '../today/today.css'
 
@@ -108,12 +109,9 @@ export function TodayPage({ day, active = true }: { day?: string; active?: boole
   // service does not offer set-up, which leaves Today as it was.
   const setup = useResource('setup', getSetup, { active, revalidateOnFocus: true })
   const setupState = setup.data ?? null
-  // Once the page has seen set-up unfinished, finishing it shows "Collecting and judging" until the
-  // first brief arrives. State set during render is the way to remember this without an effect.
-  const [sawUnfinished, setSawUnfinished] = useState(false)
-  if (setupState && !setupState.ready && !sawUnfinished) setSawUnfinished(true)
+  // "Collecting and judging" shows from the moment set-up turns ready until the first brief exists.
   const unfinished = viewingLatest && setupState !== null && !setupState.ready
-  const justFinished = viewingLatest && sawUnfinished && setupState?.ready === true
+  const justFinished = useSetupJustFinished(setupState, Boolean(brief)) && viewingLatest
 
   const ask = useAskPill('today', active)
   const unopenedDays = (today.data?.unopened_days ?? []).filter((unopened) => unopened !== brief?.day)
@@ -123,7 +121,7 @@ export function TodayPage({ day, active = true }: { day?: string; active?: boole
   // Keyed by day, so another day's brief starts with no story selected and every section on its
   // first page, even when it was cached and draws at once.
   if (brief) body = <BriefBody key={brief.day} brief={brief} days={days} latestDay={latestDay} active={active} unopenedDays={unopenedDays} filingLine={filingLine} askRef={ask.watchButton} />
-  else if (justFinished) body = <CollectingNotice onPoll={today.reload} />
+  else if (justFinished) body = <CollectingNotice active={active} onPoll={today.reload} onComposed={onComposed} />
   else if (loading || (viewingLatest && setup.loading)) body = <BriefSkeleton />
   else if (unfinished && setupState) body = <SetupPage state={setupState} />
   else if (error && !(error instanceof ApiError && error.status === 404)) {

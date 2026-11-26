@@ -83,17 +83,94 @@ describe('ProfilePage', () => {
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled()
   })
 
-  it('refuses to save an empty statement or an empty topic and says what to fix', async () => {
+  it('refuses to save an empty topic and says what to fix, and an empty statement is not a problem', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.change(statementBox(), { target: { value: '   ' } })
     fireEvent.change(screen.getByLabelText('Topic 2'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
-    expect(await screen.findByText(/Describe who you are/)).toBeInTheDocument()
-    expect(screen.getByText('Give this topic a name, or remove it.')).toBeInTheDocument()
-    expect(screen.getByText('2 things need fixing before you can save.')).toBeInTheDocument()
-    expect(statementBox()).toHaveAttribute('aria-invalid', 'true')
+    expect(await screen.findByText('Give this topic a name, or remove it.')).toBeInTheDocument()
+    expect(screen.getByText('One thing needs fixing before you can save.')).toBeInTheDocument()
+    expect(statementBox()).not.toHaveAttribute('aria-invalid')
     expect(api.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('refuses a statement over the limit', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: 'x'.repeat(2001) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    expect(await screen.findByText(/Keep this under 2000 characters/)).toBeInTheDocument()
+    expect(api.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('saves a profile that has sections and no statement', async () => {
+    api.saveProfile.mockResolvedValue(reply(4))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(1))
+    expect(api.saveProfile.mock.calls[0][0].statement).toBe('')
+    expect(api.saveProfile.mock.calls[0][0].sections).toHaveLength(2)
+  })
+
+  it('saves a profile that has a statement and no sections, and still says a section is missing', async () => {
+    const noSections = { ...reply(), profile: { ...reply().profile, sections: [], topics: [] } }
+    api.loadProfile.mockResolvedValue(noSections)
+    api.saveProfile.mockResolvedValue({ ...noSections, profile: { ...noSections.profile, version: 4, statement: 'Changed.' } })
+    render(<ProfilePage />)
+    await screen.findByText('Still missing: at least one section for your brief.')
+    fireEvent.change(statementBox(), { target: { value: 'Changed.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(1))
+    expect(api.saveProfile.mock.calls[0][0].sections).toEqual([])
+    expect(await screen.findByText('Still missing: at least one section for your brief.')).toBeInTheDocument()
+  })
+
+  it('adds the first section by hand on an empty profile and saves it', async () => {
+    api.loadProfile.mockResolvedValue(parseProfileReply({ profile: null, examples: { liked: [], disliked: [] } }))
+    api.saveProfile.mockResolvedValue(reply(4))
+    render(<ProfilePage />)
+    await screen.findByText(/Your profile is empty/)
+    fireEvent.click(tab(/^Sections/))
+    fireEvent.change(screen.getByLabelText('New section name'), { target: { value: 'Battery recycling' } })
+    fireEvent.change(screen.getByLabelText('What belongs in the new section'), { target: { value: 'Plants and processes.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add section' }))
+    expect(screen.getAllByLabelText('Section name')[0]).toHaveValue('Battery recycling')
+    expect(screen.getByLabelText('New section name')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(1))
+    expect(api.saveProfile.mock.calls[0][0].sections).toEqual([{ key: 'battery-recycling', label: 'Battery recycling', description: 'Plants and processes.' }])
+  })
+
+  it('asks for a name before adding a section and refuses a name that is already a section', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.click(tab(/^Sections/))
+    fireEvent.click(screen.getByRole('button', { name: 'Add section' }))
+    expect(screen.getByText('Write a name for the section first.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('New section name'), { target: { value: ' health ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add section' }))
+    expect(screen.getByText('There is already a section with this name.')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Section name')).toHaveLength(2)
+  })
+
+  it('removes a section and takes it off the topics that used it', async () => {
+    api.saveProfile.mockResolvedValue(reply(4))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.click(tab(/^Sections/))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove section Health' }))
+    expect(screen.getAllByLabelText('Section name')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(1))
+    const sent = api.saveProfile.mock.calls[0][0]
+    expect(sent.sections.map((section: { key: string }) => section.key)).toEqual(['models'])
+    expect(sent.topics).toEqual([
+      { name: 'AI in medical imaging', section: '' },
+      { name: 'Open-weight models', section: 'models' },
+    ])
   })
 
   it('saves the edited profile and confirms it', async () => {
@@ -231,10 +308,10 @@ describe('ProfilePage tabs', () => {
   it('opens the first tab that holds a problem when a save is refused', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
-    fireEvent.change(statementBox(), { target: { value: '   ' } })
+    fireEvent.change(statementBox(), { target: { value: 'x'.repeat(2001) } })
     fireEvent.click(tab(/^Leave out/))
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
-    expect(await screen.findByText(/Describe who you are/)).toBeVisible()
+    expect(await screen.findByText(/Keep this under 2000 characters/)).toBeVisible()
     expect(tab('About you')).toHaveAttribute('aria-selected', 'true')
     expect(api.saveProfile).not.toHaveBeenCalled()
   })
