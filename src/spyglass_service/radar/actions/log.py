@@ -26,6 +26,8 @@ _MAX_INPUT_CHARS = 4000
 # A single text value is cut at this length, and nesting deeper than this is written as text.
 _MAX_VALUE_CHARS = 1000
 _MAX_DEPTH = 8
+# A key of a dict inside a stored value is cut here: callers choose such names, and a long one is noise.
+_MAX_KEY_CHARS = 40
 # For an action whose inputs hold names a caller chooses: a function that keeps only what is safe to store.
 INPUT_FILTERS: dict[str, Callable[[dict], dict]] = {}
 
@@ -50,7 +52,7 @@ def jsonable(value: Any, depth: int = 0) -> Any:
     if depth >= _MAX_DEPTH:
         return short(repr(value), 80)
     if isinstance(value, dict):
-        return {str(k)[:_MAX_VALUE_CHARS]: jsonable(v, depth + 1) for k, v in value.items()}
+        return {str(k): jsonable(v, depth + 1) for k, v in value.items()}
     if isinstance(value, (list, tuple, set, frozenset)):
         return [jsonable(v, depth + 1) for v in value]
     return short(repr(value), 200)
@@ -74,13 +76,24 @@ def redact(value: Any) -> Any:
     return value
 
 
+def _cut_keys(value: Any) -> Any:
+    """A copy of JSON-safe `value` with every dict key cut to `_MAX_KEY_CHARS` characters."""
+    if isinstance(value, dict):
+        return {k[:_MAX_KEY_CHARS]: _cut_keys(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_cut_keys(v) for v in value]
+    return value
+
+
 def inputs_text(action: str, args: Any) -> str:
     """The JSON text stored for a write's inputs: filtered for the action, written safely, secrets removed."""
     data = args if isinstance(args, dict) else {}
     keep = INPUT_FILTERS.get(action)
     if keep is not None:
         data = keep(data)
-    text = json.dumps(redact(jsonable(data)), ensure_ascii=False, separators=(",", ":"))
+    # Secrets are removed by the whole key before any key is cut: cutting first could hide the
+    # secret word at the end of a long name.
+    text = json.dumps(_cut_keys(redact(jsonable(data))), ensure_ascii=False, separators=(",", ":"))
     return text if len(text) <= _MAX_INPUT_CHARS else json.dumps({"truncated": True})
 
 
