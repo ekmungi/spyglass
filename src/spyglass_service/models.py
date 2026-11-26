@@ -282,6 +282,8 @@ class Feed(SQLModel, table=True):
     last_error: str | None = Field(default=None)
     # How this feed was added: import | discovery | manual.
     added_via: str
+    # Hacker News entries only: an optional search the entry runs besides the front page.
+    search_text: str = Field(default="", sa_column_kwargs={"server_default": ""})
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
 

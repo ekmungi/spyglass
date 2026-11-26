@@ -17,6 +17,7 @@ from xml.etree.ElementTree import ParseError
 import defusedxml
 import defusedxml.ElementTree as defused_ET
 
+from spyglass_service.feed_http import is_builtin_address
 from spyglass_service.models import Feed
 
 
@@ -83,6 +84,11 @@ def _collect_xml_urls(element: ET.Element, out: list[str]) -> None:
         _collect_xml_urls(outline, out)
 
 
+def _real_feeds(feeds: list[Feed]) -> list[Feed]:
+    """The rows that are real feeds: the Hacker News and community papers entries are left out."""
+    return [f for f in feeds if not is_builtin_address(f.feed_url)]
+
+
 def build_opml(feeds: list[Feed]) -> str:
     """Emit a well-formed OPML 2.0 document from a list of Feed rows.
 
@@ -103,7 +109,7 @@ def build_opml(feeds: list[Feed]) -> str:
     title_el.text = "Spyglass feeds"
 
     body_el = ET.SubElement(opml_el, "body")
-    for feed in feeds:
+    for feed in _real_feeds(feeds):
         ET.SubElement(
             body_el,
             "outline",
@@ -134,7 +140,8 @@ def build_markdown(feeds: list[Feed]) -> str:
         Markdown string where each feed is a bullet link on its own line.
         Returns an empty string when feeds is empty.
     """
-    if not feeds:
+    real = _real_feeds(feeds)
+    if not real:
         return ""
-    lines = [f"- [{feed.name}]({feed.feed_url})" for feed in feeds]
+    lines = [f"- [{feed.name}]({feed.feed_url})" for feed in real]
     return "\n".join(lines) + "\n"

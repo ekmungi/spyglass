@@ -61,6 +61,8 @@ _ADDED_COLUMNS = [
     # Radar watch register: the page section a name sits in, and how many items named a suggestion.
     ("watchentity", "section", "VARCHAR NOT NULL DEFAULT ''"),
     ("watchentity", "suggest_count", "INTEGER NOT NULL DEFAULT 0"),
+    # Feed list: the search a Hacker News entry runs besides the front page (empty = none).
+    ("feed", "search_text", "VARCHAR NOT NULL DEFAULT ''"),
 ]
 
 

@@ -9,7 +9,18 @@ from sqlmodel import Session, func, select
 
 from spyglass_service.feed_discovery import DiscoverResult, discover
 from spyglass_service.feed_io import OPMLParseError, build_markdown, build_opml, parse_opml
-from spyglass_service.feed_registry import NotAFeedError, add_feed, delete_feed, get_feed, list_feeds, update_feed
+from spyglass_service.feed_http import BUILTIN_ADDRESS_PREFIX
+from spyglass_service.feed_registry import (
+    BUILTIN_ITEM_SOURCE,
+    BUILTIN_SOURCES,
+    NotAFeedError,
+    add_builtin_source,
+    add_feed,
+    delete_feed,
+    get_feed,
+    list_feeds,
+    update_feed,
+)
 from spyglass_service.lifecycle import delete_cards
 from spyglass_service.models import Card, Feed, Item
 
@@ -57,6 +68,12 @@ class AddFeedBody(BaseModel):
     name: str | None = None
 
 
+class AddBuiltinBody(BaseModel):
+    """Body for POST /api/feeds/builtin: which built-in entry to add (a key of BUILTIN_SOURCES)."""
+
+    kind: str
+
+
 class PatchFeedBody(BaseModel):
     """Body for PATCH /api/feeds/{id}: partial update (enabled and/or name)."""
 
@@ -101,7 +118,7 @@ class DiscoverOut(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def _item_count_map(session: Session) -> dict[str, int]:
+def item_count_map(session: Session) -> dict[str, int]:
     """Build a feed_url -> item_count mapping in a single COUNT query.
 
     Groups Item rows by feed_url; only rows where feed_url is non-null contribute.
@@ -116,7 +133,16 @@ def _item_count_map(session: Session) -> dict[str, int]:
     rows = session.exec(
         select(Item.feed_url, func.count(Item.id)).where(Item.feed_url.isnot(None)).group_by(Item.feed_url)  # type: ignore[union-attr]
     ).all()
-    return {feed_url: count for feed_url, count in rows}
+    counts = {feed_url: count for feed_url, count in rows}
+    # The Hacker News and community papers entries own the items their collectors stored.
+    by_source = dict(session.exec(
+        select(Item.source, func.count(Item.id))
+        .where(Item.source.in_(list(BUILTIN_ITEM_SOURCE.values())))  # type: ignore[attr-defined]
+        .group_by(Item.source)
+    ).all())
+    for kind, source in BUILTIN_ITEM_SOURCE.items():
+        counts[f"{BUILTIN_ADDRESS_PREFIX}{kind}"] = by_source.get(source, 0)
+    return counts
 
 
 def _feed_out(feed: Feed, counts: dict[str, int]) -> FeedOut:
@@ -124,7 +150,7 @@ def _feed_out(feed: Feed, counts: dict[str, int]) -> FeedOut:
 
     Args:
         feed: Feed ORM instance (must have an id).
-        counts: Mapping of feed_url -> item_count (from _item_count_map).
+        counts: Mapping of feed_url -> item_count (from item_count_map).
 
     Returns:
         FeedOut pydantic model populated from the feed row.
@@ -158,7 +184,7 @@ def list_feeds_endpoint(request: Request) -> list[FeedOut]:
     """
     with Session(request.app.state.engine) as session:
         feeds = list_feeds(session)
-        counts = _item_count_map(session)
+        counts = item_count_map(session)
     return [_feed_out(f, counts) for f in feeds]
 
 
@@ -182,8 +208,27 @@ def add_feed_endpoint(request: Request, body: AddFeedBody) -> FeedOut:
                 status_code=422,
                 detail={"kind": exc.kind, "url": exc.url, "reason": exc.reason},
             ) from exc
-        counts = _item_count_map(session)
+        counts = item_count_map(session)
         return _feed_out(feed, counts)
+
+
+@router.post("/feeds/builtin")
+def add_builtin_endpoint(request: Request, body: AddBuiltinBody) -> FeedOut:
+    """Add the entry for Hacker News or community papers to the feed list.
+
+    Adding a kind that is already there answers the existing row.
+
+    Raises:
+        HTTPException 422: When the kind is not one of the built-in entries.
+    """
+    if body.kind not in BUILTIN_SOURCES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"kind must be one of: {', '.join(BUILTIN_SOURCES)}",
+        )
+    with Session(request.app.state.engine) as session:
+        feed = add_builtin_source(session, body.kind)
+        return _feed_out(feed, item_count_map(session))
 
 
 @router.patch("/feeds/{feed_id}")
@@ -200,7 +245,7 @@ def patch_feed_endpoint(request: Request, feed_id: int, body: PatchFeedBody) -> 
         feed = update_feed(session, feed_id, enabled=body.enabled, name=body.name)
         if feed is None:
             raise HTTPException(status_code=404, detail="feed not found")
-        counts = _item_count_map(session)
+        counts = item_count_map(session)
         return _feed_out(feed, counts)
 
 

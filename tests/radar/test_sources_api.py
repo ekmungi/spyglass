@@ -158,8 +158,9 @@ def test_sources_lists_feeds_and_collectors_with_last_runs(tmp_path) -> None:
             body = client.get("/sources").json()
         assert [f["name"] for f in body["feeds"]] == ["F"] and body["feeds"][0]["item_count"] == 0
         by_key = {c["key"]: c for c in body["collectors"]}
-        assert by_key["news"]["status"] == "ok" and by_key["news"]["new_items"] == 5
-        assert by_key["hn"]["status"] == "error" and by_key["hn"]["new_items"] is None
+        # The searches are not rows of the From you tab: the two built-in entries are feeds, and
+        # the news search and the watch sweep follow the watch list.
+        assert not set(by_key) & {"news", "hn", "hf_papers", "watch", "fda"}
         assert by_key["slack"]["status"] == "skipped"
         assert by_key["gmail"]["status"] == "never"
         assert {"rss", "raindrop"} <= set(by_key)

@@ -7,6 +7,7 @@ from spyglass_service.collectors.base import Collector
 from spyglass_service.collectors.raindrop import RaindropCollector
 from spyglass_service.collectors.rss import RssCollector
 from spyglass_service.config import Settings
+from spyglass_service.feed_http import is_builtin_address
 from spyglass_service.feed_registry import list_feeds
 
 
@@ -17,7 +18,9 @@ def build_collectors(settings: Settings, engine: Engine) -> list[Collector]:
     note in a vault is read to fill it.
 
     Only *enabled* Feed rows contribute to the RSS collector; disabled rows are
-    silently ignored so the user can pause a feed without losing its history.
+    silently ignored so the user can pause a feed without losing its history. The entries for
+    Hacker News and community papers are rows of the same list but are not feeds: their own
+    collectors read them, so the RSS collector never receives them.
 
     Args:
         settings: Runtime settings (data_dir, raindrop_token, feed_note_path).
@@ -29,7 +32,10 @@ def build_collectors(settings: Settings, engine: Engine) -> list[Collector]:
     collectors: list[Collector] = []
 
     with Session(engine) as session:
-        feed_urls = [f.feed_url for f in list_feeds(session) if f.enabled]
+        feed_urls = [
+            f.feed_url for f in list_feeds(session)
+            if f.enabled and not is_builtin_address(f.feed_url)
+        ]
 
     if feed_urls:
         collectors.append(

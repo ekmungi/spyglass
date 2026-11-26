@@ -1,10 +1,11 @@
-"""Radar collectors: news search, Hacker News, community papers, Gmail, Slack, the watch sweep and FDA.
+"""Radar collectors: news search, Hacker News, community papers, Gmail, Slack and the watch sweep.
 
 `collect_all` runs them one after another. Each is isolated: a failure is logged as a RunLog row
-and never stops the others. The watch sweep (one news search per watched organisation) and the
-FDA device decisions for the watched companies run once a day, not every cycle, unless the reader
-explicitly asks for them. The news search runs in every cycle. Gmail and Slack are read under the
-lock the capture poll also takes.
+and never stops the others. The watch sweep (one news search per watched organisation) runs once
+a day, not every cycle, unless the reader explicitly asks for it. The news search runs in every
+cycle and follows the watch list and the followed subjects only. Hacker News and community papers
+run only while an enabled entry of their kind is in the feed list. Gmail and Slack are read under
+the lock the capture poll also takes.
 """
 
 import logging
@@ -12,24 +13,25 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import Engine
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from spyglass_service.cards import materialize_cards
 from spyglass_service.config import Settings
 from spyglass_service.ingest import store_items
+from spyglass_service.models import Feed
 from spyglass_service.radar.models import RadarDoc, dumps, loads, utcnow
 from spyglass_service.radar.sources._common import NotConfigured, capture_sources_lock, log_run
 
 logger = logging.getLogger(__name__)
 
 # Keys of the returned counts, in run order.
-COLLECTORS = ("news", "hn", "hf_papers", "gmail", "slack", "watch", "fda")
+COLLECTORS = ("news", "hn", "hf_papers", "gmail", "slack", "watch")
 # Collector key -> the RunLog source name its runs are recorded under.
 RUN_SOURCES = {key: f"radar:{key}" for key in COLLECTORS}
 # RadarDoc holding {"last_ok_at": iso} of the last successful watch sweep.
 WATCH_DOC = "watch_sweep"
 # The daily collectors, each with the RadarDoc that remembers its last successful run.
-DAILY_DOCS = {"watch": WATCH_DOC, "fda": "fda_sweep"}
+DAILY_DOCS = {"watch": WATCH_DOC}
 # The sweep is daily; a little under a day so a cycle drifting earlier still runs it.
 WATCH_EVERY = timedelta(hours=20)
 # Collectors that read the capture inbox and must not overlap the capture poll.
@@ -38,8 +40,18 @@ _CAPTURE_KEYS = ("gmail", "slack")
 CAPTURE_LOCK_WAIT = 300
 
 
+def _enabled_entry(engine: Engine, kind: str) -> Feed:
+    """The enabled feed-list entry of a built-in kind; NotConfigured when there is none."""
+    with Session(engine) as session:
+        entry = session.exec(select(Feed).where(Feed.kind == kind, Feed.enabled == True)).first()  # noqa: E712
+        if entry is None:
+            raise NotConfigured("it is not in the feed list, or it is switched off")
+        session.expunge(entry)
+        return entry
+
+
 def _news(engine: Engine, settings: Settings) -> tuple[int, str]:
-    """Run the topic news search."""
+    """Run the news search for the watch list and the followed subjects."""
     from spyglass_service.radar.sources.news_search import collect_news
 
     new = collect_news(engine, settings)
@@ -47,17 +59,19 @@ def _news(engine: Engine, settings: Settings) -> tuple[int, str]:
 
 
 def _hn(engine: Engine, settings: Settings) -> tuple[int, str]:
-    """Run the Hacker News collector."""
+    """Run the Hacker News collector while its entry is in the feed list and switched on."""
     from spyglass_service.radar.sources.hackernews import collect_hackernews
 
-    new = collect_hackernews(engine, settings)
+    entry = _enabled_entry(engine, "hacker_news")
+    new = collect_hackernews(engine, settings, search=entry.search_text or None)
     return new, f"{new} new"
 
 
 def _hf(engine: Engine, settings: Settings) -> tuple[int, str]:
-    """Run the community papers collector."""
+    """Run the community papers collector while its entry is in the feed list and switched on."""
     from spyglass_service.radar.sources.hf_papers import collect_hf_papers
 
+    _enabled_entry(engine, "community_papers")
     new = collect_hf_papers(engine, settings)
     return new, f"{new} new"
 
@@ -92,16 +106,9 @@ def _watch(engine: Engine, settings: Settings) -> tuple[int, str]:
     return new, f"{new} new of {len(items)} found"
 
 
-def _fda(engine: Engine, settings: Settings) -> tuple[int, str]:
-    """Look up FDA device decisions for the watched companies and store them."""
-    from spyglass_service.radar.sources.fda import collect_fda
-
-    return collect_fda(engine, settings)
-
-
 _RUNNERS: dict[str, Callable[[Engine, Settings], tuple[int, str]]] = {
     "news": _news, "hn": _hn, "hf_papers": _hf, "gmail": _gmail, "slack": _slack,
-    "watch": _watch, "fda": _fda,
+    "watch": _watch,
 }
 
 

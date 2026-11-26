@@ -8,22 +8,23 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlmodel import Session, func, select
 
+from spyglass_service.api_feeds import item_count_map
 from spyglass_service.models import Embedding, Feed, Item, RunLog
 from spyglass_service.radar.capture import CaptureError, capture_url
 from spyglass_service.radar.models import Assessment
 from spyglass_service.radar.serialize import radar_items
 from spyglass_service.radar.setup_state import require_ready
-from spyglass_service.radar.sources import COLLECTORS, RUN_SOURCES
+from spyglass_service.radar.sources import RUN_SOURCES
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# Radar collector key -> label shown on the sources screen.
+# Collectors whose rows the From you tab shows, with the label shown. The searches (news, Hacker
+# News, community papers and the watch sweep) are not listed: Hacker News and community papers
+# are entries of the feed list, and the other two follow the watch list.
 COLLECTOR_LABELS = {
-    "news": "News search", "hn": "Hacker News", "hf_papers": "Community papers",
     "gmail": "Email newsletters and links", "slack": "Slack links",
-    "watch": "Watch list sweep", "fda": "FDA device decisions",
 }
 # The engine's own collectors, whose RunLog rows are named rss and raindrop.
 LEGACY_LABELS = {"rss": "Feeds", "raindrop": "Raindrop bookmarks"}
@@ -68,10 +69,7 @@ def _collector_row(key: str, label: str, run: RunLog | None) -> dict:
 def list_sources(request: Request) -> dict:
     """The subscribed feeds and the collectors, each with its last run and outcome."""
     with Session(request.app.state.engine) as session:
-        counts = dict(session.exec(
-            select(Item.feed_url, func.count(Item.id)).where(Item.feed_url.isnot(None))  # type: ignore[union-attr]
-            .group_by(Item.feed_url)
-        ).all())
+        counts = item_count_map(session)
         feeds = [
             {
                 "id": f.id, "name": f.name, "feed_url": f.feed_url, "kind": f.kind,
@@ -82,8 +80,8 @@ def list_sources(request: Request) -> dict:
             for f in session.exec(select(Feed).order_by(Feed.name)).all()
         ]
         runs = _latest_runs(session)
-    collectors = [_collector_row(k, COLLECTOR_LABELS[k], runs.get(RUN_SOURCES[k]))
-                  for k in COLLECTORS]
+    collectors = [_collector_row(k, label, runs.get(RUN_SOURCES[k]))
+                  for k, label in COLLECTOR_LABELS.items()]
     collectors += [_collector_row(k, label, runs.get(k)) for k, label in LEGACY_LABELS.items()]
     return {"feeds": feeds, "collectors": collectors}
 

@@ -1,4 +1,4 @@
-"""Tests that the news collector runs the active tracks' queries each cycle."""
+"""Tests that the news collector follows only the watch list and the followed subjects."""
 
 from urllib.parse import parse_qs, urlparse
 
@@ -6,7 +6,8 @@ import pytest
 from sqlmodel import Session, select
 
 from spyglass_service.radar.models import ItemExtra, loads
-from spyglass_service.radar.sources.news_search import collect_news, topic_queries
+from spyglass_service.radar.sources.news_search import collect_news, watch_queries
+from spyglass_service.radar.watch import registry
 from spyglass_service.radar.tracks import create_track, list_tracks, update_track
 
 from .test_brief_seed import make_engine
@@ -45,14 +46,39 @@ def track(engine, label: str, query: str) -> dict:
     return create_track(engine, label=label, query=query, section="health", kind="topic")
 
 
-def test_cycle_runs_active_track_queries_before_the_topic_queries(engine) -> None:
+def watch(engine, name: str, *, status: str = "active", query: str | None = None) -> None:
+    """Put a name on the watch list."""
+    with Session(engine) as session:
+        registry.create_entity(session, name, status=status, query=query)
+
+
+def test_cycle_runs_track_queries_then_watch_names_and_no_profile_topic(engine) -> None:
     track(engine, "Capsule AI", '"capsule endoscopy" AI')
+    watch(engine, "Olympus")
+    watch(engine, "Medtronic", query='"Medtronic" GI Genius')
     seen, fetch = recording_fetch()
     collect_news(engine, make_settings(), fetch=fetch, pause=0)
-    assert seen[0] == '"capsule endoscopy" AI'
-    # The track's own label became a profile topic, so it adds a query of its own as well.
-    assert seen.count('"capsule endoscopy" AI') == 1
-    assert '"AI regulation"' in seen
+    assert seen == ['"capsule endoscopy" AI', '"Olympus"', '"Medtronic" GI Genius']
+
+
+def test_a_profile_with_topics_and_an_empty_watch_list_runs_no_search(engine) -> None:
+    # make_engine stores the sample profile, which has topics.
+    from spyglass_service.radar.profile_defaults import load_profile
+
+    with Session(engine) as session:
+        assert load_profile(session)["topics"]
+    seen, fetch = recording_fetch()
+    assert collect_news(engine, make_settings(), fetch=fetch, pause=0) == 0
+    assert seen == []
+
+
+def test_only_active_watch_names_are_searched(engine) -> None:
+    watch(engine, "Olympus")
+    watch(engine, "Muted Co", status="muted")
+    watch(engine, "Maybe Co", status="suggested")
+    watch(engine, "Nope Co", status="rejected")
+    with Session(engine) as session:
+        assert watch_queries(session) == ['"Olympus"']
 
 
 def test_cycle_skips_paused_tracks(engine) -> None:
@@ -70,7 +96,6 @@ def test_cycle_caps_the_total_at_forty_with_tracks_first(engine) -> None:
     collect_news(engine, make_settings(), fetch=fetch, pause=0)
     assert len(seen) == 40
     assert seen[0] == "query 44" and "query 5" in seen
-    assert not set(topic_queries()) & set(seen)
 
 
 def test_cycle_records_last_run_and_new_count_per_track(engine) -> None:

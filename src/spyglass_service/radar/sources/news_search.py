@@ -1,4 +1,7 @@
-"""News search over Google News RSS (every collection cycle), built from the reader's profile topics.
+"""News search over Google News RSS (every collection cycle), for the watch list and followed subjects.
+
+The queries come from the names on the watch list and from the followed subjects, and from nothing
+else: the profile's topics are not searched.
 
 Google News links are redirects. The real article address is recovered with the
 `googlenewsdecoder` package, which makes one network call per link, so it is throttled and
@@ -24,7 +27,6 @@ from spyglass_service.ingest import store_items
 from spyglass_service.models import Item
 from spyglass_service.radar import netguard
 from spyglass_service.radar.egress import UnsafeQuery, safe_search_query
-from spyglass_service.radar.profile_defaults import load_profile
 from spyglass_service.radar.sources._common import (
     http_get_bytes,
     item_ids_by_external,
@@ -47,7 +49,7 @@ QUERY_PAUSE = 1.0
 # it. This cookie is the documented "accepted" marker that skips that page.
 _CONSENT_COOKIE = "SOCS=CAI"
 
-# Words dropped from a topic's own name before it is searched: they carry no subject, and
+# Words dropped from a subject's name before it is searched: they carry no subject, and
 # keeping them only narrows an all-words search.
 _FUNCTION_WORDS = frozenset(
     {"a", "an", "the", "in", "of", "on", "for", "and", "or", "to", "with", "at", "by", "from"}
@@ -55,14 +57,13 @@ _FUNCTION_WORDS = frozenset(
 # A name that leaves this many content words or fewer is searched as one exact phrase, because
 # a short name matches best as a phrase; more words are sent as loose terms.
 MAX_PHRASE_WORDS = 2
-MAX_QUERIES = 14
 
 FetchFn = Callable[[str], bytes]
 DecodeFn = Callable[[list[str]], list[str | None]]
 
 
-def _own_query(name: str) -> str:
-    """A search query built from a topic's own text.
+def query_from_name(name: str) -> str:
+    """A news search built from a subject's own name.
 
     A parenthetical aside is dropped, the rest is split into words, and common function words
     are removed (casing of the remaining words is kept). One or two content words are quoted as
@@ -70,7 +71,7 @@ def _own_query(name: str) -> str:
     words". A name with no content word left is returned as the cleaned name.
 
     Args:
-        name: The topic's name as the reader wrote it.
+        name: The subject's name as the reader wrote it.
 
     Returns:
         The search query; an empty string for an empty name.
@@ -84,24 +85,18 @@ def _own_query(name: str) -> str:
     return f'"{query}"' if len(content) <= MAX_PHRASE_WORDS else query
 
 
-def topic_queries(profile: dict | None = None) -> list[str]:
-    """The news queries for a reader profile: one search per topic, at most 14.
+def watch_queries(session: Session) -> list[str]:
+    """The news queries of the active watch names, as the watch sweep builds them.
 
-    Args:
-        profile: A profile document (as `load_profile` returns); None when nothing is stored.
-
-    Returns:
-        De-duplicated queries in topic order, capped at 14, each built from the topic's own
-        name. Empty when there is no profile or it has no topics.
+    A name searches with its own query when it has one, else as an exact phrase. Muted,
+    suggested and rejected names are not searched.
     """
-    topics = (profile or {}).get("topics") or []
-    queries: list[str] = []
-    for topic in topics:
-        name = str(topic.get("name", "")).strip()
-        query = _own_query(name) if name else ""
-        if query and query not in queries:
-            queries.append(query)
-    return queries[:MAX_QUERIES]
+    from spyglass_service.radar.models import WatchEntity
+
+    entities = session.exec(
+        select(WatchEntity).where(WatchEntity.status == "active").order_by(WatchEntity.id)
+    ).all()
+    return [e.query or f'"{e.name}"' for e in entities]
 
 
 def decode_google_urls(links: list[str]) -> list[str | None]:
@@ -243,7 +238,8 @@ def collect_news(
     days: int = 2,
     pause: float = QUERY_PAUSE,
 ) -> int:
-    """Run every topic query, store the results and record publisher and query as extras.
+    """Run the followed subjects' and watch names' queries, store the results and record
+    publisher and query as extras.
 
     A failing query is logged and skipped so one bad search never loses the others.
 
@@ -255,8 +251,8 @@ def collect_news(
     cycle = queries is None
     if queries is None:
         with Session(engine) as session:
-            topics = topic_queries(load_profile(session))
-        queries = tracks.merge_queries(tracks.active_queries(engine), topics)
+            names = watch_queries(session)
+        queries = tracks.merge_queries(tracks.active_queries(engine), names)
     known = _known_news_ids(engine)
     known_before = set(known)
     collected: list[CollectedItem] = []

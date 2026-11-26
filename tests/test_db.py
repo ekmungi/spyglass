@@ -389,13 +389,13 @@ def test_backfill_rss_feed_urls_is_idempotent(tmp_path: Path) -> None:
     assert items[0].feed_url == feed_url
 
 
-def test_item_count_map_includes_backfilled_items(tmp_path: Path) -> None:
-    """After backfill, _item_count_map returns the correct count including legacy items.
+def testitem_count_map_includes_backfilled_items(tmp_path: Path) -> None:
+    """After backfill, item_count_map returns the correct count including legacy items.
 
     This directly tests the Feeds-tab undercounting symptom: before the backfill,
     legacy RSS items with feed_url=NULL are not counted; after the backfill they are.
     """
-    from spyglass_service.api_feeds import _item_count_map  # noqa: PLC0415
+    from spyglass_service.api_feeds import item_count_map  # noqa: PLC0415
     from spyglass_service.db import backfill_rss_feed_urls  # noqa: PLC0415
     from spyglass_service.models import Feed  # noqa: PLC0415
 
@@ -415,7 +415,7 @@ def test_item_count_map_includes_backfilled_items(tmp_path: Path) -> None:
 
     # Before backfill: count = 1 (only the post-0.13.0 item).
     with Session(engine) as session:
-        counts_before = _item_count_map(session)
+        counts_before = item_count_map(session)
     assert counts_before.get(feed_url, 0) == 1
 
     reader_db = tmp_path / "reader.db"
@@ -424,5 +424,5 @@ def test_item_count_map_includes_backfilled_items(tmp_path: Path) -> None:
 
     # After backfill: count = 3 (all three items attributed to the feed).
     with Session(engine) as session:
-        counts_after = _item_count_map(session)
+        counts_after = item_count_map(session)
     assert counts_after.get(feed_url, 0) == 3

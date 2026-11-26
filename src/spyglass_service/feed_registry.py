@@ -14,6 +14,7 @@ from spyglass_service.collectors.feedlist import parse_feed_list
 from spyglass_service.collectors.rss import resolve_feed_url
 from spyglass_service.config import Settings
 from spyglass_service.feed_http import (
+    BUILTIN_ADDRESS_PREFIX,
     REASONS,
     classify_feed_error,
     is_web_feed_address,
@@ -231,6 +232,59 @@ def add_feed(
     session.add(feed)
     session.commit()
     session.refresh(feed)
+    return feed
+
+
+# The two searches that are entries of the feed list, by kind, with the name each is shown under.
+BUILTIN_SOURCES: dict[str, str] = {
+    "hacker_news": "Hacker News",
+    "community_papers": "Community papers (Hugging Face)",
+}
+# The item source each entry's collector stores under, to count the items an entry brought.
+BUILTIN_ITEM_SOURCE: dict[str, str] = {"hacker_news": "hn", "community_papers": "hf_papers"}
+
+
+def add_builtin_source(
+    session: Session, kind: str, *, search_text: str = "", commit: bool = True
+) -> Feed:
+    """Add the feed-list entry for Hacker News or community papers; one entry per kind.
+
+    The entry's address is not a web address, so the feed reader never fetches it; the
+    collector of its kind reads the row instead. A kind that is already present returns the
+    existing row unchanged (an entry the reader switched off stays off).
+
+    Args:
+        session: Active SQLModel session.
+        kind: A key of BUILTIN_SOURCES.
+        search_text: An optional search a Hacker News entry runs besides the front page.
+        commit: False leaves the commit to the caller (the upgrade step runs in one transaction).
+
+    Returns:
+        The existing or newly created Feed row.
+
+    Raises:
+        ValueError: When the kind is not one of BUILTIN_SOURCES.
+    """
+    if kind not in BUILTIN_SOURCES:
+        raise ValueError(f"unknown built-in source: {kind!r}")
+    existing = session.exec(select(Feed).where(Feed.kind == kind)).first()
+    if existing is not None:
+        return existing
+    feed = Feed(
+        feed_url=f"{BUILTIN_ADDRESS_PREFIX}{kind}",
+        name=BUILTIN_SOURCES[kind],
+        kind=kind,
+        added_via="manual",
+        enabled=True,
+        name_overridden=True,
+        search_text=search_text.strip() if kind == "hacker_news" else "",
+    )
+    session.add(feed)
+    if commit:
+        session.commit()
+        session.refresh(feed)
+    else:
+        session.flush()
     return feed
 
 

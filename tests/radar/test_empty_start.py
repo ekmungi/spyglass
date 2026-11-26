@@ -21,7 +21,7 @@ from spyglass_service.radar.llm_chain import provider_order
 from spyglass_service.radar.profile import get_profile
 from spyglass_service.radar.profile_defaults import load_profile
 from spyglass_service.radar.scheduler import RadarScheduler
-from spyglass_service.radar.sources.news_search import collect_news, topic_queries
+from spyglass_service.radar.sources.news_search import collect_news
 from spyglass_service.radar.watch import registry as watch_registry
 
 from .profile_support import store_sample_profile, with_secrets
@@ -75,8 +75,6 @@ def test_the_watch_page_lists_no_sections_without_a_profile(tmp_path, db) -> Non
 
 
 def test_no_news_query_is_built_without_a_profile(tmp_path, db) -> None:
-    assert topic_queries(None) == []
-
     def fetch(_url):
         raise AssertionError("a search was made with no query to make")
 

@@ -39,6 +39,16 @@ _UNREACHABLE_MARKERS = (
 )
 
 
+# The address of a built-in entry (Hacker News, community papers) in the feed list. It is not a
+# web address, so the feed reader never fetches it, and it keeps the unique feed address unique.
+BUILTIN_ADDRESS_PREFIX = "spyglass-builtin:"
+
+
+def is_builtin_address(url: str) -> bool:
+    """True for the address of a built-in entry, which the feed reader must skip without a word."""
+    return (url or "").startswith(BUILTIN_ADDRESS_PREFIX)
+
+
 def is_web_feed_address(url: str) -> bool:
     """True for an http(s) address with a host; False for a file path, a `file:` address or a relative path.
 

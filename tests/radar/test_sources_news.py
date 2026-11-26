@@ -3,15 +3,13 @@
 import pytest
 
 from spyglass_service.radar.models import ItemExtra, loads
-from .profile_support import SAMPLE_PROFILE
 from spyglass_service.radar.sources import news_search
 from spyglass_service.radar.sources.news_search import (
     collect_news,
     decode_google_urls,
     search_news,
-    topic_queries,
 )
-from spyglass_service.radar.sources.news_search import _own_query
+from spyglass_service.radar.sources.news_search import query_from_name
 from sqlmodel import Session, select
 
 from .test_sources_support import all_items, make_engine, make_settings
@@ -83,37 +81,6 @@ def test_decode_google_urls_degrades_to_none_on_error(monkeypatch) -> None:
     monkeypatch.setattr(googlenewsdecoder, "GoogleDecoder", Boom)
     assert decode_google_urls(["https://news.google.com/rss/articles/X"]) == [None]
     assert decode_google_urls([]) == []
-
-
-def test_topic_queries_of_a_profile_are_distinct_and_capped() -> None:
-    queries = topic_queries(SAMPLE_PROFILE)
-    assert len(queries) == len(SAMPLE_PROFILE["topics"])
-    assert len(set(queries)) == len(queries)
-    assert '"AI regulation"' in queries
-    many = {"topics": [{"name": f"Subject {chr(97 + n)}{chr(98 + n)}"} for n in range(20)]}
-    assert len(topic_queries(many)) == 14
-
-
-def test_no_profile_means_no_topic_queries() -> None:
-    assert topic_queries(None) == [] and topic_queries({}) == []
-
-
-def test_topic_queries_derive_from_a_saved_topics_own_text() -> None:
-    profile = {"topics": [
-        {"name": "Regulation of AI medical devices (FDA, EU MDR, NICE)"},
-        {"name": "Protein folding"},
-        {"name": "How large language models are used in logistics planning"},
-    ]}
-    queries = topic_queries(profile)
-    assert queries[0] == "Regulation AI medical devices"
-    assert queries[1:] == ['"Protein folding"',
-                           "How large language models are used logistics planning"]
-
-
-def test_topic_queries_unknown_topic_uses_its_own_name() -> None:
-    profile = {"topics": [{"name": "Quantum sensing"}, {"name": ""}]}
-    assert topic_queries(profile) == ['"Quantum sensing"']
-    assert topic_queries({"topics": []}) == []
 
 
 def test_collect_news_stores_extras_and_is_idempotent(tmp_path) -> None:
@@ -189,6 +156,6 @@ def test_decode_google_urls_only_passes_google_news_links_to_the_decoder(monkeyp
     ("", ""),
     ("!!! ???", "!!! ???"),
 ])
-def test_own_query_uses_loose_content_words(name: str, expected: str) -> None:
+def testquery_from_name_uses_loose_content_words(name: str, expected: str) -> None:
     """A topic's own name becomes loose terms; one or two words stay a quoted phrase."""
-    assert _own_query(name) == expected
+    assert query_from_name(name) == expected

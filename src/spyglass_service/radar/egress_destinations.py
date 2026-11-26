@@ -13,9 +13,6 @@ from dataclasses import dataclass
 LINK_ONLY_HOSTS: frozenset[str] = frozenset({
     "mail.google.com",  # "open this newsletter in Gmail" links
     "statnews.com",  # recognising a subscriber-only article on a page already fetched
-    # The official FDA record page each FDA decision links to. The service reads FDA data from
-    # api.fda.gov only; the record page is opened by the reader, or fetched like any other page.
-    "www.accessdata.fda.gov",
 })
 
 
@@ -89,20 +86,15 @@ DESTINATIONS: tuple[Destination, ...] = (
                 "The address of the page being read (and its key, when one is set). The service "
                 "learns which pages you read.", "jina_api_key", "No.", _set("jina_enabled")),
     Destination("google_news", "Google News search", ("news.google.com",),
-                "News searches on your topics (every cycle), watch list and followed subjects.",
-                "Search text from your topics, your watch list and subjects you follow; to find "
+                "News searches on your watch list and followed subjects (every cycle).",
+                "Search text from your watch list and subjects you follow; to find "
                 "a publisher's address, Google's own article identifiers are sent back to Google.",
                 None, "Yes, bounded: suggested search text is checked (at most 200 characters, "
                 "one line, no web addresses) and sent only as the search text.", _on),
     Destination("hackernews", "Hacker News search", ("hn.algolia.com", "news.ycombinator.com"),
-                "Popular AI stories.", "A fixed search phrase and a date filter.", None, "No.", _on),
-    Destination("fda", "FDA device decisions (openFDA)", ("api.fda.gov",),
-                "New FDA clearances, De Novo grants, approvals and recalls for the companies on "
-                "your watch list.",
-                "Each watched company's name, and the product codes and keywords you list, as "
-                "search text with a date range. No key, no account, nothing about you.", None,
-                "No: the search text comes from your watch list and your own lists; the model "
-                "is not involved.", lambda s: bool(getattr(s, "radar_fda_enabled", True))),
+                "Popular stories, when the Hacker News entry is in your feed list.",
+                "A date filter and a point threshold, and the entry's search text if it has one.",
+                None, "No.", _on),
     Destination("hf_papers", "Hugging Face daily papers", ("huggingface.co",),
                 "The day's most discussed papers.", "A request for the list; nothing about you.",
                 None, "No.", _on),

@@ -49,7 +49,7 @@ def test_collect_all_isolates_failures_and_logs_each_run(tmp_path) -> None:
         counts = collect_all(engine, make_settings(),
                              runners=runners(hn=boom, slack=absent))
         assert counts == {"news": 1, "hn": 0, "hf_papers": 1, "gmail": 1, "slack": 0,
-                          "watch": 1, "fda": 1}
+                          "watch": 1}
         with Session(engine) as session:
             logs = {r.source: r for r in session.exec(select(RunLog)).all()}
         assert logs["radar:hn"].status == "error" and "api down" in logs["radar:hn"].detail

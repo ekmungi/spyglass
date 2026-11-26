@@ -1,8 +1,9 @@
 """Hacker News stories with a community signal, read from the Algolia search API.
 
-Two searches run: everything above a high point threshold (the general front page), and AI
-related stories above a lower threshold. Points and the discussion link are kept as item extras
-and refreshed on every run, because a story's score keeps moving after it is first collected.
+The front page is always read: everything above a high point threshold. An entry that carries a
+search text runs a second search for it above a lower threshold. Points and the discussion link
+are kept as item extras and refreshed on every run, because a story's score keeps moving after
+it is first collected.
 """
 
 import json
@@ -29,9 +30,8 @@ SOURCE = "hn"
 API_URL = "https://hn.algolia.com/api/v1/search"
 ITEM_URL = "https://news.ycombinator.com/item?id={id}"
 MIN_POINTS = 100
-# AI stories are rarer on the front page, so they get a lower bar.
-AI_MIN_POINTS = 50
-AI_QUERY = "AI OR LLM OR GPT OR Claude OR agents OR OpenAI OR Anthropic OR model"
+# Stories matching a search text are rarer than the front page, so they get a lower bar.
+SEARCH_MIN_POINTS = 50
 PAGE_SIZE = 50
 
 # (url, params) -> response bytes
@@ -72,15 +72,28 @@ def parse_hits(payload: dict) -> list[dict]:
 
 
 def fetch_stories(
-    days: int = 2, *, fetch: FetchFn | None = None, now: float | None = None
+    days: int = 2,
+    *,
+    search: str | None = None,
+    fetch: FetchFn | None = None,
+    now: float | None = None,
 ) -> list[dict]:
-    """The recent high-signal stories (both searches), de-duplicated, highest points first."""
+    """The recent high-signal stories, de-duplicated, highest points first.
+
+    Args:
+        days: Look-back window in days.
+        search: The entry's search text; when given, a second search runs for it.
+        fetch: Replacement for the HTTP call (tests).
+        now: Replacement for the current time (tests).
+    """
     fetch = fetch or _default_fetch
     since = int((now if now is not None else time.time()) - days * 86400)
-    searches = (
-        {"numericFilters": f"created_at_i>{since},points>{MIN_POINTS}"},
-        {"numericFilters": f"created_at_i>{since},points>{AI_MIN_POINTS}", "query": AI_QUERY},
-    )
+    searches = [{"numericFilters": f"created_at_i>{since},points>{MIN_POINTS}"}]
+    if search and search.strip():
+        searches.append({
+            "numericFilters": f"created_at_i>{since},points>{SEARCH_MIN_POINTS}",
+            "query": search.strip(),
+        })
     by_id: dict[str, dict] = {}
     errors = 0
     for extra in searches:
@@ -114,14 +127,22 @@ def to_items(stories: list[dict]) -> list[CollectedItem]:
 
 
 def collect_hackernews(
-    engine: Engine, settings: Settings, *, fetch: FetchFn | None = None, days: int = 2
+    engine: Engine,
+    settings: Settings,
+    *,
+    fetch: FetchFn | None = None,
+    days: int = 2,
+    search: str | None = None,
 ) -> int:
     """Store new stories and refresh points on every story seen, new or old.
+
+    Args:
+        search: The Hacker News entry's search text, or None to read the front page only.
 
     Returns:
         The number of new items stored.
     """
-    stories = fetch_stories(days, fetch=fetch)
+    stories = fetch_stories(days, search=search, fetch=fetch)
     new = store_items(engine, to_items(stories))
     ids = item_ids_by_external(engine, SOURCE, [s["id"] for s in stories])
     merge_extras(

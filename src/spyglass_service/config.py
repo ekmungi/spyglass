@@ -19,7 +19,11 @@ logger = logging.getLogger(__name__)
 
 # Keys of settings that no longer exist. A `.env` file written for an older version may still
 # hold them; they are dropped with one log line instead of stopping the service at start.
-RETIRED_ENV_KEYS = ("SPYGLASS_RADAR_VAULT_SUBDIR",)
+RETIRED_ENV_KEYS = (
+    "SPYGLASS_RADAR_VAULT_SUBDIR",
+    # The FDA device search was removed.
+    "SPYGLASS_RADAR_FDA_ENABLED", "SPYGLASS_RADAR_FDA_PRODUCT_CODES", "SPYGLASS_RADAR_FDA_KEYWORDS",
+)
 
 
 def _without_retired(source: PydanticBaseSettingsSource) -> Callable[[], dict[str, Any]]:
@@ -53,7 +57,6 @@ OVERLAY_KEYS = (
     "privacy_send_examples", "privacy_proxy_images", "privacy_allow_bot_checks",
     "radar_llm_fallback",
     "radar_capture_poll_seconds", "radar_retention_days",
-    "radar_fda_enabled", "radar_fda_product_codes", "radar_fda_keywords",
     "radar_filing_mode", "radar_filing_quiet_minutes", "radar_filing_daily_time",
     "radar_filing_model",
 )
@@ -252,12 +255,6 @@ class Settings(BaseSettings):
     radar_filing_plugin: str = ""
     radar_filing_ingest_skill: str = ""
     radar_filing_manage_skill: str = ""
-    # FDA device decisions (510(k) clearances, De Novo grants, PMA approvals, recalls) for the
-    # watched companies, from the public openFDA service, checked once a day. The two lists add
-    # product codes (for example "QAS") and device keywords to look for beyond the watch list.
-    radar_fda_enabled: bool = True
-    radar_fda_product_codes: str = ""
-    radar_fda_keywords: str = ""
     # Run the built-in scheduler (collect, assess, brief, watch sweep). Tests switch it off.
     radar_scheduler: bool = True
     # Skip the older enrichment and brief composer once radar owns the pipeline.

@@ -33,3 +33,26 @@ def test_the_filing_settings_default_to_off():
     assert settings.radar_filing_mode == "off"
     assert settings.radar_filing_quiet_minutes == 10
     assert settings.radar_filing_daily_time == "21:00"
+
+
+def test_the_removed_fda_settings_are_accepted_from_the_environment_the_env_file_and_the_saved_file(
+    tmp_path, monkeypatch
+):
+    """An old environment, `.env` file or saved settings file that names them must still load."""
+    import json
+
+    from spyglass_service.config import apply_overlay
+
+    monkeypatch.setenv("SPYGLASS_RADAR_FDA_ENABLED", "true")
+    monkeypatch.setenv("SPYGLASS_RADAR_FDA_KEYWORDS", "polyp")
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "SPYGLASS_RADAR_FDA_ENABLED=false\nSPYGLASS_RADAR_FDA_PRODUCT_CODES=QAS\n"
+        "SPYGLASS_RADAR_FDA_KEYWORDS=polyp\nSPYGLASS_PORT=7791\n", encoding="utf-8")
+    settings = Settings(_env_file=env_file, data_dir=tmp_path)
+    assert settings.port == 7791
+    assert not hasattr(settings, "radar_fda_enabled")
+    (tmp_path / "settings.json").write_text(json.dumps({
+        "radar_fda_enabled": False, "radar_fda_product_codes": "QAS",
+        "radar_fda_keywords": "polyp", "port": 7792}), encoding="utf-8")
+    assert apply_overlay(settings).port == 7792

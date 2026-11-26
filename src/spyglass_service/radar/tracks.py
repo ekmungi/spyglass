@@ -3,7 +3,7 @@
 A track has a label (what the reader sees), a precise news-search query, a profile section and a
 kind. Following a track also adds its label to the profile's topics, so the relevance judge
 favours it, and runs its search once right away. Every collection cycle runs the active tracks'
-queries beside the profile topics' own.
+queries beside the watch names'.
 
 All writes are read-modify-write on the single RadarDoc row "tracks" under one module-level
 lock, so two requests cannot lose each other's change.
@@ -28,7 +28,7 @@ KINDS = ("topic", "organisation", "person", "product")
 # Longest label and query accepted. The profile topic limit (200) is the looser bound.
 MAX_LABEL = 80
 MAX_QUERY = 200
-# One collection cycle runs at most this many queries in total (tracks first, then topics).
+# One collection cycle runs at most this many queries in total (tracks first, then watch names).
 MAX_CYCLE_QUERIES = 40
 # How far back the search made at the moment of following looks, in days.
 FOLLOW_LOOKBACK_DAYS = 7
@@ -262,12 +262,12 @@ def active_queries(engine: Engine) -> list[str]:
     return [t["query"] for t in list_tracks(engine) if t.get("active") and t.get("query")]
 
 
-def merge_queries(track_queries: list[str], topic_queries: list[str],
+def merge_queries(track_queries: list[str], watch_queries: list[str],
                   cap: int = MAX_CYCLE_QUERIES) -> list[str]:
-    """Tracks' queries first, then the topics', without repeats (ignoring case), at most `cap`."""
+    """Tracks' queries first, then the watch names', without repeats (ignoring case), at most `cap`."""
     seen: set[str] = set()
     merged: list[str] = []
-    for query in [*track_queries, *topic_queries]:
+    for query in [*track_queries, *watch_queries]:
         key = query.casefold()
         if key not in seen:
             seen.add(key)

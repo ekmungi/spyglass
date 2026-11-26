@@ -71,13 +71,6 @@ class SettingsPatch(BaseModel):
     radar_llm_fallback: str | None = Field(default=None, pattern=r"^[a-z_, ]{0,80}$")
     radar_capture_poll_seconds: int | None = Field(default=None, ge=15, le=3600)
     radar_retention_days: int | None = Field(default=None, ge=0, le=3650)
-    # FDA device decisions for the watch list: on or off, plus optional product codes and keywords
-    # (comma-separated; letters, digits, spaces and a few marks only, so they stay plain search text).
-    radar_fda_enabled: bool | None = None
-    radar_fda_product_codes: str | None = Field(default=None, max_length=200,
-                                                pattern=r"^[A-Za-z0-9, ]*$")
-    radar_fda_keywords: str | None = Field(default=None, max_length=400,
-                                           pattern=r"^[A-Za-z0-9 ,.'/&()-]*$")
     # Who does the bulk judging, and the models used on the Claude Code route.
     radar_llm_provider: Literal["openrouter", "claude_code", "gemini", "antigravity"] | None = None
     radar_antigravity_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._\[\]-]{0,80}$")
@@ -190,9 +183,6 @@ def _serialize(settings: Settings) -> dict:
         "radar_llm_fallback": settings.radar_llm_fallback,
         "radar_capture_poll_seconds": settings.radar_capture_poll_seconds,
         "radar_retention_days": settings.radar_retention_days,
-        "radar_fda_enabled": settings.radar_fda_enabled,
-        "radar_fda_product_codes": settings.radar_fda_product_codes,
-        "radar_fda_keywords": settings.radar_fda_keywords,
         "radar_claude_triage_model": settings.radar_claude_triage_model,
         "radar_claude_digest_model": settings.radar_claude_digest_model,
         "radar_claude_writer_model": settings.radar_claude_writer_model,

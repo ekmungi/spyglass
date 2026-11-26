@@ -11,7 +11,11 @@ from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from spyglass_service.collectors.base import CollectedItem
-from spyglass_service.feed_http import is_web_feed_address, use_browser_user_agent
+from spyglass_service.feed_http import (
+    is_builtin_address,
+    is_web_feed_address,
+    use_browser_user_agent,
+)
 from spyglass_service.models import Feed
 from spyglass_service.radar import netguard
 
@@ -95,6 +99,8 @@ class RssCollector:
         with make_reader(str(self._db_path)) as reader:
             use_browser_user_agent(reader)  # for sites that block unknown clients
             for url in self._feed_urls:
+                if is_builtin_address(url):
+                    continue  # Hacker News and community papers have their own collectors
                 if not is_web_feed_address(url):
                     logger.warning("feed skipped: %r is not a web address", url[:200])
                     continue
