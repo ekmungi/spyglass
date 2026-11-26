@@ -9,6 +9,12 @@ inputs, the limits, what is done by hand only) applies here too.
 A result that can hold text from outside Spyglass (feed titles, names, web pages, files) comes back
 inside the tool server's material fence (`mcp_fence`), with its notice. The tool that reads a web
 page is marked as reaching the open web and not as read-only; removal tools are marked destructive.
+
+An outside program has no conversation and so none of the page agents' limits on addresses. The
+tools whose inputs hold an address (read a page, find, test and add a feed, send a link, and any
+other such action) are therefore offered only while the reader's setting "outside programs may open
+web addresses through Spyglass" is on: while it is off they are not listed, and a call to one
+answers a sentence that says where to switch it on.
 """
 
 import json
@@ -16,12 +22,14 @@ from typing import Any
 
 import anyio
 from fastmcp import FastMCP
+from fastmcp.server.middleware import Middleware
 from fastmcp.tools import Tool, ToolResult
 from mcp.types import ToolAnnotations
 from pydantic import ConfigDict, Field
 
 import spyglass_service.radar.actions  # noqa: F401 -- importing it registers every action
 from spyglass_service.radar.actions.registry import Action, ActionContext, all_actions, run_action
+from spyglass_service.radar.agents.addresses import ADDRESS_KEYS
 from spyglass_service.radar.agents.definitions import READING_TOOLS, instruction_text, returns_outside
 from spyglass_service.radar.agents.naming import is_removal
 from spyglass_service.radar.mcp_fence import NOTICE, fence, material_text, one_line
@@ -48,6 +56,21 @@ OVERWRITES = frozenset({"profile_set_statement", "profile_update_section", "sett
 MAX_RESULT_CHARS = 60_000
 # The longest error sentence passed on from an action whose results hold outside text.
 MAX_ERROR_CHARS = 400
+# The reader's setting that lets outside programs use the tools that open or store an address.
+OPEN_ADDRESSES_SETTING = "outside_programs_may_open_addresses"
+ADDRESSES_OFF = ("Outside programs may not open web addresses through Spyglass. The reader can allow "
+                 "it in Spyglass's Settings with the setting \"Outside programs may open web addresses "
+                 "through Spyglass\" (outside_programs_may_open_addresses).")
+
+
+def address_actions() -> frozenset[str]:
+    """Every action whose inputs can hold a web address (an input named url, website, link and so on)."""
+    return frozenset(a.name for a in all_actions() if set(a.input_model.model_fields) & ADDRESS_KEYS)
+
+
+def addresses_allowed(state: Any) -> bool:
+    """Whether the reader lets outside programs open web addresses through Spyglass (off by default)."""
+    return bool(getattr(getattr(state, "settings", None), OPEN_ADDRESSES_SETTING, False))
 
 
 def fenced_body(action_name: str, ok: bool, result: Any, error: str | None) -> dict:
@@ -69,7 +92,13 @@ class ActionTool(Tool):
     service_state: Any = Field(default=None, exclude=True)
 
     async def run(self, arguments: dict[str, Any]) -> ToolResult:
-        """Run the action and answer `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`."""
+        """Run the action and answer `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`.
+
+        A tool that opens or stores an address answers ADDRESSES_OFF, and runs nothing, while the
+        reader's setting for it is off.
+        """
+        if self.action_name in address_actions() and not addresses_allowed(self.service_state):
+            return ToolResult(structured_content={"ok": False, "refused": True, "error": ADDRESSES_OFF})
         outcome = await anyio.to_thread.run_sync(self._run_blocking, arguments)
         # The profile can hold text from a CV or a page, so it is fenced like outside text too.
         if (returns_outside(self.action_name) or self.action_name in READING_TOOLS
@@ -118,6 +147,21 @@ def _tool_for(action: Action, state: Any) -> ActionTool:
         action_name=action.name, service_state=state)
 
 
+class AddressToolGate(Middleware):
+    """Leaves the tools that open or store an address out of the tool list while the setting is off."""
+
+    def __init__(self, state: Any, names: frozenset[str]) -> None:
+        """Keep the service state (whose settings hold the switch) and the names of those tools."""
+        self.state, self.names = state, names
+
+    async def on_list_tools(self, context, call_next):
+        """The tool list, without the address tools unless the reader allows them."""
+        tools = await call_next(context)
+        if addresses_allowed(self.state):
+            return tools
+        return [tool for tool in tools if tool.name not in self.names]
+
+
 def _taken_names(mcp: FastMCP) -> set[str]:
     """The names of the tools already on `mcp` (read from its local provider's table)."""
     components = getattr(mcp.local_provider, "_components", {})
@@ -125,7 +169,8 @@ def _taken_names(mcp: FastMCP) -> set[str]:
 
 
 def register_action_tools(mcp: FastMCP, state: Any) -> None:
-    """Add one tool for each registry action.
+    """Add one tool for each registry action, and the gate that hides the address tools while the
+    reader's setting for them is off.
 
     Raises ValueError when an action's name is already a tool: renaming either would break callers, so
     the clash is reported at start-up instead of one tool silently replacing the other.
@@ -135,6 +180,7 @@ def register_action_tools(mcp: FastMCP, state: Any) -> None:
         if action.name in taken:
             raise ValueError(f"The action {action.name!r} has the name of an existing tool.")
         mcp.add_tool(_tool_for(action, state))
+    mcp.add_middleware(AddressToolGate(state, address_actions()))
 
 
 def guide_answer(job: str) -> dict | None:

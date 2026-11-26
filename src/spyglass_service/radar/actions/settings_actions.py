@@ -97,6 +97,8 @@ BY_HAND: dict[str, str] = {
     "inbox_channel": REASON_IDENTITY,
     "radar_llm_provider": REASON_DESTINATION, "radar_llm_fallback": REASON_DESTINATION,
     "assist_default_engine": REASON_DESTINATION,
+    # Whether an outside program may make Spyglass open, and store, any web address.
+    "outside_programs_may_open_addresses": REASON_DESTINATION,
 }
 
 

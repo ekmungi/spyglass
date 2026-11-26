@@ -29,6 +29,10 @@ Every action below is a tool with the same name. Each tool answers `{"ok": true,
 
 An action that only reads is marked read-only in the tool list. Read before you write, and check the result after you write.
 
+## Tools that open web addresses are off until the reader allows them
+
+The tools whose inputs hold a web address are `read_web_page`, `sources_find_feed`, `sources_test_feed`, `sources_add_feed`, `sources_send_link` and `watch_add_name` (its website). Through them Spyglass opens an address, or stores one that it then fetches every two hours. They are offered only while the reader's setting "Outside programs may open web addresses through Spyglass" is on, and it is off unless the reader switched it on. While it is off, these tools are not in the tool list, and a call to one changes nothing and answers a sentence that says where the setting is. Only the reader can switch it on, by hand in Spyglass's Settings; no action changes it. Ask the reader when you need one of these tools, and carry on with the other tools meanwhile.
+
 ## Which actions belong to which page
 
 Profile page:
@@ -118,7 +122,8 @@ These are done by the reader, by hand, in the app. There is no action for them, 
 - the commands that Spyglass runs;
 - the vault folder and any other path;
 - the filing settings;
-- switching a privacy protection off. Switching one on is allowed with `settings_set`.
+- switching a privacy protection off. Switching one on is allowed with `settings_set`;
+- letting outside programs, such as you, open web addresses through Spyglass.
 
 When one of these is needed, tell the reader which setting it is and where to find it, and stop. Never ask the reader to paste a key into the conversation.
 

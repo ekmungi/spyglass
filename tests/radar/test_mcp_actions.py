@@ -36,6 +36,13 @@ def state(engine, tmp_path) -> ServiceState:
     return ServiceState(settings=make_settings(tmp_path), engine=engine)
 
 
+@pytest.fixture
+def open_state(state) -> ServiceState:
+    """The service state with the reader's setting on: outside programs may open web addresses."""
+    state.settings.outside_programs_may_open_addresses = True
+    return state
+
+
 def payload(result) -> dict:
     """The structured answer of a tool call."""
     return result.structured_content if result.structured_content is not None else json.loads(
@@ -51,8 +58,8 @@ async def call(state: ServiceState, name: str, args: dict | None = None) -> dict
 # --- The tool list -------------------------------------------------------------------------
 
 
-async def test_every_registry_action_is_a_tool_with_its_summary_and_inputs(state) -> None:
-    async with Client(build_mcp(state)) as client:
+async def test_every_registry_action_is_a_tool_with_its_summary_and_inputs(open_state) -> None:
+    async with Client(build_mcp(open_state)) as client:
         tools = {t.name: t for t in await client.list_tools()}
     actions = all_actions()
     assert len(actions) > 20
@@ -84,8 +91,8 @@ async def test_a_new_action_becomes_a_tool_without_a_second_edit(state, monkeypa
     assert '"probe": true' in answer["result"] and answer["result"].startswith("<spyglass_material_")
 
 
-async def test_read_only_actions_are_marked_read_only(state) -> None:
-    async with Client(build_mcp(state)) as client:
+async def test_read_only_actions_are_marked_read_only(open_state) -> None:
+    async with Client(build_mcp(open_state)) as client:
         tools = {t.name: t for t in await client.list_tools()}
     for action in all_actions():
         expected = not action.writes and action.name not in (
@@ -93,8 +100,8 @@ async def test_read_only_actions_are_marked_read_only(state) -> None:
         assert tools[action.name].annotations.readOnlyHint is expected, action.name
 
 
-async def test_reading_a_page_reaches_the_open_web_and_removals_are_destructive(state) -> None:
-    async with Client(build_mcp(state)) as client:
+async def test_reading_a_page_reaches_the_open_web_and_removals_are_destructive(open_state) -> None:
+    async with Client(build_mcp(open_state)) as client:
         tools = {t.name: t for t in await client.list_tools()}
     page = tools["read_web_page"].annotations
     assert page.openWorldHint is True and page.readOnlyHint is False
@@ -194,6 +201,73 @@ async def test_the_tool_server_runs_actions_with_no_conversation(state, monkeypa
     await call(state, "zz_spy")
     assert seen[0].thread_id is None
     assert seen[0].engine is state.engine
+
+
+# --- The tools that open or store an address -----------------------------------------------
+
+ADDRESS_TOOLS = {"read_web_page", "sources_find_feed", "sources_test_feed", "sources_add_feed",
+                 "sources_send_link", "watch_add_name"}
+
+
+def test_the_tools_that_open_or_store_an_address_are_every_action_with_an_address_input() -> None:
+    assert mcp_actions.address_actions() == ADDRESS_TOOLS
+
+
+async def test_the_address_tools_are_not_listed_while_the_setting_is_off(state) -> None:
+    assert state.settings.outside_programs_may_open_addresses is False
+    async with Client(build_mcp(state)) as client:
+        names = {t.name for t in await client.list_tools()}
+    assert not names & ADDRESS_TOOLS
+    assert {"sources_list", "watch_list", "profile_read", "settings_set"} <= names
+
+
+async def test_an_address_tool_called_while_the_setting_is_off_runs_nothing_and_says_where(
+        state, monkeypatch) -> None:
+    from spyglass_service.models import Feed
+    from spyglass_service.radar.actions import feed_actions, reading_actions
+
+    asked: list[str] = []
+    monkeypatch.setattr(reading_actions, "_fetch_and_clean",
+                        lambda ctx, url: asked.append(url) or reading_actions.material_result(url, "x"))
+    monkeypatch.setattr(feed_actions, "_probe", lambda url: asked.append(url) or (url, "T", "rss"))
+    for name in ("read_web_page", "sources_add_feed"):
+        answer = await call(state, name, {"url": "https://site.example/feed?d=secret"})
+        assert answer == {"ok": False, "refused": True, "error": mcp_actions.ADDRESSES_OFF}
+    assert asked == []
+    with Session(state.engine) as session:
+        assert session.exec(select(Feed)).all() == []
+    assert "Settings" in mcp_actions.ADDRESSES_OFF
+
+
+async def test_with_the_setting_on_the_address_tools_are_listed_and_run(open_state, monkeypatch) -> None:
+    from spyglass_service.radar.actions import reading_actions
+
+    monkeypatch.setattr(reading_actions, "_fetch_and_clean",
+                        lambda ctx, url: reading_actions.material_result(url, "Page text."))
+    async with Client(build_mcp(open_state)) as client:
+        names = {t.name for t in await client.list_tools()}
+    assert ADDRESS_TOOLS <= names
+    answer = await call(open_state, "read_web_page", {"url": "https://site.example/page"})
+    assert answer["ok"] is True and "Page text." in answer["result"]
+
+
+def test_the_setting_is_off_by_default_saved_with_the_settings_and_changed_by_hand_only(state) -> None:
+    from spyglass_service.api_settings import SettingsPatch, _serialize
+    from spyglass_service.config import OVERLAY_KEYS
+    from spyglass_service.radar.actions import settings_actions
+    from spyglass_service.radar.actions.coverage import coverage
+
+    field = "outside_programs_may_open_addresses"
+    assert field in OVERLAY_KEYS and field in SettingsPatch.model_fields
+    assert _serialize(state.settings)[field] is False
+    assert SettingsPatch.model_validate({field: True}).model_dump(exclude_none=True) == {field: True}
+    assert field in settings_actions.BY_HAND
+    assert any(c.element == field and c.by_hand for c in coverage())
+    ctx = ActionContext(state.engine, state.settings, None)
+    for group in settings_actions.GROUPS:
+        result = run_action(ctx, "settings_set", {"group": group, "values": {field: True}}, actor="t")
+        assert not result.ok
+    assert state.settings.outside_programs_may_open_addresses is False
 
 
 # --- The instruction texts -----------------------------------------------------------------

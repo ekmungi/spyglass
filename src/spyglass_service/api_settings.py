@@ -67,6 +67,8 @@ class SettingsPatch(BaseModel):
     privacy_proxy_images: bool | None = None
     privacy_allow_bot_checks: bool | None = None
     jina_enabled: bool | None = None
+    # Whether outside programs may open web addresses through Spyglass's tool server.
+    outside_programs_may_open_addresses: bool | None = None
     # Fallback order for bulk judging, capture check interval, and how long unread text is kept.
     radar_llm_fallback: str | None = Field(default=None, pattern=r"^[a-z_, ]{0,80}$")
     radar_capture_poll_seconds: int | None = Field(default=None, ge=15, le=3600)
@@ -178,6 +180,7 @@ def _serialize(settings: Settings) -> dict:
         "privacy_proxy_images": settings.privacy_proxy_images,
         "privacy_allow_bot_checks": settings.privacy_allow_bot_checks,
         "jina_enabled": settings.jina_enabled,
+        "outside_programs_may_open_addresses": settings.outside_programs_may_open_addresses,
         "radar_llm_provider": settings.radar_llm_provider,
         "radar_antigravity_model": settings.radar_antigravity_model,
         "radar_llm_fallback": settings.radar_llm_fallback,

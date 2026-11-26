@@ -55,6 +55,7 @@ OVERLAY_KEYS = (
     "assist_antigravity_enabled", "radar_antigravity_model",
     "radar_claude_triage_model", "radar_claude_digest_model", "radar_claude_writer_model",
     "privacy_send_examples", "privacy_proxy_images", "privacy_allow_bot_checks",
+    "outside_programs_may_open_addresses",
     "radar_llm_fallback",
     "radar_capture_poll_seconds", "radar_retention_days",
     "radar_filing_mode", "radar_filing_quiet_minutes", "radar_filing_daily_time",
@@ -299,6 +300,11 @@ class Settings(BaseSettings):
     # login). On by default, because many sources (research-lab blogs among them) cannot be read
     # otherwise; with it off, such pages can still be brought in from the reader's own browser.
     privacy_allow_bot_checks: bool = True
+    # Outside programs may open web addresses through Spyglass: the tool server offers its tools
+    # that open or store an address (read a page, find, test and add a feed, send a link) only
+    # while this is on. Off by default, because such a program has no conversation and no limits,
+    # and a stored feed is fetched every two hours. Set by hand only.
+    outside_programs_may_open_addresses: bool = False
     # Assistant engines. Keys are read from the environment or the OS keyring, never stored
     # in the database. The local command-line engines are off until the reader enables them.
     anthropic_api_key: str | None = Field(default=None, validation_alias=AliasChoices(
