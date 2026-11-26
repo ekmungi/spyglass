@@ -285,6 +285,17 @@ def test_root_serves_spa_index_when_build_exists(tmp_path: Path) -> None:
     assert "SPA build" in response.text
 
 
+def test_the_entry_page_is_checked_again_on_every_load(tmp_path: Path) -> None:
+    """After an update a browser must not show the earlier interface from its own store."""
+    spa = tmp_path / "dist"
+    spa.mkdir()
+    (spa / "index.html").write_text("<html><body>SPA build</body></html>", encoding="utf-8")
+    app = create_app(make_settings(tmp_path), spa_dir=spa)
+    with TestClient(app) as client:
+        response = client.get("/")
+    assert response.headers["cache-control"] == "no-cache"
+
+
 def test_favicon_is_served_from_the_build(tmp_path: Path) -> None:
     """The browser tab's icon, copied into the build by Vite, is served at /favicon.svg."""
     spa = tmp_path / "dist"

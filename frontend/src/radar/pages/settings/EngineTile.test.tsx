@@ -103,6 +103,19 @@ describe('EngineTile', () => {
     }
   })
 
+  it('enlarges a file that carries an empty margin, so that every drawing fills its tile to the same degree', () => {
+    // OpenAI's file leaves half of its width and height empty around the mark, so it is shown at twice the size.
+    expect(tileOf('openai').getAttribute('style')).toContain('--rst-mark-zoom: 2')
+    cleanup()
+    expect(tileOf('codex_cli').getAttribute('style')).toContain('--rst-mark-zoom: 2')
+    cleanup()
+    // A file whose drawing reaches its edges is shown as it is.
+    expect(tileOf('lmstudio').getAttribute('style')).toContain('--rst-mark-zoom: 1')
+    const css = readFileSync(resolve(__dirname, 'engines.css'), 'utf8')
+    expect(css).toMatch(/\.rst-tile__img\s*\{[^}]*width:\s*22px[^}]*transform:\s*scale\(var\(--rst-mark-zoom, 1\)\)/)
+    expect(css).toMatch(/\.rst-tile--image\s*\{[^}]*overflow:\s*hidden/)
+  })
+
   it('shows the light file in the light theme and the dark file in the dark theme, on a neutral tile', () => {
     const css = readFileSync(resolve(__dirname, 'engines.css'), 'utf8')
     expect(css).toMatch(/\.rst-tile--image\s*\{[^}]*background:\s*var\(--paper-raised\)/)

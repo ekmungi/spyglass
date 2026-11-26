@@ -53,28 +53,33 @@
   border-radius: var(--radius-sm);
 }
 .rst-tile--mark svg {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }
 .rst-tile--sm.rst-tile--mark svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 /* An owner's picture file sits unchanged on a neutral tile, so that its own colours stay readable in both
    themes. Where the owner gives a file for dark backgrounds, the dark theme shows that one instead. */
 .rst-tile--image {
   background: var(--paper-raised);
   box-shadow: inset 0 0 0 1px var(--rule-strong);
+  /* An enlarged file's empty margin reaches past the tile; only that margin is cut off. */
+  overflow: hidden;
 }
+/* The picture takes most of the tile. A file with an empty margin around its drawing is enlarged by its
+   own zoom (see brandMarks.ts), so every drawing fills its tile to the same degree. */
 .rst-tile__img {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
   display: block;
+  transform: scale(var(--rst-mark-zoom, 1));
 }
 .rst-tile--sm .rst-tile__img {
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
 }
 .rst-tile__img--dark {
   display: none;

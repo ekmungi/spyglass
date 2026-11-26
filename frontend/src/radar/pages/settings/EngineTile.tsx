@@ -16,7 +16,8 @@ export interface EngineTileProps {
 export function EngineTile({ engine, size = 'md' }: EngineTileProps) {
   const image = IMAGE_MARKS[engine.id]
   const mark = image ? undefined : BRAND_MARKS[engine.id]
-  const style = { '--rst-tile-bg': tileColourOf(engine) } as CSSProperties
+  // The zoom enlarges a file that carries an empty margin; the file itself is never changed.
+  const style = { '--rst-tile-bg': tileColourOf(engine), '--rst-mark-zoom': image?.zoom ?? 1 } as CSSProperties
   const kind = image ? 'rst-tile--image' : mark ? 'rst-tile--mark' : ''
   const classes = ['rst-tile', size === 'sm' ? 'rst-tile--sm' : '', kind].filter(Boolean).join(' ')
   return (

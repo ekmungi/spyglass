@@ -650,8 +650,13 @@ def create_app(
 
         @app.get("/")
         def spa_index() -> FileResponse:
-            """Serve the built dashboard's entry point."""
-            return FileResponse(index_file)
+            """Serve the built dashboard's entry point.
+
+            The page names the files of the current build, so a browser must ask for it again on every
+            load ("no-cache" still lets it reuse its copy when the page has not changed). Without this,
+            a browser can show the earlier interface for a while after an update.
+            """
+            return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
 
         favicon_file = spa_dir / "favicon.svg"
 

@@ -50,6 +50,13 @@ export interface ImageMark {
   light: string
   /** The owner's file for dark backgrounds, where the owner gives one. */
   dark?: string
+  /**
+   * How much the file is enlarged on the tile, 1 when left out. Some owners' files leave an empty margin
+   * around the drawing (OpenAI's leaves half of the width and height empty), so the same picture size
+   * would show their marks much smaller than the others. The value is one divided by the share of the
+   * file that the drawing fills, measured in a browser; the file itself stays as the owner gives it.
+   */
+  zoom?: number
 }
 
 /** The path marks by engine id; only Google Gemini is still drawn from the icon set. */
@@ -63,8 +70,8 @@ export const IMAGE_MARKS: Readonly<Record<string, ImageMark>> = {
   anthropic: { light: claudeSpark },
   claude_code: { light: claudeSpark },
   lmstudio: { light: lmStudioColor, dark: lmStudioWhite },
-  ollama: { light: ollamaBlack, dark: ollamaWhite },
-  antigravity: { light: antigravityColor, dark: antigravityWhite },
-  openai: { light: openAiBlack, dark: openAiWhite },
-  codex_cli: { light: openAiBlack, dark: openAiWhite },
+  ollama: { light: ollamaBlack, dark: ollamaWhite, zoom: 1.1 },
+  antigravity: { light: antigravityColor, dark: antigravityWhite, zoom: 1.3 },
+  openai: { light: openAiBlack, dark: openAiWhite, zoom: 2 },
+  codex_cli: { light: openAiBlack, dark: openAiWhite, zoom: 2 },
 }
