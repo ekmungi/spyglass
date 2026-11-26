@@ -61,7 +61,7 @@ def test_the_profile_file_holds_the_interview():
 
 def test_the_sources_file_holds_its_own_part():
     text = load_instructions(AGENTS["sources"])
-    for words in ("sources_test_feed before you offer it or add it", "profile_read",
+    for words in ("Spyglass tests each feed the reader chooses", "profile_read",
                   "do not add the source", "sources_add_builtin", "watch_add_name"):
         assert words in text
 
