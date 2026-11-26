@@ -153,7 +153,8 @@ def material_text(call: ActionCall, result: dict) -> str:
     return f"Source: {source}.{cut}\n{MATERIAL_NOTE.format(where=where)}\n{fence(text)}"
 
 
-def result_text(index: int, call: ActionCall, ok: bool, refused: bool, payload: object) -> str:
+def result_text(index: int, call: ActionCall, ok: bool, refused: bool, payload: object, *,
+                outside: bool | None = None) -> str:
     """One numbered result for the model: what happened, and the result or the reason."""
     if refused:
         return f"{index}. {call.name}: refused. {payload}"
@@ -161,7 +162,7 @@ def result_text(index: int, call: ActionCall, ok: bool, refused: bool, payload: 
         return f"{index}. {call.name}: did not work. {payload}"
     if call.name in READING_TOOLS and isinstance(payload, dict):
         return f"{index}. {call.name}: done.\n{material_text(call, payload)}"
-    if returns_outside(call.name):
+    if returns_outside(call.name) if outside is None else outside:
         names = _cut(_json(outside_text(payload)), RESULT_CHARS)
         return f"{index}. {call.name}: done.\n{OUTSIDE_NOTE}\n{fence(names)}"
     return f"{index}. {call.name}: done.\n{_cut(_json(payload), RESULT_CHARS)}"

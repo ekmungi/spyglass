@@ -38,6 +38,15 @@ BUILTIN_NAMES = {"hacker_news": ("hacker news", "hackernews", "hacker_news"),
 def returns_outside(name: str) -> bool:
     """Whether an action's result holds short text from outside Spyglass (unknown actions do)."""
     return name in OUTSIDE_NAMES or (name not in NO_OUTSIDE and name not in READING_TOOLS)
+
+
+def outside_for(agent: "Agent", name: str) -> bool:
+    """Whether a result counts as outside text for this agent.
+
+    For any agent but the Profile agent, the profile counts too: it can hold text from a CV or a
+    page, and its words must not leave in an address the agent chooses.
+    """
+    return returns_outside(name) or (name == "profile_read" and agent.name != "profile")
 # The package folder that holds the instruction files; they ship with the application.
 INSTRUCTIONS_PACKAGE = "spyglass_service.radar.agents"
 INSTRUCTIONS_FOLDER = "instructions"

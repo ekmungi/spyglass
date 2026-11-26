@@ -103,6 +103,12 @@ async def test_reading_a_page_reaches_the_open_web_and_removals_are_destructive(
     assert tools["profile_add_topic"].annotations.destructiveHint is False
 
 
+async def test_the_profile_comes_back_fenced(state) -> None:
+    answer = await call(state, "profile_read")
+    assert answer["ok"] is True and answer["notice"] == NOTICE
+    assert answer["result"].startswith("<spyglass_material_")
+
+
 async def test_a_result_with_outside_text_comes_back_fenced(state) -> None:
     from spyglass_service.models import Feed
 
@@ -133,8 +139,8 @@ def test_a_registry_name_that_clashes_with_another_tool_is_an_error(state) -> No
 
 async def test_a_read_gives_the_same_result_as_the_action(state) -> None:
     ctx = ActionContext(state.engine, state.settings, None)
-    expected = run_action(ctx, "profile_read", {}, actor="test")
-    answer = await call(state, "profile_read")
+    expected = run_action(ctx, "settings_read", {}, actor="test")
+    answer = await call(state, "settings_read")
     assert answer == {"ok": True, "result": json.loads(json.dumps(expected.result))}
 
 

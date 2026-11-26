@@ -69,7 +69,9 @@ class ActionTool(Tool):
     async def run(self, arguments: dict[str, Any]) -> ToolResult:
         """Run the action and answer `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`."""
         outcome = await anyio.to_thread.run_sync(self._run_blocking, arguments)
-        if returns_outside(self.action_name) or self.action_name in READING_TOOLS:
+        # The profile can hold text from a CV or a page, so it is fenced like outside text too.
+        if (returns_outside(self.action_name) or self.action_name in READING_TOOLS
+                or self.action_name == "profile_read"):
             body = fenced_body(self.action_name, outcome.ok, outcome.result, outcome.error)
             if outcome.refused:
                 body["refused"] = True

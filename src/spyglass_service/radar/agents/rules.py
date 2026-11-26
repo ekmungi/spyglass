@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from spyglass_service.radar.actions.registry import ActionContext, get_action
 from spyglass_service.radar.agents.addresses import USERINFO, addresses_in, has_userinfo, host_allowed
-from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, returns_outside
+from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, outside_for
 from spyglass_service.radar.agents.naming import (
     free_text_named,
     is_removal,
@@ -101,11 +101,16 @@ class Caution:
             return None
         return UNNAMED_SITE if unnamed_site else None
 
-    def note(self, call: ActionCall) -> None:
-        """Raise the level after a call of the agent's own (whether it ran or was refused)."""
+    def note(self, call: ActionCall, *, ran: bool = True) -> None:
+        """Raise the level after a call of the agent's own that ran (also when it failed).
+
+        A call the loop refused before running it brought nothing in, so it raises nothing.
+        """
+        if not ran:
+            return
         if call.name in READING_TOOLS:
             self.raise_to(MATERIAL)
-        elif returns_outside(call.name):
+        elif outside_for(self.agent, call.name):
             self.raise_to(OUTSIDE)
 
     def site_limit(self) -> frozenset[str] | None:

@@ -38,7 +38,7 @@ from spyglass_service.radar.agents.conversations import (
     stored_messages,
     user_texts,
 )
-from spyglass_service.radar.agents.definitions import Agent, actor_for, get_agent
+from spyglass_service.radar.agents.definitions import Agent, actor_for, get_agent, outside_for
 from spyglass_service.radar.agents.labels import refused_step, step_for
 from spyglass_service.radar.agents.proposals import (
     CheckedProposal,
@@ -156,9 +156,10 @@ class _Turn:
                                 allowed=self.agent.actions)
             step = step_for(name, call.args, result)
             payload = result.result if result.ok else result.error
-            text = prompt.result_text(index, call, result.ok, result.refused, payload)
+            text = prompt.result_text(index, call, result.ok, result.refused, payload,
+                                      outside=outside_for(self.agent, name))
         if own:
-            self.caution.note(call)  # the level rises for the next replies and later turns
+            self.caution.note(call, ran=refusal is None)  # rises for the next replies and turns
             self.save_level()
         return step, text
 
