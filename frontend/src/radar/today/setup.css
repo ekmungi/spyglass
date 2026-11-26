@@ -46,6 +46,22 @@
 }
 .r-setup__state {
   padding-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: start;
+}
+/* A finished step: a filled success-colour circle with a check. The check takes the on-fill colour of the
+   theme, which is white in the light theme and dark ink in the dark one, where the success green is pale. */
+.r-setup__check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--accent-ink);
 }
 
 @media (max-width: 720px) {

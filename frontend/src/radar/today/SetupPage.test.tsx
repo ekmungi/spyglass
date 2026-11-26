@@ -1,6 +1,8 @@
 // Tests for the set-up page a new, empty Spyglass shows on Today: the wording and order of the four
 // steps, which buttons are on, where each button goes, and what Today shows once set-up is finished
 // (a "Collecting and judging" notice, then the brief). The service's answers are mocked.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
@@ -94,6 +96,29 @@ describe('SetupPage', () => {
     expect(states()).toEqual(['Not set', 'After step 1', 'After step 2', 'After step 3'])
     rerender(<SetupPage state={ENGINE_DONE} />)
     expect(states()).toEqual(['Done', 'Not started', 'Not started', 'After step 3'])
+  })
+
+  it('marks a finished step with a check circle beside the word "Done", and no other step with one', () => {
+    const { rerender } = render(<SetupPage state={NOT_STARTED} />)
+    expect(screen.queryByTestId('setup-check')).toBeNull()
+    rerender(<SetupPage state={ENGINE_DONE} />)
+    const steps = screen.getAllByRole('listitem')
+    const state = within(steps[0]).getByTestId('setup-state')
+    const check = within(state).getByTestId('setup-check')
+    expect(check.querySelector('svg')).not.toBeNull()
+    expect(check).toHaveAttribute('aria-hidden', 'true')
+    expect(state).toHaveTextContent('Done')
+    expect(screen.getAllByTestId('setup-check')).toHaveLength(1)
+    expect(within(steps[1]).queryByTestId('setup-check')).toBeNull()
+  })
+
+  it('paints the check circle with the existing success colour and the existing on-fill colour for the check, and adds no colour value', () => {
+    const css = readFileSync(resolve(__dirname, 'setup.css'), 'utf8')
+    const rule = /\.r-setup__check\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(rule).toContain('background: var(--ok)')
+    expect(rule).toContain('color: var(--accent-ink)')
+    expect(rule).toContain('border-radius: 50%')
+    expect(css.replace(/\.r-setup__check[^}]*\}/, '')).not.toMatch(/#[0-9a-f]{3,8}\b/i)
   })
 
   it('says what is left when the assistant works but the judging engine does not', () => {

@@ -133,6 +133,9 @@ earlier release provided, so what you read does not change.
   it. Google Gemini keeps its one-colour mark from the simple-icons icon set, because Google gives
   out its brand files only after a log-in. OpenAI and Codex CLI keep their two letters, because
   OpenAI gives out its logo files only after a terms box is ticked.
+- **A finished set-up step shows a green check.** On the set-up page a step that is done now shows a
+  filled green circle with a check beside the word "Done", in the light and the dark theme. A step that
+  is not done shows no green.
 
 ### Removed
 - **The built-in profile and sections.** Spyglass has no default statement, no six starting
