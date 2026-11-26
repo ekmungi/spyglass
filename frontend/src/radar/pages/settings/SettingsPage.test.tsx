@@ -76,9 +76,13 @@ function openTab(name: string) {
   fireEvent.click(screen.getByRole('tab', { name }))
 }
 
-/** Press the button that lists the engines that are not set up (the list shows only the set-up ones at first). */
+/** The fold row that holds the engines that are not set up, by its words and count, for example "Not set up (7)". */
+const notSetUpRow = (count: number | string = '\\d+') => screen.getByRole('button', { name: new RegExp(`^Not set up \\(${count}\\)$`) })
+
+/** Open the fold row that lists the engines that are not set up (the list shows only the set-up ones at first). */
 async function showEveryEngine() {
-  fireEvent.click(await screen.findByRole('button', { name: /engines? that (is|are) not set up/ }))
+  await screen.findByRole('button', { name: /^Not set up \(\d+\)$/ })
+  fireEvent.click(notSetUpRow())
 }
 
 beforeEach(() => {
@@ -157,12 +161,14 @@ describe('AI engines', () => {
     openTab('AI engines')
     await showEveryEngine()
     const address = await screen.findByLabelText('Server address for LM Studio')
+    // The row of LM Studio, which now sits under the "Not set up" fold row and not first in the page.
+    const save = () => fireEvent.click(within(address.closest('.rst-engine') as HTMLElement).getByRole('button', { name: 'Save address' }))
     fireEvent.change(address, { target: { value: 'localhost:1234' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Save address' })[0])
+    save()
     expect(await screen.findByText('The address must start with http:// or https://')).toBeInTheDocument()
     expect(api.configureEngine).not.toHaveBeenCalled()
     fireEvent.change(address, { target: { value: 'http://localhost:5000/v1' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Save address' })[0])
+    save()
     await waitFor(() => expect(api.configureEngine).toHaveBeenCalledWith('lmstudio', { base_url: 'http://localhost:5000/v1' }))
   })
 
@@ -426,7 +432,7 @@ describe('Settings tabs', () => {
     expect(screen.getByLabelText('Brief time')).toHaveValue('07:45')
     openTab('AI engines')
     expect(screen.getByLabelText('API key for OpenAI')).toHaveValue(SECRET)
-    expect(screen.getByRole('button', { name: 'Show only the engines that are set up' })).toBeInTheDocument()
+    expect(notSetUpRow()).toHaveAttribute('aria-expanded', 'true')
     openTab('Vault and filing')
     expect(screen.getByLabelText('Vault folder')).toHaveValue('D:/Unsaved')
     expect(api.patchSettings).not.toHaveBeenCalled()
@@ -458,15 +464,28 @@ describe('The list of AI engines', () => {
     ]
   }
 
-  it('lists only the engines that are set up, then every engine after one button, and back', async () => {
+  it('lists only the engines that are set up, then opens a "Not set up" row with the rest right under it, and folds back', async () => {
     api.loadEngines.mockResolvedValue(nine())
     render(<SettingsPage />)
     openTab('AI engines')
     expect(await screen.findByText('Engine One', { selector: '.rst-name' })).toBeInTheDocument()
     expect(visibleEngines()).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Show the 7 engines that are not set up' }))
+    // The fold is a real button that says what it holds and how many, folded at first, with an arrow.
+    const row = notSetUpRow(7)
+    expect(row.tagName).toBe('BUTTON')
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(row.querySelector('svg')).toHaveClass('lucide-chevron-right')
+    fireEvent.click(row)
+    expect(notSetUpRow(7)).toHaveAttribute('aria-expanded', 'true')
+    expect(notSetUpRow(7).querySelector('svg')).toHaveClass('lucide-chevron-down')
     expect(visibleEngines()).toHaveLength(9)
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the engines that are set up' }))
+    // The list it opens is the element it controls, and sits right after the row.
+    const opened = document.getElementById(notSetUpRow(7).getAttribute('aria-controls') ?? '')
+    expect(opened).not.toBeNull()
+    expect(notSetUpRow(7).nextElementSibling).toBe(opened)
+    expect(opened?.querySelectorAll('.rst-engine')).toHaveLength(7)
+    fireEvent.click(notSetUpRow(7))
+    expect(notSetUpRow(7)).toHaveAttribute('aria-expanded', 'false')
     expect(visibleEngines()).toHaveLength(2)
   })
 
@@ -476,18 +495,18 @@ describe('The list of AI engines', () => {
     openTab('AI engines')
     await showEveryEngine()
     fireEvent.change(await screen.findByLabelText('API key for Engine Two'), { target: { value: SECRET } })
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the engines that are set up' }))
+    fireEvent.click(notSetUpRow(1))
     // Folded: the row is out of sight, not in the list the reader sees.
     expect(visibleEngines()).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Show the 1 engine that is not set up' }))
+    fireEvent.click(notSetUpRow(1))
     expect(screen.getByLabelText('API key for Engine Two')).toHaveValue(SECRET)
   })
 
-  it('says "engine that is" for one engine that is not set up', async () => {
+  it('counts one engine that is not set up in the fold row', async () => {
     api.loadEngines.mockResolvedValue([engine({ id: 'e1', label: 'Engine One' }), engine({ id: 'e2', label: 'Engine Two', available: false, models: [] })])
     render(<SettingsPage />)
     openTab('AI engines')
-    expect(await screen.findByRole('button', { name: 'Show the 1 engine that is not set up' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Not set up (1)' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('shows the whole list and no button when none is set up, or when all are', async () => {
@@ -496,7 +515,7 @@ describe('The list of AI engines', () => {
     openTab('AI engines')
     expect(await screen.findByText('Engine One', { selector: '.rst-name' })).toBeInTheDocument()
     expect(visibleEngines()).toHaveLength(9)
-    expect(screen.queryByRole('button', { name: /not set up|set up$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /not set up/i })).not.toBeInTheDocument()
     none.unmount()
 
     api.loadEngines.mockResolvedValue(nine().map((entry) => ({ ...entry, available: true })))
@@ -504,7 +523,7 @@ describe('The list of AI engines', () => {
     openTab('AI engines')
     expect(await screen.findByText('Engine One', { selector: '.rst-name' })).toBeInTheDocument()
     expect(visibleEngines()).toHaveLength(9)
-    expect(screen.queryByRole('button', { name: /not set up|set up$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /not set up/i })).not.toBeInTheDocument()
   })
 
   it('keeps an engine the reader switches off in view, with its note and the focus, until the list is folded', async () => {
@@ -528,9 +547,11 @@ describe('The list of AI engines', () => {
     expect(toggle).toBeVisible()
     expect(document.activeElement).toBe(toggle)
     expect(visibleEngines()).toHaveLength(2)
-    // The button counts only the engines it hides.
-    fireEvent.click(screen.getByRole('button', { name: 'Show the 1 engine that is not set up' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the engines that are set up' }))
+    // The row counts only the engines that belong under it; the switched-off one stays above it for now.
+    fireEvent.click(notSetUpRow(1))
+    // Opening the list lets the switched-off engine join the others that are not set up.
+    expect(notSetUpRow(2)).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(notSetUpRow(2))
     expect(toggle).not.toBeVisible()
     expect(visibleEngines()).toHaveLength(1)
   })
@@ -549,10 +570,11 @@ describe('The list of AI engines', () => {
     }))
     render(<SettingsPage />)
     openTab('AI engines')
-    fireEvent.click(await screen.findByRole('button', { name: 'Show the 1 engine that is not set up' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Not set up (1)' }))
     fireEvent.click(await screen.findByRole('switch', { name: 'Use Claude Code' }))
     expect(await screen.findByText('Switched on.')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the engines that are set up' }))
+    expect(notSetUpRow(1)).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(notSetUpRow(1))
     expect(visibleEngines()).toHaveLength(1)
   })
 
@@ -565,7 +587,7 @@ describe('The list of AI engines', () => {
     render(<SettingsPage />)
     openTab('AI engines')
     expect(await screen.findByText('Lab box', { selector: '.rst-name' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Show the 1 engine that is not set up' })).toBeInTheDocument()
+    expect(notSetUpRow(1)).toBeInTheDocument()
   })
 })
 

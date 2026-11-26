@@ -27,6 +27,40 @@
 .rst-engines {
   margin-bottom: var(--space-4);
 }
+/* The fold row above the engines that are not set up: the look of the Watch page's folds, as a button. */
+.rst-engines--above {
+  margin-bottom: 0;
+}
+.rst-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+.rst-fold:hover {
+  color: var(--accent);
+}
+.rst-fold:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+.rst-fold__arrow {
+  flex: none;
+  color: var(--muted);
+}
+.rst-fold + .rst-engines {
+  margin-top: 0;
+}
 .rst-engine {
   padding: var(--space-4) 0;
 }

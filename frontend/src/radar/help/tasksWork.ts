@@ -145,7 +145,7 @@ export const ASKING_GROUP: HelpGroup = {
       purpose: 'Pick which AI answers, and see what an answer cost in tokens.',
       steps: [
         'In the assistant panel, open the list at the top (named {{Engine}}) and choose an engine and model.',
-        'To set the starting engine or add a key, open {{Settings}} and the {{AI engines}} tab. Engines that are not set up are folded away; the button below the list that starts "Show the" and ends "not set up" lists them.',
+        'To set the starting engine or add a key, open {{Settings}} and the {{AI engines}} tab. Engines that are not set up are folded away; the row named {{Not set up}}, with a count and an arrow, lists them when you press it.',
         'Hover over an answer: a quiet line shows the model, how much it read, how much came from cache, and how much it wrote.',
         'For totals, open {{Settings}}, then the {{Privacy and usage}} tab, and find {{Usage}}.',
       ],

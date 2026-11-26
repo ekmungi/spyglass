@@ -7,6 +7,10 @@ import { CustomServer } from './CustomServer'
 import { DefaultEngine } from './DefaultEngine'
 import { EngineItem } from './EngineItem'
 import { JudgingProviders } from './JudgingProviders'
+import { NotSetUpFold } from './NotSetUpFold'
+
+/** Where an engine row sits: above the "Not set up" fold row, or under it. */
+type Place = 'above' | 'under'
 
 export interface EnginesSectionProps {
   engines: readonly EngineRow[] | null
@@ -40,9 +44,25 @@ function foldable(engines: readonly EngineRow[]): ReadonlySet<string> {
  */
 export function EnginesSection({ engines, loading, error, onRetry, onEngines, savedDefault, onDefaultSaved, settings, onSettingsSaved }: EnginesSectionProps) {
   const [showAll, setShowAll] = useState(false)
-  const changed = useStayListed<string>()
+  // A row the reader changed keeps the place it had then: above the fold row or under it.
+  const changed = useStayListed<string, Place>()
   const folded = engines ? foldable(engines) : null
-  const hiddenCount = folded ? [...folded].filter((id) => !changed.pinned.has(id)).length : 0
+  const placeOf = (id: string): Place => changed.pinned.get(id) ?? (folded?.has(id) ? 'under' : 'above')
+  const underCount = engines ? engines.filter((engine) => placeOf(engine.id) === 'under').length : 0
+  const keptOpen = engines ? engines.some((engine) => placeOf(engine.id) === 'under' && changed.pinned.has(engine.id)) : false
+  /** One engine row; the rows under the fold row stay mounted while folded, so a key typed into one is not lost. */
+  const item = (engine: EngineRow, all: readonly EngineRow[]) => (
+    <EngineItem
+      key={engine.id}
+      engine={engine}
+      hidden={placeOf(engine.id) === 'under' && !showAll && !changed.pinned.has(engine.id)}
+      onChange={(updated) => {
+        changed.pin(engine.id, placeOf(engine.id))
+        onEngines(all.map((entry) => (entry.id === updated.id ? { ...entry, ...updated } : entry)))
+      }}
+      onRemoved={(id) => onEngines(all.filter((entry) => entry.id !== id))}
+    />
+  )
   return (
     <section aria-labelledby="settings-engines" className="rst-section">
       <SectionHeading id="settings-engines" note="Used by the assistant in the reader">
@@ -62,33 +82,26 @@ export function EnginesSection({ engines, loading, error, onRetry, onEngines, sa
       {engines && folded && (
         <>
           <DefaultEngine key={engines.map((engine) => `${engine.id}${engine.available}`).join(',')} engines={engines} saved={savedDefault} onSaved={onDefaultSaved} />
-          <ul className="r-rows rst-engines">
-            {/* Folded rows stay mounted, hidden, so a key or address typed into one is not lost. */}
-            {engines.map((engine) => (
-              <EngineItem
-                key={engine.id}
-                engine={engine}
-                hidden={folded.has(engine.id) && !showAll && !changed.pinned.has(engine.id)}
-                onChange={(updated) => {
-                  changed.pin(engine.id, true)
-                  onEngines(engines.map((entry) => (entry.id === updated.id ? { ...entry, ...updated } : entry)))
-                }}
-                onRemoved={(id) => onEngines(engines.filter((entry) => entry.id !== id))}
-              />
-            ))}
+          <ul className={underCount > 0 ? 'r-rows rst-engines rst-engines--above' : 'r-rows rst-engines'}>
+            {engines.filter((engine) => placeOf(engine.id) === 'above').map((engine) => item(engine, engines))}
           </ul>
-          {/* Unfolded, the button stays while any engine is not set up, even when every such row was changed. */}
-          {(showAll ? folded.size > 0 : hiddenCount > 0) && (
-            <Button
-              variant="quiet"
-              size="sm"
-              onClick={() => {
-                setShowAll((current) => !current)
-                changed.release()
-              }}
-            >
-              {showAll ? 'Show only the engines that are set up' : `Show the ${hiddenCount} ${hiddenCount === 1 ? 'engine that is' : 'engines that are'} not set up`}
-            </Button>
+          {/* The row stays while any engine is under it, even when the reader changed every one of them. */}
+          {underCount > 0 && (
+            <>
+              <NotSetUpFold
+                open={showAll}
+                count={underCount}
+                controls="settings-engines-not-set-up"
+                onToggle={() => {
+                  setShowAll((current) => !current)
+                  changed.release()
+                }}
+              />
+              {/* Folded, the list is out of sight unless the reader changed a row in it; its rows stay mounted. */}
+              <ul id="settings-engines-not-set-up" className="r-rows rst-engines" hidden={!showAll && !keptOpen}>
+                {engines.filter((engine) => placeOf(engine.id) === 'under').map((engine) => item(engine, engines))}
+              </ul>
+            </>
           )}
           <CustomServer existingIds={engines.map((engine) => engine.id)} onAdded={(added) => onEngines([...engines, added])} />
           {/* Shown only when this copy of the service reports the setting (an older one does not). */}

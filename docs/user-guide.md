@@ -293,7 +293,8 @@ beside it.
 ## 7. Choosing the AI
 
 Open **Settings** and choose the **AI engines** tab. It lists the AI engines. Each one says whether
-it is ready, and the engines that are not set up are folded away behind one button. For an
+it is ready, and the engines that are not set up are folded away behind one row named "Not set up", with an arrow
+and a count; press the row to list them. For an
 engine that needs a key (OpenRouter, Anthropic, OpenAI, Google Gemini), paste the key into its box
 and save; it is kept in the Windows credential store. For a program running on your own computer
 (Ollama or LM Studio) nothing is needed except that it is running. Then choose which engine and
