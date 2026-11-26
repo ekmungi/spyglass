@@ -75,8 +75,19 @@
   display: grid;
   gap: 4px;
 }
+/* The form to add a section stands above the sections, in a dashed box of its own, so that it is
+   found without scrolling past every section. */
 .rpr-add {
-  padding-top: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-md);
+}
+.rpr-add__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
 }
 .rpr-add > .r-error-text {
   display: block;

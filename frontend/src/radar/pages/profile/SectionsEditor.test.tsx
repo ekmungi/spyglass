@@ -37,9 +37,12 @@ describe('SectionsEditor', () => {
     expect(css).toMatch(/@media \(max-width: 720px\)\s*\{\s*\.rpr-grid\s*\{[^}]*grid-template-columns:\s*1fr/)
   })
 
-  it('lays the form for a new section out in the same two columns, with its button in the third', () => {
+  it('shows the form for a new section first, under its own heading, in the same two columns', () => {
     show()
-    const form = document.querySelector('form.rpr-add') as HTMLElement
+    const form = screen.getByRole('form', { name: 'Add a section' })
+    // It stands before the list of sections, so it is found without scrolling past them.
+    expect(form.compareDocumentPosition(screen.getAllByRole('listitem')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(form).getByText('New section name')).toBeVisible()
     const pair = form.querySelector('.rpr-grid') as HTMLElement
     expect(within(pair).getByLabelText('New section name')).toBeInTheDocument()
     expect(within(pair).getByLabelText('What belongs in the new section')).toBeInTheDocument()

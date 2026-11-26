@@ -1,6 +1,6 @@
 // SectionsEditor: the brief's sections. The name and description are editable, a section can be removed,
 // and a new one is added from a name and a description; its key is made from the name and never shown.
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { ProfileSection } from '../../api/types'
 import { Button } from '../../ui'
 import type { ProfileErrors } from './validate'
@@ -14,12 +14,22 @@ export interface SectionsEditorProps {
   onAdd: (label: string, description: string) => void
 }
 
-/** One box per section: its name on the left, its description on the right and Remove; then a form to add a section. */
+/** A form to add a section, shown first so it is found at once; then one box per section with its name, description and Remove. */
 export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: SectionsEditorProps) {
   const base = useId()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const added = useRef(false)
+
+  // A new section is appended below the present ones, which can be off screen, so bring it into view.
+  useEffect(() => {
+    if (!added.current) return
+    added.current = false
+    const last = list.current?.lastElementChild
+    if (last instanceof HTMLElement && typeof last.scrollIntoView === 'function') last.scrollIntoView({ block: 'nearest' })
+  }, [sections.length])
 
   const add = (event: FormEvent) => {
     event.preventDefault()
@@ -32,6 +42,7 @@ export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: 
       setProblem('There is already a section with this name.')
       return
     }
+    added.current = true
     onAdd(label, description.trim())
     setName('')
     setDescription('')
@@ -40,8 +51,40 @@ export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: 
 
   return (
     <div>
+      <form className="rpr-add" onSubmit={add} noValidate aria-labelledby={`${base}-add-title`}>
+        <p id={`${base}-add-title`} className="rpr-add__title">
+          Add a section
+        </p>
+        <div className="rpr-grid">
+          <div className="r-field">
+            <label htmlFor={`${base}-new-name`}>
+              New section name
+            </label>
+            <input id={`${base}-new-name`} className="r-input" value={name} placeholder="For example: Healthcare AI" onChange={(event) => setName(event.target.value)} />
+          </div>
+          <div className="r-field">
+            <label htmlFor={`${base}-new-description`}>
+              What belongs in the new section
+            </label>
+            <textarea
+              id={`${base}-new-description`}
+              className="r-textarea"
+              rows={2}
+              value={description}
+              placeholder="One line on what this section collects"
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </div>
+          <div className="rpr-grid__act">
+            <Button type="submit" variant="secondary" size="sm">
+              Add section
+            </Button>
+          </div>
+        </div>
+        {problem && <span className="r-error-text">{problem}</span>}
+      </form>
       {sections.length === 0 && <p className="r-meta rpr-empty">No sections yet. Add the sections your brief is organised into.</p>}
-      <ul className="r-rows">
+      <ul className="r-rows" ref={list}>
       {sections.map((section, index) => {
         const problem = errors[index] ?? {}
         const labelId = `${base}-label-${index}`
@@ -94,35 +137,6 @@ export function SectionsEditor({ sections, errors, onChange, onRemove, onAdd }: 
         )
       })}
       </ul>
-      <form className="rpr-add" onSubmit={add} noValidate>
-        <div className="rpr-grid">
-          <div className="r-field">
-            <label htmlFor={`${base}-new-name`} className="r-sr-only">
-              New section name
-            </label>
-            <input id={`${base}-new-name`} className="r-input" value={name} placeholder="Name of a new section" onChange={(event) => setName(event.target.value)} />
-          </div>
-          <div className="r-field">
-            <label htmlFor={`${base}-new-description`} className="r-sr-only">
-              What belongs in the new section
-            </label>
-            <textarea
-              id={`${base}-new-description`}
-              className="r-textarea"
-              rows={2}
-              value={description}
-              placeholder="What belongs here"
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-          <div className="rpr-grid__act rpr-grid__act--plain">
-            <Button type="submit" variant="secondary" size="sm">
-              Add section
-            </Button>
-          </div>
-        </div>
-        {problem && <span className="r-error-text">{problem}</span>}
-      </form>
     </div>
   )
 }
