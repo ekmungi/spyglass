@@ -1,6 +1,7 @@
 // Tests for the Usage group of Settings: the 7-day table, the explanation, and the empty and error states.
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { openSections } from '../../../test/sections'
 import { setFetchForTesting } from '../../api/transport'
 import { mockFetch } from '../../mock'
 import { UsageSection } from './UsageSection'
@@ -12,6 +13,8 @@ afterEach(() => {
 })
 
 describe('UsageSection', () => {
+  beforeEach(() => openSections('settings-usage'))
+
   it('shows a table by job with the cached share, and explains what a cached read is', async () => {
     setFetchForTesting(mockFetch)
     render(<UsageSection />)

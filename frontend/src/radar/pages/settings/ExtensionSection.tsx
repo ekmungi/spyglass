@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { getBrowsers, getExtensionFolder, openExtensionsPage } from '../../api/client'
 import { errorMessage } from '../../api/errors'
 import type { DesktopBrowser } from '../../api/types'
-import { Button, SectionHeading, toast } from '../../ui'
+import { Button, SectionRow, toast } from '../../ui'
 
 /** The key as dots, so it is not readable over the reader's shoulder. */
 const MASK = '•'.repeat(32)
@@ -65,8 +65,7 @@ export function ExtensionSection({ keyValue, keyError, renewed }: ExtensionSecti
   }
 
   return (
-    <section aria-labelledby="settings-extension" className="rst-section">
-      <SectionHeading id="settings-extension">Browser extension (recommended)</SectionHeading>
+    <SectionRow id="settings-extension" title="Browser extension (recommended)" defaultOpen>
       <p className="r-meta">
         Install the Send to Spyglass extension once. Then, on any page you are reading, including pages behind a paywall or a bot check, click its
         button and the page is added to Spyglass. It only acts when you click, and it talks only to Spyglass on this computer.
@@ -141,6 +140,6 @@ export function ExtensionSection({ keyValue, keyError, renewed }: ExtensionSecti
       <p className="r-meta">
         &ldquo;Make a new button&rdquo; (below) also replaces this key, which disconnects the extension until you press Reload on its card on the browser&rsquo;s extensions page.
       </p>
-    </section>
+    </SectionRow>
   )
 }

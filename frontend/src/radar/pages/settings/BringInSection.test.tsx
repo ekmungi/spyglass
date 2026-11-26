@@ -1,6 +1,7 @@
 // Tests for the Settings section that offers the Send to Spyglass bookmark button.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { openSections } from '../../../test/sections'
 import { BringInSection } from './BringInSection'
 
 const api = vi.hoisted(() => ({
@@ -24,6 +25,7 @@ async function builtScript(): Promise<string> {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  openSections('settings-bring-in')
   api.getImportButtonKey.mockResolvedValue({ key: KEY })
   api.rotateImportButtonKey.mockResolvedValue({ key: NEW_KEY })
   // A developer run has no browsers list and no extension folder; the desktop tests below override these.

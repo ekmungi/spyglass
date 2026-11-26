@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { getAutostart, quitSpyglass, setAutostart } from '../../api/client'
 import { errorMessage } from '../../api/errors'
-import { Button, SectionHeading, toast } from '../../ui'
+import { Button, SectionRow, toast } from '../../ui'
 import { Switch } from '../sources/Switch'
 
 /** What the reader sees once the service has been stopped. */
@@ -50,8 +50,7 @@ export function DesktopSection() {
   }
 
   return (
-    <section aria-labelledby="settings-desktop" className="rst-section">
-      <SectionHeading id="settings-desktop">Spyglass on this computer</SectionHeading>
+    <SectionRow id="settings-desktop" title="Spyglass on this computer">
       {stopped ? (
         <p className="r-meta" role="status">
           {STOPPED_MESSAGE}
@@ -71,6 +70,6 @@ export function DesktopSection() {
           </p>
         </>
       )}
-    </section>
+    </SectionRow>
   )
 }

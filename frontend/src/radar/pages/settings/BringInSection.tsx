@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getImportButtonKey, rotateImportButtonKey } from '../../api/client'
 import { errorMessage } from '../../api/errors'
 import { buildBookmarklet, isUsableKey, isUsableOrigin } from '../../import/bookmarklet'
-import { Button, SectionHeading } from '../../ui'
+import { Button, SectionRow } from '../../ui'
 import { ExtensionSection } from './ExtensionSection'
 
 /** The id the reader's "How to set this up" link scrolls to. */
@@ -42,7 +42,8 @@ export function BringInSection({ focus = false, origin = window.location.origin 
   }, [origin, usable, key])
 
   useEffect(() => {
-    if (focus) sectionRef.current?.scrollIntoView({ block: 'start' })
+    // jsdom has no scrollIntoView, hence the optional call.
+    if (focus) sectionRef.current?.scrollIntoView?.({ block: 'start' })
   }, [focus])
 
   const renew = async () => {
@@ -67,8 +68,7 @@ export function BringInSection({ focus = false, origin = window.location.origin 
         keyError={usable ? keyError : 'Open Spyglass at its usual http://localhost address.'}
         renewed={renewed}
       />
-      <section aria-labelledby="settings-bring-in" className="rst-section">
-        <SectionHeading id="settings-bring-in">Without installing anything</SectionHeading>
+      <SectionRow id="settings-bring-in" title="Without installing anything">
         <p className="r-meta">
           Drag the button below to your browser&rsquo;s bookmarks bar. When an article is behind a paywall or a bot check, open it in your browser as usual
           and click Send to Spyglass in the bookmarks bar. A small Spyglass window shows the page&rsquo;s address and first lines, and nothing is added
@@ -109,7 +109,7 @@ export function BringInSection({ focus = false, origin = window.location.origin 
           Make a new button if you think someone else has your button. Some sites block the button. Then save the page from your browser (Ctrl+S) and use
           Add link, then Add a file, or copy the text and use Paste the text.
         </p>
-      </section>
+      </SectionRow>
     </div>
   )
 }

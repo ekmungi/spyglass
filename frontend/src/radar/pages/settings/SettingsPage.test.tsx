@@ -457,6 +457,131 @@ describe('Settings tabs', () => {
   })
 })
 
+describe('Settings sections as rows that open', () => {
+  afterEach(() => {
+    window.location.hash = ''
+  })
+
+  /** The row of a section by its name, and whether it is open. */
+  const row = (name: string) => screen.getByRole('button', { name })
+  const isOpen = (name: string) => row(name).getAttribute('aria-expanded') === 'true'
+
+  it('opens the first row of each tab on a first visit and leaves the others closed', async () => {
+    render(<SettingsPage />)
+    await screen.findByLabelText('Brief time')
+    expect([isOpen('Daily brief'), isOpen('Spyglass on this computer')]).toEqual([true, false])
+    const expected: Array<[string, string, string?]> = [
+      ['Plugins and tools', 'Plugins and tools'],
+      ['Appearance', 'Appearance'],
+      ['Bringing things in', 'Browser extension (recommended)', 'Without installing anything'],
+      ['Vault and filing', 'Vault', 'Filing'],
+      ['Privacy and usage', 'Privacy', 'Usage'],
+    ]
+    for (const [tab, first, second] of expected) {
+      openTab(tab)
+      expect(isOpen(first)).toBe(true)
+      if (second) expect(isOpen(second)).toBe(false)
+    }
+  })
+
+  it('leaves the AI engines tab and the Danger zone as they were, with no row that opens', async () => {
+    render(<SettingsPage />)
+    openTab('AI engines')
+    await showEveryEngine()
+    // Rows of tabs left earlier stay in the page, hidden; none is on show here.
+    const shownRows = () => Array.from(document.querySelectorAll('.r-srow')).filter((node) => !node.closest('[hidden]'))
+    expect(shownRows()).toHaveLength(0)
+    expect(screen.getByRole('heading', { name: 'AI engines' }).closest('.r-section-heading')).not.toBeNull()
+    openTab('Danger zone')
+    expect(screen.getByRole('heading', { name: 'Danger zone' }).closest('.r-section-heading')).not.toBeNull()
+    expect(shownRows()).toHaveLength(0)
+  })
+
+  it('remembers a folded row for the next visit', async () => {
+    const first = render(<SettingsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Daily brief' }))
+    expect(isOpen('Daily brief')).toBe(false)
+    first.unmount()
+    render(<SettingsPage />)
+    await screen.findByRole('button', { name: 'Daily brief' })
+    expect(isOpen('Daily brief')).toBe(false)
+  })
+
+  it('opens a closed row and scrolls to it when the address names its part', async () => {
+    const scroll = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scroll
+    window.location.hash = '#/settings?section=filing'
+    try {
+      render(<SettingsPage />)
+      await waitFor(() => expect(isOpen('Filing')).toBe(true))
+      expect(screen.getByRole('tab', { name: 'Vault and filing' })).toHaveAttribute('aria-selected', 'true')
+      await waitFor(() => expect(scroll).toHaveBeenCalled())
+      expect(scroll.mock.contexts.at(-1)).toBe(row('Filing').closest('section'))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  it('opens a row the reader had folded when a link followed while the page is open points into it', async () => {
+    render(<SettingsPage />)
+    openTab('Vault and filing')
+    fireEvent.click(await screen.findByRole('button', { name: 'Vault' }))
+    expect(isOpen('Vault')).toBe(false)
+    act(() => {
+      window.location.hash = '#/settings?section=vault'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    await waitFor(() => expect(isOpen('Vault')).toBe(true))
+  })
+
+  it('opens the Plugins and tools row for a link to one connector, even when it was folded', async () => {
+    window.location.hash = '#/settings?section=plugin-slack'
+    window.localStorage.setItem('spyglass.sections', JSON.stringify({ 'settings-plugins': false }))
+    render(<SettingsPage />)
+    await waitFor(() => expect(isOpen('Plugins and tools')).toBe(true))
+  })
+
+  it('opens both rows of the Bringing things in tab for the link to the Send to Spyglass set-up', async () => {
+    window.location.hash = '#/settings?section=bring-in'
+    render(<SettingsPage />)
+    await waitFor(() => expect(isOpen('Without installing anything')).toBe(true))
+    expect(isOpen('Browser extension (recommended)')).toBe(true)
+  })
+
+  it('holds the Daily brief row open while a change is not saved, and after a save lets it close', async () => {
+    render(<SettingsPage />)
+    fireEvent.change(await screen.findByLabelText('Brief time'), { target: { value: '07:15' } })
+    fireEvent.click(row('Daily brief'))
+    expect(isOpen('Daily brief')).toBe(true)
+    expect(row('Daily brief')).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Save brief settings' }))
+    await screen.findByText(/Close and start Spyglass again/)
+    await waitFor(() => expect(row('Daily brief')).not.toHaveAttribute('aria-disabled'))
+    fireEvent.click(row('Daily brief'))
+    expect(isOpen('Daily brief')).toBe(false)
+  })
+
+  it('holds the Vault row open after a failed save, because the failure must stay in sight', async () => {
+    api.patchSettings.mockRejectedValueOnce(new ApiError('Spyglass hit an error while doing this. Try again; if it repeats, check the service log.', { status: 500, kind: 'http', path: '/api/settings' }))
+    render(<SettingsPage />)
+    openTab('Vault and filing')
+    fireEvent.change(await screen.findByLabelText('Vault folder'), { target: { value: 'D:/Notes' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save vault settings' }))
+    expect(await screen.findByText(/Spyglass hit an error/)).toBeVisible()
+    fireEvent.click(row('Vault'))
+    expect(isOpen('Vault')).toBe(true)
+  })
+
+  it('opens the Usage row when the usage cannot be read, so the error is not hidden', async () => {
+    render(<SettingsPage />)
+    openTab('Privacy and usage')
+    expect(isOpen('Usage')).toBe(false)
+    // The usage load has no mock in this file, so it fails with a network error that shows in the row.
+    await waitFor(() => expect(isOpen('Usage')).toBe(true))
+  })
+})
+
 /** The engine cards the reader can see (the card that adds a custom server is not an engine). */
 const visibleEngines = () => Array.from(document.querySelectorAll('.rst-card:not(.rst-card--add)')).filter((card) => !card.closest('[hidden]'))
 

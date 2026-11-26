@@ -2,7 +2,7 @@
 // Spyglass itself never writes into the vault.
 import { useId, useState, type FormEvent } from 'react'
 import { useFilingConfigured } from '../../state/filingConfigured'
-import { Button, SectionHeading } from '../../ui'
+import { Button, SectionRow } from '../../ui'
 import { patchSettings, type SettingsValues } from './api'
 import { SaveNote } from './SaveNote'
 import { validateVault, type VaultValues } from './validateSettings'
@@ -23,6 +23,7 @@ export function VaultSection({ settings, onSaved }: VaultSectionProps) {
   const vaultId = useId()
   const errors = validateVault(values)
   const shown = showErrors ? errors : {}
+  const unsaved = values.vault.trim() !== String(settings.vault_path ?? '')
 
   const edit = (patch: Partial<VaultValues>) => {
     setValues((current) => ({ ...current, ...patch }))
@@ -39,10 +40,7 @@ export function VaultSection({ settings, onSaved }: VaultSectionProps) {
   }
 
   return (
-    <section aria-labelledby="settings-vault" className="rst-section">
-      <SectionHeading id="settings-vault" note="Spyglass never writes into your vault">
-        Vault
-      </SectionHeading>
+    <SectionRow id="settings-vault" title="Vault" note="Spyglass never writes into your vault" defaultOpen keepOpen={unsaved}>
       <p className="r-meta">
         Spyglass never writes into the vault itself.
         {filingOn && ' File in vault adds an item to a queue. File now opens one Claude Code session in the vault, where your own vault skills file the items after your yes.'}
@@ -68,6 +66,6 @@ export function VaultSection({ settings, onSaved }: VaultSectionProps) {
           <SaveNote state={save} />
         </div>
       </form>
-    </section>
+    </SectionRow>
   )
 }

@@ -72,7 +72,7 @@ describe('PluginsSection', () => {
   it('gives the heading no note and shows the fixed line and the switched-off Add a plug-in', async () => {
     render(<PluginsSection />)
     const heading = await screen.findByRole('heading', { name: 'Plugins and tools' })
-    expect(heading.closest('.r-section-heading')).toHaveTextContent(/^Plugins and tools$/)
+    expect(heading).toHaveTextContent(/^Plugins and tools$/)
     expect(screen.getByText(/Your sources themselves, such as a news site or a journal, are on the Sources page\. One plug-in serves many sources/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add a plug-in' })).toBeDisabled()
     expect(screen.getByText('Later: a plug-in from outside, such as a connector for PubMed or arXiv, or a search service with your own key.')).toBeInTheDocument()

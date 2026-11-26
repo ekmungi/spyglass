@@ -1,6 +1,6 @@
 // BriefSection: when the daily brief is made, in which time zone, and how often Spyglass collects.
 import { useId, useState, type FormEvent } from 'react'
-import { Button, SectionHeading } from '../../ui'
+import { Button, SectionRow } from '../../ui'
 import { patchSettings, unconfirmedKeys, type SettingsValues } from './api'
 import { SaveNote } from './SaveNote'
 import { knownZones, MAX_HOURS, MIN_HOURS, validateBrief, type BriefValues } from './validateSettings'
@@ -28,6 +28,8 @@ export function BriefSection({ settings, onSaved }: BriefSectionProps) {
   const errors = validateBrief(values)
   const shown = showErrors ? errors : {}
   const zones = knownZones()
+  // Numbers and a trimmed zone are compared as the save stores them, so a saved form does not count as unsaved.
+  const unsaved = values.time !== initial.time || values.zone.trim() !== initial.zone || Number(values.hours) !== Number(initial.hours)
 
   const edit = (patch: Partial<BriefValues>) => {
     setValues((current) => ({ ...current, ...patch }))
@@ -51,8 +53,7 @@ export function BriefSection({ settings, onSaved }: BriefSectionProps) {
   }
 
   return (
-    <section aria-labelledby="settings-brief" className="rst-section">
-      <SectionHeading id="settings-brief">Daily brief</SectionHeading>
+    <SectionRow id="settings-brief" title="Daily brief" defaultOpen keepOpen={unsaved}>
       <form onSubmit={submit} noValidate>
         <div className="rst-grid">
           <div className="r-field">
@@ -109,6 +110,6 @@ export function BriefSection({ settings, onSaved }: BriefSectionProps) {
           <SaveNote state={save} />
         </div>
       </form>
-    </section>
+    </SectionRow>
   )
 }

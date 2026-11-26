@@ -42,6 +42,22 @@ export function connectorOfSection(section: string | undefined): string | undefi
   return section?.startsWith(PLUGIN_SECTION_PREFIX) ? section.slice(PLUGIN_SECTION_PREFIX.length) || undefined : undefined
 }
 
+/** The parts drawn as their own design and not as a row that opens: the AI engines tab and the Danger zone. */
+const PARTS_WITHOUT_ROW: readonly string[] = ['engines', 'danger']
+
+/**
+ * The ids of the section rows a `section` of the address points into, the first one being where the page
+ * scrolls to. A plug-in names the Plugins and tools row, "bring-in" names both rows of its tab, and a part
+ * that is not a row (or a name that is no part) names none.
+ */
+export function sectionRowIds(section: string | undefined): string[] {
+  if (!section) return []
+  if (connectorOfSection(section)) return ['settings-plugins']
+  if (section === 'bring-in') return ['settings-extension', 'settings-bring-in']
+  const known = Object.values(PARTS_OF_TAB).some((parts) => parts.includes(section))
+  return known && !PARTS_WITHOUT_ROW.includes(section) ? [`settings-${section}`] : []
+}
+
 /** The tab that holds a part, for the `section` of the address. A missing or unknown part gives General. */
 export function tabForSection(section: string | undefined): SettingsTabKey {
   if (connectorOfSection(section)) return 'plugins'

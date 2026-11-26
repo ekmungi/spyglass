@@ -4,8 +4,8 @@
 // the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
 // not installed, usage, the theme and the two resets. Each part saves on its own and reports success or failure beside its own button.
 import './settings/settings.css'
-import { Fragment, useState, type ReactNode } from 'react'
-import { Button, Skeleton, Tabs } from '../ui'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Button, revealSection, Skeleton, Tabs } from '../ui'
 import { loadEngines, loadSettings, type EngineRow, type SettingsValues } from './settings/api'
 import { useRoute } from '../router'
 import { AppearanceSection } from './settings/AppearanceSection'
@@ -18,7 +18,7 @@ import { FilingSection } from './settings/FilingSection'
 import { PartsSection } from './settings/PartsSection'
 import { PluginsSection } from './settings/PluginsSection'
 import { PrivacySection } from './settings/PrivacySection'
-import { connectorOfSection, SETTINGS_TABS, tabForSection, type SettingsTabKey } from './settings/settingsTabs'
+import { connectorOfSection, SETTINGS_TABS, sectionRowIds, tabForSection, type SettingsTabKey } from './settings/settingsTabs'
 import { UsageSection } from './settings/UsageSection'
 import { VaultSection } from './settings/VaultSection'
 import { useLoad } from './sources/useLoad'
@@ -72,6 +72,10 @@ export default function SettingsPage() {
     setSeenSection(section)
     if (section) choose(tabForSection(section))
   }
+  // The row that holds the named part is opened and scrolled to, whether the reader had folded it or not.
+  useEffect(() => {
+    revealSection(...sectionRowIds(section))
+  }, [section])
 
   const engines = useLoad<EngineRow[]>((signal) => loadEngines(signal))
   const settings = useLoad<SettingsValues>(() => loadSettings())

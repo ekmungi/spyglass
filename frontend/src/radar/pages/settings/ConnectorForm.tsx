@@ -2,7 +2,7 @@
 // password field, sent once and never shown again; the form only says whether it is set and where.
 import { useId, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/errors'
-import { Button, Dialog, IconButton, IconClose } from '../../ui'
+import { Button, Dialog, IconButton, IconClose, useKeepOpen } from '../../ui'
 import { removePluginKey, savePlugin, testPlugin, type PluginField, type PluginRow, type PluginTestResult } from './pluginsApi'
 import { storedNote } from './pluginsRow'
 import { SaveNote } from './SaveNote'
@@ -34,6 +34,9 @@ export function ConnectorForm({ row, onSaved, onClose }: ConnectorFormProps) {
   const save = useSaveState()
   // The secret the reader is being asked about removing, or null while no question is open.
   const [removing, setRemoving] = useState<PluginField | null>(null)
+  // Text typed into a field and not yet saved keeps the Plugins and tools row open, so it is never hidden.
+  const start = startValues(row.fields)
+  useKeepOpen(Object.keys(values).some((name) => values[name] !== start[name]))
 
   const edit = (name: string, text: string) => {
     setValues((current) => ({ ...current, [name]: text }))

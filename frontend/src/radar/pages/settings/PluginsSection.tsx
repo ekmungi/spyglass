@@ -3,7 +3,7 @@
 // form. No source is listed here; sources are on the Sources page.
 import './plugins.css'
 import { useEffect, useRef, useState } from 'react'
-import { Button, IconAdd, SectionHeading, Skeleton } from '../../ui'
+import { Button, IconAdd, SectionRow, Skeleton } from '../../ui'
 import { useLoad } from '../sources/useLoad'
 import { ConnectorForm } from './ConnectorForm'
 import { loadPlugins, type PluginRow } from './pluginsApi'
@@ -35,8 +35,7 @@ export function PluginsSection({ focus }: PluginsSectionProps) {
   const replaceRow = (updated: PluginRow) => plugins.replace((rows ?? []).map((row) => (row.id === updated.id ? updated : row)))
 
   return (
-    <section aria-labelledby="settings-plugins" className="rst-section">
-      <SectionHeading id="settings-plugins">Plugins and tools</SectionHeading>
+    <SectionRow id="settings-plugins" title="Plugins and tools" defaultOpen>
       <p className="r-meta rpl-lead">{PLUGINS_LEAD}</p>
       {plugins.error && !rows && (
         <div className="rst-error" role="alert">
@@ -69,7 +68,7 @@ export function PluginsSection({ focus }: PluginsSectionProps) {
         </Button>
         <span className="r-meta">{ADD_PLUGIN_NOTE}</span>
       </div>
-    </section>
+    </SectionRow>
   )
 }
 

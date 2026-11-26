@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { getCapabilities } from '../../api/client'
 import type { MissingPart } from '../../api/types'
-import { SectionHeading } from '../../ui'
+import { SectionRow } from '../../ui'
 
 /** The section, shown only while at least one optional part is missing. */
 export function PartsSection() {
@@ -21,8 +21,7 @@ export function PartsSection() {
 
   if (missing.length === 0) return null
   return (
-    <section aria-labelledby="settings-parts" className="rst-section">
-      <SectionHeading id="settings-parts">Parts not installed</SectionHeading>
+    <SectionRow id="settings-parts" title="Parts not installed">
       {missing.map((part) => (
         <div key={part.id} className="r-field">
           <strong>{part.name}</strong>
@@ -30,6 +29,6 @@ export function PartsSection() {
           <span className="r-meta">{part.how_to_add}</span>
         </div>
       ))}
-    </section>
+    </SectionRow>
   )
 }

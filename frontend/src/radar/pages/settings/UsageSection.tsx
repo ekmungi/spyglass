@@ -2,7 +2,7 @@
 import { loadUsageReport } from '../../api/usage'
 import type { UsageTotals } from '../../api/usageTypes'
 import { formatCount, formatShare } from '../../assistant/usageText'
-import { SectionHeading, Skeleton } from '../../ui'
+import { SectionRow, Skeleton } from '../../ui'
 import { useLoad } from '../sources/useLoad'
 import { purposeLabel } from './usageLabels'
 
@@ -19,8 +19,7 @@ export function UsageSection() {
   const data = report.data
   const rows = data?.by_purpose ?? []
   return (
-    <section aria-labelledby="settings-usage" className="rst-section">
-      <SectionHeading id="settings-usage">Usage</SectionHeading>
+    <SectionRow id="settings-usage" title="Usage">
       <p className="r-page-meta">
         Each time Spyglass asks an AI model something, it notes how much the model read and wrote. When the beginning of a request is the
         same as a recent one, the provider re-reads it from its cache at a fraction of the cost. The more of what a model reads comes from
@@ -74,6 +73,6 @@ export function UsageSection() {
           )}
         </>
       )}
-    </section>
+    </SectionRow>
   )
 }

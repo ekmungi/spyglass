@@ -6,7 +6,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import type { FilingMode } from '../../api/types'
 import { useFilingBackgroundAvailable, useFilingConfigured } from '../../state/filingConfigured'
-import { Button, SectionHeading } from '../../ui'
+import { Button, SectionRow } from '../../ui'
 import { patchSettings, unconfirmedKeys, type SettingsValues } from './api'
 import { SaveNote } from './SaveNote'
 import { useSaveState } from './useSaveState'
@@ -31,18 +31,16 @@ export function FilingSection({ settings, onSaved }: FilingSectionProps) {
   const backgroundAvailable = useFilingBackgroundAvailable()
   if (!configured) {
     return (
-      <section aria-labelledby="settings-filing" className="rst-section">
-        <SectionHeading id="settings-filing">Filing</SectionHeading>
+      <SectionRow id="settings-filing" title="Filing">
         <p className="r-meta">{FILING_NOT_SET_UP}</p>
-      </section>
+      </SectionRow>
     )
   }
   if (!backgroundAvailable) {
     return (
-      <section aria-labelledby="settings-filing" className="rst-section">
-        <SectionHeading id="settings-filing">Filing</SectionHeading>
+      <SectionRow id="settings-filing" title="Filing">
         <p className="r-meta">{FILING_MANUAL_ONLY}</p>
-      </section>
+      </SectionRow>
     )
   }
   return <FilingControls settings={settings} onSaved={onSaved} />
@@ -51,12 +49,15 @@ export function FilingSection({ settings, onSaved }: FilingSectionProps) {
 /** The controls of the "Filing" group; saves on its own. */
 function FilingControls({ settings, onSaved }: FilingSectionProps) {
   const stored = String(settings.radar_filing_mode ?? 'off')
-  const [values, setValues] = useState<FilingValues>({
+  const initial: FilingValues = {
     mode: (FILING_MODES.some((mode) => mode.value === stored) ? stored : 'off') as FilingMode,
     quiet: String(settings.radar_filing_quiet_minutes ?? 10),
     daily: String(settings.radar_filing_daily_time ?? '21:00'),
     model: String(settings.radar_filing_model ?? 'sonnet'),
-  })
+  }
+  const [values, setValues] = useState<FilingValues>(initial)
+  // Compared as the save stores them (the minutes as a number), so a saved form does not count as unsaved.
+  const unsaved = values.mode !== initial.mode || Number(values.quiet) !== Number(initial.quiet) || values.daily !== initial.daily || values.model !== initial.model
   const [showErrors, setShowErrors] = useState(false)
   const save = useSaveState()
   const quietId = useId()
@@ -93,8 +94,7 @@ function FilingControls({ settings, onSaved }: FilingSectionProps) {
   }
 
   return (
-    <section aria-labelledby="settings-filing" className="rst-section">
-      <SectionHeading id="settings-filing">Filing</SectionHeading>
+    <SectionRow id="settings-filing" title="Filing" keepOpen={unsaved}>
       <form onSubmit={submit} noValidate>
         <fieldset className="rst-fonts">
           <legend className="rst-fonts__legend">How queued items reach your vault</legend>
@@ -142,6 +142,6 @@ function FilingControls({ settings, onSaved }: FilingSectionProps) {
           <SaveNote state={save} />
         </div>
       </form>
-    </section>
+    </SectionRow>
   )
 }

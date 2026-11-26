@@ -2,7 +2,7 @@
 // four switches with one honest line each, then two disclosures: exactly what the AI is sent right
 // now, and every place Spyglass connects to. The switches save through PATCH /api/settings.
 import { useState } from 'react'
-import { Button, SectionHeading, Skeleton } from '../../ui'
+import { Button, SectionRow, Skeleton } from '../../ui'
 import type { PrivacyOutbound, PrivacySwitchKey, PrivacySwitches } from '../../api/types'
 
 import { Switch } from '../sources/Switch'
@@ -123,8 +123,7 @@ export function PrivacySection() {
   }
 
   return (
-    <section aria-labelledby="settings-privacy" className="rst-section">
-      <SectionHeading id="settings-privacy">Privacy</SectionHeading>
+    <SectionRow id="settings-privacy" title="Privacy" defaultOpen>
       <p className="rst-privacy-lede">
         Spyglass never signs in anywhere, never sends cookies and never posts anything. Only program code fetches pages, and it only reads. The AI that
         judges and answers has no tools: it cannot browse, open files or run commands. The assistant of the Profile, Sources or Settings page can only ask for the fixed
@@ -132,6 +131,6 @@ export function PrivacySection() {
       </p>
       {body}
       <p className="r-meta rst-privacy-note">The full note is in the application&apos;s docs folder: privacy-and-safety.md.</p>
-    </section>
+    </SectionRow>
   )
 }

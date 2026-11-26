@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { DEFAULT_APPEARANCE, READING_FONTS, TEXT_SIZES, UI_FONTS, type ThemeChoice } from '../../appearance/catalog'
 import { useAppearance } from '../../hooks/useAppearance'
 import { useTheme } from '../../hooks/useTheme'
-import { Button, SectionHeading } from '../../ui'
+import { Button, SectionRow } from '../../ui'
 import { FontChoices } from './FontChoices'
 import { TextWidthSlider } from './TextWidthSlider'
 
@@ -25,10 +25,7 @@ export function AppearanceSection() {
   const [resets, setResets] = useState(0)
 
   return (
-    <section aria-labelledby="settings-appearance" className="rst-section">
-      <SectionHeading id="settings-appearance" note="Applies at once · remembered on this device">
-        Appearance
-      </SectionHeading>
+    <SectionRow id="settings-appearance" title="Appearance" note="Applies at once · remembered on this device" defaultOpen>
 
       <fieldset className="rst-fonts">
         <legend className="rst-fonts__legend">Theme</legend>
@@ -93,6 +90,6 @@ export function AppearanceSection() {
           Reset to defaults
         </Button>
       </div>
-    </section>
+    </SectionRow>
   )
 }

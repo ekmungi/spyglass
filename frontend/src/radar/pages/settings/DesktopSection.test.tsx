@@ -1,6 +1,7 @@
 // Tests for the Settings section "Spyglass on this computer": start with Windows and Quit.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openSections } from '../../../test/sections'
 import { ApiError } from '../../api/errors'
 import { DesktopSection } from './DesktopSection'
 
@@ -15,6 +16,7 @@ vi.mock('../../ui', async (original) => ({ ...(await original<typeof import('../
 
 beforeEach(() => {
   vi.clearAllMocks()
+  openSections('settings-desktop')
   api.getAutostart.mockResolvedValue({ available: true, enabled: false })
   api.setAutostart.mockResolvedValue({ available: true, enabled: true })
   api.quitSpyglass.mockResolvedValue(null)
