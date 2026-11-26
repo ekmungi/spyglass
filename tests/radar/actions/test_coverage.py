@@ -13,7 +13,7 @@ def test_every_listed_action_is_registered() -> None:
 
 def test_every_registered_action_of_these_pages_is_listed() -> None:
     listed = {row.action for row in coverage() if row.action}
-    mine = {a.name for a in registry.all_actions() if a.page in {"profile", "settings", "status"}}
+    mine = {a.name for a in registry.all_actions() if a.page in {"profile", "settings", "status", "sources", "watch", "reading"}}
     assert mine <= listed, mine - listed
 
 

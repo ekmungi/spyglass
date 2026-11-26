@@ -1,4 +1,4 @@
-"""The coverage list: every enterable element of the Profile and Settings pages and the action that serves it.
+"""The coverage list: every enterable element of the Profile, Settings, Sources and Watch pages and the action that serves it.
 
 An element without an action is marked "by hand" with the reason for it. A test fails when a listed
 action is not registered, when a by-hand reason is not one of the allowed ones, or when a field the
@@ -65,6 +65,42 @@ def _settings() -> list[Coverage]:
     return rows
 
 
+def _sources() -> list[Coverage]:
+    """The elements of the Sources page (feeds and From you) and the two reading tools."""
+    rows = (
+        ("sources", "The feed list and each feed's item count", "sources_list"),
+        ("sources", "Find the feed of a web page", "sources_find_feed"),
+        ("sources", "Test an address as a feed", "sources_test_feed"),
+        ("sources", "Add a feed by its address", "sources_add_feed"),
+        ("sources", "A feed's on and off switch", "sources_set_feed_enabled"),
+        ("sources", "A feed's name", "sources_rename_feed"),
+        ("sources", "Remove a feed", "sources_remove_feed"),
+        ("sources", "Add Hacker News or community papers", "sources_add_builtin"),
+        ("sources", "Remove Hacker News or community papers", "sources_remove_builtin"),
+        ("sources", "Send a link to From you", "sources_send_link"),
+        ("sources", "Whether each From you channel is set up and working", "sources_channel_state"),
+        ("reading", "A web page the assistant reads", "read_web_page"),
+        ("reading", "A file the reader attached for the assistant", "read_attachment"),
+    )
+    return [Coverage(page, element, action) for page, element, action in rows]
+
+
+def _watch() -> list[Coverage]:
+    """The elements of the Watch page that an action serves: names, subjects and suggestions."""
+    rows = (
+        ("The followed names, the suggestions and the subjects", "watch_list"),
+        ("Follow a name", "watch_add_name"),
+        ("Follow a subject", "watch_follow_subject"),
+        ("Pause or resume a name or a subject, and follow a suggestion", "watch_set_paused"),
+        ("Move a name to another group or a subject to another section", "watch_move"),
+        ("Remove a name", "watch_remove"),
+        ("Stop following a subject", "watch_unfollow_subject"),
+        ("Find organisations to follow for a topic", "watch_propose_names"),
+    )
+    return [Coverage("watch", element, action) for element, action in rows]
+
+
 def coverage() -> list[Coverage]:
-    """Every element of the Profile and Settings pages, and the status action that reads both."""
-    return _profile() + _settings() + [Coverage("status", "Whether Spyglass is set up and what fails", "status_read")]
+    """Every element of the Profile, Settings, Sources and Watch pages, and the status action that reads them."""
+    return (_profile() + _settings() + _sources() + _watch()
+            + [Coverage("status", "Whether Spyglass is set up and what fails", "status_read")])
