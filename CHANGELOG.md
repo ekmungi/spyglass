@@ -89,6 +89,18 @@ earlier release provided, so what you read does not change.
 - **First evaluations.** Written cases for each agent, and `scripts/agent_eval.py`, which runs them
   against a stand-in or a real model and reports which actions the agent asked for. See
   [docs/agent-evaluations.md](docs/agent-evaluations.md). This is a first set and will grow.
+- **A Danger zone in Settings.** The last tab, marked with a red exclamation mark, holds two resets.
+  **Reset my data** deletes everything Spyglass collected and everything you set up about yourself and
+  your sources (stories, briefs, the profile, feeds, the watch list, the assistants' conversations and
+  the record of changes) and keeps your AI engines, their keys, the connector keys and your settings,
+  so Today shows "Set up Spyglass" with the AI step already done. **Reset everything** also deletes
+  your settings, the engines you added and every key Spyglass saved in the key store (a key that
+  comes from the environment stays, and the answer says so), which brings Spyglass back to its clean
+  state. Each button first opens a red box that repeats what will be deleted, and only "Yes, delete it"
+  does it. Before either reset Spyglass makes one backup of the database, named `before-reset-...`
+  and kept for good, and says its name; if the backup fails, nothing is deleted. A reset is refused
+  while a collection runs, needs no restart, and is done by hand only: no assistant, action or tool
+  of the tool server can do it.
 
 ### Changed
 - A followed search is called a **subject** everywhere. "Topic" is a word of the Profile page only.
