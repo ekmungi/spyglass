@@ -40,6 +40,7 @@ from spyglass_service.db import backfill_rss_feed_urls, check_db_integrity, crea
 from spyglass_service.documents import set_yt_transcribe_cmd
 from spyglass_service.yt_discovery import discover_yt_transcribe
 from spyglass_service.extension_copy import sync_extension_copy
+from spyglass_service.radar import llm_chain
 from spyglass_service.radar.import_key import button_key
 from spyglass_service.radar.upgrade_070 import run_upgrade_070
 from spyglass_service.capabilities import LocalModelMissing
@@ -458,6 +459,8 @@ def create_app(
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     app.state.settings = settings
+    # The judging reads the switches of the AI engines page from the database.
+    llm_chain.bind_switch_store(settings, engine)
     # The first-start page stops this process after starting Spyglass again on another folder.
     app.state.shutdown_handler = shutdown_handler
     app.state.radar_scheduler = None

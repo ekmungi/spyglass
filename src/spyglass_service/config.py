@@ -84,6 +84,8 @@ class Settings(BaseSettings):
     # Names of the connector secrets that were filled from the key store (not from the
     # environment), so a reader can tell where a value came from. See radar/connector_secrets.py.
     _from_keyring: frozenset[str] = PrivateAttr(default=frozenset())
+    # The database the AI engines page keeps its switches in; see `llm_chain.bind_switch_store`.
+    _switch_db: object = PrivateAttr(default=None)
 
     @classmethod
     def settings_customise_sources(cls, settings_cls: type[BaseSettings],

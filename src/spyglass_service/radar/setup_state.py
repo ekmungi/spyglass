@@ -59,16 +59,19 @@ def setup_state(engine: Engine, settings) -> dict:
 
     Returns:
         {"assistant_engine", "judging_engine", "profile", "sources", "ready", "missing"}. The
-        profile counts only when complete (a statement and a section). `ready` needs a judging
-        engine, a complete profile and a source; `missing` lists "engine", "profile" and
-        "sources" for what is absent, in that order.
+        profile counts only when complete (a statement and a section). An engine counts only
+        when the reader set it up (a key, a switch in Settings or their own choice); an installed
+        command alone never does. `ready` needs both engines, a complete profile and a source;
+        `missing` lists "engine" (when either engine is absent), "profile" and "sources", in
+        that order.
     """
     with Session(engine) as session:
         assistant = _assistant_engine(settings, session)
         profile = profile_complete(load_profile(session))
         sources = _has_feed_or_subject(session) or _from_you_channel(settings)
     judging = llm_chain.any_configured(settings)  # a paused engine is still set up
-    missing = [name for name, ok in (("engine", judging), ("profile", profile),
+    # Both jobs need an engine the reader set up: the assistant answers and the judging reads stories.
+    missing = [name for name, ok in (("engine", assistant and judging), ("profile", profile),
                                      ("sources", sources)) if not ok]
     return {"assistant_engine": assistant, "judging_engine": judging, "profile": profile,
             "sources": sources, "ready": not missing, "missing": missing}

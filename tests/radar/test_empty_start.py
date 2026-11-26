@@ -236,7 +236,9 @@ def _claude_row(settings) -> dict:
 def test_the_privacy_listing_shows_claude_code_when_it_is_the_implicit_judge(
         tmp_path, monkeypatch) -> None:
     monkeypatch.setattr("spyglass_service.radar.llm_chain._find_claude", lambda s: "claude")
-    assert _claude_row(make_settings(tmp_path))["enabled"] is True
+    # Installed alone is not enough: nothing is sent to it until the reader switches it on.
+    assert _claude_row(make_settings(tmp_path))["enabled"] is False
+    assert _claude_row(make_settings(tmp_path, assist_claude_code_enabled=True))["enabled"] is True
 
 
 def test_the_privacy_listing_follows_the_fallback_list_and_an_explicit_choice(

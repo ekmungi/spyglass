@@ -22,8 +22,8 @@ from spyglass_service.radar.llm_errors import LlmUnavailable
 logger = logging.getLogger(__name__)
 
 __all__ = ["COOLDOWN_SECONDS", "COOLDOWNS", "PROVIDERS", "Cooldowns", "any_available",
-           "any_configured",
-           "call_with_fallback", "model_for_provider", "provider_order", "status"]
+           "any_configured", "bind_switch_store", "call_with_fallback", "model_for_provider",
+           "provider_order", "provider_set_up", "status"]
 
 # How long a provider that could not be used is left alone. Ten minutes outlasts one pass over
 # a large backlog and is short enough that a refilled account is noticed in the same morning.
@@ -99,13 +99,13 @@ def _chose_provider(settings) -> bool:
 def provider_order(settings) -> list[str]:
     """The primary provider followed by the fallbacks, without repeats or unknown names.
 
-    When no provider was ever chosen, the primary is the first one in `PROVIDERS` that is ready
-    now (openrouter when none is), so a reader with one working engine needs no further setting.
-    An explicit choice is always kept, ready or not.
+    When no provider was ever chosen, the primary is the first one in `PROVIDERS` that the reader
+    has set up and that is ready now (openrouter when none is), so a reader with one working engine
+    needs no further setting. An explicit choice is always kept, ready or not.
     """
     primary = str(getattr(settings, "radar_llm_provider", "openrouter") or "openrouter").strip()
     if not _chose_provider(settings):
-        primary = next((n for n in PROVIDERS if provider_ready(settings, n)[0]), primary)
+        primary = next((n for n in PROVIDERS if _usable(settings, n)), primary)
     wanted = [primary, *str(getattr(settings, "radar_llm_fallback", "") or "").split(",")]
     order: list[str] = []
     for raw in wanted:
@@ -177,6 +177,67 @@ def provider_ready(settings, name: str) -> tuple[bool, str | None]:
     return False, "No OpenRouter key is set."
 
 
+# The assistant's switch for each local program that can also judge the stories.
+_SWITCH_SETTING = {"claude_code": "assist_claude_code_enabled",
+                   "antigravity": "assist_antigravity_enabled"}
+NOT_SWITCHED_ON = "{label} is installed but not switched on in Settings, AI engines."
+
+
+def bind_switch_store(settings, engine) -> None:
+    """Let the judging read the switches the reader flips on the AI engines page.
+
+    That page stores a switch in the database, which `settings` alone cannot reach; the
+    application calls this once with its database engine. Without it only the settings value counts.
+    """
+    settings._switch_db = engine
+
+
+def _switched_on(settings, name: str) -> bool:
+    """Whether the reader switched on the local program `name`, the way the assistant reads it.
+
+    A value stored by the AI engines page wins over the setting, as it does for the assistant.
+    """
+    flag = bool(getattr(settings, _SWITCH_SETTING[name], False))
+    store = getattr(settings, "_switch_db", None)
+    if store is None:
+        return flag
+    from sqlmodel import Session
+
+    from spyglass_service.radar.assist import registry
+
+    try:
+        with Session(store) as session:
+            stored = registry.load_doc(session)["engines"].get(name, {}).get("enabled")
+    except Exception:  # noqa: BLE001 -- an unreadable store must not stop the judging chain
+        logger.warning("could not read the engine switches; using the setting", exc_info=True)
+        return flag
+    return stored if isinstance(stored, bool) else flag
+
+
+def _named_by_reader(settings, name: str) -> bool:
+    """Whether the reader named `name` as the judging engine or in the fallback list."""
+    if _chose_provider(settings) and str(
+            getattr(settings, "radar_llm_provider", "") or "").strip().lower() == name:
+        return True
+    fallback = str(getattr(settings, "radar_llm_fallback", "") or "").split(",")
+    return name in (item.strip().lower() for item in fallback)
+
+
+def provider_set_up(settings, name: str) -> bool:
+    """Whether the reader set `name` up: a key, a switch they flipped, or their own choice of it.
+
+    A local program that is merely installed never counts; a provider with a key always does.
+    """
+    if name not in _SWITCH_SETTING:
+        return True
+    return _switched_on(settings, name) or _named_by_reader(settings, name)
+
+
+def _usable(settings, name: str) -> bool:
+    """Whether `name` is both set up by the reader and ready to be tried."""
+    return provider_set_up(settings, name) and provider_ready(settings, name)[0]
+
+
 def any_available(settings, *, cooldowns: Cooldowns | None = None) -> tuple[bool, str | None]:
     """Whether some provider in the order can be tried now; else the primary's reason."""
     book = cooldowns or COOLDOWNS
@@ -184,6 +245,8 @@ def any_available(settings, *, cooldowns: Cooldowns | None = None) -> tuple[bool
     first_reason: str | None = None
     for name in order:
         ok, why = provider_ready(settings, name)
+        if ok and not provider_set_up(settings, name):
+            ok, why = False, NOT_SWITCHED_ON.format(label=_LABELS[name])
         if ok and book.until(name) is None:
             return True, None
         first_reason = first_reason or why or book.reason(name)
@@ -191,12 +254,13 @@ def any_available(settings, *, cooldowns: Cooldowns | None = None) -> tuple[bool
 
 
 def any_configured(settings) -> bool:
-    """Whether some provider in the order has what it needs (a key or a command), cooling down or not.
+    """Whether some provider in the order has what it needs and was set up by the reader.
 
-    A provider paused after one failed call is still set up; only the absence of every
-    configured provider means there is no engine.
+    That means a key, or a local program the reader switched on or named; a command that is
+    merely installed does not count. A provider paused after one failed call is still set up;
+    only the absence of every configured provider means there is no engine.
     """
-    return any(provider_ready(settings, name)[0] for name in provider_order(settings))
+    return any(_usable(settings, name) for name in provider_order(settings))
 
 
 def status(settings, *, cooldowns: Cooldowns | None = None) -> list[dict]:
@@ -211,6 +275,8 @@ def status(settings, *, cooldowns: Cooldowns | None = None) -> list[dict]:
     rows = []
     for name in [*order, *(p for p in PROVIDERS if p not in order)]:
         ready, why = provider_ready(settings, name)
+        if ready and not provider_set_up(settings, name):
+            ready, why = False, NOT_SWITCHED_ON.format(label=_LABELS[name])
         until = book.until(name)
         paused_reason = book.reason(name) if until is not None else None
         rows.append({
