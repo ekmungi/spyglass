@@ -12,6 +12,7 @@ from sqlmodel import Session, func, select
 
 from spyglass_service import feed_registry
 from spyglass_service.models import Feed, Item, RunLog
+from spyglass_service.radar.actions.addresses import INVALID, well_formed
 from spyglass_service.radar.actions.feed_actions import PAGE, feed_dict
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
 from spyglass_service.radar.capture import CaptureError, capture_url
@@ -115,10 +116,14 @@ def _remove_builtin(ctx: ActionContext, args: BuiltinInput) -> dict:
 
 def _send_link(ctx: ActionContext, args: LinkInput) -> dict:
     """Add a link to From you now, the same way the page's Send a link box does."""
+    if not well_formed(args.url):
+        raise ActionError(INVALID)
     try:
         item_id = capture_url(ctx.engine, ctx.settings, args.url, note=args.note, via="manual")
     except CaptureError as exc:
         raise ActionError(str(exc)) from exc
+    except ValueError as exc:  # a malformed address that the address check cannot even parse
+        raise ActionError(INVALID) from exc
     scheduler = getattr(ctx.app_state, "radar_scheduler", None)
     if scheduler is not None:
         scheduler.kick_assessment()  # judge it now rather than at the next cycle

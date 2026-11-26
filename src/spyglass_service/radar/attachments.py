@@ -59,24 +59,36 @@ def clean_name(filename: str) -> str:
     return base or "attachment"
 
 
+_UNREADABLE_PDF = "This file is not a PDF that can be read."
+_PROTECTED_PDF = "This PDF is protected, so it cannot be read."
+
+
 def _inspect_pdf(data: bytes) -> int:
-    """The page count of a readable, unprotected PDF; raises AttachmentError otherwise."""
+    """The page count of a readable, unprotected PDF; raises AttachmentError otherwise.
+
+    Any failure of the PDF library, at any step (opening, asking whether it is protected, counting
+    the pages, closing), is the plain refusal: a malformed file can break any of them.
+    """
     if b"%PDF" not in data[:1024]:
-        raise AttachmentError("This file is not a PDF that can be read.")
+        raise AttachmentError(_UNREADABLE_PDF)
     try:
         import fitz  # PyMuPDF; an optional part of the install
     except ImportError:
         return _inspect_pdf_basic(data)
+    doc = None
     try:
         doc = fitz.open(stream=data, filetype="pdf")
-    except Exception as exc:  # noqa: BLE001 -- any parse failure means the file cannot be read
-        raise AttachmentError("This file is not a PDF that can be read.") from exc
-    try:
         if doc.is_encrypted or doc.needs_pass:
-            raise AttachmentError("This PDF is protected, so it cannot be read.")
+            raise AttachmentError(_PROTECTED_PDF)
         return doc.page_count
+    except AttachmentError:
+        raise
+    except Exception as exc:  # noqa: BLE001 -- a malformed file may break the library anywhere
+        raise AttachmentError(_UNREADABLE_PDF) from exc
     finally:
-        doc.close()
+        if doc is not None:
+            with contextlib.suppress(Exception):
+                doc.close()
 
 
 def _inspect_pdf_basic(data: bytes) -> int:
@@ -88,12 +100,12 @@ def _inspect_pdf_basic(data: bytes) -> int:
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
-            raise AttachmentError("This PDF is protected, so it cannot be read.")
+            raise AttachmentError(_PROTECTED_PDF)
         return len(reader.pages)
     except AttachmentError:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise AttachmentError("This file is not a PDF that can be read.") from exc
+        raise AttachmentError(_UNREADABLE_PDF) from exc
 
 
 def _decode_text(data: bytes) -> str:

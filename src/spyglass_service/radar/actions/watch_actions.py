@@ -5,9 +5,10 @@ functions the Watch page's addresses call, so the same limits and duplicate chec
 """
 
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlmodel import select
 
 from spyglass_service.radar import tracks
@@ -45,6 +46,17 @@ class AddNameInput(_Input):
     aliases: list[str] = Field(default_factory=list, max_length=10)
     query: str | None = Field(default=None, max_length=200)
     website: str | None = Field(default=None, max_length=300)
+
+    @field_validator("website")
+    @classmethod
+    def _web_address_or_nothing(cls, value: str | None) -> str | None:
+        """The website is empty (kept as none) or an http or https address with a host."""
+        if not value:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme.lower() not in ("http", "https") or not parts.hostname or " " in value:
+            raise ValueError("the website must be empty or a web address that starts with http:// or https://")
+        return value
 
 
 class FollowSubjectInput(_Input):

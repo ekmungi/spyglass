@@ -184,3 +184,19 @@ def test_writes_are_recorded_and_the_list_is_not(source_ctx) -> None:
     run(source_ctx, "watch_add_name", name="Falcon Labs")
     with Session(source_ctx.engine) as session:
         assert [r.action for r in session.exec(select(ActionLog)).all()] == ["watch_add_name"]
+
+
+@pytest.mark.parametrize("website", ["javascript:alert(1)", "ftp://example.org", "example.org", "not a link",
+                                     "https://", "file:///C:/x"])
+def test_the_website_of_a_name_is_empty_or_a_web_address(source_ctx, website) -> None:
+    result = run(source_ctx, "watch_add_name", name="Falcon Labs", website=website)
+    assert not result.ok and "website" in result.error
+    assert _names(source_ctx) == []
+
+
+def test_a_web_address_or_nothing_is_accepted_as_the_website(source_ctx) -> None:
+    assert run(source_ctx, "watch_add_name", name="A", website="https://falcon.example.org/about").ok
+    assert run(source_ctx, "watch_add_name", name="B", website="").ok
+    assert run(source_ctx, "watch_add_name", name="C").ok
+    stored = {n.name: n.website for n in _names(source_ctx)}
+    assert stored == {"A": "https://falcon.example.org/about", "B": None, "C": None}

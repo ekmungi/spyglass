@@ -1,7 +1,7 @@
 """The feed actions of the Sources page: find a site's feed, test it, add it, switch it, rename it, remove it.
 
 Reading a site is the slow, unreliable part, so it runs under a time limit and changes nothing. A feed
-is stored only after a check has passed, through `add_feed`, the function the page's own address uses.
+is stored only after one check has passed, as a row made from that check (the same row `add_feed` makes).
 """
 
 import logging
@@ -16,10 +16,11 @@ from spyglass_service import feed_discovery, feed_registry
 from spyglass_service.collectors.rss import resolve_feed_url
 from spyglass_service.feed_discovery import DiscoverResult, discover
 from spyglass_service.feed_http import classify_feed_error, is_web_feed_address, use_browser_user_agent
-from spyglass_service.feed_registry import NotAFeedError, add_feed, get_feed, update_feed
+from spyglass_service.feed_registry import NotAFeedError, get_feed, update_feed
 from spyglass_service.feed_removal import remove_feed_with_items
 from spyglass_service.models import Feed
 from spyglass_service.radar import netguard
+from spyglass_service.radar.actions.addresses import PRIVATE, refusal
 from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
 
@@ -29,7 +30,6 @@ PAGE = "sources"
 # How long one check of a feed may take, and one search of a site for its feeds, in seconds.
 FEED_LIMIT = 25.0
 FIND_LIMIT = 45.0
-_PRIVATE = "Links to this computer or a private network are not accepted."
 
 
 class _Input(BaseModel):
@@ -137,7 +137,7 @@ def _discover(url: str, deep: bool, registry_urls: set[str]) -> Any:
         if not found.candidates and netguard.was_blocked(client):
             # The search remembers its answer for a minute; a refusal must not be remembered as "unreachable".
             feed_discovery._CACHE.pop((url, 1 if deep else 0), None)
-            return DiscoverResult(reason=_PRIVATE, reason_code="private_address")
+            return DiscoverResult(reason=PRIVATE, reason_code="private_address")
         return found
     finally:
         client.close()
@@ -145,8 +145,8 @@ def _discover(url: str, deep: bool, registry_urls: set[str]) -> Any:
 
 def _find(ctx: ActionContext, args: FindInput) -> dict:
     """Candidates for the feeds of a page; an empty list comes with the reason, as the page shows it."""
-    if not netguard.is_public_url(args.url):
-        return {"candidates": [], "reason": _PRIVATE, "reason_code": "blocked"}
+    if why := refusal(args.url):
+        return {"candidates": [], "reason": why, "reason_code": "blocked"}
     with ctx.session() as session:
         known = {f.feed_url for f in session.exec(select(Feed)).all()}
     try:
@@ -161,8 +161,8 @@ def _find(ctx: ActionContext, args: FindInput) -> dict:
 def _test(ctx: ActionContext, args: UrlInput) -> dict:
     """Whether an address is a working feed, with its title, how many items it holds and the newest date."""
     failure = {"works": False, "title": None, "items": 0, "newest": None, "reason": None}
-    if not netguard.is_public_url(args.url):
-        return {**failure, "reason": _PRIVATE}
+    if why := refusal(args.url):
+        return {**failure, "reason": why}
     try:
         read = run_within(FEED_LIMIT, _read_feed, args.url)
     except ActionError as exc:
@@ -177,22 +177,34 @@ def _test(ctx: ActionContext, args: UrlInput) -> dict:
 
 
 def _add(ctx: ActionContext, args: AddInput) -> dict:
-    """Check the address, then add it as a feed; one that is already followed is left as it is."""
-    if not netguard.is_public_url(args.url):
-        raise ActionError(_PRIVATE)
+    """Check the address once, under the time limit, and add the feed built from that check.
+
+    The row is made from the result of the one checked fetch (no second fetch that could stall or
+    disagree); a feed that is already followed is left as it is.
+    """
+    if why := refusal(args.url):
+        raise ActionError(why)
     try:
-        resolved, _title, _kind = run_within(FEED_LIMIT, _probe, args.url)
+        resolved, title, kind = run_within(FEED_LIMIT, _probe, args.url)
     except NotAFeedError as exc:
         raise ActionError(exc.reason) from exc
+    except ActionError:
+        raise
+    except Exception as exc:  # noqa: BLE001 -- a check never takes the assistant down
+        logger.exception("feed check failed for %s", args.url)
+        raise ActionError("That address could not be read as a feed.") from exc
     with ctx.session() as session:
         existing = session.exec(select(Feed).where(Feed.feed_url == resolved)).first()
         if existing is not None:
             return {**feed_dict(existing), "added": False,
                     "label": "That feed was already added", "detail": existing.name}
-        try:
-            feed = add_feed(session, args.url, name=args.name)
-        except NotAFeedError as exc:
-            raise ActionError(exc.reason) from exc
+        # The same row `add_feed` makes after its own check: a given name is kept over later title checks.
+        given = (args.name or "").strip()
+        feed = Feed(feed_url=resolved, name=given or title, kind=kind, added_via="manual", enabled=True,
+                    name_overridden=bool(given))
+        session.add(feed)
+        session.commit()
+        session.refresh(feed)
         return {**feed_dict(feed), "added": True, "label": "Added the feed", "detail": feed.name}
 
 

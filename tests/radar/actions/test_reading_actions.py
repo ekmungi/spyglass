@@ -212,3 +212,37 @@ def test_reading_is_not_recorded_as_a_write(source_ctx, page) -> None:
     ctx = ActionContext(source_ctx.engine, source_ctx.settings, None)
     with Session(ctx.engine) as session:
         assert session.exec(select(ActionLog)).all() == []
+
+
+@pytest.mark.parametrize("block", ["<script>SECRET_JS()</script>", "<style>SECRET_CSS{}</style>",
+                                   "<SCRIPT type=x>SECRET_JS()</SCRIPT >", "<iframe>SECRET_FRAME</iframe>"])
+def test_lower_casing_that_changes_the_length_cannot_make_script_text_leak(block) -> None:
+    for lead in ("İİİİİ", "ß" * 5, "ǅ" * 3, "ŉ" * 4):
+        cleaned = reading_actions.clean_material(f"{lead} Hello {block} tail")
+        assert "SECRET" not in cleaned and cleaned.endswith("tail") and "Hello" in cleaned, (lead, cleaned)
+
+
+def test_an_unclosed_script_after_special_letters_still_drops_the_rest() -> None:
+    assert "SECRET" not in reading_actions.clean_material("İİİ <script>SECRET_JS()")
+
+
+def test_the_text_extraction_of_an_attachment_runs_under_the_read_limit(source_ctx, monkeypatch) -> None:
+    import time
+
+    saved = save_attachment(source_ctx.settings.data_dir, 4, "notes.txt", b"words")
+    monkeypatch.setattr(reading_actions, "READ_LIMIT", 0.2)
+    monkeypatch.setattr(reading_actions, "read_attachment_text", lambda *a: time.sleep(1.5))
+    started = time.monotonic()
+    result = run(in_conversation(source_ctx, 4), "read_attachment", id=saved["id"])
+    assert time.monotonic() - started < 1.0 and not result.ok and "in time" in result.error
+
+
+GUARD_BREAKERS = ["http://a..b/", "http://" + "a" * 70 + ".example.org/", "http://[::1/"]
+GENERIC = "That did not work, and nothing was changed."
+
+
+@pytest.mark.parametrize("url", GUARD_BREAKERS)
+def test_an_address_that_breaks_the_guard_gives_a_plain_failure_for_reading_and_sending(source_ctx, url) -> None:
+    for action in ("read_web_page", "sources_send_link"):
+        result = run(source_ctx, action, url=url)
+        assert not result.ok and result.error and result.error != GENERIC, action

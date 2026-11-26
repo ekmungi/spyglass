@@ -202,3 +202,40 @@ def test_each_write_is_recorded_and_a_read_is_not(source_ctx, valid_feed, monkey
 def test_the_real_check_of_a_feed_reads_a_local_fixture(fixtures_web_url) -> None:
     got = feed_actions._read_feed(f"{fixtures_web_url}/sample_feed.xml")
     assert got["items"] == 2 and got["title"]
+
+
+GUARD_BREAKERS = ["http://a..b/", "http://" + "a" * 70 + ".example.org/", "http://[::1/"]
+GENERIC = "That did not work, and nothing was changed."
+
+
+@pytest.mark.parametrize("url", GUARD_BREAKERS)
+def test_an_address_that_breaks_the_guard_gives_each_action_its_own_plain_failure(source_ctx, url) -> None:
+    tested = run(source_ctx, "sources_test_feed", url=url)
+    assert tested.ok and set(tested.result) == {"works", "title", "items", "newest", "reason"}
+    assert tested.result["works"] is False and tested.result["reason"]
+    found = run(source_ctx, "sources_find_feed", url=url)
+    assert found.ok and found.result["candidates"] == [] and found.result["reason"]
+    added = run(source_ctx, "sources_add_feed", url=url)
+    assert not added.ok and added.error and added.error != GENERIC
+    assert _feeds(source_ctx) == []
+
+
+def test_adding_a_feed_fetches_once_and_builds_the_row_from_that_check(source_ctx, monkeypatch) -> None:
+    """The first, time-limited check is the only fetch: a second one that stalls cannot hold the turn."""
+    calls = []
+
+    def once_then_stall(url, path):
+        calls.append(url)
+        if len(calls) > 1:
+            time.sleep(3.0)
+        return "Example News", "rss"
+
+    monkeypatch.setattr(feed_registry, "_validate_feed", once_then_stall)
+    started = time.monotonic()
+    result = run(source_ctx, "sources_add_feed", url=FEED, name="Mine")
+    assert time.monotonic() - started < 1.5 and result.ok and len(calls) == 1
+    feed = _feeds(source_ctx)[0]
+    assert (feed.feed_url, feed.name, feed.kind, feed.enabled, feed.name_overridden, feed.added_via) == (
+        FEED, "Mine", "rss", True, True, "manual")
+    plain = run(source_ctx, "sources_add_feed", url="https://other.example.org/rss")
+    assert plain.ok and [f.name_overridden for f in _feeds(source_ctx) if f.name == "Example News"] == [False]

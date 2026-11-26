@@ -11,6 +11,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field
 
 from spyglass_service.radar import netguard
+from spyglass_service.radar.actions.addresses import INVALID, PRIVATE, refusal
 from spyglass_service.radar.actions.limits import run_within
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
 from spyglass_service.radar.attachments import AttachmentError, read_attachment_text
@@ -24,7 +25,7 @@ MAX_CHARACTERS = 20_000
 RAW_BOUND = 4 * MAX_CHARACTERS
 # How long reading a page may take, cleaning included, in seconds.
 READ_LIMIT = 75.0
-_PRIVATE = "Links to this computer or a private network are not accepted."
+_PRIVATE = PRIVATE
 _FAILED = "That page could not be read."
 _TOO_MANY_REDIRECTS = "The page sent the reader on too many times."
 _NO_CONVERSATION = "Attached files can be read only inside the conversation they were attached to."
@@ -34,6 +35,10 @@ _DROPPED = ("script", "style", "noscript", "template", "iframe")
 # autolink) is not a tag because its name is followed by a colon.
 _TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]{0,500})?/?>")
 _BLANKS = re.compile(r"\n{3,}")
+# Names are matched with ASCII-only case folding: the text is never lower-cased, because that can
+# change its length for some letters and so move every position found afterwards.
+_DROPPED_OPEN = re.compile(r"<(" + "|".join(_DROPPED) + r")(?![A-Za-z0-9-])", re.I | re.A)
+_DROPPED_CLOSE = {name: re.compile(f"</{name}", re.I | re.A) for name in _DROPPED}
 
 
 class _Input(BaseModel):
@@ -54,24 +59,24 @@ class AttachmentInput(_Input):
     id: int = Field(ge=1)
 
 
-def _skip_markup(text: str, lower: str, at: int) -> int:
+def _skip_markup(text: str, at: int) -> int:
     """Where the markup that starts at `at` (a "<") ends, or `at` when it is not markup.
 
     A comment or a script, style, noscript, template or iframe element is skipped whole; one that is
     never closed runs to the end of the text, as a browser reads it. Any other tag is skipped alone.
-    Every search moves forward only, so the work is linear in the length of the text.
+    Names are matched without changing the text (ASCII case-insensitive expressions), so positions
+    always refer to the original string. Every search moves forward only: the work is linear.
     """
     if text.startswith("<!--", at):
         close = text.find("-->", at + 4)
         return len(text) if close < 0 else close + 3
-    for name in _DROPPED:
-        end = at + 1 + len(name)
-        if lower.startswith(name, at + 1) and not (end < len(text) and (text[end].isalnum() or text[end] == "-")):
-            close = lower.find(f"</{name}", end)
-            if close < 0:
-                return len(text)
-            gt = text.find(">", close)
-            return len(text) if gt < 0 else gt + 1
+    opened = _DROPPED_OPEN.match(text, at)
+    if opened:
+        close = _DROPPED_CLOSE[opened.group(1).lower()].search(text, opened.end())
+        if close is None:
+            return len(text)
+        gt = text.find(">", close.end())
+        return len(text) if gt < 0 else gt + 1
     tag = _TAG.match(text, at)
     return tag.end() if tag else at
 
@@ -82,12 +87,11 @@ def clean_material(text: str) -> str:
     One pass over the text, which is first cut to RAW_BOUND characters.
     """
     text = text[:RAW_BOUND]
-    lower = text.lower()
     parts: list[str] = []
     start = 0
     at = text.find("<")
     while at >= 0:
-        end = _skip_markup(text, lower, at)
+        end = _skip_markup(text, at)
         if end > at:
             parts.append(text[start:at])
             start = end
@@ -138,8 +142,8 @@ def _fetch_and_clean(ctx: ActionContext, url: str) -> dict:
     """Fetch the page, check where it ended up, and clean its text; all of it runs under one time limit."""
     fetched = _fetch_page(ctx, url)
     final = fetched.get("source_url") or url
-    if final != url and not netguard.is_public_url(final):
-        raise ActionError(_PRIVATE)  # a redirect led somewhere private: nothing of it is kept
+    if final != url and (why := refusal(final)):
+        raise ActionError(why)  # a redirect led somewhere private: nothing of it is kept
     text = fetched.get("markdown") or ""
     if fetched.get("status") != "ok" or not text.strip():
         raise ActionError(_failure_sentence(fetched))
@@ -152,8 +156,10 @@ def _read_web_page(ctx: ActionContext, args: PageInput) -> dict:
         url = validate_capture_url(args.url)
     except CaptureError as exc:
         raise ActionError(str(exc)) from exc
-    if not netguard.is_public_url(url):
-        raise ActionError(_PRIVATE)
+    except ValueError as exc:  # urlparse refuses some malformed addresses (an unclosed bracket)
+        raise ActionError(INVALID) from exc
+    if why := refusal(url):
+        raise ActionError(why)
     return run_within(READ_LIMIT, _fetch_and_clean, ctx, url)
 
 
@@ -163,10 +169,11 @@ def _read_attachment(ctx: ActionContext, args: AttachmentInput) -> dict:
     if thread_id is None:
         raise ActionError(_NO_CONVERSATION)
     try:
-        text, filename = read_attachment_text(ctx.settings.data_dir, args.id, thread_id)
+        # The text extraction of a PDF can be slow on a hostile file: it runs under the page read's limit.
+        text, filename = run_within(READ_LIMIT, read_attachment_text, ctx.settings.data_dir, args.id, thread_id)
     except AttachmentError as exc:
         raise ActionError(str(exc)) from exc
-    return material_result(filename, text)
+    return run_within(READ_LIMIT, material_result, filename, text)
 
 
 register(Action("read_web_page", PAGE,

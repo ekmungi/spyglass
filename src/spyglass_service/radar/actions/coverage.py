@@ -11,10 +11,11 @@ from spyglass_service.radar.actions import settings_actions as s
 
 REASON_KEY = "a key, a token or a password"
 REASON_LOCAL = "a choice that only changes this computer or how the page looks"
+REASON_NO_ACTION = "no action in this version"
 # Every reason an element may be done by hand for.
 BY_HAND_REASONS = frozenset({
     REASON_KEY, s.REASON_ADDRESS, s.REASON_COMMAND, s.REASON_PATH, s.REASON_FILING, s.REASON_IDENTITY,
-    "switching a privacy protection off", s.REASON_RETIRED, REASON_LOCAL,
+    "switching a privacy protection off", s.REASON_RETIRED, REASON_LOCAL, REASON_NO_ACTION,
 })
 
 
@@ -82,7 +83,8 @@ def _sources() -> list[Coverage]:
         ("reading", "A web page the assistant reads", "read_web_page"),
         ("reading", "A file the reader attached for the assistant", "read_attachment"),
     )
-    return [Coverage(page, element, action) for page, element, action in rows]
+    unserved = [Coverage("sources", "Collect now", by_hand=REASON_NO_ACTION)]
+    return [Coverage(page, element, action) for page, element, action in rows] + unserved
 
 
 def _watch() -> list[Coverage]:
@@ -97,7 +99,10 @@ def _watch() -> list[Coverage]:
         ("Stop following a subject", "watch_unfollow_subject"),
         ("Find organisations to follow for a topic", "watch_propose_names"),
     )
-    return [Coverage("watch", element, action) for element, action in rows]
+    unserved = [Coverage("watch", element, by_hand=REASON_NO_ACTION) for element in (
+        "Rename a watch group", "Remove a watch group", "Order the watch groups",
+        "The AI review of the watch list")]
+    return [Coverage("watch", element, action) for element, action in rows] + unserved
 
 
 def coverage() -> list[Coverage]:

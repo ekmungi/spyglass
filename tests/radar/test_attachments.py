@@ -134,3 +134,40 @@ def test_a_conversation_id_cannot_leave_the_attachments_folder(tmp_path) -> None
     assert delete_thread_attachments(tmp_path, -1) == 0
     with pytest.raises(AttachmentError):
         save_attachment(tmp_path, -1, "a.txt", b"x")
+
+
+def _lying_pdf() -> bytes:
+    """A one-page PDF whose page tree claims 100,000 pages: the PDF library fails when it counts them."""
+    import re
+
+    return re.sub(rb"/Count 1", b"/Count 100000", _pdf(1))
+
+
+def test_a_pdf_that_breaks_the_pdf_library_is_refused_with_a_sentence_and_nothing_is_stored(tmp_path) -> None:
+    with pytest.raises(AttachmentError, match="not a PDF"):
+        save_attachment(tmp_path, 1, "lying.pdf", _lying_pdf())
+    assert _files(tmp_path) == []
+
+
+def test_every_failure_of_the_pdf_library_at_any_step_is_the_plain_refusal(tmp_path, monkeypatch) -> None:
+    class Broken:
+        """A document whose every property fails, as a malformed file can make a real one."""
+
+        is_encrypted = False
+
+        @property
+        def needs_pass(self):
+            raise RuntimeError("boom")
+
+        @property
+        def page_count(self):
+            raise RuntimeError("boom")
+
+        def close(self):
+            raise RuntimeError("boom")
+
+    data = _pdf(1)
+    monkeypatch.setattr(fitz, "open", lambda *a, **k: Broken())
+    with pytest.raises(AttachmentError, match="not a PDF"):
+        save_attachment(tmp_path, 1, "weird.pdf", data)
+    assert _files(tmp_path) == []

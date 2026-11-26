@@ -43,3 +43,11 @@ def test_the_connector_fields_are_by_hand_for_the_identity_reason() -> None:
                   "slack_capture_channel", "inbox_channel"):
         assert "whose messages are yours" in by_hand[field]
     assert "settings_set_connector_fields" not in {row.action for row in coverage()}
+
+
+def test_elements_without_an_action_in_this_version_are_listed_as_by_hand() -> None:
+    rows = {row.element: row for row in coverage() if row.by_hand == "no action in this version"}
+    for element in ("Collect now", "Rename a watch group", "Remove a watch group", "Order the watch groups",
+                    "The AI review of the watch list"):
+        assert element in rows, element
+    assert "no action in this version" in BY_HAND_REASONS
