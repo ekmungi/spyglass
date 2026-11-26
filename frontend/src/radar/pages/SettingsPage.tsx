@@ -21,6 +21,7 @@ import { PrivacySection } from './settings/PrivacySection'
 import { connectorOfSection, SETTINGS_TABS, sectionRowIds, tabForSection, type SettingsTabKey } from './settings/settingsTabs'
 import { UsageSection } from './settings/UsageSection'
 import { VaultSection } from './settings/VaultSection'
+import { useAssistantDefaultSync } from './settings/useAssistantDefaultSync'
 import { useLoad } from './sources/useLoad'
 import { PageTitle } from '../assistant/PageAssistantButton'
 import { PageChangedNote } from '../assistant/PageChangedNote'
@@ -109,6 +110,8 @@ export default function SettingsPage() {
   }
 
   const merge = (stored: SettingsValues) => settings.replace({ ...(values ?? {}), ...stored })
+  // A choice of the assistant's engine saved in the chat shows here at once.
+  useAssistantDefaultSync(values, merge)
   /** Props for the parts of one tab. */
   const at = (key: SettingsTabKey) => ({ on: tab === key, opened: openedTabs.has(key) })
 

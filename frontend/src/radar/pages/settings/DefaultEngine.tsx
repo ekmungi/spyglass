@@ -1,8 +1,9 @@
 // DefaultEngine: which engine and model a new conversation with the assistant starts with; the editor
 // that "Change" opens in the assistant's row of the block "Which AI does what".
 import { useState } from 'react'
+import { saveAssistantDefault } from '../../assistant/assistantDefault'
 import { Button, Select } from '../../ui'
-import { patchSettings, unconfirmedKeys, type EngineRow, type SettingsValues } from './api'
+import type { EngineRow } from './api'
 import { initialEngine, initialModel } from './defaults'
 import { SaveNote } from './SaveNote'
 import { useSaveState } from './useSaveState'
@@ -37,12 +38,8 @@ export function DefaultEngine({ engines, saved, onSaved, onClose }: DefaultEngin
 
   const submit = () =>
     save.run(async () => {
-      const sent: SettingsValues = { assist_default_engine: engineId, assist_default_model: model }
-      const stored = await patchSettings(sent)
-      const missing = unconfirmedKeys(sent, stored)
-      if (missing.length > 0) {
-        throw new Error('Spyglass accepted the request but did not confirm the new default, so it may not have been kept. Reload the page to check.')
-      }
+      // The same save as the engine menu in the assistants' chat, which also tells that menu at once.
+      await saveAssistantDefault({ engine: engineId, model })
       onSaved({ engine: engineId, model })
     })
 
