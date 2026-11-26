@@ -24,52 +24,6 @@
   gap: var(--space-3);
   padding: var(--space-3) 0 var(--space-5);
 }
-.rst-engines {
-  margin-bottom: var(--space-4);
-}
-/* The fold row above the engines that are not set up: the look of the Watch page's folds, as a button. */
-.rst-engines--above {
-  margin-bottom: 0;
-}
-.rst-fold {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-3) 0;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  background: transparent;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  text-align: left;
-  cursor: pointer;
-}
-.rst-fold:hover {
-  color: var(--accent);
-}
-.rst-fold:focus-visible {
-  outline: 0;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius-sm);
-}
-.rst-fold__arrow {
-  flex: none;
-  color: var(--muted);
-}
-.rst-fold + .rst-engines {
-  margin-top: 0;
-}
-.rst-engine {
-  padding: var(--space-4) 0;
-}
-.rst-engine__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-}
 .rst-name {
   font-size: var(--text-base);
   font-weight: 500;
@@ -79,20 +33,12 @@
   font-size: var(--text-xs);
   color: var(--ok);
 }
-.rst-reason,
-.rst-judging {
+.rst-reason {
   margin: var(--space-1) 0 0;
 }
 .rst-sub {
   font-size: var(--text-sm);
   color: var(--ink-2);
-}
-.rst-switch-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
 }
 .rst-inline {
   display: flex;
@@ -100,17 +46,6 @@
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
-}
-.rst-field-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-.rst-field-row .r-field {
-  flex: 1 1 260px;
-  margin-bottom: 0;
 }
 .rst-custom {
   max-width: 420px;
@@ -161,17 +96,7 @@
   accent-color: var(--accent);
 }
 
-/* AI for the daily judging: a block under the engines list. */
-.rst-judging {
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--rule);
-}
-.rst-subhead {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-base);
-  font-weight: 500;
-  color: var(--ink);
-}
+/* The editor of the daily judging, which Change opens in the block "Which AI does what". */
 .rst-judging .rst-defaults {
   padding-bottom: var(--space-3);
 }

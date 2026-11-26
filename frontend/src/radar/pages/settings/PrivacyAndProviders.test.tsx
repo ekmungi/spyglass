@@ -166,7 +166,8 @@ function renderJudging(settings: Record<string, unknown> = { radar_llm_provider:
 describe('JudgingProviders', () => {
   it('explains the fallback in one sentence and shows the saved first choice and order', () => {
     renderJudging({ radar_llm_provider: 'claude_code', radar_llm_fallback: 'gemini,antigravity' })
-    expect(screen.getByRole('heading', { name: 'AI for the daily judging' })).toBeInTheDocument()
+    // The row "The daily judging" of the block at the top names the job, so the editor has no heading of its own.
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
     expect(screen.getByText('If the first is out of credit, at its limit or not signed in, the next is used.')).toBeInTheDocument()
     expect((screen.getByLabelText('First choice') as HTMLSelectElement).value).toBe('claude_code')
     const list = screen.getByRole('list', { name: 'Then try, in order' })
@@ -221,8 +222,10 @@ describe('a command-line engine, whatever its id', () => {
     const onChange = vi.fn()
     render(<EngineItem engine={engine({ id, label: 'Some CLI', kind: 'cli', enabled: false, available: false, reason: 'Not signed in.' })} onChange={onChange} onRemoved={vi.fn()} />)
     expect(screen.getByRole('switch', { name: 'Use Some CLI' })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByText('Uses the program and sign-in already on this computer, for your personal use only.')).toBeInTheDocument()
-    expect(screen.getByText('Not signed in.')).toBeInTheDocument()
+    // The sentences sit behind the card's info icon; the switch is off, so the reason is not a second line.
+    const about = screen.getByRole('img', { name: /^About Some CLI:/ }).getAttribute('aria-label')
+    expect(about).toContain('Uses the program and sign-in already on this computer, for your personal use only.')
+    expect(about).toContain('Not available now: Not signed in.')
     expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('switch', { name: 'Use Some CLI' }))
     expect(api.configureEngine).toHaveBeenCalledWith(id, { enabled: true })

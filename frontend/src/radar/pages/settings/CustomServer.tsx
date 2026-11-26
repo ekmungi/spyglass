@@ -1,6 +1,7 @@
-// CustomServer: add a server of your own that speaks the same protocol as OpenAI (for example one on your network).
+// CustomServer: the last card of the Local Servers group, which adds a server of your own that speaks
+// the same protocol as OpenAI (for example one on your network).
 import { useId, useState, type FormEvent } from 'react'
-import { Button } from '../../ui'
+import { Button, IconAdd } from '../../ui'
 import { configureEngine, type EngineRow } from './api'
 import { SaveNote } from './SaveNote'
 import { slugify } from './slug'
@@ -11,7 +12,7 @@ export interface CustomServerProps {
   onAdded: (engine: EngineRow) => void
 }
 
-/** A quiet "Add a custom server" link that opens a two-field form. */
+/** A dashed card with "Add a custom server", which opens a two-field form inside the card. */
 export function CustomServer({ existingIds, onAdded }: CustomServerProps) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -19,6 +20,7 @@ export function CustomServer({ existingIds, onAdded }: CustomServerProps) {
   const save = useSaveState()
   const nameId = useId()
   const addressId = useId()
+  const formId = useId()
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -35,35 +37,37 @@ export function CustomServer({ existingIds, onAdded }: CustomServerProps) {
     })
   }
 
-  if (!open) {
-    return (
-      <div className="rst-inline">
-        <Button variant="quiet" size="sm" onClick={() => setOpen(true)}>
+  return (
+    <li className="rst-card rst-card--add">
+      <div className="rst-card__line rst-card__line--add">
+        <span className="rst-tile rst-tile--add" aria-hidden="true">
+          <IconAdd size={16} />
+        </span>
+        <Button variant="quiet" size="sm" className="rst-card__add" aria-expanded={open} aria-controls={open ? formId : undefined} onClick={() => setOpen(!open)}>
           Add a custom server
         </Button>
-        <SaveNote state={save} />
       </div>
-    )
-  }
-  return (
-    <form className="rst-custom" onSubmit={submit} noValidate>
-      <div className="r-field">
-        <label htmlFor={nameId}>Server name</label>
-        <input id={nameId} className="r-input" value={name} onChange={(event) => setName(event.target.value)} />
-      </div>
-      <div className="r-field">
-        <label htmlFor={addressId}>Server address</label>
-        <input id={addressId} className="r-input" value={address} placeholder="http://192.168.1.20:8000/v1" onChange={(event) => setAddress(event.target.value)} />
-      </div>
-      <div className="rst-inline">
-        <Button type="submit" variant="secondary" disabled={save.status === 'saving'}>
-          Add server
-        </Button>
-        <Button variant="quiet" onClick={() => setOpen(false)}>
-          Cancel
-        </Button>
-        <SaveNote state={save} />
-      </div>
-    </form>
+      {open && (
+        <form id={formId} className="rst-custom" onSubmit={submit} noValidate>
+          <div className="r-field">
+            <label htmlFor={nameId}>Server name</label>
+            <input id={nameId} className="r-input" value={name} onChange={(event) => setName(event.target.value)} />
+          </div>
+          <div className="r-field">
+            <label htmlFor={addressId}>Server address</label>
+            <input id={addressId} className="r-input" value={address} placeholder="http://192.168.1.20:8000/v1" onChange={(event) => setAddress(event.target.value)} />
+          </div>
+          <div className="rst-actions">
+            <Button type="submit" variant="secondary" disabled={save.status === 'saving'}>
+              Add server
+            </Button>
+            <Button variant="quiet" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      <SaveNote state={save} />
+    </li>
   )
 }

@@ -77,14 +77,13 @@ function openTab(name: string) {
   fireEvent.click(screen.getByRole('tab', { name: name === 'Danger zone' ? /^Danger zone/ : name }))
 }
 
-/** The fold row that holds the engines that are not set up, by its words and count, for example "Not set up (7)". */
-const notSetUpRow = (count: number | string = '\\d+') => screen.getByRole('button', { name: new RegExp(`^Not set up \\(${count}\\)$`) })
-
-/** Open the fold row that lists the engines that are not set up (the list shows only the set-up ones at first). */
+/** Wait for the engine cards; every engine is always listed, each on a card of one line. */
 async function showEveryEngine() {
-  await screen.findByRole('button', { name: /^Not set up \(\d+\)$/ })
-  fireEvent.click(notSetUpRow())
+  await screen.findByText('OpenRouter', { selector: '.rst-card .rst-name' })
 }
+
+/** The card of one engine, by the name it shows. */
+const cardOf = (name: string) => screen.getByText(name, { selector: '.rst-card .rst-name' }).closest('.rst-card') as HTMLElement
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -105,18 +104,19 @@ afterEach(() => {
 })
 
 describe('AI engines', () => {
-  it('lists every engine, once all are shown, with its status in words and the reason when it is not usable', async () => {
+  it('lists every engine with its status in words, and the reason on a second line where it matters or behind the info icon', async () => {
     render(<SettingsPage />)
     openTab('AI engines')
     await showEveryEngine()
-    expect(await screen.findByText('OpenAI')).toBeInTheDocument()
-    expect(screen.getByText('No API key saved.')).toBeInTheDocument()
+    expect(screen.getByText('OpenAI', { selector: '.rst-name' })).toBeInTheDocument()
+    const about = (name: string) => within(cardOf(name)).getByRole('img', { name: new RegExp(`^About ${name}:`) }).getAttribute('aria-label')
+    expect(about('OpenAI')).toContain('Not available now: No API key saved.')
     expect(screen.getByText('No local server is running.')).toBeInTheDocument()
     expect(screen.getAllByText('Available').length).toBeGreaterThanOrEqual(2)
     expect(screen.getAllByText('Not configured').length).toBe(3)
     expect(screen.getByText('Key stored')).toBeInTheDocument()
     expect(screen.getByText(/read from this computer's environment/)).toBeInTheDocument()
-    expect(screen.getByText(/Uses the program and sign-in already on this computer, for your personal use only/)).toBeInTheDocument()
+    expect(about('Claude Code')).toContain('Uses the program and sign-in already on this computer, for your personal use only.')
   })
 
   it('sends a pasted key once and never shows it again', async () => {
@@ -162,8 +162,8 @@ describe('AI engines', () => {
     openTab('AI engines')
     await showEveryEngine()
     const address = await screen.findByLabelText('Server address for LM Studio')
-    // The row of LM Studio, which now sits under the "Not set up" fold row and not first in the page.
-    const save = () => fireEvent.click(within(address.closest('.rst-engine') as HTMLElement).getByRole('button', { name: 'Save address' }))
+    // The Save of LM Studio's own card; the custom server's card has one too.
+    const save = () => fireEvent.click(within(address.closest('.rst-card') as HTMLElement).getByRole('button', { name: 'Save address' }))
     fireEvent.change(address, { target: { value: 'localhost:1234' } })
     save()
     expect(await screen.findByText('The address must start with http:// or https://')).toBeInTheDocument()
@@ -192,7 +192,9 @@ describe('AI engines', () => {
   it('saves the default engine and model through the settings', async () => {
     render(<SettingsPage />)
     openTab('AI engines')
-    fireEvent.change(await screen.findByLabelText('Default engine'), { target: { value: 'anthropic' } })
+    // The block "Which AI does what" names the assistant's engine; Change opens the two lists.
+    fireEvent.click(await screen.findByRole('button', { name: 'Change the assistant’s engine' }))
+    fireEvent.change(screen.getByLabelText('Default engine'), { target: { value: 'anthropic' } })
     expect(screen.getByLabelText('Default model')).toHaveValue('anthropic-a')
     fireEvent.change(screen.getByLabelText('Default model'), { target: { value: 'anthropic-b' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save default' }))
@@ -204,7 +206,8 @@ describe('AI engines', () => {
     api.patchSettings.mockResolvedValue({ vault_path: 'C:/Vault' })
     render(<SettingsPage />)
     openTab('AI engines')
-    fireEvent.click(await screen.findByRole('button', { name: 'Save default' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Change the assistant’s engine' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save default' }))
     expect(await screen.findByText(/did not confirm the new default/)).toBeInTheDocument()
   })
 
@@ -436,7 +439,6 @@ describe('Settings tabs', () => {
     expect(screen.getByLabelText('Brief time')).toHaveValue('07:45')
     openTab('AI engines')
     expect(screen.getByLabelText('API key for OpenAI')).toHaveValue(SECRET)
-    expect(notSetUpRow()).toHaveAttribute('aria-expanded', 'true')
     openTab('Vault and filing')
     expect(screen.getByLabelText('Vault folder')).toHaveValue('D:/Unsaved')
     expect(api.patchSettings).not.toHaveBeenCalled()
@@ -455,88 +457,56 @@ describe('Settings tabs', () => {
   })
 })
 
-/** The engine rows the reader can see (rows folded away stay in the document, hidden). */
-const visibleEngines = () => Array.from(document.querySelectorAll('.rst-engine')).filter((row) => !row.closest('[hidden]'))
+/** The engine cards the reader can see (the card that adds a custom server is not an engine). */
+const visibleEngines = () => Array.from(document.querySelectorAll('.rst-card:not(.rst-card--add)')).filter((card) => !card.closest('[hidden]'))
+
+/** The names on the engine cards, in the order the page shows them. */
+const cardNames = () => visibleEngines().map((card) => card.querySelector('.rst-name')?.textContent)
 
 describe('The list of AI engines', () => {
-  /** Nine engines, the first two set up. */
+  /** Nine engines, the last two set up. */
   function nine(): EngineRow[] {
     return [
-      engine({ id: 'e1', label: 'Engine One' }),
-      engine({ id: 'e2', label: 'Engine Two' }),
-      ...[3, 4, 5, 6, 7, 8, 9].map((n) => engine({ id: `e${n}`, label: `Engine ${n}`, available: false, reason: 'Not set up.', models: [] })),
+      ...[1, 2, 3, 4, 5, 6, 7].map((n) => engine({ id: `e${n}`, label: `Engine ${n}`, available: false, reason: 'Not set up.', models: [] })),
+      engine({ id: 'e8', label: 'Engine Eight' }),
+      engine({ id: 'e9', label: 'Engine Nine' }),
     ]
   }
 
-  it('lists only the engines that are set up, then opens a "Not set up" row with the rest right under it, and folds back', async () => {
+  it('lists every engine at once, the set-up ones first, with no fold', async () => {
     api.loadEngines.mockResolvedValue(nine())
     render(<SettingsPage />)
     openTab('AI engines')
-    expect(await screen.findByText('Engine One', { selector: '.rst-name' })).toBeInTheDocument()
-    expect(visibleEngines()).toHaveLength(2)
-    // The fold is a real button that says what it holds and how many, folded at first, with an arrow.
-    const row = notSetUpRow(7)
-    expect(row.tagName).toBe('BUTTON')
-    expect(row).toHaveAttribute('aria-expanded', 'false')
-    expect(row.querySelector('svg')).toHaveClass('lucide-chevron-right')
-    fireEvent.click(row)
-    expect(notSetUpRow(7)).toHaveAttribute('aria-expanded', 'true')
-    expect(notSetUpRow(7).querySelector('svg')).toHaveClass('lucide-chevron-down')
+    expect(await screen.findByText('Engine Eight', { selector: '.rst-name' })).toBeInTheDocument()
     expect(visibleEngines()).toHaveLength(9)
-    // The list it opens is the element it controls, and sits right after the row.
-    const opened = document.getElementById(notSetUpRow(7).getAttribute('aria-controls') ?? '')
-    expect(opened).not.toBeNull()
-    expect(notSetUpRow(7).nextElementSibling).toBe(opened)
-    expect(opened?.querySelectorAll('.rst-engine')).toHaveLength(7)
-    fireEvent.click(notSetUpRow(7))
-    expect(notSetUpRow(7)).toHaveAttribute('aria-expanded', 'false')
-    expect(visibleEngines()).toHaveLength(2)
+    expect(cardNames().slice(0, 3)).toEqual(['Engine Eight', 'Engine Nine', 'Engine 1'])
+    expect(screen.queryByRole('button', { name: /not set up/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'AI engines' }).parentElement).toHaveTextContent('2 of 9 set up')
   })
 
-  it('keeps a key typed into an engine that is not set up when the list is folded and unfolded', async () => {
-    api.loadEngines.mockResolvedValue([engine({ id: 'e1', label: 'Engine One' }), engine({ id: 'e2', label: 'Engine Two', available: false, needs_key: true, models: [] })])
-    render(<SettingsPage />)
-    openTab('AI engines')
-    await showEveryEngine()
-    fireEvent.change(await screen.findByLabelText('API key for Engine Two'), { target: { value: SECRET } })
-    fireEvent.click(notSetUpRow(1))
-    // Folded: the row is out of sight, not in the list the reader sees.
-    expect(visibleEngines()).toHaveLength(1)
-    fireEvent.click(notSetUpRow(1))
-    expect(screen.getByLabelText('API key for Engine Two')).toHaveValue(SECRET)
-  })
-
-  it('counts one engine that is not set up in the fold row', async () => {
-    api.loadEngines.mockResolvedValue([engine({ id: 'e1', label: 'Engine One' }), engine({ id: 'e2', label: 'Engine Two', available: false, models: [] })])
-    render(<SettingsPage />)
-    openTab('AI engines')
-    expect(await screen.findByRole('button', { name: 'Not set up (1)' })).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('shows the whole list and no button when none is set up, or when all are', async () => {
+  it('shows the whole list when none is set up, and says so in the block at the top, and when all are', async () => {
     api.loadEngines.mockResolvedValue(nine().map((entry) => ({ ...entry, available: false })))
     const none = render(<SettingsPage />)
     openTab('AI engines')
-    expect(await screen.findByText('Engine One', { selector: '.rst-name' })).toBeInTheDocument()
+    expect(await screen.findByText('Engine Eight', { selector: '.rst-name' })).toBeInTheDocument()
     expect(visibleEngines()).toHaveLength(9)
-    expect(screen.queryByRole('button', { name: /not set up/i })).not.toBeInTheDocument()
+    expect(screen.getByText('No AI engine is set up yet. Set one up below.')).toBeInTheDocument()
     none.unmount()
 
     api.loadEngines.mockResolvedValue(nine().map((entry) => ({ ...entry, available: true })))
     render(<SettingsPage />)
     openTab('AI engines')
-    expect(await screen.findByText('Engine One', { selector: '.rst-name' })).toBeInTheDocument()
+    expect(await screen.findByText('Engine Eight', { selector: '.rst-name' })).toBeInTheDocument()
     expect(visibleEngines()).toHaveLength(9)
-    expect(screen.queryByRole('button', { name: /not set up/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('No AI engine is set up yet. Set one up below.')).not.toBeInTheDocument()
   })
 
-  it('keeps an engine the reader switches off in view, with its note and the focus, until the list is folded', async () => {
+  it('keeps an engine the reader switches off where it was, with its note and the focus', async () => {
     api.loadEngines.mockResolvedValue([
-      engine({ id: 'e1', label: 'Engine One' }),
+      engine({ id: 'e1', label: 'Engine One', available: false, reason: 'Not set up.', models: [] }),
       engine({ id: 'claude_code', label: 'Claude Code', kind: 'cli', available: true, enabled: true, models: [] }),
-      engine({ id: 'e3', label: 'Engine 3', available: false, models: [] }),
     ])
-    // Switched off, the command-line engine is no longer available, which would fold it away.
+    // Switched off, the command-line engine is no longer available, which would sort it last.
     api.configureEngine.mockImplementation(async (id: string, change: { enabled?: boolean }) => ({
       ...engine({ id, label: 'Claude Code', kind: 'cli', models: [] }),
       enabled: change.enabled,
@@ -545,53 +515,26 @@ describe('The list of AI engines', () => {
     render(<SettingsPage />)
     openTab('AI engines')
     const toggle = await screen.findByRole('switch', { name: 'Use Claude Code' })
+    expect(cardNames()).toEqual(['Claude Code', 'Engine One'])
     toggle.focus()
     fireEvent.click(toggle)
     expect(await screen.findByText('Switched off.')).toBeVisible()
     expect(toggle).toBeVisible()
     expect(document.activeElement).toBe(toggle)
-    expect(visibleEngines()).toHaveLength(2)
-    // The row counts only the engines that belong under it; the switched-off one stays above it for now.
-    fireEvent.click(notSetUpRow(1))
-    // Opening the list lets the switched-off engine join the others that are not set up.
-    expect(notSetUpRow(2)).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(notSetUpRow(2))
-    expect(toggle).not.toBeVisible()
-    expect(visibleEngines()).toHaveLength(1)
+    expect(cardNames()).toEqual(['Claude Code', 'Engine One'])
   })
 
-  it('still offers to fold the list after the reader unfolds it and changes every engine that is not set up', async () => {
+  it('keeps a custom server the reader added in the list when its server is down, with its address and its removal', async () => {
     api.loadEngines.mockResolvedValue([
       engine({ id: 'e1', label: 'Engine One' }),
-      engine({ id: 'claude_code', label: 'Claude Code', kind: 'cli', available: false, reason: 'Switched off', enabled: false, models: [] }),
-    ])
-    // Switched on, the program is still not found on this computer, so the engine stays not set up.
-    api.configureEngine.mockImplementation(async (id: string, change: { enabled?: boolean }) => ({
-      ...engine({ id, label: 'Claude Code', kind: 'cli', models: [] }),
-      enabled: change.enabled,
-      available: false,
-      reason: 'The program was not found.',
-    }))
-    render(<SettingsPage />)
-    openTab('AI engines')
-    fireEvent.click(await screen.findByRole('button', { name: 'Not set up (1)' }))
-    fireEvent.click(await screen.findByRole('switch', { name: 'Use Claude Code' }))
-    expect(await screen.findByText('Switched on.')).toBeVisible()
-    expect(notSetUpRow(1)).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(notSetUpRow(1))
-    expect(visibleEngines()).toHaveLength(1)
-  })
-
-  it('counts a custom server the reader added as set up, so it does not vanish when its server is down', async () => {
-    api.loadEngines.mockResolvedValue([
-      engine({ id: 'e1', label: 'Engine One' }),
-      engine({ id: 'custom-x', label: 'Lab box', kind: 'custom', custom: true, available: false, models: [], base_url: 'http://10.0.0.5/v1' }),
-      engine({ id: 'e3', label: 'Engine 3', available: false, models: [] }),
+      engine({ id: 'custom-x', label: 'Lab box', kind: 'custom', custom: true, available: false, reason: 'The server did not answer.', models: [], base_url: 'http://10.0.0.5/v1' }),
     ])
     render(<SettingsPage />)
     openTab('AI engines')
     expect(await screen.findByText('Lab box', { selector: '.rst-name' })).toBeInTheDocument()
-    expect(notSetUpRow(1)).toBeInTheDocument()
+    expect(within(cardOf('Lab box')).getByLabelText('Server address for Lab box')).toHaveValue('http://10.0.0.5/v1')
+    expect(within(cardOf('Lab box')).getByText('The server did not answer.')).toBeInTheDocument()
+    expect(within(cardOf('Lab box')).getByRole('button', { name: 'Remove this server' })).toBeInTheDocument()
   })
 })
 

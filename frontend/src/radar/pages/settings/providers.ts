@@ -1,6 +1,6 @@
 // providers: the AIs that can do the daily judging, and how the settings store the order to try them.
 // `radar_llm_provider` is the first choice; `radar_llm_fallback` is a comma-separated list of the rest.
-import type { EngineRow } from './api'
+import type { EngineRow, SettingsValues } from './api'
 
 export interface JudgingProvider {
   /** The value stored in the settings. */
@@ -46,4 +46,28 @@ export function engineFor(provider: JudgingProvider, engines: readonly EngineRow
 /** The name to show for a provider: the engine list's own label when it has one. */
 export function providerName(provider: JudgingProvider, engines: readonly EngineRow[]): string {
   return engineFor(provider, engines)?.label ?? provider.label
+}
+
+/** Whether this copy of the service reports the judging setting (an older one does not). */
+export function reportsJudging(settings: SettingsValues | null | undefined): settings is SettingsValues {
+  return !!settings && 'radar_llm_provider' in settings
+}
+
+/** The saved first choice, falling back to the first provider for a missing or unknown value. */
+export function savedFirstChoice(settings: SettingsValues): string {
+  const stored = String(settings.radar_llm_provider ?? '')
+  return PROVIDERS.some((provider) => provider.id === stored) ? stored : PROVIDERS[0].id
+}
+
+/** The saved "then try" order, without the first choice. */
+export function savedThenTry(settings: SettingsValues): string[] {
+  const first = savedFirstChoice(settings)
+  return parseFallback(settings.radar_llm_fallback).filter((id) => id !== first)
+}
+
+/** Where an engine stands in the saved judging order: the first choice, a later place, or neither. */
+export function judgingPlaceOf(settings: SettingsValues | null | undefined, engineId: string): { first: boolean; later: boolean } {
+  if (!reportsJudging(settings)) return { first: false, later: false }
+  const listedUnder = (id: string) => PROVIDERS.find((provider) => provider.id === id)?.engineIds.includes(engineId) ?? false
+  return { first: listedUnder(savedFirstChoice(settings)), later: savedThenTry(settings).some(listedUnder) }
 }

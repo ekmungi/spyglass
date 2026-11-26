@@ -1,4 +1,5 @@
-// DefaultEngine: which engine and model a new conversation with the assistant starts with.
+// DefaultEngine: which engine and model a new conversation with the assistant starts with; the editor
+// that "Change" opens in the assistant's row of the block "Which AI does what".
 import { useState } from 'react'
 import { Button, Select } from '../../ui'
 import { patchSettings, unconfirmedKeys, type EngineRow, type SettingsValues } from './api'
@@ -12,10 +13,12 @@ export interface DefaultEngineProps {
   saved: { engine: string; model: string }
   /** Called with the values the service confirmed. */
   onSaved: (value: { engine: string; model: string }) => void
+  /** Close the editor; what was chosen and not saved is dropped. */
+  onClose: () => void
 }
 
-/** Two selects and a Save button; saves on its own. */
-export function DefaultEngine({ engines, saved, onSaved }: DefaultEngineProps) {
+/** Two selects, Save and Close; saves on its own and stays open to show how the save went. */
+export function DefaultEngine({ engines, saved, onSaved, onClose }: DefaultEngineProps) {
   const usable = engines.filter((engine) => engine.available)
   const [engineId, setEngineId] = useState(() => initialEngine(engines, saved.engine))
   const [model, setModel] = useState(() => initialModel(engines.find((engine) => engine.id === initialEngine(engines, saved.engine)), saved.model))
@@ -23,7 +26,7 @@ export function DefaultEngine({ engines, saved, onSaved }: DefaultEngineProps) {
   const engine = engines.find((entry) => entry.id === engineId)
 
   if (usable.length === 0) {
-    return <p className="r-meta">No engine is available yet. Add a key or switch one on below, then choose a default here.</p>
+    return <p className="r-meta">No engine is available yet. Add a key or switch one on below, then choose one here.</p>
   }
 
   const pickEngine = (id: string) => {
@@ -63,6 +66,9 @@ export function DefaultEngine({ engines, saved, onSaved }: DefaultEngineProps) {
       />
       <Button variant="secondary" disabled={save.status === 'saving' || !engineId} onClick={() => void submit()}>
         Save default
+      </Button>
+      <Button variant="quiet" onClick={onClose}>
+        Close
       </Button>
       <SaveNote state={save} />
     </div>

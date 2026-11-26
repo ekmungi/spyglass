@@ -1,10 +1,11 @@
-// JudgingProviders: "AI for the daily judging" under the engines list: the AI that judges every
-// collected item, and the order of the ones tried when it cannot (out of credit, at its limit, not
-// signed in). An AI that is not available is still listed, with its reason, and can still be chosen.
+// JudgingProviders: the editor that "Change" opens in the row "The daily judging" of the block "Which AI
+// does what": the AI that judges every collected item, and the order of the ones tried when it cannot
+// (out of credit, at its limit, not signed in). An AI that is not available is still listed, with its
+// reason, and can still be chosen.
 import { useState } from 'react'
 import { Button, IconButton, IconRemove, Select } from '../../ui'
 import { patchSettings, unconfirmedKeys, type EngineRow, type SettingsValues } from './api'
-import { engineFor, joinFallback, MAX_FALLBACK, parseFallback, PROVIDERS, providerName } from './providers'
+import { engineFor, joinFallback, MAX_FALLBACK, PROVIDERS, providerName, savedFirstChoice, savedThenTry } from './providers'
 import { SaveNote } from './SaveNote'
 import { useSaveState } from './useSaveState'
 
@@ -13,18 +14,14 @@ export interface JudgingProvidersProps {
   settings: SettingsValues
   /** Called with the settings the service confirmed. */
   onSaved: (stored: SettingsValues) => void
+  /** Close the editor; choices not saved are dropped. Without it, no Close button shows. */
+  onClose?: () => void
 }
 
-/** The saved first choice, falling back to the first provider for a missing or unknown value. */
-function savedFirst(settings: SettingsValues): string {
-  const stored = String(settings.radar_llm_provider ?? '')
-  return PROVIDERS.some((provider) => provider.id === stored) ? stored : PROVIDERS[0].id
-}
-
-/** A select for the first choice, chips for the fallback order, and one Save. */
-export function JudgingProviders({ engines, settings, onSaved }: JudgingProvidersProps) {
-  const firstSaved = savedFirst(settings)
-  const orderSaved = parseFallback(settings.radar_llm_fallback).filter((id) => id !== firstSaved)
+/** A select for the first choice, chips for the fallback order, one Save and Close. */
+export function JudgingProviders({ engines, settings, onSaved, onClose }: JudgingProvidersProps) {
+  const firstSaved = savedFirstChoice(settings)
+  const orderSaved = savedThenTry(settings)
   const [first, setFirst] = useState(firstSaved)
   const [order, setOrder] = useState(orderSaved)
   const save = useSaveState()
@@ -64,7 +61,6 @@ export function JudgingProviders({ engines, settings, onSaved }: JudgingProvider
 
   return (
     <div className="rst-judging">
-      <h3 className="rst-subhead">AI for the daily judging</h3>
       <p className="rst-sub">If the first is out of credit, at its limit or not signed in, the next is used.</p>
       <div className="rst-defaults">
         <Select
@@ -114,6 +110,11 @@ export function JudgingProviders({ engines, settings, onSaved }: JudgingProvider
         <Button variant="secondary" disabled={!dirty || save.status === 'saving'} onClick={() => void submit()}>
           Save choices
         </Button>
+        {onClose && (
+          <Button variant="quiet" onClick={onClose}>
+            Close
+          </Button>
+        )}
         <SaveNote state={save} />
       </div>
     </div>

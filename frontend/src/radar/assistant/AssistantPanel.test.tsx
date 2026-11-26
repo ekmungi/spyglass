@@ -121,7 +121,7 @@ describe('AssistantPanel', () => {
     render(<AssistantPanel surface="reader" />)
     await screen.findByRole('button', { name: 'Explain' }, { timeout: 4000 })
     const select = screen.getByLabelText('Engine') as HTMLSelectElement
-    // The sample service marks "claude" as its default and "openai" has no key.
-    expect(select.value).toBe('claude::sonnet')
+    // The sample service marks "claude_code" as its default and "openai" has no key.
+    expect(select.value).toBe('claude_code::sonnet')
   })
 })
