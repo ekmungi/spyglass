@@ -4,6 +4,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 
 from fastmcp import FastMCP
 from sqlalchemy import Engine
@@ -13,6 +14,7 @@ from spyglass_service import documents
 from spyglass_service.linked_session import LinkGuard, LinkState
 from spyglass_service.mcp_items import ItemResources, register_item_tools
 from spyglass_service.mcp_jobs import register_job_tools
+from spyglass_service.radar.mcp_actions import register_action_tools
 from spyglass_service.radar.mcp_tools import register_radar_tools
 from spyglass_service.claude_link import HandoffStore
 from spyglass_service.autocategorize import confirm_category, needs_review
@@ -61,6 +63,9 @@ class ServiceState:
     # The one linked Claude session and the item open in the reader ("this one").
     link: LinkState = field(default_factory=LinkState)
     open_card_id: int | None = None
+    # The web application's state (its scheduler, among others), set by `create_app`; actions run
+    # from the tool server read it, for instance to judge a link right after it is sent in.
+    app_state: Any = None
     # How a filing job's note is moved through the user's Obsidian server; tests swap it.
     obsidian_move: Callable[[Settings, str, str], Awaitable[None]] = move_note
 
@@ -499,6 +504,8 @@ def build_mcp(state: ServiceState) -> FastMCP:
             index=state.ensure_index(),
         )
 
+    # Registered after every other tool, so a name that clashes is reported instead of replaced.
+    register_action_tools(mcp, state)
     return mcp
 
 

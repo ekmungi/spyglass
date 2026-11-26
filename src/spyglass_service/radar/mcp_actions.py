@@ -1,0 +1,112 @@
+"""The registry's actions as tools of the tool server, and the instruction texts it serves.
+
+An outside AI program that does not know Spyglass can set it up and repair a failing source through
+the same checked actions that Spyglass's own page agents use. One tool is registered for each action
+of the registry, in a loop, so a new action needs no second edit. A call runs through `run_action`
+for the actor "tool server" and without a conversation, so everything the registry checks (the
+inputs, the limits, what is done by hand only) applies here too.
+"""
+
+from typing import Any
+
+import anyio
+from fastmcp import FastMCP
+from fastmcp.tools import Tool, ToolResult
+from mcp.types import ToolAnnotations
+from pydantic import ConfigDict, Field
+
+import spyglass_service.radar.actions  # noqa: F401 -- importing it registers every action
+from spyglass_service.radar.actions.registry import Action, ActionContext, all_actions, run_action
+from spyglass_service.radar.agents.definitions import instruction_text
+
+# How the record of writes names this caller.
+ACTOR = "tool server"
+# The name under which the guide for outside AI programs is served.
+GUIDE_NAME = "operate-spyglass"
+# The instruction names `get_instructions` serves from the instruction files shipped with the app.
+INSTRUCTION_FILES = {
+    "page:profile": "profile.md",
+    "page:sources": "sources.md",
+    "page:settings": "settings.md",
+    GUIDE_NAME: "operator_guide.md",
+}
+
+
+class ActionTool(Tool):
+    """The tool of one registry action; the tool's name, description and inputs are the action's own."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    action_name: str
+    # The service state that supplies the engine and the settings; never part of the tool's schema.
+    service_state: Any = Field(default=None, exclude=True)
+
+    async def run(self, arguments: dict[str, Any]) -> ToolResult:
+        """Run the action and answer `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`."""
+        outcome = await anyio.to_thread.run_sync(self._run_blocking, arguments)
+        if outcome.ok:
+            body: dict[str, Any] = {"ok": True, "result": outcome.result}
+        else:
+            body = {"ok": False, "error": outcome.error}
+            if outcome.refused:
+                body["refused"] = True
+        return ToolResult(structured_content=body)
+
+    def _run_blocking(self, arguments: dict[str, Any]):
+        """The blocking part of a call: actions read the database, files and the network."""
+        state = self.service_state
+        ctx = ActionContext(state.engine, state.settings, _app_state(state), thread_id=None)
+        return run_action(ctx, self.action_name, arguments, actor=ACTOR)
+
+
+def _app_state(state: Any) -> Any:
+    """What actions read from the application's state: the service state and the scheduler."""
+    return getattr(state, "app_state", None) or _Fallback(state)
+
+
+class _Fallback:
+    """The application state when the tool server runs without the web application (tests)."""
+
+    def __init__(self, service_state: Any) -> None:
+        """Keep the service state, which is what actions look up first."""
+        self.service_state = service_state
+
+
+def _tool_for(action: Action, state: Any) -> ActionTool:
+    """The tool that offers one action."""
+    return ActionTool(
+        name=action.name, description=action.summary,
+        parameters=action.input_model.model_json_schema(),
+        annotations=ToolAnnotations(readOnlyHint=not action.writes),
+        action_name=action.name, service_state=state)
+
+
+def _taken_names(mcp: FastMCP) -> set[str]:
+    """The names of the tools already on `mcp` (read from its local provider's table)."""
+    components = getattr(mcp.local_provider, "_components", {})
+    return {key.removeprefix("tool:").split("@", 1)[0] for key in components if key.startswith("tool:")}
+
+
+def register_action_tools(mcp: FastMCP, state: Any) -> None:
+    """Add one tool for each registry action.
+
+    Raises ValueError when an action's name is already a tool: renaming either would break callers, so
+    the clash is reported at start-up instead of one tool silently replacing the other.
+    """
+    taken = _taken_names(mcp)
+    for action in all_actions():
+        if action.name in taken:
+            raise ValueError(f"The action {action.name!r} has the name of an existing tool.")
+        mcp.add_tool(_tool_for(action, state))
+
+
+def guide_answer(job: str) -> dict | None:
+    """The answer of `get_instructions` for one of the served instruction names, or None for any other."""
+    file_name = INSTRUCTION_FILES.get(job)
+    if file_name is None:
+        return None
+    try:
+        text = instruction_text(file_name)
+    except FileNotFoundError:
+        return {"job": job, "error": "not_available", "detail": "These instructions are not available yet."}
+    return {"job": job, "instructions": text}

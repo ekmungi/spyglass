@@ -21,6 +21,7 @@ from spyglass_service.linked_session import LINK_TOOL, SESSION_GUIDE
 from spyglass_service.detail_notes import folder_names
 from spyglass_service.job_prompts import instructions
 from spyglass_service.models import Brief, Card, CardState, Content, InboxEntry, Item
+from spyglass_service.radar.mcp_actions import INSTRUCTION_FILES, guide_answer
 
 logger = logging.getLogger(__name__)
 
@@ -200,7 +201,13 @@ def register_item_tools(mcp: FastMCP, state) -> None:
     def get_instructions(job: str) -> dict:
         """Instructions Spyglass serves for a job, so any engine can follow them. Jobs:
         "linked-session", "inbox" (its run-specific steps come from inbox_start), and the
-        background jobs "prepare-detail" and "file-note" (their runs get them from job_start)."""
+        background jobs "prepare-detail" and "file-note" (their runs get them from job_start).
+        For an AI program that does not know Spyglass: "operate-spyglass" is the guide to setting it
+        up and repairing a failing source with the action tools; "page:profile", "page:sources" and
+        "page:settings" are the instructions of Spyglass's own page assistants."""
+        served = guide_answer(job)
+        if served is not None:
+            return served
         if job == "linked-session":
             return {"job": job, "instructions": SESSION_GUIDE}
         if job == "inbox":
@@ -211,4 +218,4 @@ def register_item_tools(mcp: FastMCP, state) -> None:
             return {"job": job, "instructions": instructions(
                 job, spyglass_folders=folder_names(settings))}
         return {"error": "unknown_job",
-                "jobs": ["linked-session", "inbox", "prepare-detail", "file-note"]}
+                "jobs": ["linked-session", "inbox", "prepare-detail", "file-note", *INSTRUCTION_FILES]}
