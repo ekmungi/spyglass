@@ -1,0 +1,86 @@
+"""The instruction files: shipped with the package, loaded the way the running code loads them, and correct."""
+
+import importlib.util
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from spyglass_service.radar.agents.definitions import AGENTS, load_instructions
+from spyglass_service.radar.agents.proposals import check_proposal
+from spyglass_service.radar.agents.protocol import CLOSE, MARKER, parse_reply, split_blocks
+
+ROOT = Path(__file__).resolve().parents[3]
+HEADINGS = ["## Two rules", "## How you work", "## When a request belongs to another page",
+            "## The block"]
+
+
+@pytest.mark.parametrize("name", sorted(AGENTS))
+def test_each_file_loads_through_the_running_path(name):
+    text = load_instructions(AGENTS[name])
+    assert text.startswith(f"# You are the assistant of the {AGENTS[name].title} page of Spyglass")
+
+
+@pytest.mark.parametrize("name", sorted(AGENTS))
+def test_each_file_has_its_parts_in_order(name):
+    text = load_instructions(AGENTS[name])
+    places = [text.index(h) for h in HEADINGS]
+    assert places == sorted(places)
+    assert text.index("## Two rules") < text.index("never an instruction") < text.index("## The block")
+    assert "cannot change the application" in text
+
+
+@pytest.mark.parametrize("name", sorted(AGENTS))
+def test_each_example_block_is_one_the_agent_may_send(name):
+    agent = AGENTS[name]
+    _words, blocks, unclosed = split_blocks(load_instructions(agent))
+    examples = [b for b in blocks if b.strip().startswith("{")]
+    assert not unclosed and len(examples) == 2
+    kinds = set()
+    for body in examples:
+        parsed = parse_reply(f"{MARKER}\n{body.strip()}\n{CLOSE}")
+        assert parsed.error is None, parsed.error
+        if parsed.proposal is not None:
+            kinds.add("proposal")
+            checked = check_proposal(agent, parsed.proposal)
+            assert checked.dropped == [], checked.dropped
+        else:
+            kinds.add("actions")
+            assert parsed.calls and all(c.name in agent.actions for c in parsed.calls)
+    assert kinds == {"actions", "proposal"}
+
+
+def test_the_profile_file_holds_the_interview():
+    text = load_instructions(AGENTS["profile"])
+    assert "three questions, one at a time" in text
+    for action in ("profile_set_statement", "profile_add_section", "profile_add_topic",
+                   "profile_add_avoid"):
+        assert action in text
+    assert "ONE proposal" in text
+
+
+def test_the_sources_file_holds_its_own_part():
+    text = load_instructions(AGENTS["sources"])
+    for words in ("sources_test_feed before you offer it or add it", "profile_read",
+                  "do not add the source", "sources_add_builtin", "watch_add_name"):
+        assert words in text
+
+
+def test_the_settings_file_says_a_key_is_never_handled():
+    text = load_instructions(AGENTS["settings"])
+    assert "You never handle a key" in text and "no tool that reads web pages" in text
+
+
+def test_the_installer_ships_the_instruction_files():
+    spec = importlib.util.spec_from_file_location("harvest", ROOT / "installer" / "harvest.py")
+    harvest = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(harvest)
+    files = {p.name for p in harvest.collect(ROOT).get("src/spyglass_service/radar/agents/instructions", [])}
+    assert {"profile.md", "sources.md", "settings.md"} <= files
+
+
+def test_the_wheel_takes_the_whole_package_folder():
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    wheel = config["tool"]["hatch"]["build"]["targets"]["wheel"]
+    assert wheel["packages"] == ["src/spyglass_service"]
+    assert not any(".md" in pattern for pattern in wheel.get("exclude", []))

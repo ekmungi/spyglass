@@ -1,0 +1,109 @@
+"""The three page agents: which page each serves, its instruction file and the actions it may run.
+
+The list of action names is the agent's whole power: the loop passes it to `run_action` as `allowed`,
+so a name outside it is refused in code whatever the model asks. A proposal item may only use a write
+action of one of the agent's own pages (`write_pages`).
+
+The Settings agent has no reading tool: it never takes in text from the web or a file.
+"""
+
+from dataclasses import dataclass
+from functools import cache
+from importlib import resources
+
+import spyglass_service.radar.actions  # noqa: F401 -- importing it registers every action
+from spyglass_service.radar.actions.registry import Action, actions_for, get_action
+
+# The two tools that bring outside material into a turn (a web page, an attached file). Calling one
+# puts the turn at the level "material read".
+READING_TOOLS = ("read_web_page", "read_attachment")
+# Actions whose results hold nothing from outside Spyglass: the reader's own profile and settings.
+# Every other action counts as returning short text from outside (feed titles, names, reasons), so
+# a new action is treated as outside text until it is added here.
+NO_OUTSIDE = frozenset({
+    "profile_read", "profile_set_statement", "profile_add_section", "profile_update_section",
+    "profile_remove_section", "profile_add_topic", "profile_move_topic", "profile_remove_topic",
+    "profile_add_avoid", "profile_remove_avoid", "settings_read", "settings_set",
+    "settings_plugin_state"})
+# The actions known to return short text from outside; calling one puts the turn at the level
+# "outside names seen". (Any action missing from NO_OUTSIDE does the same.)
+OUTSIDE_NAMES = frozenset({"sources_find_feed", "sources_test_feed", "sources_list", "watch_list",
+                           "watch_propose_names", "status_read"})
+# How the reader may name each built-in source (compared in lower case).
+BUILTIN_NAMES = {"hacker_news": ("hacker news", "hackernews", "hacker_news"),
+                 "community_papers": ("community papers", "community_papers", "hugging face",
+                                      "huggingface")}
+
+
+def returns_outside(name: str) -> bool:
+    """Whether an action's result holds short text from outside Spyglass (unknown actions do)."""
+    return name in OUTSIDE_NAMES or (name not in NO_OUTSIDE and name not in READING_TOOLS)
+# The package folder that holds the instruction files; they ship with the application.
+INSTRUCTIONS_PACKAGE = "spyglass_service.radar.agents"
+INSTRUCTIONS_FOLDER = "instructions"
+
+
+@dataclass(frozen=True)
+class Agent:
+    """One page agent.
+
+    `actions` is every name it may run; `write_pages` are the pages whose write actions it may offer
+    in a proposal; `page_reads` are the reads that describe what the page holds now.
+    """
+
+    name: str
+    page: str
+    instruction_file: str
+    actions: frozenset[str]
+    title: str = ""
+    write_pages: tuple[str, ...] = ()
+    page_reads: tuple[str, ...] = ()
+
+
+def _names(*pages: str) -> list[str]:
+    """The names of every action of the given pages, in registration order."""
+    return [a.name for page in pages for a in actions_for(page)]
+
+
+AGENTS: dict[str, Agent] = {
+    "profile": Agent(
+        name="profile", page="profile", instruction_file="profile.md", title="Profile",
+        actions=frozenset([*_names("profile"), *READING_TOOLS]),
+        write_pages=("profile",), page_reads=("profile_read",)),
+    "sources": Agent(
+        name="sources", page="sources", instruction_file="sources.md", title="Sources",
+        actions=frozenset([*_names("sources", "watch"), *READING_TOOLS, "profile_read",
+                           "status_read"]),
+        write_pages=("sources", "watch"), page_reads=("sources_list", "watch_list")),
+    "settings": Agent(
+        name="settings", page="settings", instruction_file="settings.md", title="Settings",
+        actions=frozenset([*_names("settings"), "status_read"]),
+        write_pages=("settings",), page_reads=("settings_read",)),
+}
+
+
+def get_agent(name: str) -> Agent | None:
+    """The agent called `name`, or None."""
+    return AGENTS.get(name)
+
+
+def agent_actions(agent: Agent) -> list[Action]:
+    """The agent's actions as registry entries, in a stable order (by name)."""
+    return [get_action(name) for name in sorted(agent.actions)]
+
+
+def actor_for(agent: Agent) -> str:
+    """How the record of writes names this agent."""
+    return f"{agent.name} agent"
+
+
+@cache
+def instruction_text(file_name: str) -> str:
+    """The text of one instruction file shipped in the package (for example "profile.md")."""
+    folder = resources.files(INSTRUCTIONS_PACKAGE).joinpath(INSTRUCTIONS_FOLDER)
+    return folder.joinpath(file_name).read_text(encoding="utf-8")
+
+
+def load_instructions(agent: Agent) -> str:
+    """The instruction file of an agent, as the model receives it."""
+    return instruction_text(agent.instruction_file)

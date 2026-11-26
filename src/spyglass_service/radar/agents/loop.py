@@ -1,0 +1,294 @@
+"""The loop of a page agent: one reader message in, words, steps and at most one proposal out.
+
+For each message the model is sent its instruction file, what the page holds now, the conversation
+and its actions. It answers in words and may add one block. Spyglass runs each requested action
+through `run_action` with the agent's list as `allowed`, gives the results back and asks again, for
+at most eight model calls per message. A reply that cannot be read is sent back once.
+
+Which direct actions run depends on how much outside text the turn holds (`rules.Caution`): a
+turn starts at level A when the page description holds names from outside, rises to level A when
+an action returns outside text, and to level B when it reads a web page or a file. After material
+was read, a proposal item on a host the reader did not name is dropped.
+
+`run_agent_turn` yields the events of the stream: delta, step, proposal, error, done (and ping,
+which the address turns into an idle comment line).
+"""
+
+import logging
+from collections.abc import Iterator
+from typing import Any
+
+from sqlalchemy import Engine as DbEngine
+from sqlmodel import Session
+
+from spyglass_service.radar.actions.registry import ActionContext, run_action
+from spyglass_service.radar.agents import prompt
+from spyglass_service.radar.agents.addresses import hosts_named
+from spyglass_service.radar.agents.conversations import (
+    AgentThreadNotFound,
+    agent_thread,
+    attachment_details,
+    settings_data_dir,
+    store_answer,
+    store_user_message,
+    stored_messages,
+    user_texts,
+)
+from spyglass_service.radar.agents.definitions import Agent, actor_for, get_agent
+from spyglass_service.radar.agents.labels import refused_step, step_for
+from spyglass_service.radar.agents.proposals import (
+    CheckedProposal,
+    check_proposal,
+    drop_summary,
+    new_row,
+)
+from spyglass_service.radar.agents.naming import normal_words
+from spyglass_service.radar.agents.protocol import ActionCall, BlockFilter, parse_reply
+from spyglass_service.radar.agents.rules import (  # noqa: F401 -- the sentences are part of the loop's interface
+    AFTER_READING,
+    AFTER_READING_ADDRESS,
+    NOT_PLAIN,
+    PROFILE_DIRECT,
+    Caution,
+)
+from spyglass_service.radar.assist import threads
+from spyglass_service.radar.assist.context import trim_history
+from spyglass_service.radar.assist.engines.base import DELTA, DONE, ERROR, PING
+from spyglass_service.radar.privacy import prepare_assistant_call
+
+logger = logging.getLogger(__name__)
+
+MAX_ROUNDS = 8
+UNREADABLE = "The assistant's answer could not be read, so nothing more was done."
+NOTHING_TO_OFFER = "None of the assistant's suggestions could be offered, so nothing was proposed."
+TOO_MANY_ROUNDS = ("The assistant needed more than eight rounds of actions for one message and "
+                   "stopped. Nothing more was changed.")
+STOPPED = "Stopped before the answer was finished."
+FAILED = "The assistant failed unexpectedly."
+REPLACED = "This conversation was replaced while the answer was being written."
+
+
+def _left_out_sentence(dropped: list[str]) -> str:
+    """The fixed sentence used when the model could not say itself that items were left out."""
+    n = len(dropped)
+    why = ("their addresses were not ones you gave me" if set(dropped) == {"unnamed_host"}
+           else "I may not offer them")
+    return f"I left out {n} suggestion{'s' if n != 1 else ''} because {why}."
+
+
+class _Turn:
+    """The state of one turn: what was shown, the steps, and its level of caution (`caution`)."""
+
+    def __init__(self, db: DbEngine, settings: Any, app_state: Any, agent: Agent, thread_id: int,
+                 engine: Any, engine_id: str | None, model: str, said: list[str]) -> None:
+        """Hold what the turn needs; `said` are the reader's messages of this conversation."""
+        self.db, self.settings, self.agent, self.thread_id = db, settings, agent, thread_id
+        self.engine, self.engine_id, self.model = engine, engine_id, model
+        self.ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
+        self.caution = Caution(agent, self.ctx, hosts_named(said), normal_words("\n".join(said)))
+        self.words: list[str] = []
+        self.steps: list[dict] = []
+        self.bad_replies = 0
+        self.finished = False
+        self._new_round = False
+
+    def _show(self, text: str) -> Iterator[dict]:
+        """Yield words for the reader; a later round's words start on a new paragraph."""
+        if not text:
+            return
+        if self._new_round and "".join(self.words).strip():
+            text = "\n\n" + text.lstrip()
+        self._new_round = False
+        self.words.append(text)
+        yield {"type": "delta", "text": text}
+
+    def ask(self, system: str, messages: list[dict]) -> Iterator[dict]:
+        """One model call; streams its words without the block. Returns (raw reply, error or None)."""
+        clean_system, sent = prepare_assistant_call(system, messages, self.settings)
+        stream = self.engine.stream(system=clean_system, messages=sent, model=self.model,
+                                    session=None)
+        shown, raw = BlockFilter(), []
+        self._new_round = True
+        try:
+            for event in stream:
+                if event.kind == DELTA:
+                    raw.append(event.text)
+                    yield from self._show(shown.feed(event.text))
+                elif event.kind == PING:
+                    yield {"type": "ping"}
+                elif event.kind == DONE:
+                    break
+                elif event.kind == ERROR:
+                    return "".join(raw), event.text or FAILED
+            yield from self._show(shown.finish())
+            return "".join(raw), None
+        except Exception:  # noqa: BLE001 -- an engine bug reaches the reader as a short sentence
+            logger.exception("The engine of the %s agent failed", self.agent.name)
+            return "".join(raw), FAILED
+        finally:
+            stream.close()
+
+    def run_call(self, index: int, call: ActionCall) -> tuple[dict, str]:
+        """Run or refuse one requested action; return its step and its result text for the model."""
+        name, own = call.name, call.name in self.agent.actions
+        refusal = self.caution.refusal(call) if own else None
+        if refusal:
+            step = refused_step(name, refusal)
+            text = prompt.result_text(index, call, False, True, refusal)
+        else:
+            result = run_action(self.ctx, name, call.args, actor=actor_for(self.agent),
+                                allowed=self.agent.actions)
+            step = step_for(name, call.args, result)
+            payload = result.result if result.ok else result.error
+            text = prompt.result_text(index, call, result.ok, result.refused, payload)
+        if own:
+            self.caution.note(call)  # the level rises for the rest of this turn
+        return step, text
+
+    def end(self, error: str | None, checked: CheckedProposal | None = None) -> Iterator[dict]:
+        """Store the answer, then yield the proposal and done, or the error."""
+        self.finished = True
+        row = new_row(self.thread_id, self.agent, checked) if checked is not None else None
+        message_id, view = store_answer(
+            self.db, self.thread_id, text="".join(self.words).strip(), steps=self.steps,
+            error=error, engine_id=self.engine_id, model=self.model, proposal=row)
+        if message_id is None:
+            yield {"type": "error", "message": REPLACED}
+            return
+        if error:
+            yield {"type": "error", "message": error}
+            return
+        if view is not None:
+            yield {"type": "proposal", "proposal": view}
+        yield {"type": "done", "message_id": message_id}
+
+    def tell_drops(self, system: str, messages: list[dict], raw: str, checked: CheckedProposal,
+                   rounds_left: bool) -> Iterator[dict]:
+        """Tell the model how many proposal items were left out, so it can say so in its words."""
+        said = ""
+        if rounds_left:
+            note = prompt.dropped_message(checked.item_count, len(checked.dropped),
+                                          drop_summary(checked.dropped))
+            before = len(self.words)
+            _reply, error = yield from self.ask(
+                system, [*messages, {"role": "assistant", "content": raw},
+                         {"role": "user", "content": note}])
+            said = "" if error else "".join(self.words[before:]).strip()
+        if not said:
+            self._new_round = True
+            yield from self._show(_left_out_sentence(checked.dropped))
+
+    def run(self, system: str, messages: list[dict]) -> Iterator[dict]:
+        """The rounds of the turn, until a final answer, a proposal, an error or the round limit."""
+        for round_no in range(1, MAX_ROUNDS + 1):
+            raw, error = yield from self.ask(system, messages)
+            if error:
+                yield from self.end(error)
+                return
+            parsed = parse_reply(raw)
+            sent_back = parsed.error
+            if parsed.proposal is not None:
+                named = self.caution.hosts if self.caution.material_read else None
+                checked = check_proposal(self.agent, parsed.proposal, named)
+                if checked.item_count:
+                    if checked.dropped:
+                        yield from self.tell_drops(system, messages, raw, checked,
+                                                   round_no < MAX_ROUNDS)
+                    yield from self.end(None, checked)
+                    return
+                sent_back = prompt.nothing_kept_message(drop_summary(checked.dropped))
+            if sent_back:
+                if self.bad_replies:
+                    yield from self.end(NOTHING_TO_OFFER if parsed.proposal is not None
+                                        else UNREADABLE)
+                    return
+                self.bad_replies += 1
+                note = (sent_back if parsed.proposal is not None
+                        else prompt.reply_error_message(sent_back))
+                messages = [*messages, {"role": "assistant", "content": raw},
+                            {"role": "user", "content": note}]
+                continue
+            if not parsed.calls:
+                yield from self.end(None)
+                return
+            if round_no == MAX_ROUNDS:
+                break
+            parts = []
+            for index, call in enumerate(parsed.calls, 1):
+                step, text = self.run_call(index, call)
+                self.steps.append(step)
+                parts.append(text)
+                yield {"type": "step", "step": step}
+            messages = [*messages, {"role": "assistant", "content": raw},
+                        {"role": "user", "content": prompt.results_message(parts)}]
+        yield from self.end(TOO_MANY_ROUNDS)
+
+
+def _start(db: DbEngine, settings: Any, thread_id: int, content: str, engine: Any,
+           model: str | None, transport: Any) -> tuple:
+    """Load the conversation and choose the engine: (agent, earlier messages, engine, id, model, problem).
+
+    A given `engine` is used as it is; otherwise the default engine is chosen, with the app's HTTP
+    transport when it has one (tests give one).
+    """
+    with Session(db) as session:
+        thread = agent_thread(session, thread_id)
+        agent = get_agent(thread.agent) if thread is not None else None
+        if agent is None:
+            raise AgentThreadNotFound(thread_id)
+        prior = stored_messages(session, thread_id)
+        if engine is not None:
+            return agent, prior, engine, getattr(engine, "id", "engine"), model or "", None
+        found, engine_id, used_model, problem = threads.resolve_engine(
+            settings, session, transport, content=content)
+        return agent, prior, found, engine_id, used_model or "", problem
+
+
+def run_agent_turn(db: DbEngine, settings: Any, app_state: Any, thread_id: int, content: str,
+                   attachment_ids: list[int] | None = None, *, engine: Any = None,
+                   model: str | None = None) -> Iterator[dict]:
+    """Store the reader's message, run the agent's rounds, store the answer; yield the stream's events.
+
+    `engine` replaces the configured engine (the stand-in, for tests and evaluations); without it,
+    `app_state.agent_engine` is used when set, and otherwise the default engine. Raises
+    AgentThreadNotFound for a conversation that is not a page agent's, and AttachmentError for a
+    file not attached to it, both before anything is stored or yielded.
+    """
+    if engine is None:
+        engine = getattr(app_state, "agent_engine", None)
+    transport = getattr(app_state, "assist_transport", None)
+    agent, prior, found, engine_id, used_model, problem = _start(
+        db, settings, thread_id, content, engine, model, transport)
+    attachments = attachment_details(settings_data_dir(settings), thread_id, attachment_ids or [])
+    return _turn_events(db, settings, app_state, agent, prior, thread_id, content, attachments,
+                        found, engine_id, used_model, problem)
+
+
+def _turn_events(db: DbEngine, settings: Any, app_state: Any, agent: Agent, prior: list,
+                 thread_id: int, content: str, attachments: list[dict], engine: Any,
+                 engine_id: str | None, model: str, problem: str | None) -> Iterator[dict]:
+    """The generator behind `run_agent_turn`; nothing runs until the first event is asked for."""
+    store_user_message(db, thread_id, content, attachments, engine_id, model)
+    if engine is None:
+        store_answer(db, thread_id, text="", steps=[], error=problem, engine_id=engine_id,
+                     model=model)
+        yield {"type": "error", "message": problem}
+        return
+    turn = _Turn(db, settings, app_state, agent, thread_id, engine, engine_id, model,
+                 [*user_texts(prior), content])
+    try:
+        state, outside = prompt.page_state(turn.ctx, agent)
+        turn.caution.outside_seen = outside  # a description with outside names starts at level A
+        system = prompt.build_system(agent, state)
+        messages = trim_history([*prompt.history(prior),
+                                 {"role": "user", "content": prompt.user_turn(content, attachments)}])
+        yield from turn.run(system, messages)
+    except Exception:  # noqa: BLE001 -- any failure reaches the reader as a short sentence
+        logger.exception("The %s agent's turn failed", agent.name)
+        if not turn.finished:
+            yield from turn.end(FAILED)
+    finally:
+        if not turn.finished:
+            turn.finished = True
+            store_answer(db, thread_id, text="".join(turn.words).strip(), steps=turn.steps,
+                         error=STOPPED, engine_id=engine_id, model=model)
