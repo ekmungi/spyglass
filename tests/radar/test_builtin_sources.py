@@ -64,6 +64,8 @@ def test_the_sources_list_has_the_entries_among_the_feeds_and_no_search_collecto
     keys = {c["key"] for c in body["collectors"]}
     assert not keys & {"news", "hn", "hf_papers", "watch", "fda"}
     assert {"gmail", "slack", "raindrop"} <= keys
+    # Only the rows the From you tab reads; the plain feed collector is one of the feeds.
+    assert keys == {"gmail", "slack", "raindrop"}
 
 
 def test_an_entry_is_switched_off_and_removed_like_a_feed(client) -> None:
@@ -207,3 +209,9 @@ def test_an_entry_counts_the_items_its_collector_stored(client) -> None:
     assert [f["item_count"] for f in client.get("/api/feeds").json() if f["id"] == row["id"]] == [2]
     listed = client.get("/api/radar/sources").json()["feeds"]
     assert [f["item_count"] for f in listed if f["id"] == row["id"]] == [2]
+
+
+def test_the_labels_name_no_fda_collector() -> None:
+    from spyglass_service.radar.collector_labels import COLLECTOR_LABELS
+
+    assert "fda" not in COLLECTOR_LABELS

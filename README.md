@@ -52,8 +52,8 @@ listed in [Privacy and safety](#privacy-and-safety).
   collapsed Paused list. Below the groups, Spyglass suggests at most five organisations for each
   section of your profile; a click watches a suggestion and a cross says it is not of interest,
   which keeps it from being suggested again. You set the order of the groups, and an AI review of
-  the list suggests changes. The daily news search looks for the names on this list and for the
-  subjects you follow, and for nothing else.
+  the list suggests changes. The names on this list are searched once a day; the news search that runs
+  every cycle looks for the subjects you follow and for nothing else.
 - **Find papers.** You type a topic, and Spyglass returns the few papers that matter, each with one
   line on how it relates to your field.
 - **Ask about the whole Feed.** The assistant also answers questions across the Feed, with numbered

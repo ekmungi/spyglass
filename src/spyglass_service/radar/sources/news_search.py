@@ -1,7 +1,7 @@
-"""News search over Google News RSS (every collection cycle), for the watch list and followed subjects.
+"""News search over Google News RSS (every collection cycle), for the followed subjects.
 
-The queries come from the names on the watch list and from the followed subjects, and from nothing
-else: the profile's topics are not searched.
+The queries come from the followed subjects and from nothing else: the profile's topics are not
+searched, and the names on the watch list are left to the daily watch sweep, which searches them.
 
 Google News links are redirects. The real article address is recovered with the
 `googlenewsdecoder` package, which makes one network call per link, so it is throttled and
@@ -83,20 +83,6 @@ def query_from_name(name: str) -> str:
         return core
     query = " ".join(content)
     return f'"{query}"' if len(content) <= MAX_PHRASE_WORDS else query
-
-
-def watch_queries(session: Session) -> list[str]:
-    """The news queries of the active watch names, as the watch sweep builds them.
-
-    A name searches with its own query when it has one, else as an exact phrase. Muted,
-    suggested and rejected names are not searched.
-    """
-    from spyglass_service.radar.models import WatchEntity
-
-    entities = session.exec(
-        select(WatchEntity).where(WatchEntity.status == "active").order_by(WatchEntity.id)
-    ).all()
-    return [e.query or f'"{e.name}"' for e in entities]
 
 
 def decode_google_urls(links: list[str]) -> list[str | None]:
@@ -238,8 +224,7 @@ def collect_news(
     days: int = 2,
     pause: float = QUERY_PAUSE,
 ) -> int:
-    """Run the followed subjects' and watch names' queries, store the results and record
-    publisher and query as extras.
+    """Run the followed subjects' queries, store the results and record publisher and query as extras.
 
     A failing query is logged and skipped so one bad search never loses the others.
 
@@ -250,9 +235,7 @@ def collect_news(
 
     cycle = queries is None
     if queries is None:
-        with Session(engine) as session:
-            names = watch_queries(session)
-        queries = tracks.merge_queries(tracks.active_queries(engine), names)
+        queries = tracks.merge_queries(tracks.active_queries(engine))
     known = _known_news_ids(engine)
     known_before = set(known)
     collected: list[CollectedItem] = []

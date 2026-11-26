@@ -86,7 +86,7 @@ DESTINATIONS: tuple[Destination, ...] = (
                 "The address of the page being read (and its key, when one is set). The service "
                 "learns which pages you read.", "jina_api_key", "No.", _set("jina_enabled")),
     Destination("google_news", "Google News search", ("news.google.com",),
-                "News searches on your watch list and followed subjects (every cycle).",
+                "News searches on your followed subjects (every cycle) and watch list (daily).",
                 "Search text from your watch list and subjects you follow; to find "
                 "a publisher's address, Google's own article identifiers are sent back to Google.",
                 None, "Yes, bounded: suggested search text is checked (at most 200 characters, "

@@ -163,6 +163,6 @@ def test_sources_lists_feeds_and_collectors_with_last_runs(tmp_path) -> None:
         assert not set(by_key) & {"news", "hn", "hf_papers", "watch", "fda"}
         assert by_key["slack"]["status"] == "skipped"
         assert by_key["gmail"]["status"] == "never"
-        assert {"rss", "raindrop"} <= set(by_key)
+        assert set(by_key) == {"gmail", "slack", "raindrop"}
     finally:
         engine.dispose()

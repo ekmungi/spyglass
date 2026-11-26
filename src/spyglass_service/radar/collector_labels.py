@@ -8,7 +8,7 @@ would otherwise risk an import cycle).
 COLLECTOR_LABELS = {
     "news": "News search", "hn": "Hacker News", "hf_papers": "Community papers",
     "gmail": "Email newsletters and links", "slack": "Slack links",
-    "watch": "Watch list sweep", "fda": "FDA device decisions",
+    "watch": "Watch list sweep",
 }
 # The engine's own collectors, whose RunLog rows are named rss and raindrop.
 LEGACY_LABELS = {"rss": "Feeds", "raindrop": "Raindrop bookmarks"}

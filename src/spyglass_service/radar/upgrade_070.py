@@ -5,10 +5,14 @@ news for that profile's topics, and always read Hacker News and community papers
 is built in. So that an existing reader keeps receiving what they received, this step runs once at
 start and writes into the folder what used to be implied:
 
-- the built-in profile, but only when the folder has no stored profile (a stored one is kept);
+- the built-in profile, but only when the folder has no stored profile or the stored one has no
+  section (release 0.43.0 judged on its built-in profile in that case too); a stored profile with
+  a section is kept;
 - an entry for Hacker News (with the search it always ran) and one for community papers in the feed
   list, switched on;
-- a followed subject for each topic of the profile, so the news search keeps looking for it.
+- a followed subject for each topic of the profile, so the news search keeps looking for it. A
+  topic that cannot be a subject (a control character in its name, no name, not a topic at all)
+  is skipped with a log line and named in the result; it never stops the step.
 
 A folder that holds no item, no feed and no stored profile is a new one and gets nothing. Either
 way a marker is stored, so the step never runs twice, and a new folder never receives the old
@@ -27,7 +31,7 @@ from spyglass_service.models import Feed, Item
 from spyglass_service.radar.models import RadarDoc, dumps, utcnow
 from spyglass_service.radar.profile_defaults import PROFILE_KEY, load_profile
 from spyglass_service.radar.sources.news_search import query_from_name
-from spyglass_service.radar.tracks import MAX_LABEL, MAX_QUERY, add_subjects
+from spyglass_service.radar.tracks import MAX_LABEL, MAX_QUERY, TrackError, add_subjects, clean_text
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +88,8 @@ _OLD_PROFILE: dict = {
 
 def _nothing() -> dict:
     """The result of a run that changed nothing."""
-    return {"ran": False, "profile_written": False, "sources_added": [], "subjects_added": []}
+    return {"ran": False, "profile_written": False, "sources_added": [], "subjects_added": [],
+            "subjects_skipped": []}
 
 
 def _is_new_folder(session: Session) -> bool:
@@ -106,28 +111,47 @@ def _write_doc(session: Session, key: str, body: dict) -> None:
         session.add(row)
 
 
-def _subjects_for(profile: dict) -> list[dict]:
-    """A followed subject for each topic of `profile`; none when it has no section.
+def _subject_for(topic: object, sections: list[str]) -> dict:
+    """The followed subject for one profile topic.
 
     The label is the topic's name, the query a search for that name, and the section the topic's
     own, or the first section when the topic has none or names one the profile does not hold.
+
+    Raises:
+        TrackError: The topic is not a topic, or its name is not acceptable as a label.
+    """
+    if not isinstance(topic, dict):
+        raise TrackError("the topic is not an entry with a name")
+    name = clean_text(topic.get("name"), 10_000, "label")
+    query = clean_text(query_from_name(name), 10_000, "query")
+    section = topic.get("section")
+    return {
+        "label": name[:MAX_LABEL].rstrip(), "query": query[:MAX_QUERY].rstrip(), "kind": "topic",
+        "section": section if section in sections else sections[0],
+    }
+
+
+def _subjects_for(profile: dict) -> tuple[list[dict], list[str]]:
+    """A followed subject for each topic of `profile`, and the names of the topics skipped.
+
+    No subject is made when the profile has no section. A topic that cannot be a subject is
+    skipped with one log line each.
     """
     sections = [s.get("key") for s in profile.get("sections") or [] if isinstance(s, dict)]
     sections = [key for key in sections if key]
-    if not sections:
-        return []
-    subjects = []
-    for topic in profile.get("topics") or []:
-        name = " ".join(str(topic.get("name", "")).split())[:MAX_LABEL].rstrip()
-        query = query_from_name(name)[:MAX_QUERY].rstrip()
-        if not name or not query:
-            continue
-        section = topic.get("section")
-        subjects.append({
-            "label": name, "query": query, "kind": "topic",
-            "section": section if section in sections else sections[0],
-        })
-    return subjects
+    topics = profile.get("topics")
+    if not sections or not isinstance(topics, list):
+        return [], []
+    subjects: list[dict] = []
+    skipped: list[str] = []
+    for topic in topics:
+        try:
+            subjects.append(_subject_for(topic, sections))
+        except TrackError as exc:
+            shown = str(topic.get("name", "") if isinstance(topic, dict) else topic)[:80]
+            logger.warning("Skipped the topic %r as a followed subject: %s", shown, exc)
+            skipped.append(shown)
+    return subjects, skipped
 
 
 def _missing_kinds(session: Session) -> list[str]:
@@ -140,7 +164,8 @@ def _upgrade(session: Session) -> dict:
     """The work of the step inside the caller's transaction; the caller commits."""
     result = {**_nothing(), "ran": True}
     profile = load_profile(session)
-    if profile is None:
+    # Release 0.43.0 used its built-in profile whenever the stored one had no sections.
+    if profile is None or not profile.get("sections"):
         profile = copy.deepcopy(_OLD_PROFILE)
         _write_doc(session, PROFILE_KEY, profile)
         result["profile_written"] = True
@@ -148,8 +173,10 @@ def _upgrade(session: Session) -> dict:
         text = OLD_HN_SEARCH if kind == "hacker_news" else ""
         add_builtin_source(session, kind, search_text=text, commit=False)
         result["sources_added"].append(kind)
-    added = add_subjects(session, _subjects_for(profile))
+    subjects, skipped = _subjects_for(profile)
+    added = add_subjects(session, subjects)
     result["subjects_added"] = [t["label"] for t in added]
+    result["subjects_skipped"] = skipped
     _write_doc(session, UPGRADE_KEY, {**result, "ran_at": utcnow().isoformat()})
     return result
 
@@ -162,7 +189,8 @@ def run_upgrade_070(engine: Engine, settings: object) -> dict:
         settings: The runtime settings (not read; the step takes no input from outside the folder).
 
     Returns:
-        {"ran": bool, "profile_written": bool, "sources_added": [kind], "subjects_added": [label]}.
+        {"ran": bool, "profile_written": bool, "sources_added": [kind], "subjects_added": [label],
+        "subjects_skipped": [topic name]}.
         `ran` is False when the step already ran and for a new folder.
 
     Raises:
@@ -182,7 +210,9 @@ def run_upgrade_070(engine: Engine, settings: object) -> dict:
             session.rollback()
             raise
     logger.info(
-        "Upgraded the data folder: profile written %s, sources added %s, %d subjects followed.",
+        "Upgraded the data folder: profile written %s, sources added %s, %d subjects followed, "
+        "%d topics skipped.",
         result["profile_written"], result["sources_added"], len(result["subjects_added"]),
+        len(result["subjects_skipped"]),
     )
     return result

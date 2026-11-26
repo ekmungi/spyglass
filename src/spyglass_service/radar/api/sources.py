@@ -22,12 +22,14 @@ router = APIRouter()
 
 # Collectors whose rows the From you tab shows, with the label shown. The searches (news, Hacker
 # News, community papers and the watch sweep) are not listed: Hacker News and community papers
-# are entries of the feed list, and the other two follow the watch list.
+# are entries of the feed list, the news search follows the followed subjects, and the watch
+# sweep follows the watch list.
 COLLECTOR_LABELS = {
     "gmail": "Email newsletters and links", "slack": "Slack links",
 }
-# The engine's own collectors, whose RunLog rows are named rss and raindrop.
-LEGACY_LABELS = {"rss": "Feeds", "raindrop": "Raindrop bookmarks"}
+# The engine's own Raindrop collector, whose RunLog row is named raindrop. The plain feed collector
+# (rss) is not listed: its feeds are the rows of the feed list.
+LEGACY_LABELS = {"raindrop": "Raindrop bookmarks"}
 _NEW_COUNT = re.compile(r"^(\d+) new")
 
 

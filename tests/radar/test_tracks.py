@@ -131,11 +131,10 @@ def test_active_queries_skip_paused_tracks_newest_first(engine) -> None:
     assert tracks.active_queries(engine) == ["q three", "q one"]
 
 
-def test_merge_queries_puts_tracks_first_dedupes_and_caps() -> None:
-    merged = merge_queries(["B", "a"], ["A", "c", "b"])
-    assert merged == ["B", "a", "c"]
-    many = merge_queries([f"t{i}" for i in range(30)], [f"p{i}" for i in range(30)])
-    assert len(many) == 40 and many[0] == "t0" and many[29] == "t29" and many[30] == "p0"
+def test_merge_queries_dedupes_ignoring_case_keeps_order_and_caps() -> None:
+    assert merge_queries(["B", "a", "A", "c", "b"]) == ["B", "a", "c"]
+    many = merge_queries([f"t{i}" for i in range(60)])
+    assert len(many) == 40 and many[0] == "t0" and many[39] == "t39"
 
 
 def test_record_runs_updates_only_the_tracks_that_ran(engine) -> None:

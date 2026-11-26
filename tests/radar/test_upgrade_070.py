@@ -80,7 +80,7 @@ def test_a_folder_with_items_and_no_profile_gets_the_old_profile_the_sources_and
     assert result == {
         "ran": True, "profile_written": True,
         "sources_added": ["hacker_news", "community_papers"],
-        "subjects_added": result["subjects_added"],
+        "subjects_added": result["subjects_added"], "subjects_skipped": [],
     }
     with Session(engine) as session:
         profile = load_profile(session)
@@ -117,14 +117,20 @@ def test_a_stored_profile_is_kept_and_the_sources_and_subjects_are_still_added(e
     assert by_label["Lunar landers"]["query"] == '"Lunar landers"'
 
 
-def test_an_incomplete_stored_profile_is_kept_and_has_no_subjects(engine) -> None:
+@pytest.mark.parametrize("stored", [
+    {"version": 4, "statement": "Only a statement."},
+    {"version": 2, "statement": "Empty sections.", "sections": [], "topics": []},
+])
+def test_a_stored_profile_without_sections_counts_as_no_profile(engine, stored) -> None:
+    """Release 0.43.0 judged on its built-in profile whenever the stored one had no sections."""
     add_item(engine)
-    store_profile(engine, {"version": 1, "statement": "Only a statement."})
+    store_profile(engine, stored)
     result = run_upgrade_070(engine, make_settings())
-    assert result["profile_written"] is False and result["subjects_added"] == []
-    assert len(result["sources_added"]) == 2
+    assert result["profile_written"] is True and len(result["subjects_added"]) == 8
     with Session(engine) as session:
-        assert load_profile(session) == {"version": 1, "statement": "Only a statement."}
+        profile = load_profile(session)
+    assert profile["statement"].startswith("Someone who follows AI closely")
+    assert len(profile["sections"]) == 6 and stored["statement"] not in dumps(profile)
 
 
 def test_a_folder_that_has_only_a_feed_is_an_existing_folder(engine) -> None:
@@ -132,6 +138,30 @@ def test_a_folder_that_has_only_a_feed_is_an_existing_folder(engine) -> None:
         session.add(Feed(feed_url="https://f.example/feed", name="F", kind="rss", added_via="manual"))
         session.commit()
     assert run_upgrade_070(engine, make_settings())["ran"] is True
+
+
+def test_a_topic_that_cannot_be_a_subject_is_skipped_and_the_rest_of_the_step_finishes(
+    engine, caplog
+) -> None:
+    add_item(engine)
+    store_profile(engine, {**CUSTOM_PROFILE, "topics": [
+        {"name": "badname", "section": "launch"},
+        "not a dict",
+        {"name": "", "section": "launch"},
+        {"name": 42},
+        {"name": "Reusable rockets", "section": "science"},
+    ]})
+    with caplog.at_level("WARNING", logger="spyglass_service.radar.upgrade_070"):
+        result = run_upgrade_070(engine, make_settings())
+    assert result["ran"] and result["sources_added"] == ["hacker_news", "community_papers"]
+    assert result["subjects_added"] == ["Reusable rockets"]
+    assert len(result["subjects_skipped"]) == 4 and "not a dict" in result["subjects_skipped"]
+    assert len([r for r in caplog.records if "skipped" in r.getMessage().lower()]) == 4
+    assert [t["label"] for t in tracks.list_tracks(engine)] == ["Reusable rockets"]
+    with Session(engine) as session:
+        marker = loads(session.get(RadarDoc, upgrade_070.UPGRADE_KEY).body, {})
+    assert marker["subjects_skipped"] == result["subjects_skipped"]
+    assert run_upgrade_070(engine, make_settings())["ran"] is False
 
 
 def test_an_entry_or_a_followed_subject_that_is_already_there_is_not_doubled(engine) -> None:
@@ -150,7 +180,8 @@ def test_an_entry_or_a_followed_subject_that_is_already_there_is_not_doubled(eng
 
 def test_an_empty_folder_gets_nothing_and_never_runs_the_step_later(engine) -> None:
     assert run_upgrade_070(engine, make_settings()) == {
-        "ran": False, "profile_written": False, "sources_added": [], "subjects_added": []}
+        "ran": False, "profile_written": False, "sources_added": [], "subjects_added": [],
+        "subjects_skipped": []}
     with Session(engine) as session:
         assert load_profile(session) is None and session.exec(select(Feed)).all() == []
     assert tracks.list_tracks(engine) == []
@@ -166,7 +197,8 @@ def test_a_second_run_changes_nothing(engine) -> None:
     assert run_upgrade_070(engine, make_settings())["ran"] is True
     after_first = snapshot(engine)
     assert run_upgrade_070(engine, make_settings()) == {
-        "ran": False, "profile_written": False, "sources_added": [], "subjects_added": []}
+        "ran": False, "profile_written": False, "sources_added": [], "subjects_added": [],
+        "subjects_skipped": []}
     assert snapshot(engine) == after_first
 
 
@@ -206,3 +238,39 @@ def test_the_service_runs_the_step_at_start_before_anything_else_reads_the_folde
         profile = client.get("/api/radar/profile").json()["profile"]
         assert len(profile["sections"]) == 6
         assert len(client.get("/api/radar/tracks").json()["tracks"]) == 8
+
+
+OLD_FEED_TABLE = """
+CREATE TABLE feed (
+    id INTEGER NOT NULL, feed_url VARCHAR NOT NULL, name VARCHAR NOT NULL,
+    name_overridden BOOLEAN NOT NULL, kind VARCHAR NOT NULL, enabled BOOLEAN NOT NULL,
+    last_fetch_status VARCHAR, last_fetch_at DATETIME, last_error VARCHAR,
+    added_via VARCHAR NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
+    PRIMARY KEY (id)
+)
+"""
+
+
+def test_a_database_file_in_the_shape_of_release_0_43_0_opens_and_upgrades(tmp_path) -> None:
+    """The feed table of that release has no search-text column; the start-up path adds it."""
+    import sqlite3
+
+    settings = Settings(_env_file=None, data_dir=tmp_path / "data", radar_scheduler=False)
+    settings.db_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(settings.db_path) as raw:
+        raw.execute(OLD_FEED_TABLE)
+        raw.execute(
+            "INSERT INTO feed (feed_url, name, name_overridden, kind, enabled, added_via, "
+            "created_at, updated_at) VALUES ('https://old.example/feed', 'Old', 0, 'rss', 1, "
+            "'manual', '2026-11-01 00:00:00', '2026-11-01 00:00:00')")
+    raw.close()
+    with TestClient(create_app(settings, skip_startup_embed=True, radar=True)) as client:
+        feeds = {f["kind"]: f for f in client.get("/api/feeds").json()}
+        assert {"rss", "hacker_news", "community_papers"} == set(feeds)
+        assert feeds["rss"]["name"] == "Old" and feeds["hacker_news"]["enabled"]
+        assert len(client.get("/api/radar/profile").json()["profile"]["sections"]) == 6
+    engine = create_db_engine(settings.db_path)
+    try:
+        assert feeds_by_kind(engine)["hacker_news"].search_text == OLD_HN_SEARCH
+    finally:
+        engine.dispose()

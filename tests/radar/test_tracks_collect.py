@@ -6,7 +6,7 @@ import pytest
 from sqlmodel import Session, select
 
 from spyglass_service.radar.models import ItemExtra, loads
-from spyglass_service.radar.sources.news_search import collect_news, watch_queries
+from spyglass_service.radar.sources.news_search import collect_news
 from spyglass_service.radar.watch import registry
 from spyglass_service.radar.tracks import create_track, list_tracks, update_track
 
@@ -52,33 +52,30 @@ def watch(engine, name: str, *, status: str = "active", query: str | None = None
         registry.create_entity(session, name, status=status, query=query)
 
 
-def test_cycle_runs_track_queries_then_watch_names_and_no_profile_topic(engine) -> None:
+def test_cycle_runs_the_followed_subjects_only_not_watch_names_or_profile_topics(engine) -> None:
     track(engine, "Capsule AI", '"capsule endoscopy" AI')
-    watch(engine, "Olympus")
-    watch(engine, "Medtronic", query='"Medtronic" GI Genius')
+    watch(engine, "Olympus")  # the daily watch sweep searches this name, not the news search
     seen, fetch = recording_fetch()
     collect_news(engine, make_settings(), fetch=fetch, pause=0)
-    assert seen == ['"capsule endoscopy" AI', '"Olympus"', '"Medtronic" GI Genius']
+    assert seen == ['"capsule endoscopy" AI']
 
 
-def test_a_profile_with_topics_and_an_empty_watch_list_runs_no_search(engine) -> None:
-    # make_engine stores the sample profile, which has topics.
+def test_a_profile_with_topics_and_no_followed_subject_runs_no_search(engine) -> None:
     from spyglass_service.radar.profile_defaults import load_profile
 
+    # make_engine stores the sample profile, which has topics; a watch name is on the list too.
     with Session(engine) as session:
         assert load_profile(session)["topics"]
+    watch(engine, "Olympus")
     seen, fetch = recording_fetch()
     assert collect_news(engine, make_settings(), fetch=fetch, pause=0) == 0
     assert seen == []
 
 
-def test_only_active_watch_names_are_searched(engine) -> None:
-    watch(engine, "Olympus")
-    watch(engine, "Muted Co", status="muted")
-    watch(engine, "Maybe Co", status="suggested")
-    watch(engine, "Nope Co", status="rejected")
-    with Session(engine) as session:
-        assert watch_queries(session) == ['"Olympus"']
+def test_the_news_search_has_no_watch_name_input() -> None:
+    from spyglass_service.radar.sources import news_search
+
+    assert not hasattr(news_search, "watch_queries")
 
 
 def test_cycle_skips_paused_tracks(engine) -> None:
