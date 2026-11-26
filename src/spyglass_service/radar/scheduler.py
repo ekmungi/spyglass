@@ -416,10 +416,7 @@ class RadarScheduler(StagesMixin):
         add(self._in_thread(self._daily_brief, "radar-brief"), CronTrigger(
             hour=when.hour, minute=when.minute, timezone=zone_for(self._settings.radar_timezone)),
             id=BRIEF_JOB)
-        if self._settings.slack_bot_token or self._settings.gmail_app_password:
-            add(self._in_thread(self.poll_captures, "radar-capture"), "interval",
-                seconds=max(15, int(getattr(self._settings, "radar_capture_poll_seconds", 60))),
-                id=CAPTURE_JOB)
+        self._ensure_capture_job()
         add(self._in_thread(self.catchup, "radar-catchup"), "interval", minutes=CATCHUP_MINUTES,
             id=CATCHUP_JOB, next_run_time=now + timedelta(seconds=CATCHUP_DELAY_SECONDS))
         add(self._in_thread(self.check_setup, "radar-setup-check"), "interval",
@@ -428,6 +425,30 @@ class RadarScheduler(StagesMixin):
         register_maintenance_jobs(self._scheduler, self._in_thread, self._engine, self._settings,
                                   self._acquire, self._release, zone_for(self._settings.radar_timezone))
         self._scheduler.start()
+        self.slack_live = start_slack_live(self._engine, self._settings, self.kick_assessment)
+
+    def _ensure_capture_job(self) -> None:
+        """Schedule the capture poll while a Slack or Gmail key exists; remove it when none does."""
+        wanted = bool(self._settings.slack_bot_token or self._settings.gmail_app_password)
+        has = self._scheduler.get_job(CAPTURE_JOB) is not None if self._scheduler.running else False
+        if wanted and not has:
+            self._scheduler.add_job(
+                self._in_thread(self.poll_captures, "radar-capture"), "interval",
+                seconds=max(15, int(getattr(self._settings, "radar_capture_poll_seconds", 60))),
+                id=CAPTURE_JOB, replace_existing=True)
+        elif has and not wanted:
+            self._scheduler.remove_job(CAPTURE_JOB)
+
+    def refresh_capture_sources(self) -> None:
+        """Use a Slack or mail key that was saved after start, without restarting Spyglass.
+
+        Adds or removes the timed check of the capture sources, and restarts the live Slack
+        connection so it uses the current app token and channel.
+        """
+        if self._stop_event.is_set() or not self._scheduler.running:
+            return
+        self._ensure_capture_job()
+        stop_slack_live(self.slack_live)
         self.slack_live = start_slack_live(self._engine, self._settings, self.kick_assessment)
 
     def stop(self, wait_seconds: float = STOP_WAIT_SECONDS) -> bool:

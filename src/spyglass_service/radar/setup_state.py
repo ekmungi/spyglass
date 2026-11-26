@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 from spyglass_service.models import Feed
 from spyglass_service.radar import llm_chain
 from spyglass_service.radar.assist import registry
+from spyglass_service.radar.connector_secrets import connector_secret
 from spyglass_service.radar.models import RadarDoc, WatchEntity, loads
 from spyglass_service.radar.profile_defaults import load_profile, profile_complete
 from spyglass_service.radar.tracks import TRACKS_KEY
@@ -34,11 +35,11 @@ def _assistant_engine(settings, session: Session) -> bool:
 
 def _from_you_channel(settings) -> bool:
     """True when a channel the reader sends links through has everything it needs to be read."""
-    slack = bool(getattr(settings, "slack_bot_token", None)
+    slack = bool(connector_secret(settings, "slack_bot_token")[0]
                  and getattr(settings, "slack_capture_channel", ""))
     gmail = bool(getattr(settings, "gmail_address", None)
-                 and getattr(settings, "gmail_app_password", None))
-    return slack or gmail or bool(getattr(settings, "raindrop_token", None))
+                 and connector_secret(settings, "gmail_app_password")[0])
+    return slack or gmail or bool(connector_secret(settings, "raindrop_token")[0])
 
 
 def _has_feed_or_subject(session: Session) -> bool:

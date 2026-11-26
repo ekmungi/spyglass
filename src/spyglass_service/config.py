@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, PrivateAttr
 from pydantic.aliases import AliasChoices
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
@@ -81,6 +81,10 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="SPYGLASS_", env_file=".env")
 
+    # Names of the connector secrets that were filled from the key store (not from the
+    # environment), so a reader can tell where a value came from. See radar/connector_secrets.py.
+    _from_keyring: frozenset[str] = PrivateAttr(default=frozenset())
+
     @classmethod
     def settings_customise_sources(cls, settings_cls: type[BaseSettings],
                                    init_settings: PydanticBaseSettingsSource,
@@ -101,7 +105,8 @@ class Settings(BaseSettings):
     vault_path: Path | None = None
     # Vault note listing RSS subscriptions; editable from any device.
     feed_note_path: Path | None = None
-    # Raindrop personal test token; absent means Raindrop is disabled.
+    # Raindrop personal test token; absent means Raindrop is disabled. From the environment, or
+    # from the key store when the reader saved it in Settings (filled in at start and after a save).
     raindrop_token: str | None = None
     # A successful run older than this counts as stale (run-on-open-if-stale).
     stale_hours: float = 6.0
@@ -259,18 +264,18 @@ class Settings(BaseSettings):
     radar_scheduler: bool = True
     # Skip the older enrichment and brief composer once radar owns the pipeline.
     radar_replaces_legacy: bool = True
-    # Gmail newsletters over IMAP: the address, an app password (secret, env only), the label
+    # Gmail newsletters over IMAP: the address, an app password (secret: environment or key store), the label
     # that marks newsletters and the label for links the reader mails to themself.
     gmail_address: str | None = None
     gmail_app_password: str | None = Field(default=None, validation_alias=AliasChoices(
         "SPYGLASS_GMAIL_APP_PASSWORD", "GMAIL_APP_PASSWORD"))
     gmail_newsletter_label: str = "Newsletters"
     gmail_capture_label: str = "Spyglass"
-    # Slack capture: a bot token (secret, env only) and the channel id the reader posts into.
+    # Slack capture: a bot token (secret: environment or key store) and the channel id the reader posts into.
     slack_bot_token: str | None = Field(default=None, validation_alias=AliasChoices(
         "SPYGLASS_SLACK_BOT_TOKEN", "SLACK_BOT_TOKEN"))
     slack_capture_channel: str = ""
-    # Slack app-level token (secret, env only) for the live connection that delivers a new
+    # Slack app-level token (secret: environment or key store) for the live connection that delivers a new
     # message within a second or two. Without it the channel is checked on a timer instead.
     slack_app_token: str | None = Field(default=None, validation_alias=AliasChoices(
         "SPYGLASS_SLACK_APP_TOKEN", "SLACK_APP_TOKEN"))
