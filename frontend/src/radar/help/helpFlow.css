@@ -6,7 +6,7 @@
 .rhf__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
 .rhf__name { color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
 .rhf__tag { flex: none; }
-.rhf__text { margin: 0; color: var(--ink-2); font-size: var(--text-sm); line-height: var(--leading-snug); }
+.rhf .rhf__text { margin: 0; color: var(--ink-2); font-size: var(--text-sm); line-height: var(--leading-snug); }
 /* Two boxes side by side while each keeps at least 14rem; below that they stack. */
 .rhf__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-2); }
 .rhf__arrow { display: flex; justify-content: center; padding: var(--space-1) 0; color: var(--muted); }

@@ -3,6 +3,7 @@
 import { navigate } from '../router'
 import { Button, IconExpand } from '../ui'
 import { splitStep } from './tasks'
+import { TopicLinks } from './HelpTopicCard'
 import type { HelpTask } from './types'
 
 /** One step with its button and menu names set in the distinct style. */
@@ -37,6 +38,7 @@ export function HelpTaskCard({ task, open, onToggle }: { task: HelpTask; open: b
           <Button variant="secondary" size="sm" onClick={() => navigate(task.target)}>
             Take me there
           </Button>
+          <TopicLinks ids={task.readMore ?? []} lead="Read more. " />
         </div>
       )}
     </li>

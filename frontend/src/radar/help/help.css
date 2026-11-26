@@ -19,3 +19,17 @@
 .rh-ui { padding: 0 var(--space-1); border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 0.92em; font-weight: 500; white-space: nowrap; }
 .rh-next { font-size: var(--text-sm); }
 .rh-next strong { color: var(--ink); font-weight: 600; }
+/* "How Spyglass works" topics: the answer first, the flowchart (helpFlow.css), tables and the neighbouring topics. */
+.rht__body { max-width: var(--measure); }
+.rht__body .rht__answer { color: var(--ink); font-weight: 500; }
+.rht__table-wrap { margin: 0 0 var(--space-4); overflow-x: auto; }
+.rht__table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); color: var(--ink-2); }
+.rht__table caption { padding: 0 0 var(--space-2); color: var(--ink); font-weight: 600; text-align: left; }
+.rht__table th, .rht__table td { padding: var(--space-2) var(--space-2) var(--space-2) 0; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; line-height: var(--leading-snug); }
+.rht__table thead th { border-top: 0; border-bottom: 1px solid var(--rule-strong); color: var(--muted); font-weight: 500; }
+.rht__table tbody th { color: var(--ink); font-weight: 500; }
+.rht__links { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.rht__body .rht__related { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
+.rht__body .rht__related strong { color: var(--ink); font-weight: 600; }
+.rht__body .rht__related a { color: var(--accent); }
+.rh-group__intro { margin: 0 0 var(--space-2); color: var(--muted); font-size: var(--text-sm); }

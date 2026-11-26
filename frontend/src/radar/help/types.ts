@@ -64,6 +64,14 @@ export interface HelpTopic {
   keywords?: string[]
 }
 
+/** The group "How Spyglass works": a heading, one line about it and the topics under it. */
+export interface HelpTopicGroup {
+  id: string
+  heading: string
+  intro: string
+  topics: HelpTopic[]
+}
+
 /** A plain heading with the tasks under it. */
 export interface HelpGroup {
   id: string
