@@ -12,11 +12,13 @@ from spyglass_service.radar.actions import settings_actions as s
 REASON_KEY = "a key, a token or a password"
 REASON_LOCAL = "a choice that only changes this computer or how the page looks"
 REASON_NO_ACTION = "no action in this version"
+REASON_DELETES_ALL = "deleting all of the reader's data, which only the reader may start"
 # Every reason an element may be done by hand for.
 BY_HAND_REASONS = frozenset({
     REASON_KEY, s.REASON_ADDRESS, s.REASON_COMMAND, s.REASON_PATH, s.REASON_FILING, s.REASON_IDENTITY,
     s.REASON_DESTINATION,
     "switching a privacy protection off", s.REASON_RETIRED, REASON_LOCAL, REASON_NO_ACTION,
+    REASON_DELETES_ALL,
 })
 
 
@@ -63,6 +65,7 @@ def _settings() -> list[Coverage]:
         Coverage("settings", "Where filing puts notes and when it runs", by_hand=s.REASON_FILING),
         Coverage("settings", "Appearance: theme, fonts and text width", by_hand=REASON_LOCAL),
         Coverage("settings", "Start with Windows and Quit", by_hand=REASON_LOCAL),
+        Coverage("settings", "Reset my data and Reset everything (the Danger zone)", by_hand=REASON_DELETES_ALL),
     ]
     return rows
 

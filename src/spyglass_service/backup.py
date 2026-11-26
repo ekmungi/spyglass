@@ -17,7 +17,9 @@ from pathlib import Path
 
 # Glob used for both writing and rotation; the timestamp keeps names sortable.
 _BACKUP_GLOB = "spyglass-*.db"
-_NAME_FORMAT = "spyglass-%Y%m%d-%H%M%S.db"
+# The start of a rotating snapshot's name. A snapshot with another start (the one taken before a
+# reset) is outside the glob above, so rotation neither lists nor deletes it.
+DEFAULT_STEM = "spyglass"
 # Upper bound on the snapshots kept in total (setting `backup_keep`). The retention rule itself keeps
 # at most seven (the newest two plus one for each of the previous five days), so this is its maximum.
 DEFAULT_KEEP = 7
@@ -52,6 +54,7 @@ def backup_db(
     backups_dir: Path | None = None,
     keep: int = DEFAULT_KEEP,
     timestamp: datetime | None = None,
+    stem: str = DEFAULT_STEM,
 ) -> Path | None:
     """Write a consistent copy of db_path into backups_dir and rotate old copies.
 
@@ -61,7 +64,8 @@ def backup_db(
     exist (nothing to back up). backups_dir defaults to a `backups/` folder next
     to the database; keep is the upper bound on how many copies survive rotation (a negative value
     keeps them all). Raises BackupSkipped, without writing anything, when the disk has less than
-    twice the newest existing snapshot's size free.
+    twice the newest existing snapshot's size free. A `stem` other than the default names a one-off copy
+    (for example "before-reset"): it is never rotated, and it does not count as a rotating snapshot.
     """
     if not db_path.exists():
         return None
@@ -70,7 +74,7 @@ def backup_db(
     target_dir.mkdir(parents=True, exist_ok=True)
     _require_space(target_dir)
     moment = timestamp or datetime.now()
-    target = _unique_target(target_dir, moment)
+    target = _unique_target(target_dir, moment, stem)
 
     # A short-lived read connection is enough; VACUUM INTO reads through the WAL.
     connection = sqlite3.connect(db_path)
@@ -82,23 +86,24 @@ def backup_db(
     finally:
         connection.close()
 
-    _rotate(target_dir, keep, moment.date())
+    if stem == DEFAULT_STEM:
+        _rotate(target_dir, keep, moment.date())
     return target
 
 
-def _unique_target(backups_dir: Path, timestamp: datetime) -> Path:
+def _unique_target(backups_dir: Path, timestamp: datetime, stem: str = DEFAULT_STEM) -> Path:
     """Pick a not-yet-existing backup path for timestamp.
 
     VACUUM INTO refuses to overwrite, so on a same-second collision we append a
     numeric suffix (still sorts within the second) until the name is free.
     """
-    base = backups_dir / timestamp.strftime(_NAME_FORMAT)
+    base = backups_dir / timestamp.strftime(f"{stem}-%Y%m%d-%H%M%S.db")
     if not base.exists():
         return base
-    stem = base.stem  # e.g. "spyglass-20260628-001603"
+    named = base.stem  # e.g. "spyglass-20260628-001603"
     suffix = 1
     while True:
-        candidate = backups_dir / f"{stem}-{suffix}.db"
+        candidate = backups_dir / f"{named}-{suffix}.db"
         if not candidate.exists():
             return candidate
         suffix += 1

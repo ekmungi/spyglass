@@ -73,6 +73,12 @@ class EmbeddingIndex:
             self._ids.append(item_id)
             self._matrix = np.vstack([self._matrix, v]) if self._matrix.size else v.copy()
 
+    def clear(self) -> None:
+        """Forget every vector (after the stored ones were deleted); the index takes new ones at once."""
+        with self._lock:
+            self._ids = []
+            self._matrix = np.empty((0, self.dim), dtype=np.float32)
+
     def remove(self, item_id: int) -> None:
         """Remove an item's vector from the index."""
         with self._lock:

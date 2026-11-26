@@ -33,7 +33,7 @@ from spyglass_service.brief import compose_due_briefs
 from spyglass_service.cards import materialize_cards
 from spyglass_service.categories import migrate_categories_once, migrate_group_label_to_category
 from spyglass_service.collectors.factory import build_collectors
-from spyglass_service.config import Settings, apply_overlay
+from spyglass_service.config import OVERLAY_KEYS, Settings, apply_overlay
 from spyglass_service.desktop.datadir import record_data_version
 from spyglass_service.desktop.platform_base import DesktopPlatform
 from spyglass_service.db import backfill_rss_feed_urls, check_db_integrity, create_db_engine, init_db
@@ -160,6 +160,9 @@ def create_app(
     Windows" and the extensions page; None means those routes report nothing available.
     """
 
+    # What the editable settings are before the reader's saved choices are laid over them (the
+    # environment and the defaults). "Reset everything" puts these back in the running service.
+    settings_baseline = {key: getattr(settings, key) for key in OVERLAY_KEYS}
     # Dashboard-edited settings overlay the env config on every start.
     settings = apply_overlay(settings)
     # Resolve the yt-transcribe CLI once (explicit setting or auto-discovery) so video
@@ -459,6 +462,7 @@ def create_app(
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     app.state.settings = settings
+    app.state.settings_baseline = settings_baseline
     # The judging reads the switches of the AI engines page from the database.
     llm_chain.bind_switch_store(settings, engine)
     # The first-start page stops this process after starting Spyglass again on another folder.

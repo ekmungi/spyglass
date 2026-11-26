@@ -36,6 +36,7 @@ from sqlalchemy import Engine
 from spyglass_service.config import Settings
 from spyglass_service.radar.cycle_lock import CycleFileLock, PidAlive, pid_alive
 from spyglass_service.radar.models import utcnow
+from spyglass_service.radar.scheduler_reset import ResetMixin
 from spyglass_service.radar.scheduler_stages import Stage, StagesMixin
 from spyglass_service.radar.setup_state import setup_state
 from spyglass_service.radar.scheduler_extras import (
@@ -96,7 +97,7 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-class RadarScheduler(StagesMixin):
+class RadarScheduler(StagesMixin, ResetMixin):
     """Runs the radar's recurring work in the background.
 
     Args:
