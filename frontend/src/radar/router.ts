@@ -3,9 +3,12 @@
 import { useSyncExternalStore } from 'react'
 
 /** The tabs of the Sources page, in the order they are shown. */
-export type SourcesTab = 'from-you' | 'feeds' | 'watch'
+export type SourcesTab = 'feeds' | 'watch' | 'from-you'
 
-export const SOURCES_TABS: readonly SourcesTab[] = ['from-you', 'feeds', 'watch']
+export const SOURCES_TABS: readonly SourcesTab[] = ['feeds', 'watch', 'from-you']
+
+/** The tab Sources opens on when the address names none; it is also left out of the address. */
+export const DEFAULT_SOURCES_TAB: SourcesTab = 'feeds'
 
 export type Route =
   | { name: 'today'; day?: string }
@@ -13,7 +16,7 @@ export type Route =
   | { name: 'item'; id: number }
   | { name: 'papers' }
   /**
-   * Sources: `tab` is the tab shown (the first one when absent) and stays in the address, so a reload
+   * Sources: `tab` is the tab shown (Feeds when absent) and stays in the address, so a reload
    * stays on the same tab; `params` are any other query values the address carried.
    */
   | { name: 'sources'; tab?: SourcesTab; params?: Record<string, string> }
@@ -117,9 +120,9 @@ export function buildHash(route: Route): string {
       return query ? `#/feed?${query}` : '#/feed'
     }
     case 'sources': {
-      // The first tab is the default, so it needs no mention in the address.
+      // The default tab needs no mention in the address.
       const query = new URLSearchParams({
-        ...(route.tab && route.tab !== 'from-you' ? { tab: route.tab } : {}),
+        ...(route.tab && route.tab !== DEFAULT_SOURCES_TAB ? { tab: route.tab } : {}),
         ...route.params,
       }).toString()
       return query ? `#/sources?${query}` : '#/sources'

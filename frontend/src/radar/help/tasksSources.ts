@@ -17,7 +17,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'If the address was a web page, Spyglass lists the feeds it found. Press {{Follow}} beside the one you want.',
       ],
       next: 'Spyglass checks the new feed at every collection and puts what is new into your Feed.',
-      target: { name: 'sources', tab: 'feeds' },
+      target: { name: 'sources' },
       keywords: ['rss', 'subscribe', 'blog', 'newsletter', 'journal', 'source'],
     },
     {
@@ -30,7 +30,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'To remove it, open the menu named "Actions for [feed name]", choose {{Remove…}} and press {{Remove feed}}.',
       ],
       next: 'A paused feed is skipped at collection but keeps its items. Removing a feed deletes the feed and every item it collected, and cannot be undone. Removing Hacker News or the community papers removes only the source; the items it already collected stay.',
-      target: { name: 'sources', tab: 'feeds' },
+      target: { name: 'sources' },
       keywords: ['stop', 'delete', 'unsubscribe', 'mute'],
     },
     {
@@ -44,7 +44,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Read the line below it: when it was last fetched and how many items it has brought.',
       ],
       next: 'Spyglass records the result of every fetch for each feed, and the row shows the newest result.',
-      target: { name: 'sources', tab: 'feeds' },
+      target: { name: 'sources' },
       keywords: ['working', 'failing', 'broken', 'status', 'last fetched'],
     },
     {
@@ -57,7 +57,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Choose {{Hacker News}} or {{Community papers (Hugging Face)}}. A source that is already in the list is not offered.',
       ],
       next: 'The source is a row of the feeds list from then on: switch it off with its toggle, or remove it from the menu named "Actions for [source name]". Spyglass reads it at every collection.',
-      target: { name: 'sources', tab: 'feeds' },
+      target: { name: 'sources' },
       keywords: ['hn', 'hacker', 'papers', 'hugging face', 'built-in', 'front page'],
     },
     {
@@ -68,10 +68,10 @@ export const SOURCES_GROUP: HelpGroup = {
         'Open {{Sources}}, then the {{From you}} tab.',
         'Read the row for Raindrop, Slack or {{Gmail label}}: press {{Details}} and it says what that channel needs and shows a link that sets it up.',
         'Follow the link. It opens {{Settings}}, the {{Plugins and tools}} tab, at that connector, with the steps for getting its key. Type the key and the other fields, then press {{Save}} and {{Test}}.',
-        'Reopen {{Sources}}. The row should say Configured. No restart is needed.',
+        'Reopen {{Sources}} and its {{From you}} tab. The row should say Configured. No restart is needed.',
       ],
       next: 'A configured channel is read on each collection, and every link it finds becomes an item marked as sent by you.',
-      target: { name: 'sources' },
+      target: { name: 'sources', tab: 'from-you' },
       keywords: ['bookmark', 'gmail', 'email', 'token', 'channel', 'integration'],
     },
   ],

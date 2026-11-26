@@ -24,7 +24,7 @@ describe('parseHash', () => {
     expect(parseHash('#/sources?tab=feeds')).toEqual({ name: 'sources', tab: 'feeds' })
     expect(parseHash('#/sources?tab=watch')).toEqual({ name: 'sources', tab: 'watch' })
     expect(parseHash('#/sources?tab=from-you')).toEqual({ name: 'sources', tab: 'from-you' })
-    // A tab that does not exist is ignored: Sources opens on its first tab.
+    // A tab that does not exist is ignored: Sources opens on its default tab, Feeds.
     expect(parseHash('#/sources?tab=searches')).toEqual({ name: 'sources' })
     expect(parseHash('#/watch')).toEqual({ name: 'sources', tab: 'watch' })
     // The old address keeps its parameters; a tab named there does not override the Watch tab.
@@ -57,17 +57,17 @@ describe('buildHash', () => {
       { name: 'feed', params: { kind: 'paper', q: 'surgical video' } },
       { name: 'settings' },
       { name: 'sources' },
-      { name: 'sources', tab: 'feeds' },
+      { name: 'sources', tab: 'from-you' },
       { name: 'sources', tab: 'watch' },
       { name: 'sources', tab: 'watch', params: { add: 'follow' } },
     ]
     for (const route of routes) expect(parseHash(buildHash(route))).toEqual(route)
   })
 
-  it('puts the chosen Sources tab in the address, and leaves the first tab out', () => {
+  it('puts the chosen Sources tab in the address, and leaves the default tab, Feeds, out', () => {
     expect(buildHash({ name: 'sources' })).toBe('#/sources')
-    expect(buildHash({ name: 'sources', tab: 'from-you' })).toBe('#/sources')
-    expect(buildHash({ name: 'sources', tab: 'feeds' })).toBe('#/sources?tab=feeds')
+    expect(buildHash({ name: 'sources', tab: 'feeds' })).toBe('#/sources')
+    expect(buildHash({ name: 'sources', tab: 'from-you' })).toBe('#/sources?tab=from-you')
     expect(buildHash({ name: 'sources', tab: 'watch', params: { add: 'follow' } })).toBe('#/sources?tab=watch&add=follow')
   })
 

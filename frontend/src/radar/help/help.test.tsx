@@ -153,6 +153,7 @@ describe('steps on the rebuilt pages', () => {
     expect(steps('check-a-feed-delivers')).toContain('{{Show the working feeds}}')
     expect(steps('add-hacker-news-or-community-papers')).toContain('{{Feeds}} tab')
     expect(steps('set-up-raindrop-slack-mail')).toContain('{{From you}} tab')
+    expect(findTask('set-up-raindrop-slack-mail')?.target).toEqual({ name: 'sources', tab: 'from-you' })
   })
 })
 

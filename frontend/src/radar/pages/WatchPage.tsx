@@ -1,6 +1,6 @@
 // Watch: the companies, labs and regulators Spyglass checks every day as chips, one row per group,
 // and the Paused list; then the suggested organisations as chips, one row per profile section; the
-// Not of interest list; and the subjects you follow. It is the third tab of the Sources page. One click on a chip changes a name in place. One
+// Not of interest list; and the subjects you follow. It is the second tab of the Sources page. One click on a chip changes a name in place. One
 // Add button opens every way to add; a group menu and an AI review tidy the list.
 import './watch/watch.css'
 import { useCallback, useState } from 'react'

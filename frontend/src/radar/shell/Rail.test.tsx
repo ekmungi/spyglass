@@ -1,4 +1,4 @@
-// Tests for the rail: the Watch page has no entry of its own any more, because it is the third tab of
+// Tests for the rail: the Watch page has no entry of its own any more, because it is the second tab of
 // Sources, and the Sources entry stays the marked one while that tab is open.
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -14,7 +14,7 @@ describe('Rail', () => {
     expect(names.indexOf('Feed')).toBeLessThan(names.indexOf('Find papers'))
   })
 
-  it('links Sources to its first tab, which is the address without a tab', () => {
+  it('links Sources to the address without a tab, which opens its default tab, Feeds', () => {
     render(<Rail active="sources" />)
     const link = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Sources' })
     expect(link).toHaveAttribute('href', '#/sources')

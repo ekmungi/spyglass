@@ -52,9 +52,9 @@ listed in [Privacy and safety](#privacy-and-safety).
 
 ### Around the core
 
-- **Sources, in three tabs.** **From you** shows the Slack channel, the Raindrop bookmarks and the
-  Gmail label. **Feeds** lists your feeds, with Hacker News and community papers among them once you
-  add them. **Watch** holds the watch list and the subjects you follow.
+- **Sources, in three tabs.** **Feeds** lists your feeds, with Hacker News and community papers among
+  them once you add them, and is the tab the page opens on. **Watch** holds the watch list and the
+  subjects you follow. **From you** shows the Slack channel, the Raindrop bookmarks and the Gmail label.
 - **Watch.** A list of companies, labs and regulators, searched every day. Each name is a chip in
   its group: one click pauses it, and one more click watches it again. Paused names wait in a
   collapsed Paused list. Below the groups, Spyglass suggests at most five organisations for each

@@ -1,4 +1,4 @@
-// Tests for the Sources page: its three tabs (From you, Feeds, Watch) and how the chosen tab lives in the
+// Tests for the Sources page: its three tabs (Feeds, Watch, From you) and how the chosen tab lives in the
 // address, wording, the feed switch, removal, adding a feed, a page or a built-in source, Collect now
 // (including "already running"), and the error state.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -80,12 +80,14 @@ describe('SourcesPage', () => {
     expect(line).toHaveTextContent(/Next brief/)
     const strip = await screen.findByRole('tablist', { name: 'Sources' })
     expect(line.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(strip).getAllByRole('tab').map((entry) => entry.textContent)).toEqual(['From you', 'Feeds', 'Watch'])
-    expect(screen.getByRole('heading', { name: 'From you' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Feeds' })).not.toBeInTheDocument()
-    await openTab('Feeds')
+    expect(within(strip).getAllByRole('tab').map((entry) => entry.textContent)).toEqual(['Feeds', 'Watch', 'From you'])
+    // With no tab in the address the page opens on Feeds.
+    expect(screen.getByRole('tab', { name: /^Feeds/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'From you' })).not.toBeInTheDocument()
+    await openTab('From you')
+    expect(screen.getByRole('heading', { name: 'From you' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Feeds' })).not.toBeInTheDocument()
   })
 
   it('has no tab for the automatic searches or the FDA decisions, and no word FDA anywhere on the page', async () => {
@@ -103,17 +105,17 @@ describe('SourcesPage', () => {
 
   it('keeps the chosen tab in the address, so a reload opens on it', async () => {
     const first = render(<SourcesPage />)
-    await openTab('Feeds')
-    expect(currentRoute()).toEqual({ name: 'sources', tab: 'feeds' })
-    expect(window.location.hash).toBe('#/sources?tab=feeds')
     await openTab('From you')
+    expect(currentRoute()).toEqual({ name: 'sources', tab: 'from-you' })
+    expect(window.location.hash).toBe('#/sources?tab=from-you')
+    await openTab('Feeds')
     expect(window.location.hash).toBe('#/sources')
     first.unmount()
     // A reload is a fresh mount at the stored address.
-    window.history.replaceState(null, '', '/#/sources?tab=feeds')
+    window.history.replaceState(null, '', '/#/sources?tab=from-you')
     render(<SourcesPage />)
-    expect(await screen.findByRole('tab', { name: /^Feeds/ })).toHaveAttribute('aria-selected', 'true')
-    expect(await screen.findByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: /^From you/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('heading', { name: 'From you' })).toBeInTheDocument()
   })
 
   it('changes a tab without adding a history entry for each tab', async () => {
@@ -162,6 +164,7 @@ describe('SourcesPage', () => {
 
   it('gives each source its name and state, and keeps the explanation behind Details', async () => {
     render(<SourcesPage />)
+    await openTab('From you')
     const fromYou = await screen.findByRole('region', { name: 'From you' })
     expect(within(fromYou).getByText('Not set up')).toBeInTheDocument() // Slack
     expect(within(fromYou).getByText('Configured')).toBeInTheDocument() // Gmail
@@ -525,6 +528,7 @@ describe('SourcesPage', () => {
   it('sends a link in from the Add a link box', async () => {
     api.captureLink.mockResolvedValue({ id: 1 })
     render(<SourcesPage />)
+    await openTab('From you')
     fireEvent.change(await screen.findByLabelText('Add a link'), { target: { value: 'https://example.org/story' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
     await waitFor(() => expect(api.captureLink).toHaveBeenCalledWith({ url: 'https://example.org/story' }))

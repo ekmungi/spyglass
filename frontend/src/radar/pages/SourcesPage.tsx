@@ -1,11 +1,12 @@
 // Sources page: where Spyglass gets its material. A header line (last collection, next brief,
-// Collect now), then one strip of three tabs: what the reader sends in, the feeds (with Hacker News and
-// the community paper picks), and the Watch page. The chosen tab is part of the address, so a reload stays on it.
-// The first two tabs stay in the page, hidden, when not selected, so text typed in them is kept; the Watch
-// tab is built when it is opened, because it loads a good deal of its own.
+// Collect now), then one strip of three tabs: the feeds (with Hacker News and
+// the community paper picks), the Watch page, and what the reader sends in. The page opens on Feeds.
+// The chosen tab is part of the address, so a reload stays on it.
+// The Feeds and From you tabs stay in the page, hidden, when not selected, so text typed in them is kept; the
+// Watch tab is built when it is opened, because it loads a good deal of its own.
 import './sources/sources.css'
 import { useCallback, type ReactNode } from 'react'
-import { navigate, useRoute, type SourcesTab } from '../router'
+import { DEFAULT_SOURCES_TAB, navigate, useRoute, type SourcesTab } from '../router'
 import { Button, Skeleton, Tabs, type TabItem } from '../ui'
 import { loadSources, loadStatus, type FeedRow, type SourcesView, type StatusView } from './sources/api'
 import { CollectBar } from './sources/CollectBar'
@@ -43,15 +44,15 @@ export default function SourcesPage() {
     },
     false,
   )
-  const tab: SourcesTab = route.name === 'sources' && route.tab ? route.tab : 'from-you'
+  const tab: SourcesTab = route.name === 'sources' && route.tab ? route.tab : DEFAULT_SOURCES_TAB
 
   // A tab change replaces the history entry, so Back leaves the page instead of stepping through its tabs.
   const choose = useCallback((key: string) => navigate({ name: 'sources', tab: key as SourcesTab }, { replace: true }), [])
 
   const tabs: TabItem[] = [
-    { key: 'from-you', label: 'From you', alert: view ? fromYouAlert(view.collectors) : undefined },
     { key: 'feeds', label: 'Feeds', alert: view ? failingAlert(view.feeds) : undefined },
     { key: 'watch', label: 'Watch' },
+    { key: 'from-you', label: 'From you', alert: view ? fromYouAlert(view.collectors) : undefined },
   ]
 
   const setFeeds = (feeds: FeedRow[]) => {
@@ -92,15 +93,15 @@ export default function SourcesPage() {
       {/* The strip does not wait for the sources: the Watch tab has its own data, and the others show a
           skeleton or the error above until theirs arrives. */}
       <Tabs label="Sources" tabs={tabs} value={tab} onChange={choose} />
-      {/* The first two groups stay mounted and the unselected one is hidden, so text typed and not yet
+      {/* The Feeds and From you groups stay mounted and the unselected one is hidden, so text typed and not yet
           submitted (a feed address, a link) is still there after a visit to another tab. */}
       {view && (
         <>
-          <Panel shown={tab === 'from-you'}>
-            <FromYou collectors={view.collectors} />
-          </Panel>
           <Panel shown={tab === 'feeds'}>
             <FeedsSection feeds={view.feeds} onChange={setFeeds} />
+          </Panel>
+          <Panel shown={tab === 'from-you'}>
+            <FromYou collectors={view.collectors} />
           </Panel>
         </>
       )}

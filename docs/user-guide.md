@@ -143,8 +143,9 @@ lists the titles that your saves, votes and links taught Spyglass. Changing the 
 how everything is judged from the next collection onward. Edit it whenever your focus changes.
 
 The **Sources** page shows where your material comes from and whether each source works. Its parts
-are three tabs on one strip: **From you** (Slack, Raindrop and Gmail), **Feeds** and **Watch**. The
-Watch page, which used to be in the side bar, is the third tab, and an old Watch address opens it.
+are three tabs on one strip: **Feeds**, **Watch** and **From you** (Slack, Raindrop and Gmail). The page
+opens on **Feeds**. The Watch page, which used to be in the side bar, is the second tab, and an old Watch
+address opens it.
 Hacker News and community papers (Hugging Face) are entries of the feed list: under **Feeds**, press
 **Choose a source** beside **Add a source** to add each one, then switch it off or remove it like any
 feed. Removing one of these two removes only the source; the items it already collected stay. A tab shows a red mark only when a source on it is set up and failing, and a screen
@@ -156,7 +157,7 @@ that list, so it does not move under your pointer.
 
 ## 4. The watch list
 
-**Watch**, the third tab of **Sources**, lists the companies, labs and regulators Spyglass checks
+**Watch**, the second tab of **Sources**, lists the companies, labs and regulators Spyglass checks
 every day. The page has these parts, from the top: **Watching**, with its **Paused** list;
 **Suggested this month**; **Not of interest**; and **Subjects you follow**.
 
@@ -275,9 +276,9 @@ and update its notes. Restart Spyglass after you change them.
 
 ## 6. Appearance
 
-Open **Settings** and choose the **Appearance** tab. The page has seven tabs on one strip, at the
+Open **Settings** and choose the **Appearance** tab. The page has eight tabs on one strip, at the
 same width as **Profile** and **Sources**: **General**, **AI engines**, **Plugins and tools**,
-**Appearance**, **Bringing things in**, **Vault and filing** and **Privacy and usage**. Text boxes and menus on these pages
+**Appearance**, **Bringing things in**, **Vault and filing**, **Privacy and usage** and **Danger zone**. Text boxes and menus on these pages
 share one text size and one shade. On **Appearance**, every change applies at once and is remembered
 on the device you made it on. Other parts save with their own button, and report success or failure
 beside it.
@@ -289,6 +290,20 @@ beside it.
 - **Text width:** the slider sets how wide the centre column is. A narrower column is easier to read
   in a wide window.
 - **Reset to defaults** undoes all of it.
+
+**Danger zone.** The last tab, marked with a red exclamation mark, holds two buttons that delete data.
+**Reset my data** deletes what Spyglass collected and what you set up about yourself and your sources:
+stories, briefs, your profile, your feeds and the watch list, the assistants' conversations and the
+record of their changes. It keeps your AI engines and their keys, the connector keys, the brief time
+and your other settings, so **Today** shows "Set up Spyglass" with the AI step already done.
+**Reset everything** also deletes your settings, the engines you added and every key that Spyglass
+saved in the Windows credential store, and returns Spyglass to the state of its first start. A key that
+comes from the environment of your computer is not Spyglass's to remove; it stays, and the result says
+so. Pressing either button only opens a red box that repeats what will be deleted; **Yes, delete it**
+does it, and **Cancel** or Escape closes the box. Before anything is deleted Spyglass makes a backup
+of its database, named `before-reset-` and the time, in the `backups` folder of the data folder, and
+tells you the name. That file is never deleted, and if the backup cannot be made nothing is deleted. A
+reset is refused while a collection is running, and no assistant can start one.
 
 ## 7. Choosing the AI
 
