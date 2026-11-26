@@ -1,0 +1,233 @@
+"""The feed actions of the Sources page: find a site's feed, test it, add it, switch it, rename it, remove it.
+
+Reading a site is the slow, unreliable part, so it runs under a time limit and changes nothing. A feed
+is stored only after a check has passed, through `add_feed`, the function the page's own address uses.
+"""
+
+import logging
+import tempfile
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlmodel import select
+
+from spyglass_service import feed_registry
+from spyglass_service.collectors.rss import resolve_feed_url
+from spyglass_service.feed_discovery import discover
+from spyglass_service.feed_http import classify_feed_error, is_web_feed_address, use_browser_user_agent
+from spyglass_service.feed_registry import NotAFeedError, add_feed, get_feed, update_feed
+from spyglass_service.feed_removal import remove_feed_with_items
+from spyglass_service.models import Feed
+from spyglass_service.radar import netguard
+from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
+from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
+
+logger = logging.getLogger(__name__)
+
+PAGE = "sources"
+# How long one check of a feed may take, and one search of a site for its feeds, in seconds.
+FEED_LIMIT = 25.0
+FIND_LIMIT = 45.0
+_PRIVATE = "Links to this computer or a private network are not accepted."
+
+
+class _Input(BaseModel):
+    """Base of every input: unknown fields are an error, so a misspelt field is noticed."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class UrlInput(_Input):
+    """The address of a feed or of a page that has one."""
+
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class FindInput(UrlInput):
+    """A page address; `deep` also tries the usual feed addresses and the page's section links."""
+
+    deep: bool = False
+
+
+class AddInput(UrlInput):
+    """A feed address and, optionally, the name to show for it."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class FeedIdInput(_Input):
+    """A feed, by its number."""
+
+    id: int = Field(ge=1)
+
+
+class EnabledInput(FeedIdInput):
+    """A feed and whether it is on."""
+
+    enabled: bool
+
+
+class RenameInput(FeedIdInput):
+    """A feed and its new name."""
+
+    name: str = Field(min_length=1, max_length=200)
+
+
+def feed_dict(feed: Feed) -> dict:
+    """The part of a feed row an agent needs: number, name, address, kind, switch and last outcome."""
+    return {"id": feed.id, "name": feed.name, "feed_url": feed.feed_url, "kind": feed.kind,
+            "enabled": feed.enabled, "last_fetch_status": feed.last_fetch_status,
+            "last_error": feed.last_error}
+
+
+def _read_feed(url: str) -> dict:
+    """Fetch one feed with a throwaway reader; returns {title, items, newest} or raises NotAFeedError.
+
+    The reader is the one the live collector uses, with the same guard on addresses, so a feed that
+    passes here is a feed that collects.
+    """
+    from reader import ReaderError, make_reader  # noqa: PLC0415 -- the library is only needed here
+
+    if not is_web_feed_address(url):
+        raise NotAFeedError(url, "local_file")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        try:
+            with make_reader(f"{folder}/check.db") as reader:
+                use_browser_user_agent(reader)
+                reader.add_feed(url)
+                reader.update_feeds(workers=1)
+                feed = reader.get_feed(url)
+                failure = getattr(feed, "last_exception", None)
+                if failure is not None:
+                    detail = f"{getattr(failure, 'value_str', '')}\n{getattr(failure, 'traceback_str', '')}"
+                    kind, reason = classify_feed_error(detail)
+                    raise NotAFeedError(url, kind, reason)
+                entries = list(reader.get_entries(feed=url))
+                title = getattr(feed, "title", None) or feed_registry._host_from_url(url)
+        except (ReaderError, OSError) as exc:
+            raise NotAFeedError(url) from exc
+    stamps = [e.published or e.updated for e in entries if (e.published or e.updated)]
+    newest = max(stamps).isoformat() if stamps else None
+    return {"title": title, "items": len(entries), "newest": newest}
+
+
+def _probe(url: str) -> tuple[str, str, str]:
+    """(resolved address, title, kind) of a feed that parses; raises NotAFeedError. Changes nothing."""
+    from pathlib import Path  # noqa: PLC0415
+
+    if not is_web_feed_address(url):
+        raise NotAFeedError(url, "local_file")
+    resolved = resolve_feed_url(url)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        title, kind = feed_registry._validate_feed(resolved, Path(folder) / "check.db")
+    return resolved, title, kind
+
+
+def _discover(url: str, deep: bool, registry_urls: set[str]) -> Any:
+    """Look on a page for feeds (the same search the page's address runs)."""
+    return discover(url, 1 if deep else 0, registry_urls=registry_urls)
+
+
+def _find(ctx: ActionContext, args: FindInput) -> dict:
+    """Candidates for the feeds of a page; an empty list comes with the reason, as the page shows it."""
+    if not netguard.is_public_url(args.url):
+        return {"candidates": [], "reason": _PRIVATE, "reason_code": "blocked"}
+    with ctx.session() as session:
+        known = {f.feed_url for f in session.exec(select(Feed)).all()}
+    try:
+        found = run_within(FIND_LIMIT, _discover, args.url, args.deep, known)
+    except ActionError:
+        return {"candidates": [], "reason": TIMEOUT_SENTENCE, "reason_code": "timeout"}
+    return {"candidates": [{"feed_url": c.feed_url, "name": c.name, "kind": c.kind,
+                            "already_subscribed": c.already_subscribed} for c in found.candidates],
+            "reason": found.reason, "reason_code": found.reason_code}
+
+
+def _test(ctx: ActionContext, args: UrlInput) -> dict:
+    """Whether an address is a working feed, with its title, how many items it holds and the newest date."""
+    failure = {"works": False, "title": None, "items": 0, "newest": None, "reason": None}
+    if not netguard.is_public_url(args.url):
+        return {**failure, "reason": _PRIVATE}
+    try:
+        read = run_within(FEED_LIMIT, _read_feed, args.url)
+    except ActionError as exc:
+        return {**failure, "reason": str(exc)}
+    except NotAFeedError as exc:
+        return {**failure, "reason": exc.reason}
+    except Exception:  # noqa: BLE001 -- a check never takes the assistant down
+        logger.exception("feed test failed for %s", args.url)
+        return {**failure, "reason": "That address could not be read as a feed."}
+    return {"works": True, "title": read["title"], "items": read["items"], "newest": read["newest"],
+            "reason": None}
+
+
+def _add(ctx: ActionContext, args: AddInput) -> dict:
+    """Check the address, then add it as a feed; one that is already followed is left as it is."""
+    if not netguard.is_public_url(args.url):
+        raise ActionError(_PRIVATE)
+    try:
+        resolved, _title, _kind = run_within(FEED_LIMIT, _probe, args.url)
+    except NotAFeedError as exc:
+        raise ActionError(exc.reason) from exc
+    with ctx.session() as session:
+        existing = session.exec(select(Feed).where(Feed.feed_url == resolved)).first()
+        if existing is not None:
+            return {**feed_dict(existing), "added": False,
+                    "label": "That feed was already added", "detail": existing.name}
+        try:
+            feed = add_feed(session, args.url, name=args.name)
+        except NotAFeedError as exc:
+            raise ActionError(exc.reason) from exc
+        return {**feed_dict(feed), "added": True, "label": "Added the feed", "detail": feed.name}
+
+
+def _no_feed() -> ActionError:
+    """The error for a feed number that does not exist."""
+    return ActionError("There is no feed with that number.")
+
+
+def _set_enabled(ctx: ActionContext, args: EnabledInput) -> dict:
+    """Switch a feed on or off (off keeps its items but stops showing them)."""
+    with ctx.session() as session:
+        feed = update_feed(session, args.id, enabled=args.enabled)
+        if feed is None:
+            raise _no_feed()
+        return {**feed_dict(feed), "label": "Turned the feed on" if args.enabled else "Turned the feed off",
+                "detail": feed.name}
+
+
+def _rename(ctx: ActionContext, args: RenameInput) -> dict:
+    """Give a feed a name of the reader's choice, which later title checks do not overwrite."""
+    with ctx.session() as session:
+        feed = update_feed(session, args.id, name=args.name)
+        if feed is None:
+            raise _no_feed()
+        return {**feed_dict(feed), "label": "Renamed the feed", "detail": feed.name}
+
+
+def _remove(ctx: ActionContext, args: FeedIdInput) -> dict:
+    """Remove a feed and everything collected from it."""
+    with ctx.session() as session:
+        feed = get_feed(session, args.id)
+        name = feed.name if feed else None
+    if name is None:
+        raise _no_feed()
+    state = getattr(ctx.app_state, "service_state", None)
+    index = state.ensure_index() if state is not None else None
+    removed = remove_feed_with_items(ctx.engine, ctx.settings, args.id, index=index)
+    return {"removed": args.id, "cards_removed": removed or 0, "label": "Removed the feed", "detail": name}
+
+
+register(Action("sources_find_feed", PAGE,
+                "Look on a web page for the feeds it offers. A site that blocks automated visits returns no "
+                "candidates and says so; then ask the reader for the feed address.",
+                FindInput, False, _find))
+register(Action("sources_test_feed", PAGE,
+                "Test whether an address is a working feed; answers works, title, items, newest and a reason.",
+                UrlInput, False, _test))
+register(Action("sources_add_feed", PAGE, "Add a feed by its address, after checking that it works.",
+                AddInput, True, _add))
+register(Action("sources_set_feed_enabled", PAGE, "Switch a feed on or off.", EnabledInput, True, _set_enabled))
+register(Action("sources_rename_feed", PAGE, "Rename a feed.", RenameInput, True, _rename))
+register(Action("sources_remove_feed", PAGE, "Remove a feed and every item collected from it.",
+                FeedIdInput, True, _remove))
