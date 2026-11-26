@@ -16,6 +16,14 @@ export interface CollectBarProps {
 
 type Phase = 'idle' | 'starting' | 'running'
 
+/**
+ * A 409 from Collect now means "already running" when it says so or says nothing. Any other
+ * sentence is a reason the run was refused (set-up is not finished), and it is shown as it is.
+ */
+function isAlreadyRunning(error: ApiError): boolean {
+  return error.detail === null || /already (running|in progress)/i.test(error.detail)
+}
+
 /** Status line plus the Collect now button; handles "already running" and waits for the run to end. */
 export function CollectBar({ status, onStatus, onFinished }: CollectBarProps) {
   const [phase, setPhase] = useState<Phase>('idle')
@@ -73,7 +81,7 @@ export function CollectBar({ status, onStatus, onFinished }: CollectBarProps) {
         setNote({ text: started.found === null ? 'Collection finished.' : `Collection finished: ${started.found} new.`, failed: false })
       }
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) {
+      if (cause instanceof ApiError && cause.status === 409 && isAlreadyRunning(cause)) {
         go('running')
         setNote({ text: 'A collection is already running. Waiting for it to finish.', failed: false })
       } else if (cause instanceof ApiError && cause.status === 503) {

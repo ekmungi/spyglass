@@ -86,7 +86,7 @@ describe('SourcesPage', () => {
   it('gives each source its name and state, and keeps the explanation behind Details', async () => {
     render(<SourcesPage />)
     const fromYou = await screen.findByRole('region', { name: 'From you' })
-    expect(within(fromYou).getByText('Not configured')).toBeInTheDocument() // Slack
+    expect(within(fromYou).getByText('Not set up')).toBeInTheDocument() // Slack
     expect(within(fromYou).getByText('Configured')).toBeInTheDocument() // Gmail
     expect(within(fromYou).getByText('Waiting for its first run')).toBeInTheDocument() // Raindrop
     expect(within(fromYou).queryByText(/Slack needs a bot token/)).not.toBeInTheDocument()
@@ -176,7 +176,9 @@ describe('SourcesPage', () => {
     api.loadSources.mockResolvedValue(view())
     render(<SourcesPage />)
     expect(within(await screen.findByRole('tab', { name: /^From you/ })).queryByRole('img')).not.toBeInTheDocument()
-    expect(screen.getByText('Not configured')).toBeInTheDocument()
+    expect(screen.getByText('Not set up')).toBeInTheDocument()
+    // A channel that is not set up reads in the neutral colour, not as a problem.
+    expect(screen.getByText('Not set up')).toHaveClass('r-meta')
   })
 
   it('puts no alert on a tab whose source is only not set up', async () => {
@@ -393,6 +395,17 @@ describe('SourcesPage', () => {
     expect(await screen.findByRole('button', { name: 'Collecting…' })).toBeDisabled()
     await act(async () => {})
     expect(screen.getByText(/Collecting now/)).toBeInTheDocument()
+  })
+
+  it('shows the reason when Collect now is refused because set-up is not finished', async () => {
+    const reason = 'Spyglass is not set up yet. Still missing: the AI engine and your profile.'
+    api.startCollect.mockRejectedValue(new ApiError(reason, { status: 409, kind: 'http', path: '/collect', detail: reason }))
+    render(<SourcesPage />)
+    await screen.findByText(/Last collected/)
+    fireEvent.click(screen.getByRole('button', { name: 'Collect now' }))
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(screen.queryByText(/Collecting now/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Collect now' })).toBeEnabled()
   })
 
   it('shows the failure and a retry when the sources cannot be loaded', async () => {

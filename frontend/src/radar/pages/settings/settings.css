@@ -45,7 +45,8 @@
   font-size: var(--text-xs);
   color: var(--ok);
 }
-.rst-reason {
+.rst-reason,
+.rst-judging {
   margin: var(--space-1) 0 0;
 }
 .rst-sub {

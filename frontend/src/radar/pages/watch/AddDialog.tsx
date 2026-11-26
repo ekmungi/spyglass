@@ -57,7 +57,7 @@ export function AddDialog({ start = 'choose', categories, onClose, discover, onD
           ))}
         </ul>
       )}
-      {step === 'discover' && <DiscoverPane discover={discover} onDone={onDiscovered} onBack={back} />}
+      {step === 'discover' && <DiscoverPane discover={discover} onDone={onDiscovered} onBack={back} onLeave={onClose} />}
       {step === 'follow' && <FollowPane onFollow={onFollow} onBack={back} />}
       {step === 'organisation' && (
         <>

@@ -1,7 +1,8 @@
 // DiscoverPane: the Add dialog's "Find who matters for a topic" step: one input, an honest waiting
 // line while the search runs (it can take a minute), and the outcome in plain words.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { errorMessage } from '../../api/errors'
+import { ApiError, errorMessage } from '../../api/errors'
+import { buildHash, navigate, type Route } from '../../router'
 import { Button, toast } from '../../ui'
 import { useElapsed } from '../sources/useElapsed'
 import type { DiscoverResult } from './api'
@@ -12,14 +13,20 @@ export interface DiscoverPaneProps {
   /** Called after a successful search so the page can reload the register. */
   onDone: () => void
   onBack: () => void
+  /** Closes the dialog; called before the link to Settings is followed, so it does not stay open over that page. */
+  onLeave?: () => void
 }
 
+/** Where the link after a refused search goes: the AI engines tab of Settings. */
+const AI_SETTINGS: Route = { name: 'settings', section: 'engines' }
+
 /** Topic box plus status line. If the dialog is closed while the search runs, the outcome arrives as a toast. */
-export function DiscoverPane({ discover, onDone, onBack }: DiscoverPaneProps) {
+export function DiscoverPane({ discover, onDone, onBack, onLeave }: DiscoverPaneProps) {
   const [topic, setTopic] = useState('')
   const [pending, setPending] = useState(false)
   const seconds = useElapsed(pending)
-  const [outcome, setOutcome] = useState<{ text: string; failed: boolean } | null>(null)
+  // `needsSetup` is set when the service refused the search (409) because set-up or the AI is missing.
+  const [outcome, setOutcome] = useState<{ text: string; failed: boolean; needsSetup?: boolean } | null>(null)
   const inputId = useId()
   const mounted = useRef(true)
 
@@ -50,7 +57,7 @@ export function DiscoverPane({ discover, onDone, onBack }: DiscoverPaneProps) {
         toast(words)
       }
     } catch (cause) {
-      if (mounted.current) setOutcome({ text: errorMessage(cause), failed: true })
+      if (mounted.current) setOutcome({ text: errorMessage(cause), failed: true, needsSetup: cause instanceof ApiError && cause.status === 409 })
       else toast(errorMessage(cause), { tone: 'error' })
     } finally {
       if (mounted.current) setPending(false)
@@ -79,6 +86,21 @@ export function DiscoverPane({ discover, onDone, onBack }: DiscoverPaneProps) {
           </span>
         )}
         {!pending && outcome && <span className={outcome.failed ? 'r-error-text' : 'r-meta'}>{outcome.text}</span>}
+        {!pending && outcome?.needsSetup && (
+          <>
+            {' '}
+            <a
+              href={buildHash(AI_SETTINGS)}
+              onClick={(event) => {
+                event.preventDefault()
+                onLeave?.()
+                navigate(AI_SETTINGS)
+              }}
+            >
+              Open the AI settings
+            </a>
+          </>
+        )}
       </div>
       <div className="r-dialog__footer">
         <Button variant="quiet" onClick={onBack} disabled={pending}>

@@ -94,6 +94,8 @@ export function EngineItem({ engine, onChange, onRemoved, hidden = false }: Engi
         <span className={engine.available ? 'rst-ok' : 'r-meta'}>{engine.available ? 'Available' : 'Not configured'}</span>
       </div>
       {!engine.available && engine.reason && <p className="r-meta rst-reason">{engine.reason}</p>}
+      {/* Spyglass uses one engine for both jobs where it can; a value the service does not send counts as "cannot". */}
+      <p className="r-meta rst-judging">{engine.can_judge === true ? 'Can also do the daily judging.' : 'Cannot do the daily judging. It serves the assistant only.'}</p>
 
       {isCli && (
         <div className="rst-switch-row">

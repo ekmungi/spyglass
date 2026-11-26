@@ -1,0 +1,26 @@
+// Tests for the one-line hint that says what a profile still lacks before Spyglass can judge with it.
+import { describe, expect, it } from 'vitest'
+import type { Profile } from '../../api/types'
+import { profileGap } from './profileGap'
+
+const base: Profile = { version: 1, statement: 'I follow batteries.', sections: [{ key: 'a', label: 'Recycling', description: '' }], topics: [], avoid: [] }
+
+describe('profileGap', () => {
+  it('says nothing for a complete profile', () => {
+    expect(profileGap(base)).toBeNull()
+  })
+
+  it('says the profile is empty when it has neither a statement nor a section', () => {
+    expect(profileGap({ ...base, statement: '', sections: [] })).toBe(
+      'Your profile is empty. Spyglass cannot judge anything until it has a description of you and at least one section.',
+    )
+  })
+
+  it('names the missing statement', () => {
+    expect(profileGap({ ...base, statement: '   ' })).toBe('Still missing: a description of you.')
+  })
+
+  it('names the missing section', () => {
+    expect(profileGap({ ...base, sections: [] })).toBe('Still missing: at least one section for your brief.')
+  })
+})

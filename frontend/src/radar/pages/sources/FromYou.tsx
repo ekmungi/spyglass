@@ -39,7 +39,7 @@ function ChannelRow({ channel, row }: { channel: Channel; row: CollectorRow | un
   const waiting = row?.status === 'never' && !notSet
   // The same rule puts the alert mark on the From you tab.
   const failing = isChannelFailing(row)
-  const label = notSet ? 'Not configured' : waiting ? 'Waiting for its first run' : failing ? 'Set up, but failing' : 'Configured'
+  const label = notSet ? 'Not set up' : waiting ? 'Waiting for its first run' : failing ? 'Set up, but failing' : 'Configured'
   return (
     <li className="rs-row">
       <div className="rs-main">

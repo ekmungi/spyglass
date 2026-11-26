@@ -238,6 +238,8 @@ async function route(method: string, path: string, params: URLSearchParams, body
     current.briefExists = true
     return json(buildBrief(current.items, today))
   }
+  // The sample service is fully set up, so sample mode shows the brief and never the set-up page.
+  if (method === 'GET' && path === '/setup') return json({ assistant_engine: true, judging_engine: true, profile: true, sources: true, ready: true, missing: [] })
   if (method === 'GET' && path === '/engines') return json(engines)
   if (method === 'PUT' && parts[0] === 'engines') {
     engines = engines.map((engine) => (engine.id === parts[1] ? { ...engine, ...(body as Partial<Engine>), available: true, reason: null } : engine))

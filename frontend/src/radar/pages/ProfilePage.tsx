@@ -11,6 +11,7 @@ import { loadProfile, saveProfile, type ProfileReply } from './profile/api'
 import { AvoidEditor } from './profile/AvoidEditor'
 import { forgetDraft, recallDraft, rememberDraft } from './profile/draftMemory'
 import { LearnedBlock } from './profile/LearnedBlock'
+import { profileGap } from './profile/profileGap'
 import { firstTabWithProblem, PROFILE_TABS, type ProfileTabKey } from './profile/profileTabs'
 import { ProjectsSection } from './profile/ProjectsSection'
 import { SectionsEditor } from './profile/SectionsEditor'
@@ -86,6 +87,7 @@ export default function ProfilePage() {
     )
   }
 
+  const gap = profileGap(current)
   const errors = validateProfile(current)
   const problems = countErrors(errors)
   const shown = showErrors ? errors : { sections: {}, topics: {}, avoid: {}, lists: [] }
@@ -178,6 +180,12 @@ export default function ProfilePage() {
         better your daily brief.
       </p>
 
+      {gap && (
+        <p className="r-meta" role="status">
+          {gap}
+        </p>
+      )}
+
       {recalled !== null && edits === null && dirty && (
         <p className="r-meta rpr-restored" role="status">
           Your unsaved edits from earlier are back. Save them or discard them below.
@@ -195,6 +203,7 @@ export default function ProfilePage() {
               id={statementId}
               className="r-textarea"
               rows={5}
+              placeholder="Empty. The assistant drafts this from the interview, or you write it yourself."
               value={current.statement}
               aria-invalid={shown.statement ? true : undefined}
               aria-describedby={shown.statement ? `${statementId}-error` : undefined}

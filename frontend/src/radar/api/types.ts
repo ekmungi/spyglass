@@ -300,6 +300,8 @@ export interface Engine {
   base_url?: string | null
   /** True for an engine the reader added (an OpenAI-compatible endpoint). */
   custom?: boolean
+  /** True when the engine can also do the daily judging, not only serve the assistant. A missing value means false. */
+  can_judge?: boolean
 }
 
 export interface EngineUpdate {

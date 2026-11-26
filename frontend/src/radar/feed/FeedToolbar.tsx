@@ -84,13 +84,15 @@ export const FeedToolbar = forwardRef<HTMLDivElement, FeedToolbarProps>(function
         />
       </div>
       <Tabs label="Views" tabs={views} value={view} onChange={(key) => onView(key as FeedView)} />
-      <Tabs
-        label="Sections"
-        quiet
-        tabs={sectionTabs}
-        value={section ?? ALL_SECTIONS}
-        onChange={(key) => onSection(key === ALL_SECTIONS ? null : key)}
-      />
+      {sections.length > 0 && (
+        <Tabs
+          label="Sections"
+          quiet
+          tabs={sectionTabs}
+          value={section ?? ALL_SECTIONS}
+          onChange={(key) => onSection(key === ALL_SECTIONS ? null : key)}
+        />
+      )}
     </div>
   )
 })

@@ -33,6 +33,7 @@ export const ENGINES: Engine[] = [
     key_source: null,
     base_url: null,
     custom: false,
+    can_judge: true,
   },
   {
     id: 'openrouter',
@@ -52,6 +53,7 @@ export const ENGINES: Engine[] = [
     key_source: 'env',
     base_url: null,
     custom: false,
+    can_judge: true,
   },
   {
     id: 'antigravity',

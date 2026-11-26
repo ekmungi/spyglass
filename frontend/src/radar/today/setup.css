@@ -1,0 +1,60 @@
+/* Set-up page: the four numbered steps a new Spyglass shows on Today, and the collecting notice. */
+
+.r-setup {
+  list-style: none;
+  margin: var(--space-6) 0 var(--space-4);
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+.r-setup__step {
+  display: grid;
+  grid-template-columns: 34px 1fr 110px 160px;
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.r-setup__step .r-btn {
+  justify-self: end;
+}
+.r-setup__n {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.r-setup__name {
+  font-weight: 600;
+}
+.r-setup__why {
+  margin: 4px 0 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+.r-setup__step p {
+  margin: 2px 0 0;
+}
+.r-setup__step .r-meta strong {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.r-setup__state {
+  padding-top: 4px;
+}
+
+@media (max-width: 720px) {
+  .r-setup__step {
+    grid-template-columns: 34px 1fr;
+  }
+  .r-setup__state,
+  .r-setup__step .r-btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

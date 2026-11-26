@@ -1,6 +1,7 @@
 // Today: the finite daily brief. Date, meta, opening, then the sections in a fixed order, each with a
 // slider over its stories, then "You are caught up" and, when some items were not judged yet, a line
-// saying so. j/k move, Enter opens, s saves.
+// saying so. j/k move, Enter opens, s saves. A new, empty Spyglass shows the set-up page instead, then
+// "Collecting and judging" until the first brief exists.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getBrief, getToday } from '../api/client'
 import { ApiError, errorMessage } from '../api/errors'
@@ -16,8 +17,11 @@ import { toggleSave } from '../state/itemState'
 import { setReadingList } from '../state/readingList'
 import { BriefSection } from '../today/BriefSection'
 import { BriefSkeleton, CaughtUp, EmptyBrief } from '../today/BriefStates'
+import { CollectingNotice } from '../today/CollectingNotice'
 import { Masthead } from '../today/Masthead'
 import { orderedSections, sectionStories } from '../today/sections'
+import { getSetup } from '../today/setupApi'
+import { SetupPage } from '../today/SetupPage'
 import { Button, EmptyState } from '../ui'
 import '../today/today.css'
 
@@ -100,6 +104,17 @@ export function TodayPage({ day, active = true }: { day?: string; active?: boole
     }))
   }
 
+  // Set-up decides what an empty Today says. It is null while unknown, and also when this copy of the
+  // service does not offer set-up, which leaves Today as it was.
+  const setup = useResource('setup', getSetup, { active, revalidateOnFocus: true })
+  const setupState = setup.data ?? null
+  // Once the page has seen set-up unfinished, finishing it shows "Collecting and judging" until the
+  // first brief arrives. State set during render is the way to remember this without an effect.
+  const [sawUnfinished, setSawUnfinished] = useState(false)
+  if (setupState && !setupState.ready && !sawUnfinished) setSawUnfinished(true)
+  const unfinished = viewingLatest && setupState !== null && !setupState.ready
+  const justFinished = viewingLatest && sawUnfinished && setupState?.ready === true
+
   const ask = useAskPill('today', active)
   const unopenedDays = (today.data?.unopened_days ?? []).filter((unopened) => unopened !== brief?.day)
   const filingLine = today.data?.filing?.line ?? null
@@ -108,7 +123,9 @@ export function TodayPage({ day, active = true }: { day?: string; active?: boole
   // Keyed by day, so another day's brief starts with no story selected and every section on its
   // first page, even when it was cached and draws at once.
   if (brief) body = <BriefBody key={brief.day} brief={brief} days={days} latestDay={latestDay} active={active} unopenedDays={unopenedDays} filingLine={filingLine} askRef={ask.watchButton} />
-  else if (loading) body = <BriefSkeleton />
+  else if (justFinished) body = <CollectingNotice onPoll={today.reload} />
+  else if (loading || (viewingLatest && setup.loading)) body = <BriefSkeleton />
+  else if (unfinished && setupState) body = <SetupPage state={setupState} />
   else if (error && !(error instanceof ApiError && error.status === 404)) {
     body = (
       <EmptyState

@@ -25,7 +25,6 @@ import { useMissedCount } from '../feed/useMissedCount'
 import { useDebounced } from '../hooks/useDebounced'
 import { useListKeys } from '../hooks/useListKeys'
 import { useResource } from '../hooks/useResource'
-import { DEFAULT_SECTIONS } from '../lib/sections'
 import { navigate } from '../router'
 import { useFilingConfiguredState } from '../state/filingConfigured'
 import { effectiveFiling, loadFilingCount, useFilingCount, useFilingVersion } from '../state/filingState'
@@ -74,7 +73,9 @@ export function FeedPage({ params, active = true }: { params: Record<string, str
   const barRef = useRef<HTMLDivElement>(null)
   const barHeight = useElementHeight(barRef)
   const profile = useResource('profile', getProfile)
-  const sections = profile.data?.profile.sections.length ? profile.data.profile.sections : DEFAULT_SECTIONS
+  // The strip carries the profile's own sections. With no profile, or one without a section, there is
+  // no strip: the built-in AI sections belong to no reader.
+  const sections = profile.data?.profile.sections ?? []
   // An address with `related` (a link from the reader's "Show related in the Feed") searches by meaning:
   // the box then holds that text, and typing replaces it in the address instead of using `q`.
   const textKey = params.related !== undefined ? 'related' : 'q'

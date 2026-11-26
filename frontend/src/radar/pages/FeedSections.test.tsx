@@ -1,9 +1,10 @@
-// The sections strip on the Feed carries the profile's own section names: the built-in defaults before
-// the profile has loaded, the profile's labels (never shortened) after, with its description as the tooltip.
+// The sections strip on the Feed carries the profile's own section names: the profile's labels (never
+// shortened), with its description as the tooltip. With no profile, or a profile with no section, and
+// before the profile has loaded, there is no strip at all.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
-import { clearResourceCache } from '../hooks/useResource'
+import { clearResourceCache, peekResource } from '../hooks/useResource'
 import { DEFAULT_SECTIONS } from '../lib/sections'
 import { mockFetch, resetMockState } from '../mock'
 import { FeedPage } from './FeedPage'
@@ -43,18 +44,23 @@ function chipNames(): string[] {
 }
 
 describe('Feed sections strip', () => {
-  it('show the default profile labels in full before the profile has loaded', () => {
+  it('show no section tabs before the profile has loaded', () => {
     setFetchForTesting(() => new Promise<Response>(() => undefined))
     render(<FeedPage params={{}} />)
-    expect(chipNames()).toEqual(DEFAULT_SECTIONS.map((section) => section.label))
-    expect(chipNames()).toEqual([
-      'Models & platforms',
-      'Labs & research',
-      'Building with agents',
-      'Healthcare AI & medtech',
-      'Industry & use cases',
-      'Where AI is heading',
-    ])
+    expect(screen.queryByRole('tablist', { name: 'Sections' })).toBeNull()
+  })
+
+  it('show no section tabs when no profile is stored', async () => {
+    setFetchForTesting(async (url, init) => {
+      if (url.includes('/profile') && (init?.method ?? 'GET') === 'GET') {
+        return new Response(JSON.stringify({ profile: null, examples: { liked: [], disliked: [] } }), { status: 200 })
+      }
+      return mockFetch(url, init)
+    })
+    render(<FeedPage params={{}} />)
+    await screen.findByPlaceholderText(/Search titles/)
+    await waitFor(() => expect(peekResource('profile')).toBeDefined())
+    expect(screen.queryByRole('tablist', { name: 'Sections' })).toBeNull()
   })
 
   it('show exactly the profile labels, in full, with the description as the tooltip, once it has loaded', async () => {

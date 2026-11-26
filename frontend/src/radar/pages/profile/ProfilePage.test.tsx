@@ -1,5 +1,5 @@
 // Tests for the Profile page: rendering, editing, the unsaved-changes guard, validation, saving and errors.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
 import ProfilePage from '../ProfilePage'
@@ -50,6 +50,26 @@ describe('ProfilePage', () => {
     expect(screen.getByText('A paper about polyp detection')).toBeInTheDocument()
     expect(screen.getByText('Ten gadget deals this week')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled()
+  })
+
+  it('shows empty fields and a one-line hint when no profile is stored', async () => {
+    api.loadProfile.mockResolvedValue(parseProfileReply({ profile: null, examples: { liked: [], disliked: [] } }))
+    render(<ProfilePage />)
+    expect(await screen.findByText(/Your profile is empty/)).toBeInTheDocument()
+    expect(statementBox()).toHaveValue('')
+    expect(statementBox()).toHaveAttribute('placeholder', expect.stringMatching(/Empty\./))
+    expect(screen.queryAllByLabelText(/Section name/)).toHaveLength(0)
+  })
+
+  it('says what a partly filled profile still lacks, and nothing for a complete one', async () => {
+    api.loadProfile.mockResolvedValue({ ...reply(), profile: { ...reply().profile, sections: [] } })
+    render(<ProfilePage />)
+    expect(await screen.findByText('Still missing: at least one section for your brief.')).toBeInTheDocument()
+    cleanup()
+    api.loadProfile.mockResolvedValue(reply())
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    expect(screen.queryByText(/Still missing|Your profile is empty/)).toBeNull()
   })
 
   it('enables saving once something changes, and discards back to the saved profile', async () => {

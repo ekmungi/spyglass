@@ -385,6 +385,31 @@ describe('the Add dialog', () => {
     expect(await within(dialog).findByText('The model request failed; try again later')).toBeInTheDocument()
   })
 
+  it('shows the reason and a link to the AI settings when discovery is refused for lack of set-up', async () => {
+    const reason = 'Spyglass has no AI engine to search with yet. Set one up in Settings first.'
+    api.discoverTopic.mockRejectedValue(new ApiError(reason, { status: 409, kind: 'http', path: '/watch/discover', detail: reason }))
+    renderPage()
+    const dialog = await openAdd(/Find who matters for a topic/)
+    fireEvent.change(within(dialog).getByLabelText('Topic'), { target: { value: 'agents' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
+    expect(await within(dialog).findByText(reason)).toBeInTheDocument()
+    const link = within(dialog).getByRole('link', { name: 'Open the AI settings' })
+    expect(link).toHaveAttribute('href', '#/settings?section=engines')
+    fireEvent.click(link)
+    expect(window.location.hash).toBe('#/settings?section=engines')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Find who matters for a topic' })).toBeNull())
+  })
+
+  it('offers no settings link when discovery fails for another reason', async () => {
+    api.discoverTopic.mockRejectedValue(new ApiError('The model request failed; try again later', { status: 502, kind: 'http', path: '/watch/discover' }))
+    renderPage()
+    const dialog = await openAdd(/Find who matters for a topic/)
+    fireEvent.change(within(dialog).getByLabelText('Topic'), { target: { value: 'agents' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
+    await within(dialog).findByText('The model request failed; try again later')
+    expect(within(dialog).queryByRole('link')).toBeNull()
+  })
+
   it('tells the reader in a toast when discovery finishes after the dialog was closed', async () => {
     let finish: (value: DiscoverResult) => void = () => {}
     api.discoverTopic.mockReturnValue(new Promise<DiscoverResult>((resolve) => (finish = resolve)))

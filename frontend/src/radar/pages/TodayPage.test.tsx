@@ -310,6 +310,19 @@ describe('TodayPage', () => {
     expect(calls).toContain('POST /api/radar/briefs/generate')
   })
 
+  it('shows the reason from the service when Compose now is refused', async () => {
+    const reason = 'Spyglass is not set up yet. Still missing: the AI engine.'
+    setFetchForTesting(async (url) => {
+      if (url.endsWith('/today')) return new Response(JSON.stringify({ brief: null, days: [], status: {} }), { status: 200 })
+      if (url.endsWith('/briefs/generate')) return new Response(JSON.stringify({ detail: reason }), { status: 409 })
+      return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 })
+    })
+    render(<TodayPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Compose now' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+    expect(screen.getByRole('button', { name: 'Compose now' })).toBeEnabled()
+  })
+
   it('explains a failed load and offers to try again', async () => {
     setFetchForTesting(async () => new Response('{}', { status: 503 }))
     render(<TodayPage />)
