@@ -104,7 +104,7 @@ export async function loadStatus(signal?: AbortSignal): Promise<StatusView> {
   return {
     lastCollectAt: str(raw.last_collect_at),
     nextBriefAt: str(raw.next_brief_at),
-    running: raw.cycle_running === true || raw.composing === true,
+    running: raw.cycle_running === true,
   }
 }
 
@@ -137,5 +137,5 @@ export const removeFeed = (id: number) => requestJson<Raw>('DELETE', `/api/feeds
 /** The built-in sources that are not an address the reader pastes: they are added by their kind. */
 export type BuiltinKind = 'hacker_news' | 'community_papers'
 
-/** Add a built-in source; answers with the new row. Rejects with a plain reason when it is already there. */
+/** Add a built-in source. The service answers with its row; when the source is already in the list, that is the existing row. */
 export const addBuiltinFeed = (kind: BuiltinKind) => requestJson<Raw>('POST', '/api/feeds/builtin', { kind })
