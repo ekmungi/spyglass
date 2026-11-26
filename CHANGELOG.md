@@ -117,6 +117,15 @@ earlier release provided, so what you read does not change.
   Raindrop, Slack or the mail label now points to Settings, Plugins and tools.
 - Privacy and safety now describes what an agent sends to the AI service. The sample subject in the
   interface's demonstration data no longer names a regulator.
+- **Sections are rows that open.** On Sources (Feeds, Watch, From you), on every part of Profile, and
+  on the Settings tabs General, Plugins and tools, Appearance, Bringing things in, Vault and filing,
+  and Privacy and usage, each section is now one row with its name, a short note and an arrow, so the
+  sections no longer read as one long text. The first row of a page or tab is open on a first visit
+  and the others are closed. Spyglass remembers on this computer which rows you opened. A row that
+  holds an error message, a failing feed or text you typed and did not save stays open, and a link
+  that points into a section, such as the set-up link for Slack, opens it and scrolls to it. On the
+  Watch tab, the Not of interest list is now a row like the others. The AI engines and Danger zone
+  tabs keep their own design.
 
 ### Removed
 - **The built-in profile and sections.** Spyglass has no default statement, no six starting

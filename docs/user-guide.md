@@ -155,6 +155,15 @@ line of counts stands in for the feeds that work; press **Show the working feeds
 feed you have just switched on or off stays where it was, with the focus, until you fold or unfold
 that list, so it does not move under your pointer.
 
+**Sections that open.** On **Sources**, **Profile** and **Settings** (every tab except **AI engines** and
+**Danger zone**), each section is one row with its name, a short note such as a count, and an arrow.
+Press the row, or move to it with the Tab key and press Enter or the space bar, to open it or close it.
+The first section of a page or tab is open the first time you visit; the others are closed. Spyglass
+remembers on this computer which rows you opened or closed, so the page is as you left it after a
+reload. A row never hides a problem: while a section holds an error message, a failing feed, or text you
+typed and have not saved, it stays open and its arrow is dimmed. A link that points into a section, such
+as **set up Slack** on **From you**, opens that section and scrolls to it.
+
 ## 4. The watch list
 
 **Watch**, the second tab of **Sources**, lists the companies, labs and regulators Spyglass checks
@@ -207,7 +216,7 @@ starting.
 Names that a search for a subject found (see below) wait in their own row, "From your search", for
 30 days.
 
-**Not of interest.** This closed list shows every name you have marked not of interest. A name you
+**Not of interest.** This row, closed at first, shows every name you have marked not of interest. A name you
 strike on this visit joins it at once, while its chip stays struck in its row. Press **Take back**
 on a name to allow it to be suggested again.
 
@@ -338,7 +347,7 @@ those calls are counted as calls only. The notes are kept on your computer and t
   "sonnet · Read 12,400 tokens, 91% from cache · wrote 380". "Read" is everything the model was
   given for that answer: the instructions, the article and the conversation so far. "Wrote" is the
   length of the answer.
-- **In Settings, on the Privacy and usage tab, under Usage.** A table of the last 7 days by job:
+- **In Settings, on the Privacy and usage tab, in the row Usage** (press the row to open it). A table of the last 7 days by job:
   how many calls, how much the models read, how much of that came from the cache, and how much
   they wrote.
 - **What "from cache" means.** When the beginning of a request is the same as a recent one, the
@@ -423,8 +432,8 @@ instead of a broken image.
 ## 9. Starting with Windows
 
 Spyglass has to be running to collect and to compose the brief. In the installed app, tick **Start
-with Windows** in setup, or switch it on in **Settings**, on the **General** tab, under **Spyglass
-on this computer**. The steps below are for a copy run from the Spyglass folder. To start that copy automatically every
+with Windows** in setup, or switch it on in **Settings**, on the **General** tab, in the row **Spyglass
+on this computer** (press the row to open it). The steps below are for a copy run from the Spyglass folder. To start that copy automatically every
 time you sign in to Windows:
 
 1. Open the Spyglass folder in File Explorer, click the address bar, type `powershell`, and press

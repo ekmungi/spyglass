@@ -57,7 +57,7 @@ listed in [Privacy and safety](#privacy-and-safety).
   subjects you follow. **From you** shows the Slack channel, the Raindrop bookmarks and the Gmail label.
 - **Watch.** A list of companies, labs and regulators, searched every day. Each name is a chip in
   its group: one click pauses it, and one more click watches it again. Paused names wait in a
-  collapsed Paused list. Below the groups, Spyglass suggests at most five organisations for each
+  collapsed Paused list. The sections of the Watch tab are rows that open. Below the groups, Spyglass suggests at most five organisations for each
   section of your profile; a click watches a suggestion and a cross says it is not of interest,
   which keeps it from being suggested again. You set the order of the groups, and an AI review of
   the list suggests changes. The names on this list are searched once a day; the news search that runs
@@ -76,7 +76,10 @@ listed in [Privacy and safety](#privacy-and-safety).
 - **Plugins and tools.** A tab of **Settings** lists the pieces that let Spyglass reach a kind of
   source, each with a state, and sets up the Slack, mail and Raindrop connectors in a form.
 - **Settings, Profile and Sources** each keep their parts on one strip of tabs, at one page width.
-  The Profile has one **Save profile** bar for all its tabs. A tab of Sources carries a red mark
+  Inside a tab, each section is a row that opens: its name, a short note and an arrow, with the
+  first row open and the others closed on a first visit. Spyglass remembers which rows you opened,
+  and a row that holds an error or text you have not saved stays open. The Profile has one **Save
+  profile** bar for all its tabs. A tab of Sources carries a red mark
   only when a source on it is set up and failing.
 - **A browser extension** sends the page you are reading to Spyglass. See
   [Sending things in](#sending-things-in).
