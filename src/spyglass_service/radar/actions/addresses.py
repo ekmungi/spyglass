@@ -13,6 +13,8 @@ INVALID = "That is not a valid web address."
 
 def refusal(url: str) -> str | None:
     """The plain reason an address may not be fetched, or None when it is a public web address."""
+    if not well_formed(url):
+        return INVALID
     try:
         public = netguard.is_public_url(url)
     except Exception:  # noqa: BLE001 -- the guard raises for malformed addresses; that is a refusal
