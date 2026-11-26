@@ -337,6 +337,9 @@ own setting.
 | OpenAI API | `OPENAI_API_KEY` | Pay per use | No | Yes |
 | Ollama, LM Studio or another OpenAI-compatible server | The server running on your computer | Nothing beyond your own hardware | No | Yes |
 
+The names and marks of the AI services belong to their owners and are shown only to identify each
+service.
+
 You can type a key into **Settings**, where Spyglass stores it in the operating system's
 credential store, or set it as an environment variable or in a `.env` file. Two copies of Spyglass
 on one computer share that store unless each has its own entry name (`SPYGLASS_KEYRING_SERVICE`). A key is only ever
