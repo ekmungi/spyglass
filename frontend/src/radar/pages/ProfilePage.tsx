@@ -6,7 +6,7 @@ import './profile/profile.css'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/errors'
 import type { Profile } from '../api/types'
-import { Button, SectionHeading, Skeleton, Tabs, type TabItem } from '../ui'
+import { Button, SectionRow, Skeleton, Tabs, type TabItem } from '../ui'
 import { loadProfile, saveProfile, type ProfileReply } from './profile/api'
 import { AvoidEditor } from './profile/AvoidEditor'
 import { forgetDraft, recallDraft, rememberDraft } from './profile/draftMemory'
@@ -91,6 +91,14 @@ export default function ProfilePage() {
         </div>
       </div>
     )
+  }
+
+  // A part with unsaved edits keeps its row open, so the edit is never out of sight.
+  const changedPart = {
+    statement: current.statement !== saved.statement,
+    sections: JSON.stringify(current.sections) !== JSON.stringify(saved.sections),
+    topics: JSON.stringify(current.topics) !== JSON.stringify(saved.topics),
+    avoid: JSON.stringify(current.avoid) !== JSON.stringify(saved.avoid),
   }
 
   const gap = profileGap(current)
@@ -203,8 +211,7 @@ export default function ProfilePage() {
       <Tabs label="Profile" tabs={tabs} value={tab} onChange={(key) => setTab(key as ProfileTabKey)} />
 
       <Panel shown={tab === 'about'}>
-        <section aria-labelledby="profile-statement" className="rpr-section">
-          <SectionHeading id="profile-statement">About you</SectionHeading>
+        <SectionRow id="profile-statement" title="About you" defaultOpen keepOpen={changedPart.statement}>
           <div className="r-field">
             <label htmlFor={statementId}>Who you are and what you need to know</label>
             <textarea
@@ -226,14 +233,11 @@ export default function ProfilePage() {
               </span>
             )}
           </div>
-        </section>
+        </SectionRow>
       </Panel>
 
       <Panel shown={tab === 'sections'}>
-        <section aria-labelledby="profile-sections" className="rpr-section">
-          <SectionHeading id="profile-sections" note="How your brief is organised">
-            Sections
-          </SectionHeading>
+        <SectionRow id="profile-sections" title="Sections" note="How your brief is organised" defaultOpen keepOpen={changedPart.sections}>
           <SectionsEditor
             sections={current.sections}
             errors={shown.sections}
@@ -258,14 +262,11 @@ export default function ProfilePage() {
               })
             }
           />
-        </section>
+        </SectionRow>
       </Panel>
 
       <Panel shown={tab === 'topics'}>
-        <section aria-labelledby="profile-topics" className="rpr-section">
-          <SectionHeading id="profile-topics" note={`${current.topics.length}`}>
-            Topics
-          </SectionHeading>
+        <SectionRow id="profile-topics" title="Topics" note={`${current.topics.length}`} defaultOpen keepOpen={changedPart.topics}>
           <TopicsEditor
             topics={current.topics}
             sections={current.sections}
@@ -276,7 +277,7 @@ export default function ProfilePage() {
             onRemove={(index) => change((profile) => ({ ...profile, topics: profile.topics.filter((_, i) => i !== index) }))}
             onAdd={(topic) => change((profile) => ({ ...profile, topics: [...profile.topics, topic] }))}
           />
-        </section>
+        </SectionRow>
       </Panel>
 
       <Panel shown={tab === 'projects'}>
@@ -284,10 +285,7 @@ export default function ProfilePage() {
       </Panel>
 
       <Panel shown={tab === 'avoid'}>
-        <section aria-labelledby="profile-avoid" className="rpr-section">
-          <SectionHeading id="profile-avoid" note="Never in your brief">
-            Leave out
-          </SectionHeading>
+        <SectionRow id="profile-avoid" title="Leave out" note="Never in your brief" defaultOpen keepOpen={changedPart.avoid}>
           <AvoidEditor
             items={current.avoid}
             errors={shown.avoid}
@@ -295,7 +293,7 @@ export default function ProfilePage() {
             onRemove={(index) => change((profile) => ({ ...profile, avoid: profile.avoid.filter((_, i) => i !== index) }))}
             onAdd={(value) => change((profile) => ({ ...profile, avoid: [...profile.avoid, value] }))}
           />
-        </section>
+        </SectionRow>
       </Panel>
 
       <Panel shown={tab === 'learned'}>

@@ -7,9 +7,6 @@
 .rpr-more {
   margin-top: var(--space-2);
 }
-.rpr-section {
-  margin-bottom: var(--space-10);
-}
 .rpr-skeleton,
 .rpr-error {
   display: grid;

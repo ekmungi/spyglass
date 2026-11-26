@@ -4,7 +4,7 @@
 // the others. The page holds the lines (useProjectsDraft) and its one Save bar saves them.
 import { useState } from 'react'
 import { useStayListed } from '../../hooks/useStayListed'
-import { Button, SectionHeading, Skeleton } from '../../ui'
+import { Button, SectionRow, Skeleton } from '../../ui'
 import { MAX_DESCRIPTION } from './projectsDraft'
 import { isShared, type ProjectsDraft } from './useProjectsDraft'
 
@@ -101,15 +101,18 @@ export function ProjectsSection({ projects }: ProjectsSectionProps) {
 
   // The count says what the assistant sees now, so it is read from the saved rows, not from the edits.
   return (
-    <section aria-labelledby="profile-projects" className="rpr-section">
-      <SectionHeading id="profile-projects" note={saved !== null && saved.length > 0 ? `${sharedCount} of ${saved.length} shared with the AI` : 'Optional'}>
-        Your projects
-      </SectionHeading>
+    <SectionRow
+      id="profile-projects"
+      title="Your projects"
+      note={saved !== null && saved.length > 0 ? `${sharedCount} of ${saved.length} shared with the AI` : 'Optional'}
+      defaultOpen
+      keepOpen={projects.dirty}
+    >
       <p className="rpr-lede r-meta">
         The assistant can tell you when an item could help one of these projects. Only projects you describe here are ever mentioned to the AI, and
         only their name and your one line.
       </p>
       {body}
-    </section>
+    </SectionRow>
   )
 }

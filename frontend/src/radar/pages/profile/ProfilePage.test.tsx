@@ -504,3 +504,50 @@ describe('profile helpers', () => {
     expect(bad.avoid[2]).toBeDefined()
   })
 })
+
+describe('ProfilePage sections as rows that open', () => {
+  it('draws every section as a row, each open on a first visit because each is the only section of its tab', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    const names: Array<[string, string]> = [
+      ['About you', 'About you'],
+      ['Sections', 'Sections'],
+      ['Topics', 'Topics'],
+      ['Leave out', 'Leave out'],
+      ['Learned', 'What Spyglass has learned'],
+    ]
+    for (const [tabName, rowName] of names) {
+      fireEvent.click(tab(new RegExp(`^${tabName}`)))
+      expect(screen.getByRole('button', { name: rowName })).toHaveAttribute('aria-expanded', 'true')
+    }
+    // The count of topics and the short note stay on the heading line, outside the row's name.
+    fireEvent.click(tab(/^Topics/))
+    expect(screen.getByRole('button', { name: 'Topics' })).toHaveTextContent('2')
+  })
+
+  it('holds a row open while its part has unsaved edits, and lets it close after they are discarded', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: 'Changed.' } })
+    const row = screen.getByRole('button', { name: 'About you' })
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(row).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(statementBox()).not.toBeVisible()
+  })
+
+  it('holds the Topics row open while a topic has a problem the reader has to fix', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.click(tab(/^Topics/))
+    fireEvent.click(screen.getByRole('button', { name: 'Topics' }))
+    fireEvent.change(screen.getByLabelText('Topic 2'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    expect(await screen.findByText('Give this topic a name, or remove it.')).toBeVisible()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Topics' })).toHaveAttribute('aria-disabled', 'true'))
+  })
+})
+
