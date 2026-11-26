@@ -13,7 +13,7 @@ REASON_KEY = "a key, a token or a password"
 REASON_LOCAL = "a choice that only changes this computer or how the page looks"
 # Every reason an element may be done by hand for.
 BY_HAND_REASONS = frozenset({
-    REASON_KEY, s.REASON_ADDRESS, s.REASON_COMMAND, s.REASON_PATH, s.REASON_FILING,
+    REASON_KEY, s.REASON_ADDRESS, s.REASON_COMMAND, s.REASON_PATH, s.REASON_FILING, s.REASON_IDENTITY,
     "switching a privacy protection off", s.REASON_RETIRED, REASON_LOCAL,
 })
 
@@ -48,7 +48,6 @@ def _profile() -> list[Coverage]:
 def _settings() -> list[Coverage]:
     """The elements of the Settings page: every saved field, then the parts that are not fields."""
     rows = [Coverage("settings", field, "settings_set") for fields in s.GROUPS.values() for field in fields]
-    rows += [Coverage("settings", field, "settings_set_connector_fields") for field in s.CONNECTOR_FIELDS]
     rows += [Coverage("settings", field, by_hand=reason) for field, reason in s.BY_HAND.items()]
     rows += [
         Coverage("settings", "The current settings", "settings_read"),
@@ -56,6 +55,7 @@ def _settings() -> list[Coverage]:
         Coverage("settings", "A privacy switch turned off", by_hand="switching a privacy protection off"),
         Coverage("settings", "An AI engine's key", by_hand=REASON_KEY),
         Coverage("settings", "A connector's token, key or password", by_hand=REASON_KEY),
+        Coverage("settings", "A connector's mailbox, labels and Slack channels", by_hand=s.REASON_IDENTITY),
         Coverage("settings", "The key of the browser extension", by_hand=REASON_KEY),
         Coverage("settings", "The list of AI engines and custom servers", by_hand=s.REASON_ADDRESS),
         Coverage("settings", "Where filing puts notes and when it runs", by_hand=s.REASON_FILING),

@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 from spyglass_service.models import Feed, RunLog
 from spyglass_service.radar.actions.registry import Action, ActionContext, register
 from spyglass_service.radar.actions.settings_actions import NoInput
-from spyglass_service.radar.api.sources import COLLECTOR_LABELS, LEGACY_LABELS
+from spyglass_service.radar.collector_labels import COLLECTOR_LABELS, LEGACY_LABELS
 from spyglass_service.radar.setup_state import setup_state
 
 PAGE = "status"

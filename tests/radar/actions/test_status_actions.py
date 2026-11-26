@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 from spyglass_service.models import Feed, RunLog
 from spyglass_service.radar.actions.registry import ActionContext, run_action
-from spyglass_service.radar.api.sources import COLLECTOR_LABELS
+from spyglass_service.radar.collector_labels import COLLECTOR_LABELS
 
 from ..test_assist_support import make_settings
 
@@ -65,3 +65,16 @@ def test_reading_the_status_adds_no_row_to_the_record_of_writes(ctx) -> None:
     _status(ctx)
     with Session(ctx.engine) as session:
         assert session.exec(select(ActionLog)).all() == []
+
+
+def test_the_labels_live_in_a_module_that_imports_nothing_of_the_service() -> None:
+    import ast
+    import inspect
+
+    from spyglass_service.radar import collector_labels
+
+    tree = ast.parse(inspect.getsource(collector_labels))
+    assert not [n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))]
+    from spyglass_service.radar.actions import status_actions
+
+    assert "radar.api" not in inspect.getsource(status_actions)

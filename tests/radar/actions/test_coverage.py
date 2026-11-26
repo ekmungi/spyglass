@@ -35,3 +35,11 @@ def test_the_ruling_names_are_by_hand() -> None:
                   "detail_notes_subdir"):
         assert field in by_hand
     assert "An AI engine's key" in by_hand and "A privacy switch turned off" in by_hand
+
+
+def test_the_connector_fields_are_by_hand_for_the_identity_reason() -> None:
+    by_hand = {row.element: row.by_hand for row in coverage() if row.by_hand}
+    for field in ("gmail_address", "gmail_newsletter_label", "gmail_capture_label",
+                  "slack_capture_channel", "inbox_channel"):
+        assert "whose messages are yours" in by_hand[field]
+    assert "settings_set_connector_fields" not in {row.action for row in coverage()}
