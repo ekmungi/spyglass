@@ -2,8 +2,8 @@
 
 Secret fields go to the operating system's key store and nowhere else. The other fields are saved
 the way the Settings page saves them (the settings overlay file, and the running settings object).
-A secret that is empty or absent is left as it is. A secret that the environment sets is refused,
-because the environment would win over anything saved here.
+A secret that is empty or absent is left as it is; a secret sent as `null` is removed. A secret
+that the environment sets is refused, because the environment would win over anything saved here.
 """
 
 import re
@@ -14,6 +14,7 @@ from spyglass_service.radar.assist.secrets_store import SecretStoreError
 from spyglass_service.radar.connector_defs import FieldDef, PluginDef
 from spyglass_service.radar.connector_secrets import (
     connector_secret,
+    remove_connector_secret,
     restore_connector_secret,
     store_connector_secret,
     sync_connector_secrets,
@@ -22,6 +23,9 @@ from spyglass_service.radar.connector_secrets import (
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _ADDRESS = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _CHANNEL = re.compile(r"^[A-Za-z0-9_-]+$")
+# A key is printable ASCII with no white space: that is what every service issues, and anything
+# else in a pasted value (a space, a line break, an invisible character) would only break the login.
+_KEY = re.compile(r"^[!-~]+$")
 
 
 class FieldError(ValueError):
@@ -53,8 +57,12 @@ def _check_plain(field: FieldDef, text: str) -> str:
     return text
 
 
-def validate(settings: object, plugin: PluginDef, fields: Any) -> tuple[dict, dict]:
-    """Check a request body's fields; returns (secrets to store, other settings to save).
+def validate(settings: object, plugin: PluginDef, fields: Any) -> tuple[dict, dict, list]:
+    """Check a request body's fields.
+
+    Returns:
+        (secrets to store, other settings to save, secrets to remove). A secret that is empty is
+        skipped; one sent as null is removed.
 
     Raises:
         FieldError: Any field is unknown, wrongly typed, malformed or set outside Spyglass.
@@ -64,24 +72,41 @@ def validate(settings: object, plugin: PluginDef, fields: Any) -> tuple[dict, di
     known = {f.name: f for f in plugin.fields}
     secrets: dict[str, str] = {}
     plain: dict[str, str] = {}
+    removals: list[str] = []
     for name, value in fields.items():
         field = known.get(name)
         if field is None:
             raise FieldError(f"{name} is not a setting of the {plugin.name.lower()}.")
-        text = _check_text(field, value)
         if field.secret:
-            if not text:
-                continue  # empty or absent: left unchanged
-            if connector_secret(settings, name)[1] == "env":
-                raise FieldError(f"The {field.label.lower()} is set outside Spyglass, in the "
-                                 "environment, so it cannot be changed here.")
-            secrets[name] = text
+            _check_secret(settings, field, value, secrets, removals)
         else:
-            plain[name] = _check_plain(field, text)
-    return secrets, plain
+            plain[name] = _check_plain(field, _check_text(field, value))
+    return secrets, plain, removals
 
 
-def apply(settings: object, secrets: dict, plain: dict) -> None:
+def _check_secret(settings: object, field: FieldDef, value: Any, secrets: dict,
+                  removals: list) -> None:
+    """Sort one secret field into "store", "remove" or "leave alone", or raise `FieldError`."""
+    if value is not None and not isinstance(value, str):
+        raise FieldError(f"The {field.label.lower()} must be text.")
+    text = (value or "").strip()
+    if value is not None and not text:
+        return  # empty: left unchanged
+    if connector_secret(settings, field.name)[1] == "env":
+        raise FieldError(f"The {field.label.lower()} is set outside Spyglass, in the "
+                         "environment, so it cannot be changed here.")
+    if value is None:
+        removals.append(field.name)
+        return
+    if len(text) > field.max_length:
+        raise FieldError(f"The {field.label.lower()} is too long.")
+    if not _KEY.match(text):
+        raise FieldError(f"The {field.label.lower()} must have no spaces, line breaks or special "
+                         "characters. Copy it again exactly as the service shows it.")
+    secrets[field.name] = text
+
+
+def apply(settings: object, secrets: dict, plain: dict, removals: list | tuple = ()) -> None:
     """Store checked values: keys in the key store first, then the other settings.
 
     Raises:
@@ -89,6 +114,8 @@ def apply(settings: object, secrets: dict, plain: dict) -> None:
     """
     done: list[tuple[str, str | None]] = []
     try:
+        for name in removals:
+            done.append((name, remove_connector_secret(settings, name)))
         for name, value in secrets.items():
             done.append((name, store_connector_secret(settings, name, value)))
         if plain:

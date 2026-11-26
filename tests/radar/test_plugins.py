@@ -7,7 +7,6 @@ fake network, so nothing touches the real key store, the real services or a real
 import imaplib
 import json
 import logging
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -30,7 +29,7 @@ from spyglass_service.radar.setup_state import _from_you_channel
 
 BOT = "xoxb-synthetic-bot-token-0001"
 APP = "xapp-synthetic-app-token-0002"
-PASSWORD = "synthetic app password"
+PASSWORD = "synthetic-app-password"
 DROP = "synthetic-raindrop-token-0003"
 IDS = ["feed_reader", "web_reader", "file_reader", "news_search", "slack", "mail", "raindrop",
        "video_transcriber"]
@@ -299,7 +298,7 @@ def test_a_built_in_plugin_has_no_form_to_save(rig) -> None:
     ("mail", {"gmail_address": "not an address"}, "name@example.com"),
     ("mail", {"gmail_newsletter_label": "  "}, "cannot be empty"),
     ("mail", {"gmail_capture_label": 5}, "must be text"),
-    ("slack", {"slack_app_token": "two\nlines"}, "one line"),
+    ("slack", {"slack_app_token": "two\nlines"}, "no spaces"),
     ("slack", {"something_else": "x"}, "not a setting"),
 ])
 def test_a_bad_field_answers_422_with_a_sentence_and_stores_nothing(
@@ -502,22 +501,6 @@ def test_no_network_has_its_own_sentence(rig, monkeypatch) -> None:
     body = run(client, "slack")
     assert body == {"ok": False, "message": "Spyglass could not reach Slack. Check this "
                                             "computer's internet connection."}
-
-
-def test_a_test_that_takes_too_long_is_stopped(rig, monkeypatch) -> None:
-    client, _, _ = rig
-    store_slack(client)
-
-    def slow(request):
-        time.sleep(1.0)
-        return json_reply({"ok": True})
-
-    monkeypatch.setattr(plugin_check, "TRANSPORT", web(slow))
-    monkeypatch.setattr(plugin_check, "TEST_SECONDS", 0.2)
-    started = time.monotonic()
-    body = run(client, "slack")
-    assert time.monotonic() - started < 0.9
-    assert body == {"ok": False, "message": plugin_check.TOO_LONG}
 
 
 def test_a_request_that_times_out_has_the_same_sentence(rig, monkeypatch) -> None:

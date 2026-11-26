@@ -347,11 +347,22 @@ class Settings(BaseSettings):
 
 
 def apply_overlay(settings: Settings) -> Settings:
-    """Re-apply dashboard-edited settings stored in the data-dir overlay.
+    """The settings as they are in effect: the dashboard-edited overlay and the key store's secrets.
 
-    Returns a new Settings with overlay values layered over the env config;
-    a missing or unreadable overlay leaves the settings untouched.
+    Returns a Settings with overlay values layered over the env config (a missing or unreadable
+    overlay leaves them untouched), and with the connector keys that the reader saved in the
+    operating system's key store filled in. Everything that builds a fresh settings object for
+    reading or scrubbing goes through this function, so none of them misses a stored key.
     """
+    from spyglass_service.radar.connector_secrets import sync_connector_secrets
+
+    result = _with_overlay(settings)
+    sync_connector_secrets(result)
+    return result
+
+
+def _with_overlay(settings: Settings) -> Settings:
+    """`settings` with the overlay file's values layered on top (itself when there are none)."""
     path = settings.overlay_path
     if not path.is_file():
         return settings

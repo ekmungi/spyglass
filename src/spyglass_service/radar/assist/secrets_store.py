@@ -31,6 +31,19 @@ def get_secret(engine_id: str, service: str = SERVICE) -> str | None:
         return None
 
 
+def read_secret(engine_id: str, service: str = SERVICE) -> tuple[str | None, bool]:
+    """The stored key and whether the keyring could be read at all.
+
+    Returns (value or None, True) when the keyring answered, and (None, False) when it could not
+    be read, so a caller can tell "no key" from "the keyring is locked or unavailable". The
+    caller logs; nothing is logged here.
+    """
+    try:
+        return keyring.get_password(service, engine_id) or None, True
+    except KeyringError:
+        return None, False
+
+
 def set_secret(engine_id: str, value: str, service: str = SERVICE) -> None:
     """Store a key for an engine; raises SecretStoreError when the keyring is unavailable."""
     try:

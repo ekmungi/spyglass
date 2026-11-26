@@ -1,7 +1,7 @@
 """Plug-ins HTTP API: the list with each state, saving a connector's form, and the "Test" call.
 
 Paths are relative to /api/radar. A key sent to PUT goes to the operating system's key store only;
-no response, log line or file ever contains one. Both addresses that change or try something
+no response, log line or file ever contains one. A secret field sent as null is removed. Both addresses that change or try something
 refuse a request that a page on another site started, and the body must be JSON.
 """
 
@@ -58,8 +58,8 @@ def put_plugin(plugin_id: str, request: Request, body: Any = Body(default=None))
         raise HTTPException(status_code=422,
                             detail=f"The {plugin.name.lower()} has nothing to set up.")
     try:
-        secrets, plain = plugin_update.validate(settings, plugin, fields)
-        plugin_update.apply(settings, secrets, plain)
+        secrets, plain, removals = plugin_update.validate(settings, plugin, fields)
+        plugin_update.apply(settings, secrets, plain, removals)
     except plugin_update.FieldError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except SecretStoreError as exc:
@@ -73,5 +73,9 @@ async def test_plugin(plugin_id: str, request: Request) -> dict:
     """Try the plug-in once, within a time limit; answers {"ok", "message"}."""
     if plugin_id not in BY_ID:
         raise _unknown(plugin_id)
-    return await run_in_threadpool(
-        plugin_check.run_test, request.app.state.engine, request.app.state.settings, plugin_id)
+    try:
+        return await run_in_threadpool(
+            plugin_check.run_test, request.app.state.engine, request.app.state.settings,
+            plugin_id)
+    except plugin_check.CheckBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc

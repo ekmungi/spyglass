@@ -34,7 +34,6 @@ from spyglass_service.cards import materialize_cards
 from spyglass_service.categories import migrate_categories_once, migrate_group_label_to_category
 from spyglass_service.collectors.factory import build_collectors
 from spyglass_service.config import Settings, apply_overlay
-from spyglass_service.radar.connector_secrets import sync_connector_secrets
 from spyglass_service.desktop.datadir import record_data_version
 from spyglass_service.desktop.platform_base import DesktopPlatform
 from spyglass_service.db import backfill_rss_feed_urls, check_db_integrity, create_db_engine, init_db
@@ -162,9 +161,6 @@ def create_app(
 
     # Dashboard-edited settings overlay the env config on every start.
     settings = apply_overlay(settings)
-    # Keys the reader saved in Settings live in the key store; copy them into the settings object so
-    # every reader of the settings sees them (the environment still wins).
-    sync_connector_secrets(settings)
     # Resolve the yt-transcribe CLI once (explicit setting or auto-discovery) so video
     # full-text finds the binary even when ~/.local/bin is not on the service's PATH.
     set_yt_transcribe_cmd(settings.yt_transcribe_cmd or discover_yt_transcribe(settings.vault_path))

@@ -1,14 +1,17 @@
 """The "Test" button of a plug-in: try the connector's key once and say in one sentence what happened.
 
 Each test reads only (it never posts, sends or changes anything), has a time limit, and answers
-`{"ok": bool, "message": str}`. A message never contains a key. The outcomes are: connected (with
-what was found), the key was not accepted, the channel or label was not found, there is no network
-connection, or the test took too long.
+`{"ok": bool, "message": str}`. The limit is the clients' own timeout for each request plus a
+deadline checked between the steps, so no helper thread is ever left running. One test of a
+connector runs at a time; a second is refused. A message never contains a key. The outcomes are:
+connected (with what was found), the key was not accepted, the channel or label was not found,
+there is no network connection, or the test took too long.
 """
 
 import imaplib
 import logging
 import threading
+import time
 from collections.abc import Callable
 
 import httpx
@@ -24,7 +27,7 @@ logger = logging.getLogger(__name__)
 # The longest a whole test may take, and the limit for each request inside it (seconds).
 TEST_SECONDS = 20.0
 REQUEST_SECONDS = 8.0
-# Tests replace these: an HTTP transport for the web calls, and the way a mail connection opens.
+# Tests replace this: an HTTP transport for the web calls.
 TRANSPORT: httpx.BaseTransport | None = None
 SLACK_AUTH_URL = "https://slack.com/api/auth.test"
 SLACK_HISTORY_URL = "https://slack.com/api/conversations.history"
@@ -35,6 +38,28 @@ NO_CHANNEL_CODES = frozenset({"channel_not_found", "not_in_channel", "is_archive
 
 NO_NETWORK = "Spyglass could not reach {0}. Check this computer's internet connection."
 TOO_LONG = "The test took too long and was stopped. Try again in a moment."
+BUSY = "A test of this connector is already running. Wait for it to finish."
+
+# The connectors whose test is running now; a second test of one of them is refused.
+_running: set[str] = set()
+_running_lock = threading.Lock()
+
+
+class CheckBusy(RuntimeError):
+    """A test of the same connector is already running; the message is one plain sentence."""
+
+
+class Deadline:
+    """The end of the whole test; `check` raises TimeoutError once it has passed."""
+
+    def __init__(self, seconds: float) -> None:
+        """Start counting now."""
+        self._end = time.monotonic() + seconds
+
+    def check(self) -> None:
+        """Raise TimeoutError when the time is up (called between the steps of a test)."""
+        if time.monotonic() > self._end:
+            raise TimeoutError("the test ran out of time")
 
 
 def _plural(count: int, noun: str) -> str:
@@ -57,7 +82,7 @@ def _slack_code(payload: dict) -> str:
     return code if code.replace("_", "").isalnum() and code.islower() else "unknown"
 
 
-def check_slack(settings: object) -> tuple[bool, str]:
+def check_slack(settings: object, deadline: Deadline) -> tuple[bool, str]:
     """Test the bot token, the channel and (when set) the app token."""
     token = connector_secret(settings, "slack_bot_token")[0]
     channel = str(getattr(settings, "slack_capture_channel", "") or "")
@@ -67,6 +92,7 @@ def check_slack(settings: object) -> tuple[bool, str]:
         return False, "Add the channel ID first, then test again."
     with api_client("slack_bot_token", timeout=REQUEST_SECONDS, transport=TRANSPORT) as client:
         auth = _slack_call(client, "slack_bot_token", SLACK_AUTH_URL, token, {})
+        deadline.check()
         if not auth.get("ok"):
             code = _slack_code(auth)
             if code in BAD_KEY_CODES:
@@ -75,6 +101,7 @@ def check_slack(settings: object) -> tuple[bool, str]:
             return False, f"Slack refused the bot token ({code.replace('_', ' ')})."
         history = _slack_call(client, "slack_bot_token", SLACK_HISTORY_URL, token,
                               {"channel": channel, "limit": 20})
+    deadline.check()
     if not history.get("ok"):
         code = _slack_code(history)
         if code in NO_CHANNEL_CODES:
@@ -87,10 +114,10 @@ def check_slack(settings: object) -> tuple[bool, str]:
     count = len(history.get("messages") or [])
     found = (f"Found {_plural(count, 'recent message')} in the channel." if count
              else "The channel has no messages yet.")
-    return _slack_live(settings, f"Connected to Slack. {found}")
+    return _slack_live(settings, f"Connected to Slack. {found}", deadline)
 
 
-def _slack_live(settings: object, connected: str) -> tuple[bool, str]:
+def _slack_live(settings: object, connected: str, deadline: Deadline) -> tuple[bool, str]:
     """Add the live-connection result to the sentence for a working bot token."""
     from spyglass_service.radar.sources.slack_socket import SlackLiveError, open_connection_url
 
@@ -99,6 +126,7 @@ def _slack_live(settings: object, connected: str) -> tuple[bool, str]:
         return True, connected
     try:
         open_connection_url(app_token, transport=TRANSPORT)
+        deadline.check()
     except SlackLiveError as exc:
         if exc.fatal:
             return False, ("The bot token works and the channel was found, but Slack did not "
@@ -108,10 +136,24 @@ def _slack_live(settings: object, connected: str) -> tuple[bool, str]:
 
 
 def _imap_connect(settings: object) -> imaplib.IMAP4_SSL:
-    """Open an authenticated mail connection (the collector's own function)."""
-    from spyglass_service.radar.sources.gmail import _connect
+    """Open an authenticated mail connection; every step of it times out after `REQUEST_SECONDS`.
 
-    return _connect(settings)  # type: ignore[arg-type]
+    The app password may only go to Gmail's mail server; the check runs before connecting.
+    """
+    from spyglass_service.radar.sources.gmail import IMAP_HOST, IMAP_PORT
+
+    assert_secret_destination("gmail_app_password", f"imaps://{IMAP_HOST}:{IMAP_PORT}/")
+    conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, timeout=REQUEST_SECONDS)
+    try:
+        conn.login(str(getattr(settings, "gmail_address", "")),
+                   connector_secret(settings, "gmail_app_password")[0] or "")
+    except BaseException:
+        try:
+            conn.shutdown()
+        except (imaplib.IMAP4.error, OSError):
+            logger.debug("the mail connection did not close cleanly")
+        raise
+    return conn
 
 
 def _label_count(conn: imaplib.IMAP4_SSL, label: str) -> int | None:
@@ -126,7 +168,7 @@ def _label_count(conn: imaplib.IMAP4_SSL, label: str) -> int | None:
         return 0
 
 
-def check_mail(settings: object) -> tuple[bool, str]:
+def check_mail(settings: object, deadline: Deadline) -> tuple[bool, str]:
     """Test the address and app password, then that both labels exist."""
     address = str(getattr(settings, "gmail_address", "") or "")
     password = connector_secret(settings, "gmail_app_password")[0]
@@ -141,8 +183,10 @@ def check_mail(settings: object) -> tuple[bool, str]:
                        "password from Google, not your normal password.")
     found = []
     try:
+        deadline.check()
         for label in (settings.gmail_newsletter_label, settings.gmail_capture_label):  # type: ignore[attr-defined]
             count = _label_count(conn, label)
+            deadline.check()
             if count is None:
                 return False, (f"Gmail signed in, but there is no label called {label}. "
                                "Create it in Gmail, or change the name here.")
@@ -155,7 +199,7 @@ def check_mail(settings: object) -> tuple[bool, str]:
     return True, "Connected to Gmail. Found " + " and ".join(found) + "."
 
 
-def check_raindrop(settings: object) -> tuple[bool, str]:
+def check_raindrop(settings: object, deadline: Deadline) -> tuple[bool, str]:
     """Test that the token can read the account's bookmarks."""
     token = connector_secret(settings, "raindrop_token")[0]
     if not token:
@@ -164,6 +208,7 @@ def check_raindrop(settings: object) -> tuple[bool, str]:
     with api_client("raindrop_token", timeout=REQUEST_SECONDS, transport=TRANSPORT) as client:
         response = client.get(RAINDROP_URL, params={"perpage": 1},
                               headers={"Authorization": f"Bearer {token}"})
+    deadline.check()
     if response.status_code in (401, 403):
         return False, ("Raindrop did not accept this token. Create a new test token and "
                        "paste it again.")
@@ -175,31 +220,10 @@ def check_raindrop(settings: object) -> tuple[bool, str]:
     return True, "Connected to Raindrop."
 
 
-CHECKS: dict[str, tuple[Callable[[object], tuple[bool, str]], str]] = {
+CHECKS: dict[str, tuple[Callable[[object, Deadline], tuple[bool, str]], str]] = {
     "slack": (check_slack, "Slack"), "mail": (check_mail, "Gmail"),
     "raindrop": (check_raindrop, "Raindrop"),
 }
-
-
-def _within(seconds: float, work: Callable[[], tuple[bool, str]]) -> tuple[bool, str] | None:
-    """Run `work` in a helper thread; None when it did not finish in time (it is then abandoned)."""
-    result: list[tuple[bool, str] | BaseException] = []
-
-    def run() -> None:
-        """Keep the outcome or the error for the waiting caller."""
-        try:
-            result.append(work())
-        except BaseException as exc:  # noqa: BLE001 -- handed to the caller, never lost
-            result.append(exc)
-
-    thread = threading.Thread(target=run, daemon=True, name="plugin-test")
-    thread.start()
-    thread.join(seconds)
-    if not result:
-        return None
-    if isinstance(result[0], BaseException):
-        raise result[0]
-    return result[0]
 
 
 def run_test(engine: Engine, settings: object, plugin_id: str) -> dict:
@@ -207,6 +231,9 @@ def run_test(engine: Engine, settings: object, plugin_id: str) -> dict:
 
     Returns:
         {"ok": bool, "message": str}; one plain sentence, never containing a key.
+
+    Raises:
+        CheckBusy: A test of the same connector is already running.
     """
     check = CHECKS.get(plugin_id)
     if check is None:
@@ -216,8 +243,12 @@ def run_test(engine: Engine, settings: object, plugin_id: str) -> dict:
             return {"ok": True, "message": f"The {name.lower()} is installed and ready."}
         return {"ok": False, "message": f"The {name.lower()} is not installed."}
     function, service = check
+    with _running_lock:
+        if plugin_id in _running:
+            raise CheckBusy(BUSY)
+        _running.add(plugin_id)
     try:
-        outcome = _within(TEST_SECONDS, lambda: function(settings))
+        outcome = function(settings, Deadline(TEST_SECONDS))
     except (httpx.TimeoutException, TimeoutError):
         return {"ok": False, "message": TOO_LONG}
     except (httpx.TransportError, OSError):
@@ -228,6 +259,7 @@ def run_test(engine: Engine, settings: object, plugin_id: str) -> dict:
     except Exception as exc:  # noqa: BLE001 -- a test must always answer in a sentence
         logger.warning("the %s test failed: %s", plugin_id, type(exc).__name__)
         return {"ok": False, "message": f"The test could not be completed ({type(exc).__name__})."}
-    if outcome is None:
-        return {"ok": False, "message": TOO_LONG}
+    finally:
+        with _running_lock:
+            _running.discard(plugin_id)
     return {"ok": outcome[0], "message": outcome[1]}
