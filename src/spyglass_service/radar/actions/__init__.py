@@ -7,5 +7,6 @@ from spyglass_service.radar.actions import (  # noqa: F401 -- each module regist
     feed_actions,
     profile_actions,
     settings_actions,
+    sources_actions,
     status_actions,
 )
