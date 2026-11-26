@@ -14,8 +14,10 @@ was read, a proposal item on a host the reader did not name is dropped.
 which the address turns into an idle comment line).
 """
 
+import dataclasses
 import logging
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Engine as DbEngine
@@ -82,10 +84,11 @@ class _Turn:
     """The state of one turn: what was shown, the steps, and its level of caution (`caution`)."""
 
     def __init__(self, db: DbEngine, settings: Any, app_state: Any, agent: Agent, thread_id: int,
-                 engine: Any, engine_id: str | None, model: str, said: list[str]) -> None:
-        """Hold what the turn needs; `said` are the reader's messages of this conversation."""
+                 engine: Any, engine_id: str | None, model: str, said: list[str],
+                 token: str | None) -> None:
+        """Hold what the turn needs; `said` are the reader's messages, `token` the conversation's code."""
         self.db, self.settings, self.agent, self.thread_id = db, settings, agent, thread_id
-        self.engine, self.engine_id, self.model = engine, engine_id, model
+        self.engine, self.engine_id, self.model, self.token = engine, engine_id, model, token
         self.ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
         self.caution = Caution(agent, self.ctx, hosts_named(said), said_words(said))
         self.saved_level = 0
@@ -136,7 +139,7 @@ class _Turn:
     def save_level(self) -> None:
         """Keep a raised level on the conversation at once, so a later turn starts from it."""
         if self.caution.level > self.saved_level:
-            raise_level(self.db, self.thread_id, self.caution.level)
+            raise_level(self.db, self.thread_id, self.caution.level, self.token)
             self.saved_level = self.caution.level
 
     def run_call(self, index: int, call: ActionCall) -> tuple[dict, str]:
@@ -147,7 +150,9 @@ class _Turn:
             step = refused_step(name, refusal)
             text = prompt.result_text(index, call, False, True, refusal)
         else:
-            result = run_action(self.ctx, name, call.args, actor=actor_for(self.agent),
+            # The sites this reply may open, every redirect hop included (None: no limit).
+            ctx = dataclasses.replace(self.ctx, allowed_hosts=self.caution.site_limit())
+            result = run_action(ctx, name, call.args, actor=actor_for(self.agent),
                                 allowed=self.agent.actions)
             step = step_for(name, call.args, result)
             payload = result.result if result.ok else result.error
@@ -163,7 +168,8 @@ class _Turn:
         row = new_row(self.thread_id, self.agent, checked) if checked is not None else None
         message_id, view = store_answer(
             self.db, self.thread_id, text="".join(self.words).strip(), steps=self.steps,
-            error=error, engine_id=self.engine_id, model=self.model, proposal=row)
+            error=error, engine_id=self.engine_id, model=self.model, token=self.token,
+            level=self.caution.level, proposal=row)
         if message_id is None:
             yield {"type": "error", "message": REPLACED}
             return
@@ -237,9 +243,22 @@ class _Turn:
         yield from self.end(TOO_MANY_ROUNDS)
 
 
+@dataclass(frozen=True)
+class _Start:
+    """What a turn starts from: the agent, the earlier messages, the engine and the conversation's code."""
+
+    agent: Agent
+    prior: list
+    engine: Any
+    engine_id: str | None
+    model: str
+    problem: str | None
+    token: str | None
+
+
 def _start(db: DbEngine, settings: Any, thread_id: int, content: str, engine: Any,
-           model: str | None, transport: Any) -> tuple:
-    """Load the conversation and choose the engine: (agent, earlier messages, engine, id, model, problem).
+           model: str | None, transport: Any) -> _Start:
+    """Load the conversation and choose the engine.
 
     A given `engine` is used as it is; otherwise the default engine is chosen, with the app's HTTP
     transport when it has one (tests give one).
@@ -249,12 +268,13 @@ def _start(db: DbEngine, settings: Any, thread_id: int, content: str, engine: An
         agent = get_agent(thread.agent) if thread is not None else None
         if agent is None:
             raise AgentThreadNotFound(thread_id)
-        prior = stored_messages(session, thread_id)
+        prior, token = stored_messages(session, thread_id), thread.agent_token
         if engine is not None:
-            return agent, prior, engine, getattr(engine, "id", "engine"), model or "", None
+            return _Start(agent, prior, engine, getattr(engine, "id", "engine"), model or "", None,
+                          token)
         found, engine_id, used_model, problem = threads.resolve_engine(
             settings, session, transport, content=content)
-        return agent, prior, found, engine_id, used_model or "", problem
+        return _Start(agent, prior, found, engine_id, used_model or "", problem, token)
 
 
 def run_agent_turn(db: DbEngine, settings: Any, app_state: Any, thread_id: int, content: str,
@@ -265,30 +285,32 @@ def run_agent_turn(db: DbEngine, settings: Any, app_state: Any, thread_id: int, 
     `engine` replaces the configured engine (the stand-in, for tests and evaluations); without it,
     `app_state.agent_engine` is used when set, and otherwise the default engine. Raises
     AgentThreadNotFound for a conversation that is not a page agent's, and AttachmentError for a
-    file not attached to it, both before anything is stored or yielded.
+    file not attached to it, both before anything is stored or yielded. A turn whose conversation
+    is replaced while it runs stores nothing more.
     """
     if engine is None:
         engine = getattr(app_state, "agent_engine", None)
     transport = getattr(app_state, "assist_transport", None)
-    agent, prior, found, engine_id, used_model, problem = _start(
-        db, settings, thread_id, content, engine, model, transport)
+    start = _start(db, settings, thread_id, content, engine, model, transport)
     attachments = attachment_details(settings_data_dir(settings), thread_id, attachment_ids or [])
-    return _turn_events(db, settings, app_state, agent, prior, thread_id, content, attachments,
-                        found, engine_id, used_model, problem)
+    return _turn_events(db, settings, app_state, start, thread_id, content, attachments)
 
 
-def _turn_events(db: DbEngine, settings: Any, app_state: Any, agent: Agent, prior: list,
-                 thread_id: int, content: str, attachments: list[dict], engine: Any,
-                 engine_id: str | None, model: str, problem: str | None) -> Iterator[dict]:
+def _turn_events(db: DbEngine, settings: Any, app_state: Any, start: _Start, thread_id: int,
+                 content: str, attachments: list[dict]) -> Iterator[dict]:
     """The generator behind `run_agent_turn`; nothing runs until the first event is asked for."""
-    store_user_message(db, thread_id, content, attachments, engine_id, model)
-    if engine is None:
-        store_answer(db, thread_id, text="", steps=[], error=problem, engine_id=engine_id,
-                     model=model)
-        yield {"type": "error", "message": problem}
+    agent, token = start.agent, start.token
+    if store_user_message(db, thread_id, content, attachments, start.engine_id, start.model,
+                          token) is None:
+        yield {"type": "error", "message": REPLACED}
         return
-    turn = _Turn(db, settings, app_state, agent, thread_id, engine, engine_id, model,
-                 [*user_texts(prior), content])
+    if start.engine is None:
+        store_answer(db, thread_id, text="", steps=[], error=start.problem,
+                     engine_id=start.engine_id, model=start.model, token=token)
+        yield {"type": "error", "message": start.problem}
+        return
+    turn = _Turn(db, settings, app_state, agent, thread_id, start.engine, start.engine_id,
+                 start.model, [*user_texts(start.prior), content], token)
     try:
         turn.saved_level = stored_level(db, thread_id)
         turn.caution.raise_to(turn.saved_level)  # a conversation never goes back to a lower level
@@ -297,7 +319,7 @@ def _turn_events(db: DbEngine, settings: Any, app_state: Any, agent: Agent, prio
             turn.caution.raise_to(OUTSIDE)
             turn.save_level()
         system = prompt.build_system(agent, state)
-        messages = trim_history([*prompt.history(prior),
+        messages = trim_history([*prompt.history(start.prior),
                                  {"role": "user", "content": prompt.user_turn(content, attachments)}])
         yield from turn.run(system, messages)
     except Exception:  # noqa: BLE001 -- any failure reaches the reader as a short sentence
@@ -308,4 +330,5 @@ def _turn_events(db: DbEngine, settings: Any, app_state: Any, agent: Agent, prio
         if not turn.finished:
             turn.finished = True
             store_answer(db, thread_id, text="".join(turn.words).strip(), steps=turn.steps,
-                         error=STOPPED, engine_id=engine_id, model=model)
+                         error=STOPPED, engine_id=start.engine_id, model=start.model, token=token,
+                         level=turn.caution.level)

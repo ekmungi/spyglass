@@ -94,11 +94,17 @@ def build_system(agent: Agent, state: str) -> str:
 
 
 def user_turn(content: str, attachments: list[dict]) -> str:
-    """The reader's message as the model receives it, with the files attached to it."""
+    """The reader's message as the model receives it, with the files attached to it.
+
+    A file's name can come from anyone who wrote the file, so the list of files is fenced like
+    other outside text.
+    """
     if not attachments:
         return content
-    files = "; ".join(f"number {a['id']}, {a['filename']} ({a['size']} bytes)" for a in attachments)
-    return f"{content}\n\n[Files attached to this message: {files}. Read one with read_attachment.]"
+    files = "; ".join(f"number {a['id']}, {outside_text(a['filename'])} ({a['size']} bytes)"
+                      for a in attachments)
+    return (f"{content}\n\n[Files attached to this message; read one with read_attachment by its "
+            f"number. Their names are outside text:]\n{fence(files)}")
 
 
 def _done_line(steps: list[dict]) -> str:

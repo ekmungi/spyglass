@@ -5,8 +5,13 @@ A page agent's conversation is an `AssistThread` whose `agent` names the agent; 
 `AgentProposal`. Each agent has one conversation; starting a new one deletes the old one with its
 attached files. The shapes returned here are the ones the interface is built against, with one
 more field, "level": how much outside text the conversation has taken in.
+
+Each conversation carries a random token. A turn remembers the token it started under, and storing
+its answer (with its steps and proposal) or raising the level does nothing once the conversation
+was replaced, so a stale turn can never write into a new conversation. Ids are never reused.
 """
 
+import secrets
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,6 +19,7 @@ from typing import Any
 from sqlalchemy import Engine as DbEngine
 from sqlmodel import Session, delete, select, update
 
+from spyglass_service.radar.agents import ids
 from spyglass_service.radar.agents.proposals import proposal_view
 from spyglass_service.radar.agents.rules import LEVEL_NAMES
 from spyglass_service.radar.attachments import AttachmentError, delete_thread_attachments
@@ -101,10 +107,18 @@ def stored_level(db: DbEngine, thread_id: int) -> int:
         return int(thread.agent_level or 0) if thread is not None else 0
 
 
-def raise_level(db: DbEngine, thread_id: int, level: int) -> None:
-    """Keep the higher of the stored level and `level` on the conversation; it never goes down."""
+def conversation_token(db: DbEngine, thread_id: int) -> str | None:
+    """The token of a page agent's conversation, or None when there is no such conversation."""
+    with Session(db) as session:
+        thread = agent_thread(session, thread_id)
+        return thread.agent_token if thread is not None else None
+
+
+def raise_level(db: DbEngine, thread_id: int, level: int, token: str | None) -> None:
+    """Keep the higher of the stored level and `level`, only while the conversation has `token`."""
     with Session(db) as session:
         session.exec(update(AssistThread).where(AssistThread.id == thread_id,
+                                                AssistThread.agent_token == token,
                                                 AssistThread.agent_level < level)
                      .values(agent_level=level))
         session.commit()
@@ -138,13 +152,12 @@ def open_thread(db: DbEngine, data_dir: Path, agent: str, *, new: bool = False) 
                                            "level": LEVEL_NAMES[0]}
     for thread in existing:
         delete_thread(db, data_dir, thread.id)
-    with Session(db) as session:
-        thread = AssistThread(agent=agent, title=f"{agent} assistant")
-        session.add(thread)
+    with ids.LOCK, Session(db) as session:
+        thread_id = ids.next_id(session, AssistThread)
+        session.add(AssistThread(id=thread_id, agent=agent, title=f"{agent} assistant",
+                                 agent_token=secrets.token_hex(16)))
         session.commit()
-        session.refresh(thread)
-        thread_id = thread.id
-    # A deleted conversation's number can be given out again; files left under it are not this one's.
+    # A number once used by another kind of conversation could hold files; they are not this one's.
     delete_thread_attachments(data_dir, thread_id)
     return {"id": thread_id, "agent": agent, "messages": [], "level": LEVEL_NAMES[0]}
 
@@ -166,15 +179,16 @@ def attachment_details(data_dir: Path, thread_id: int, ids: list[int]) -> list[d
 
 
 def store_user_message(db: DbEngine, thread_id: int, content: str, attachments: list[dict],
-                       engine_id: str | None, model: str | None) -> int:
-    """Store the reader's message with its attachments and note the engine on the conversation."""
+                       engine_id: str | None, model: str | None, token: str | None) -> int | None:
+    """Store the reader's message with its attachments; None when the conversation was replaced."""
     with Session(db) as session:
+        thread = session.get(AssistThread, thread_id)
+        if thread is None or thread.agent_token != token:
+            return None
         message = AssistMessage(thread_id=thread_id, role="user", content=content)
         session.add(message)
-        thread = session.get(AssistThread, thread_id)
-        if thread is not None:
-            thread.engine, thread.model, thread.updated_at = engine_id, model, utcnow()
-            session.add(thread)
+        thread.engine, thread.model, thread.updated_at = engine_id, model, utcnow()
+        session.add(thread)
         session.flush()
         session.add(AgentMessageDetail(message_id=message.id, attachments=dumps(attachments)))
         session.commit()
@@ -182,26 +196,29 @@ def store_user_message(db: DbEngine, thread_id: int, content: str, attachments: 
 
 
 def store_answer(db: DbEngine, thread_id: int, *, text: str, steps: list[dict], error: str | None,
-                 engine_id: str | None, model: str | None,
+                 engine_id: str | None, model: str | None, token: str | None, level: int = 0,
                  proposal: AgentProposal | None = None) -> tuple[int | None, dict | None]:
-    """Store the agent's answer with its steps and proposal; return (message id, proposal view).
+    """Store the agent's answer with its steps and proposal and raise the stored level to `level`.
 
-    Returns (None, None) when the conversation was deleted while the answer was being written.
+    Returns (message id, proposal view), or (None, None) and stores nothing when the conversation
+    no longer has the turn's `token` (it was replaced while the answer was being written).
     """
-    with Session(db) as session:
+    with ids.LOCK, Session(db) as session:
         thread = session.get(AssistThread, thread_id)
-        if thread is None:
+        if thread is None or thread.agent_token != token:
             return None, None
         message = AssistMessage(thread_id=thread_id, role="assistant", content=text, error=error,
                                 engine=engine_id, model=model)
         session.add(message)
         thread.updated_at = utcnow()
+        thread.agent_level = max(int(thread.agent_level or 0), level)
         session.add(thread)
         session.flush()
         session.add(AgentMessageDetail(message_id=message.id, steps=dumps(steps)))
         view = None
         if proposal is not None:
-            proposal.message_id = message.id
+            proposal.id = ids.next_id(session, AgentProposal)
+            proposal.message_id, proposal.thread_token = message.id, token
             session.add(proposal)
             session.flush()
             view = proposal_view(proposal)

@@ -30,3 +30,25 @@ def test_an_older_database_gains_the_agent_column_and_keeps_its_conversations(tm
         init_db(engine)  # a second start changes nothing
     finally:
         engine.dispose()
+
+
+def test_tables_made_by_an_earlier_build_of_this_release_gain_the_new_columns(tmp_path: Path):
+    path = tmp_path / "branch.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE assistthread (id INTEGER PRIMARY KEY, item_id INTEGER, "
+                     "brief_day VARCHAR, agent VARCHAR, agent_level INTEGER NOT NULL DEFAULT 0, "
+                     "title VARCHAR NOT NULL, engine VARCHAR, model VARCHAR, "
+                     "external_session VARCHAR, created_at DATETIME NOT NULL, "
+                     "updated_at DATETIME NOT NULL)")
+        conn.execute("CREATE TABLE agentproposal (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, "
+                     "message_id INTEGER, agent VARCHAR NOT NULL, intro VARCHAR NOT NULL, "
+                     "button VARCHAR NOT NULL, groups VARCHAR NOT NULL, applied BOOLEAN NOT NULL, "
+                     "applied_at DATETIME, selected VARCHAR NOT NULL, applied_steps VARCHAR NOT NULL, "
+                     "applied_message VARCHAR NOT NULL, created_at DATETIME NOT NULL)")
+    engine = create_db_engine(path)
+    try:
+        init_db(engine)
+        assert "agent_token" in {c["name"] for c in inspect(engine).get_columns("assistthread")}
+        assert "thread_token" in {c["name"] for c in inspect(engine).get_columns("agentproposal")}
+    finally:
+        engine.dispose()

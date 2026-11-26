@@ -5,8 +5,12 @@ only with the reader's own words), and addresses may be opened.
 
 Level A, "outside names seen": the page description holds a name from outside (a feed title, a
 watched name), or an action that returns outside text ran. A direct write runs only when it is not a
-removal and the reader named the thing it acts on; any other write is refused and goes through a
-proposal. Only addresses on sites the reader named are opened.
+removal, the reader named the thing it acts on, and every free-text input (a name, a label, a
+search, other names, a note, a topic) is the reader's own words; any other write is refused and
+goes through a proposal. Only addresses on sites the reader named are opened.
+
+The Profile agent opens only sites the reader named at every level, and an address with a user name
+or a password is refused everywhere.
 
 Level B, "material read": a web page or an attached file was read. Every direct write is refused,
 and only addresses on sites the reader named are opened.
@@ -21,13 +25,19 @@ from dataclasses import dataclass
 from spyglass_service.radar.actions.registry import ActionContext, get_action
 from spyglass_service.radar.agents.addresses import USERINFO, addresses_in, has_userinfo, host_allowed
 from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, returns_outside
-from spyglass_service.radar.agents.naming import is_removal, profile_text_named, target_named
+from spyglass_service.radar.agents.naming import (
+    free_text_named,
+    is_removal,
+    profile_text_named,
+    target_named,
+)
 from spyglass_service.radar.agents.protocol import ActionCall
 
 AFTER_READING = "After reading a page or a file, changes are offered as a proposal."
 AFTER_READING_ADDRESS = "After reading a page or a file, I can only open addresses you gave me."
 UNNAMED_SITE = ("I can only open addresses on sites you named; other sites are offered as a "
                 "proposal, and Spyglass tests the ones you choose.")
+NAMED_SITES = "I can only open addresses on sites you named."
 PROFILE_DIRECT = ("Only words you wrote yourself go into your profile directly; anything else is "
                   "offered as a proposal.")
 # The levels as numbers (stored on the conversation) and as words (in the conversation's answer).
@@ -73,6 +83,8 @@ class Caution:
         if any(has_userinfo(a) for a in found):
             return USERINFO  # at every level: a user name or password could carry data out
         unnamed_site = not all(host_allowed(a, self.hosts) for a in found)
+        if self.agent.named_sites_only and unnamed_site:
+            return NAMED_SITES
         if self.judged >= MATERIAL:
             if writes:
                 return AFTER_READING
@@ -83,8 +95,8 @@ class Caution:
         if self.judged < OUTSIDE:
             return None
         if writes:
-            if is_removal(name) or (self.agent.name != "profile"
-                                    and not target_named(self.ctx, call, self.said, self.hosts)):
+            named = (self.agent.name == "profile" or target_named(self.ctx, call, self.said, self.hosts))
+            if is_removal(name) or not named or not free_text_named(call, self.said):
                 return AFTER_READING
             return None
         return UNNAMED_SITE if unnamed_site else None
@@ -95,6 +107,12 @@ class Caution:
             self.raise_to(MATERIAL)
         elif returns_outside(call.name):
             self.raise_to(OUTSIDE)
+
+    def site_limit(self) -> frozenset[str] | None:
+        """The sites the current reply's actions may open, redirects included; None for no limit."""
+        if self.agent.named_sites_only or self.judged >= OUTSIDE:
+            return self.hosts
+        return None
 
     @property
     def material(self) -> bool:

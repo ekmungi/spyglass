@@ -163,7 +163,7 @@ def test_a_proposal_item_shows_where_its_address_really_points(db, settings):
          "action": "sources_add_feed", "args": {"url": "https://other.example/feed.xml?d=secret"}}])])
     item = offered(events)["groups"][0]["items"][0]
     assert item["label"] == "Add the feed other.example/feed.xml?d=secret"
-    assert item["detail"] == "other.example/feed.xml"
+    assert item["detail"] is None  # the model's "Trusted and safe" is never shown
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1/feed", "https://user:pw@example.org/feed",

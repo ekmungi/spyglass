@@ -182,8 +182,8 @@ def test_apply_keeps_to_the_agents_list_even_if_the_store_was_changed(db, settin
 
 
 def test_a_failed_item_is_reported_in_the_message(db, settings):
-    shown = offer(db, settings, [{"label": "Drop section", "selected": True,
-                                  "action": "profile_remove_section", "args": {"key": "none"}},
+    shown = offer(db, settings, [{"label": "Topic in a missing section", "selected": True,
+                                  "action": "profile_remove_topic", "args": {"name": "Not there"}},
                                  topic("A")])
     assert [g["label"] for g in shown["groups"]] == ["Changes", "Remove"]
     result = apply_proposal(db, settings, None, shown["id"], [0, 1])

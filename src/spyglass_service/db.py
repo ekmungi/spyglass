@@ -67,6 +67,10 @@ _ADDED_COLUMNS = [
     ("assistthread", "agent", "VARCHAR"),
     # The highest level of outside text a page agent's conversation has taken in (0 = none).
     ("assistthread", "agent_level", "INTEGER NOT NULL DEFAULT 0"),
+    # A random code of a page agent's conversation; a turn that started under another code stores nothing.
+    ("assistthread", "agent_token", "VARCHAR"),
+    # The conversation's code when a proposal was made (an earlier build of this release lacked it).
+    ("agentproposal", "thread_token", "VARCHAR NOT NULL DEFAULT ''"),
 ]
 
 

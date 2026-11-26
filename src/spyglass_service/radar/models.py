@@ -196,7 +196,8 @@ class AssistThread(SQLModel, table=True):
     `agent` names the page agent a conversation belongs to ("profile", "sources", "settings"); it is
     None for every conversation about an item, a brief or the feed, which never mix with an agent's.
     `agent_level` is the highest level of outside text an agent's conversation has taken in (0 none,
-    1 outside names seen, 2 material read); it never goes down.
+    1 outside names seen, 2 material read); it never goes down. `agent_token` is a random code
+    made with an agent's conversation: a turn remembers it and stores nothing when it has changed.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -204,6 +205,7 @@ class AssistThread(SQLModel, table=True):
     brief_day: str | None = Field(default=None, index=True)
     agent: str | None = Field(default=None, index=True)
     agent_level: int = 0
+    agent_token: str | None = None
     title: str = ""
     engine: str | None = None
     model: str | None = None
@@ -308,13 +310,16 @@ class AgentProposal(SQLModel, table=True):
     `groups` is JSON: [{"label", "items": [{"label", "detail", "selected", "action", "args"}]}]. The
     action and its inputs stay here; the interface only ever receives labels and indexes. Once
     applied, `selected` holds the chosen indexes, `applied_steps` the steps and `applied_message` the
-    sentence of the first apply, which every later apply returns unchanged.
+    sentence of the first apply, which every later apply returns unchanged. `thread_token` is the
+    conversation's code when the proposal was made; applying needs the same code. Ids are handed out
+    by the agents' code and never given out twice.
     """
 
     id: int | None = Field(default=None, primary_key=True)
     thread_id: int = Field(foreign_key="assistthread.id", index=True)
     message_id: int | None = Field(default=None, foreign_key="assistmessage.id", index=True)
     agent: str
+    thread_token: str = ""
     intro: str = ""
     button: str = ""
     groups: str = "[]"

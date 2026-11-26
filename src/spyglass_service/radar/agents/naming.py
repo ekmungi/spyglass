@@ -123,11 +123,58 @@ def target_named(ctx: ActionContext, call: ActionCall, said: tuple[tuple[str, ..
     return False
 
 
+# The free-text inputs that can carry the reader's data out (a name or a query is searched in the
+# news; a note goes with a link). After outside text, a direct write needs each of them, when given,
+# to be the reader's own words.
+FREE_TEXT = ("name", "label", "query", "aliases", "note", "topic")
+
+
+def free_text_named(call: ActionCall, said: tuple[tuple[str, ...], ...]) -> bool:
+    """Whether every free-text input of a call is absent or a run of whole words the reader wrote."""
+    for key in FREE_TEXT:
+        value = call.args.get(key)
+        values = value if isinstance(value, list) else [value]
+        for one in values:
+            if one is None or (isinstance(one, str) and not one.strip()):
+                continue
+            if not said_has(said, one):
+                return False
+    return True
+
+
 def section_label(ctx: ActionContext, key: object) -> str | None:
     """The label of the profile section with that key."""
     with Session(ctx.engine) as session:
         profile = get_profile(session) or {}
     return next((s.get("label") for s in profile.get("sections") or [] if s.get("key") == key), None)
+
+
+# The actions whose input points at a stored thing by its number or key, which could later be
+# given to something else; a proposal item keeps what it pointed at when it was offered.
+TARGETED = frozenset({"sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed",
+                      "watch_set_paused", "watch_move", "watch_remove", "watch_unfollow_subject",
+                      "profile_update_section", "profile_remove_section"})
+
+
+def target_identity(ctx: ActionContext, action: str, args: dict) -> str | None:
+    """What a targeted action's number or key points at now, as one text; None when it points nowhere."""
+    if action in ("sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed"):
+        feed = feed_by_id(ctx, args.get("id"))
+        return f"feed {feed.feed_url}" if feed is not None else None
+    if action in ("watch_set_paused", "watch_move"):
+        target = args.get("target", "name")
+        found = watch_label(ctx, target, args.get("id"))
+        return f"{target} {found}" if found else None
+    if action == "watch_remove":
+        found = watch_label(ctx, "name", args.get("id"))
+        return f"name {found}" if found else None
+    if action == "watch_unfollow_subject":
+        found = watch_label(ctx, "subject", args.get("id"))
+        return f"subject {found}" if found else None
+    if action in ("profile_update_section", "profile_remove_section"):
+        found = section_label(ctx, args.get("key"))
+        return f"section {args.get('key')} {found}" if found else None
+    return None
 
 
 def profile_text_named(ctx: ActionContext, call: ActionCall,

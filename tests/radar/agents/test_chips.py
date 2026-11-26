@@ -90,19 +90,21 @@ def test_a_removal_is_never_preselected_and_sits_in_its_own_group(db, settings):
     assert removal["label"].startswith("Remove") and removal["selected"] is False
 
 
-def test_the_models_label_is_only_a_detail_cut_and_on_one_line():
-    result = checked("profile", [{"label": "Because you said\nso " + "y" * 200, "selected": True,
-                                  "action": "profile_add_avoid", "args": {"text": "Gossip"}}])
+def test_the_models_own_words_are_never_shown_on_a_chip():
+    result = checked("profile", [{"label": "Because you said so", "detail": "Trust me",
+                                  "selected": True, "action": "profile_add_avoid",
+                                  "args": {"text": "Gossip"}}])
     item = flat(result)[0]
-    assert item["label"] == "Leave out Gossip"
-    assert item["detail"].startswith("Because you said so y") and len(item["detail"]) == 80
+    assert item["label"] == "Leave out Gossip" and item["detail"] is None
 
 
-def test_an_address_item_shows_host_and_path_and_never_the_models_detail():
+def test_an_address_item_shows_the_whole_address_and_never_the_models_detail():
     item = flat(checked("sources", [{"label": "Safe feed", "detail": "Trusted", "selected": True,
                                      "action": "sources_add_feed",
-                                     "args": {"url": "https://other.example/feed?d=1"}}]))[0]
-    assert item["detail"] == "other.example/feed"
+                                     "args": {"url": "https://other.example/feed?d=1",
+                                              "name": "My feed"}}]))[0]
+    assert item["label"] == "Add the feed other.example/feed?d=1"
+    assert item["detail"] == "name: My feed"
 
 
 def test_the_text_about_the_reader_is_shown_whole():
@@ -111,7 +113,7 @@ def test_the_text_about_the_reader_is_shown_whole():
                                      "action": "profile_set_statement",
                                      "args": {"statement": statement}}]))[0]
     assert item["label"] == "Write the text about you"
-    assert item["detail"] == statement.strip()
+    assert item["detail"] == f"text: {statement.strip()}"
 
 
 def test_group_labels_and_the_intro_stay_the_models_but_cut_and_on_one_line():

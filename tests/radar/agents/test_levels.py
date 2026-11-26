@@ -200,7 +200,7 @@ def test_a_later_reply_on_an_unnamed_site_ends_in_a_proposal(db, settings, web):
     assert steps[1]["detail"] == UNNAMED_SITE and steps[2]["detail"] == AFTER_READING
     item = offered(events)["groups"][0]["items"][0]
     assert item["label"] == "Add the feed batteries.example/rss"
-    assert item["detail"] == "batteries.example/rss"
+    assert item["detail"] is None
     assert feed_urls(db) == []
 
 

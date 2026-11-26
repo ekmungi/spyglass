@@ -48,7 +48,9 @@ class Agent:
     """One page agent.
 
     `actions` is every name it may run; `write_pages` are the pages whose write actions it may offer
-    in a proposal; `page_reads` are the reads that describe what the page holds now.
+    in a proposal; `page_reads` are the reads that describe what the page holds now. With
+    `named_sites_only` the agent opens only sites the reader named, at every level: the profile can
+    hold text that came from a CV or a page.
     """
 
     name: str
@@ -58,6 +60,7 @@ class Agent:
     title: str = ""
     write_pages: tuple[str, ...] = ()
     page_reads: tuple[str, ...] = ()
+    named_sites_only: bool = False
 
 
 def _names(*pages: str) -> list[str]:
@@ -69,7 +72,7 @@ AGENTS: dict[str, Agent] = {
     "profile": Agent(
         name="profile", page="profile", instruction_file="profile.md", title="Profile",
         actions=frozenset([*_names("profile"), *READING_TOOLS]),
-        write_pages=("profile",), page_reads=("profile_read",)),
+        write_pages=("profile",), page_reads=("profile_read",), named_sites_only=True),
     "sources": Agent(
         name="sources", page="sources", instruction_file="sources.md", title="Sources",
         actions=frozenset([*_names("sources", "watch"), *READING_TOOLS, "profile_read",
