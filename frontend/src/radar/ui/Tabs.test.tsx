@@ -210,6 +210,11 @@ describe('Tabs that are wider than their space', () => {
     expect(screen.getByRole('tablist')).not.toContainElement(screen.getByRole('button', { name: 'Show more tabs' }))
   })
 
+  it('paints the arrows above the strip, whose mask would otherwise hide the one at the start', () => {
+    const css = readFileSync(resolve(__dirname, 'primitives.css'), 'utf8')
+    expect(css).toMatch(/\.r-tabs__arrow\s*\{[^}]*z-index:\s*1/)
+  })
+
   it('hides the scroll bar of the strip', () => {
     const css = readFileSync(resolve(__dirname, 'primitives.css'), 'utf8')
     expect(css).toMatch(/\.r-tabs__list\s*\{[^}]*scrollbar-width:\s*none/)

@@ -458,6 +458,7 @@
    already fades out over. It only exists while tabs are hidden on its side. */
 .r-tabs__arrow {
   position: absolute;
+  z-index: 1;
   top: 0;
   bottom: 1px;
   display: inline-grid;
