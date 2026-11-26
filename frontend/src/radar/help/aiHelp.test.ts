@@ -32,6 +32,7 @@ describe('the help item "What the AI does in Spyglass"', () => {
     expect(text).toContain('The two jobs can use different engines.')
     expect(text).toContain('its engine decides most of the cost')
     expect(text).toMatch(/Then try.*in order.*out of credit, at its limit or not signed in/)
+    expect(text).toContain('The names and marks of the AI services belong to their owners and are shown only to identify each service.')
   })
 
   it('names the block at the top of the AI engines tab, and the tab no longer has a fold for engines that are not set up', () => {

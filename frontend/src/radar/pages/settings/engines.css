@@ -33,7 +33,7 @@
   --rst-engine-codex_cli: #6b7280;
 }
 
-/* The tile: two letters on the engine's colour. */
+/* The tile: the service's official mark in one colour, or two letters, on the engine's colour. */
 .rst-tile {
   flex: none;
   display: inline-grid;
@@ -51,6 +51,14 @@
   height: 22px;
   font-size: 10px;
   border-radius: var(--radius-sm);
+}
+.rst-tile--mark svg {
+  width: 16px;
+  height: 16px;
+}
+.rst-tile--sm.rst-tile--mark svg {
+  width: 13px;
+  height: 13px;
 }
 .rst-tile--add {
   background: transparent;

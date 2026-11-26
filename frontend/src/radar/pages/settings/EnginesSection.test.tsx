@@ -138,7 +138,7 @@ describe('the engines in three groups', () => {
   it('puts the tile, the name, the state, "Can judge" and the control of an engine on its card', () => {
     show()
     const openrouter = card('OpenRouter')
-    expect(openrouter.querySelector('.rst-tile')).toHaveTextContent('OR')
+    expect(openrouter.querySelector('.rst-tile svg path')).not.toBeNull()
     expect(openrouter.querySelector('.rst-tile')?.getAttribute('style')).toContain('--rst-engine-openrouter')
     expect(within(openrouter).getByText('Not configured')).toBeInTheDocument()
     expect(within(openrouter).getByText('Can judge')).toBeInTheDocument()
@@ -154,8 +154,9 @@ describe('the engines in three groups', () => {
     expect(within(card('Codex CLI')).queryByText('Can judge')).not.toBeInTheDocument()
 
     expect(within(card('LM Studio')).getByLabelText('Server address for LM Studio (this computer)')).toHaveValue('http://localhost:1234/v1')
-    const letters = Array.from(document.querySelectorAll('.rst-card:not(.rst-card--add) .rst-tile')).map((tile) => tile.textContent)
-    expect(letters).toEqual(['OR', 'CL', 'OA', 'GG', 'CC', 'AG', 'CX', 'LM', 'OL'])
+    // The official mark where the icon set holds one, the two letters otherwise.
+    const tiles = Array.from(document.querySelectorAll('.rst-card:not(.rst-card--add) .rst-tile')).map((tile) => (tile.querySelector('svg') ? 'mark' : tile.textContent))
+    expect(tiles).toEqual(['mark', 'mark', 'OA', 'mark', 'mark', 'AG', 'CX', 'mark', 'mark'])
   })
 
   it('keeps the long explanations behind the info icon of each card', () => {

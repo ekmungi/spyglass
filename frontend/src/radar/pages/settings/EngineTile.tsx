@@ -1,6 +1,8 @@
-// EngineTile: an engine's mark, a small square tile with its two letters on a colour of its own.
+// EngineTile: an engine's mark, a small square tile on a colour of its own: the service's official mark
+// in one colour where the icon set holds one, and its two letters otherwise.
 import type { CSSProperties } from 'react'
 import type { EngineRow } from './api'
+import { BRAND_MARKS } from './brandMarks'
 import { monogramOf, tileColourOf } from './engineFacts'
 
 export interface EngineTileProps {
@@ -11,10 +13,18 @@ export interface EngineTileProps {
 
 /** The tile; it is hidden from screen readers, because the engine's name always stands beside it. */
 export function EngineTile({ engine, size = 'md' }: EngineTileProps) {
+  const mark = BRAND_MARKS[engine.id]
   const style = { '--rst-tile-bg': tileColourOf(engine) } as CSSProperties
+  const classes = ['rst-tile', size === 'sm' ? 'rst-tile--sm' : '', mark ? 'rst-tile--mark' : ''].filter(Boolean).join(' ')
   return (
-    <span className={size === 'sm' ? 'rst-tile rst-tile--sm' : 'rst-tile'} style={style} aria-hidden="true">
-      {monogramOf(engine)}
+    <span className={classes} style={style} aria-hidden="true">
+      {mark ? (
+        <svg viewBox="0 0 24 24" fill="currentColor" focusable="false" xmlns="http://www.w3.org/2000/svg">
+          <path d={mark.path} />
+        </svg>
+      ) : (
+        monogramOf(engine)
+      )}
     </span>
   )
 }
