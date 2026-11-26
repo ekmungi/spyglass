@@ -144,7 +144,7 @@ export const ASKING_GROUP: HelpGroup = {
       title: 'Choose the engine and model, and read the usage line',
       purpose: 'Pick which AI answers, and see what an answer cost in tokens.',
       steps: [
-        'In the assistant panel, open the list at the top (named {{Engine}}) and choose an engine and model.',
+        'In the assistant panel, open the engine control at the top, which shows the engine and model in use, and choose an engine and model.',
         'To set the starting engine, open {{Settings}}, then the {{AI engines}} tab, and press {{Change}} in the row {{The assistant}} of the block {{Which AI does what}}. To add a key, paste it into the card of its engine under the block.',
         'Hover over an answer: a quiet line shows the model, how much it read, how much came from cache, and how much it wrote.',
         'For totals, open {{Settings}}, then the {{Privacy and usage}} tab, and press the row {{Usage}} to open it.',

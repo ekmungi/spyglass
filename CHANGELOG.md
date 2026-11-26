@@ -18,6 +18,16 @@ An existing data folder keeps what it had. The first start after the upgrade wri
 earlier release provided, so what you read does not change.
 
 ### Added
+- **An engine menu in the chat of the page assistants.** Under the title of the assistant of
+  Profile, Sources and Settings, a control shows which AI engine and model answer, with the engine's
+  mark. Press it to choose another engine, or another model of the engine in use, without leaving
+  the chat. The menu changes the same saved setting as **The assistant** in **Settings**, on the
+  **AI engines** tab, so the chat and Settings always agree and each shows a change made in the
+  other without reloading the page. A choice applies from the next message. The control cannot be
+  used while an answer is being written, and a choice that cannot be saved shows the service's reason and keeps the
+  earlier one. The assistant of Today, the Feed and the reader uses the same menu for its pick, which
+  this browser remembers. The Help topics "What the AI does in Spyglass" and "Which AI does what" say
+  so. The engine itself is still only yours to choose: no assistant can change it.
 - **An empty start.** Until an AI engine, a profile and a source exist, **Today** shows "Set up
   Spyglass" with four steps, each saying what it is for and what you do: set up the AI, introduce
   yourself, choose where your material comes from, and your first brief, which starts by itself.

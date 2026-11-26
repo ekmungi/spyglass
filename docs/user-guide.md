@@ -322,8 +322,10 @@ and a count; press the row to list them. For an
 engine that needs a key (OpenRouter, Anthropic, OpenAI, Google Gemini), paste the key into its box
 and save; it is kept in the Windows credential store. For a program running on your own computer
 (Ollama or LM Studio) nothing is needed except that it is running. Then choose which engine and
-model the assistant starts with. You can change engine for any single question using the list in
-the assistant panel.
+model the assistant starts with. In the assistant of Today, the Feed and the reader you can change
+engine for any single question with the engine control at the top of the panel. The assistants of
+Profile, Sources and Settings have the same control, but it changes the setting itself (see section
+13).
 
 The judging that happens in the background, before you see anything, has its own setting: under
 the engines list, **AI for the daily judging** lets you choose which engine does it and the order
@@ -529,7 +531,7 @@ always fails, send in a link to a copy of the article from another site instead.
 **The assistant says there is no credit.**
 That message comes from the engine you chose, not from Spyglass. Open **Settings**, check the
 engine's account with its provider (for OpenRouter, the credits page of your account), add credit,
-or choose a different engine from the list in the assistant panel. A local engine (Ollama or LM
+or choose a different engine with the engine control at the top of the assistant panel. A local engine (Ollama or LM
 Studio) never needs credit.
 
 **My computer has no recent backup of the database.**
@@ -578,6 +580,13 @@ under the panel's title says so.
     topic to your profile.
   - On **Settings**: to change the brief time, the time zone, how often Spyglass collects, the
     reading settings or the other plain settings, or to switch a privacy protection on.
+- **Which AI answers.** Under the title, a control shows the engine and model in use, for example
+  "Claude Code · Sonnet". Press it to list the engines that are set up and, for the one in use, its
+  models, and choose one. Spyglass saves the choice at once, and the next message uses it. This is
+  the same setting as **The assistant** in **Settings**, on the **AI engines** tab, so the two always
+  agree, whichever you change. The control cannot be used while an answer is being written. If the
+  choice cannot be saved, the control says why and keeps the earlier one. **Set up another engine**
+  at the end of the list opens the **AI engines** tab; when no engine is set up, the control says so.
 - **Giving it something to read.** Paste an address, or press the paperclip **Attach a file** to give
   it a PDF, a plain text or a Markdown file (up to 20 MB, and a PDF up to 200 pages). A file belongs
   to the conversation it was attached in.

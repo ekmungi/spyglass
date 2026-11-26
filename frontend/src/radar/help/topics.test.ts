@@ -108,6 +108,14 @@ describe('the topics', () => {
   })
 })
 
+describe('the topic "Which AI does what"', () => {
+  it('says that the assistants of Profile, Sources and Settings change the engine from a menu', () => {
+    const text = JSON.stringify(findTopic('which-ai-does-what')?.description)
+    expect(text).toContain('from the menu at the top of their panel')
+    expect(text).toContain('the same setting as The assistant')
+  })
+})
+
 describe('finding topics', () => {
   it('finds a topic by id and returns undefined for an unknown id', () => {
     expect(findTopic('which-ai-does-what')?.title).toBe('Which AI does what')

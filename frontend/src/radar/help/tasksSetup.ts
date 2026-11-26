@@ -33,6 +33,7 @@ export const SETUP_GROUP: HelpGroup = {
         'The daily judging runs after each collection: it reads every new story against your profile, decides how much it matters to you, writes what the story says and why it matters, and from the stories that matter it writes your daily brief.',
         'The two jobs can use different engines. The judging runs on many stories every day, so its engine decides most of the cost.',
         'To choose, open {{Settings}}, then the {{AI engines}} tab, and press {{Change}} in the row of the job in the block {{Which AI does what}}.',
+        'On Profile, Sources and Settings you can also change the engine and model of the assistant from the menu at the top of its panel; it changes the same setting as the row {{The assistant}}, and applies from your next message.',
         'For the judging, {{Then try}} is the list of engines that Spyglass tries, in order, when the first choice cannot judge because it is out of credit, at its limit or not signed in.',
         'The names and marks of the AI services belong to their owners and are shown only to identify each service.',
       ],

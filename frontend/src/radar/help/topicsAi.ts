@@ -95,7 +95,7 @@ export const WHICH_AI: HelpTopic = {
     },
     {
       kind: 'text',
-      text: 'The judging runs on many stories every day, so its engine decides most of the cost. The Privacy and usage tab shows what the calls cost. A program on this computer, such as Claude Code, counts as set up only when you switch it on or name it. Being installed is not enough.',
+      text: 'The judging runs on many stories every day, so its engine decides most of the cost. The Privacy and usage tab shows what the calls cost. A program on this computer, such as Claude Code, counts as set up only when you switch it on or name it. Being installed is not enough. The assistants of Profile, Sources and Settings also let you change their engine and model from the menu at the top of their panel, which is the same setting as The assistant.',
     },
     {
       kind: 'text',

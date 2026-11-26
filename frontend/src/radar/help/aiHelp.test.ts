@@ -35,6 +35,15 @@ describe('the help item "What the AI does in Spyglass"', () => {
     expect(text).toContain('The names and marks of the AI services belong to their owners and are shown only to identify each service.')
   })
 
+  it('says that the assistants of Profile, Sources and Settings can change the engine from a menu, which is the same setting', () => {
+    const text = textOf(AI_HELP_TASK)
+    expect(text).toContain('the menu at the top of its panel')
+    expect(text).toContain('the same setting as the row The assistant')
+    const choose = findTask('choose-engine-and-model')?.steps.join(' ') ?? ''
+    expect(choose).toContain('the engine control at the top')
+    expect(choose).not.toContain('named {{Engine}}')
+  })
+
   it('names the block at the top of the AI engines tab, and the tab no longer has a fold for engines that are not set up', () => {
     expect(findTask(AI_HELP_TASK)?.steps.join(' ')).toContain('{{Which AI does what}}')
     const choose = findTask('choose-engine-and-model')?.steps.join(' ') ?? ''
