@@ -1,6 +1,7 @@
 // Sample mode: a fetch replacement that answers every /api/radar endpoint from fixtures, with
 // short delays so loading states show. Enabled by ?mock=1 or VITE_RADAR_MOCK=1.
 import type { AssistAction, Engine, ItemDetail, Profile, RadarItem, SendMessageBody, WatchEntity, WatchPatchBody } from '../api/types'
+import { agentsRoute, resetAgentsMock } from './agents'
 import { answerFor, sseStream } from './answers'
 import { buildBrief, localDay } from './brief'
 import { buildPapers, buildStatus, buildTodayStatus, ENGINES, EXAMPLES, groupWatch, PROFILE, SOURCES } from './catalog'
@@ -34,6 +35,7 @@ export function resetMockState(): void {
   resetFilingMock()
   resetFeedMock()
   resetPluginsMock()
+  resetAgentsMock()
   engines = ENGINES
   profile = PROFILE
 }
@@ -282,6 +284,7 @@ async function route(method: string, path: string, params: URLSearchParams, body
   if (parts[0] === 'items' && parts[2] === 'claude') return claudeRoute(method, id, parts[3] ?? '', body)
   if (parts[0] === 'projects') return projectsRoute(method, body)
   if (parts[0] === 'plugins') return pluginsRoute(method, parts, body)
+  if (parts[0] === 'agents') return agentsRoute(method, parts, body, form)
   if (method === 'GET' && path === '/privacy/outbound') {
     const topics = profile.topics.map((topic) => `- ${topic.name}`).join('\n')
     return privacyRoute(`${profile.statement}\n\nTopics:\n${topics}\n\nLeave out: ${profile.avoid.join(', ')}`, EXAMPLES.liked, EXAMPLES.disliked)

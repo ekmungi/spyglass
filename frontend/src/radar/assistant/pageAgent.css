@@ -1,0 +1,145 @@
+/* The page assistant: the button beside a page title, the scope line, the steps, the proposal chips,
+   the attached-file pill and the quiet "page changed" line. Written with the app's own tokens. */
+
+/* A page title with the assistant button at its top right. */
+.r-titlerow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.r-titlerow .r-iconbtn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* What the assistant may do on this page, under the header. */
+.r-assist__scope {
+  margin: 0;
+  padding: 8px var(--space-4) 8px var(--space-5);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+.r-assist__scope strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* What the agent did: one line for each step, with a tick. */
+.r-steps {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.r-steps__item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.r-steps__item svg {
+  margin-top: 3px;
+  color: var(--positive, var(--accent));
+}
+.r-steps__item strong {
+  font-weight: 600;
+}
+/* A step the agent was refused is neutral: no tick colour, a muted line, its reason beside it. */
+.r-steps__item--refused svg,
+.r-steps__item--refused strong {
+  color: var(--muted);
+}
+
+/* A proposal: labelled rows of chips that switch on and off, then the counted button. */
+.r-prop {
+  margin-top: var(--space-2);
+}
+.r-prop__intro {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.r-prop__kind {
+  margin: var(--space-3) 0 6px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.r-prop__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 var(--space-2);
+}
+.r-prop__chips .r-chip {
+  background: transparent;
+}
+.r-prop__chips .r-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.r-prop__chips .r-chip:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.r-prop > .r-btn {
+  margin-top: var(--space-3);
+}
+.r-prop__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* A file attached to a message, or waiting above the composer. */
+.r-filepill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0 0 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+}
+.r-filepill__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-filepill__remove {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+.r-msg__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.r-composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-2);
+}
+.r-composer__refusal {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.r-composer__box .r-iconbtn {
+  flex: none;
+}
+
+/* The line a page shows when its assistant changed it under the reader's unsaved edits. */
+.r-pagechanged {
+  margin: 0 0 var(--space-3);
+}

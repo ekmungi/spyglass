@@ -13,6 +13,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  CircleCheck,
+  CircleMinus,
   CircleDashed,
   CircleHelp,
   CodeXml,
@@ -35,6 +37,7 @@ import {
   Moon,
   Newspaper,
   PanelRightClose,
+  Paperclip,
   Pause,
   Play,
   Plus,
@@ -103,6 +106,9 @@ export const ICON_GLYPHS = {
   remove: Minus, // take an entry out of a list (not a deletion)
   undo: Undo2,
   retry: RotateCw,
+  attach: Paperclip, // attach a file to a message to the page assistant
+  stepDone: CircleCheck, // a step the page assistant carried out
+  stepRefused: CircleMinus, // a step the page assistant was not allowed to carry out
   // Kinds and states; always shown beside their text label, never alone.
   paper: FileText,
   video: SquarePlay,

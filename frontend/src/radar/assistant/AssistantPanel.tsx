@@ -30,7 +30,7 @@ function actionsFor(target: AssistTarget | null): AssistAction[] {
 }
 
 /** Drag handle on the panel's left edge; arrow keys resize too. */
-function ResizeHandle({ width }: { width: number }) {
+export function ResizeHandle({ width }: { width: number }) {
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const startX = event.clientX
     const startWidth = width

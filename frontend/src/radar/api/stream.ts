@@ -39,18 +39,20 @@ export function parseEventData(data: string): StreamEvent | null {
  * completed in that chunk and keeps any partial line for the next call. Events are separated by a
  * blank line; several `data:` lines in one event are joined with a newline, as the SSE spec says.
  */
-export function createSseParser(): { push: (chunk: string) => StreamEvent[]; flush: () => StreamEvent[] } {
+export function createSseParser<E = StreamEvent>(
+  parse: (data: string) => E | null = parseEventData as unknown as (data: string) => E | null,
+): { push: (chunk: string) => E[]; flush: () => E[] } {
   let buffer = ''
   let dataLines: string[] = []
 
-  const finishEvent = (out: StreamEvent[]) => {
+  const finishEvent = (out: E[]) => {
     if (dataLines.length === 0) return
-    const parsed = parseEventData(dataLines.join('\n'))
+    const parsed = parse(dataLines.join('\n'))
     dataLines = []
     if (parsed) out.push(parsed)
   }
 
-  const handleLine = (line: string, out: StreamEvent[]) => {
+  const handleLine = (line: string, out: E[]) => {
     if (line === '') {
       finishEvent(out)
       return
@@ -64,7 +66,7 @@ export function createSseParser(): { push: (chunk: string) => StreamEvent[]; flu
 
   return {
     push(chunk: string) {
-      const out: StreamEvent[] = []
+      const out: E[] = []
       buffer += chunk
       const lines = buffer.split(/\r\n|\r|\n/)
       buffer = lines.pop() ?? ''
@@ -72,7 +74,7 @@ export function createSseParser(): { push: (chunk: string) => StreamEvent[]; flu
       return out
     },
     flush() {
-      const out: StreamEvent[] = []
+      const out: E[] = []
       if (buffer) {
         handleLine(buffer, out)
         buffer = ''

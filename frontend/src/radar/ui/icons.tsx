@@ -69,6 +69,9 @@ export const IconResume = (props: IconProps) => <Icon glyph={ICON_GLYPHS.resume}
 export const IconRemove = (props: IconProps) => <Icon glyph={ICON_GLYPHS.remove} {...props} />
 export const IconUndo = (props: IconProps) => <Icon glyph={ICON_GLYPHS.undo} {...props} />
 export const IconRetry = (props: IconProps) => <Icon glyph={ICON_GLYPHS.retry} {...props} />
+export const IconAttach = (props: IconProps) => <Icon glyph={ICON_GLYPHS.attach} {...props} />
+export const IconStepDone = (props: IconProps) => <Icon glyph={ICON_GLYPHS.stepDone} {...props} />
+export const IconStepRefused = (props: IconProps) => <Icon glyph={ICON_GLYPHS.stepRefused} {...props} />
 export const IconPaper = (props: IconProps) => <Icon glyph={ICON_GLYPHS.paper} {...props} />
 export const IconVideo = (props: IconProps) => <Icon glyph={ICON_GLYPHS.video} {...props} />
 export const IconCode = (props: IconProps) => <Icon glyph={ICON_GLYPHS.code} {...props} />

@@ -1,6 +1,6 @@
 // Composer: the quoted passage (if any), the text box and Send / Stop. Enter sends; Shift+Enter
 // adds a line.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { IconButton, IconClose, IconSend, IconStop } from '../ui'
 import { maxComposerHeight } from './composerHeight'
 
@@ -13,23 +13,29 @@ export interface ComposerProps {
   focusToken: number
   onSend: (text: string) => void
   onStop: () => void
+  /** Shown above the box (the page assistant lists attached files and refused uploads here). */
+  top?: ReactNode
+  /** Which assistant's focus requests this composer honours; the page assistant has its own. */
+  focusScope?: string
+  /** Shown inside the box, before the text (the page assistant's paperclip). */
+  leading?: ReactNode
 }
 
-// The last focus request already honoured. Module-level so that a panel which mounts later (for
-// example when an article opens) does not steal focus for an old request.
-let consumedFocusToken = 0
+// The last focus request already honoured, for each assistant (its scope). Module-level so that a
+// panel which mounts later (for example when an article opens) does not steal focus for an old request.
+const consumedFocusTokens = new Map<string, number>()
 
 /** The message box at the bottom of the assistant panel. */
-export function Composer({ placeholder, quote, onClearQuote, streaming, disabled, focusToken, onSend, onStop }: ComposerProps) {
+export function Composer({ placeholder, quote, onClearQuote, streaming, disabled, focusToken, onSend, onStop, top, leading, focusScope = 'assist' }: ComposerProps) {
   const [text, setText] = useState('')
   const areaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    if (focusToken > consumedFocusToken) {
-      consumedFocusToken = focusToken
+    if (focusToken > (consumedFocusTokens.get(focusScope) ?? 0)) {
+      consumedFocusTokens.set(focusScope, focusToken)
       areaRef.current?.focus()
     }
-  }, [focusToken])
+  }, [focusToken, focusScope])
 
   // Grow with the text up to six lines, then scroll.
   useEffect(() => {
@@ -61,7 +67,9 @@ export function Composer({ placeholder, quote, onClearQuote, streaming, disabled
           <IconButton size="sm" label="Remove quote" icon={<IconClose size={14} />} onClick={onClearQuote} />
         </div>
       )}
+      {top}
       <div className="r-composer__box">
+        {leading}
         <label className="r-sr-only" htmlFor="r-composer-input">
           Message the assistant
         </label>

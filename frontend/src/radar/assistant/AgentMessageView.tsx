@@ -1,0 +1,77 @@
+// AgentMessageView: one turn in a page agent's conversation. The reader's turn is a bubble with the
+// files attached to it as pills. The agent's turn is its steps, its words, then its proposal.
+import { IconAttach } from '../ui'
+import type { ApplyResult } from './agentApi'
+import { AnswerMarkdown } from './answerMarkdown'
+import { ProposalCard } from './ProposalCard'
+import { StepList } from './StepList'
+import type { UiAgentMessage } from './useAgentThread'
+
+/** The file pill shown in a message and above the composer. */
+export function FilePill({ name, onRemove }: { name: string; onRemove?: () => void }) {
+  return (
+    <span className="r-filepill">
+      <IconAttach size={14} />
+      <span className="r-filepill__name">{name}</span>
+      {onRemove && (
+        <button type="button" className="r-filepill__remove" aria-label={`Remove ${name}`} onClick={onRemove}>
+          ×
+        </button>
+      )}
+    </span>
+  )
+}
+
+/** One message of the conversation. */
+export function AgentMessageView({
+  message,
+  onApply,
+}: {
+  message: UiAgentMessage
+  onApply: (messageKey: string, proposalId: number, selected: number[]) => Promise<ApplyResult>
+}) {
+  if (message.role === 'user') {
+    return (
+      <div className="r-msg r-msg--user">
+        <div className="r-msg__bubble">
+          {message.attachments.length > 0 && (
+            <div className="r-msg__files">
+              {message.attachments.map((file) => (
+                <FilePill key={file.id} name={file.filename} />
+              ))}
+            </div>
+          )}
+          {message.content && <p>{message.content}</p>}
+        </div>
+      </div>
+    )
+  }
+  const streaming = message.status === 'streaming'
+  const { proposal } = message
+  return (
+    <div className={`r-msg r-msg--answer${streaming ? ' is-streaming' : ''}`}>
+      <StepList steps={message.steps} />
+      {message.content ? (
+        <div className="r-md">
+          <AnswerMarkdown>{message.content}</AnswerMarkdown>
+        </div>
+      ) : (
+        streaming && message.steps.length === 0 && <p className="r-msg__thinking">Thinking</p>
+      )}
+      {proposal && (
+        <ProposalCard
+          key={proposal.id}
+          proposal={proposal}
+          note={message.appliedNote}
+          onApply={(selected) => onApply(message.key, proposal.id, selected)}
+        />
+      )}
+      {message.status === 'error' && (
+        <p className="r-msg__error" role="alert">
+          {message.error ?? 'The answer stopped unexpectedly.'}
+        </p>
+      )}
+      {message.status === 'stopped' && <p className="r-msg__note">Stopped.</p>}
+    </div>
+  )
+}

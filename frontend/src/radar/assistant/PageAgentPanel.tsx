@@ -1,0 +1,200 @@
+// PageAgentPanel: the assistant of one page (Profile, Sources or Settings), beside the page. It is
+// built from the parts of the assistant panel of Today, the Feed and the reader. It says what it is
+// for and that it changes this page only, shows the one conversation of the page's agent with its
+// steps and proposals, and takes a message with an attached file. A page without an agent gets one
+// sentence instead.
+import { useEffect, useRef, useState } from 'react'
+import { Button, EmptyState, IconButton, IconClosePanel, IconMore, Menu, Skeleton } from '../ui'
+import { navigate } from '../router'
+import type { AgentAttachment } from './agentApi'
+import { AgentMessageView, FilePill } from './AgentMessageView'
+import { ResizeHandle } from './AssistantPanel'
+import { useAssistState } from './assistStore'
+import { AttachButton } from './AttachButton'
+import { Composer } from './Composer'
+import { agentOf, PAGE_NAMES, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
+import { useAgentThread } from './useAgentThread'
+import './assistant.css'
+import './pageAgent.css'
+
+/** The message the panel shows on a page that has no agent. */
+export const NO_AGENT_TEXT = 'This page has no assistant yet.'
+
+const STARTERS: Record<string, string[]> = {
+  profile: ['Help me set up my profile.'],
+  sources: ['Propose sources from my profile.'],
+  settings: ['What can you change on this page?'],
+}
+
+const PLACEHOLDERS: Record<string, string> = {
+  profile: 'Answer, or say what to change',
+  sources: 'Paste an address, attach a file, or say what you want to follow',
+  settings: 'Say what you want to change',
+}
+
+/** The line under the header: what the assistant may do here. Sources may also read the profile. */
+function ScopeLine({ page }: { page: PanelPage }) {
+  const name = PAGE_NAMES[page]
+  return (
+    <p className="r-assist__scope">
+      <strong>Changes this page only.</strong> It uses the actions of {name} and nothing else.{page === 'sources' ? ' It may read your profile.' : ''}
+    </p>
+  )
+}
+
+/** The panel beside `page`; its conversation belongs to that page's agent. */
+export function PageAgentPanel({ page }: { page: PanelPage }) {
+  const agent = agentOf(page)
+  const ui = usePageAgentState()
+  const { width } = useAssistState()
+  const conversation = useAgentThread(agent)
+  const threadRef = useRef<HTMLDivElement>(null)
+  const [files, setFiles] = useState<AgentAttachment[]>([])
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const last = conversation.messages[conversation.messages.length - 1]
+
+  // Keep the newest text in view while an answer streams.
+  useEffect(() => {
+    const element = threadRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [conversation.messages.length, last?.content, last?.steps.length])
+
+  /** Send the message with the files attached so far, then forget them. */
+  const send = (content: string) => {
+    conversation.send(content, files)
+    setFiles([])
+    setRefusal(null)
+  }
+
+  // A first message handed over from the set-up page goes out once the conversation is ready.
+  const ready = agent !== null && conversation.thread !== null && !conversation.streaming && !conversation.noEngine
+  useEffect(() => {
+    if (!ready || !agent) return
+    const queued = takeQueuedMessage(agent)
+    if (queued) conversation.send(queued, [])
+    // `conversation.send` is recreated with the thread; the queue itself is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, ui.queued])
+
+  const live = conversation.streaming ? 'The assistant is working.' : last?.status === 'error' ? 'The answer stopped with an error.' : last?.role === 'assistant' ? 'Answer ready.' : ''
+
+  let body
+  if (agent === null) {
+    body = (
+      <div className="r-assist__intro">
+        <p className="r-assist__intro-text">{NO_AGENT_TEXT}</p>
+      </div>
+    )
+  } else if (conversation.noEngine) {
+    body = (
+      <div className="r-assist__empty">
+        <EmptyState
+          title="No assistant is set up yet"
+          body="Choose an AI engine and add its key in Settings. Keys are kept in your system's keychain."
+          action={<Button onClick={() => navigate({ name: 'settings', section: 'engines' })}>Open Settings</Button>}
+        />
+      </div>
+    )
+  } else if (conversation.loadError) {
+    body = (
+      <div className="r-assist__empty">
+        <p className="r-error-text">{conversation.loadError}</p>
+        <Button size="sm" onClick={conversation.reload}>
+          Try again
+        </Button>
+      </div>
+    )
+  } else if (conversation.loading) {
+    body = (
+      <div className="r-assist__empty">
+        <Skeleton lines={3} />
+      </div>
+    )
+  } else if (conversation.messages.length === 0) {
+    body = (
+      <div className="r-assist__intro">
+        <p className="r-assist__intro-text">Ask for a change to this page, or start with this.</p>
+        <ul className="r-assist__starters">
+          {(STARTERS[agent] ?? []).map((text) => (
+            <li key={text}>
+              <button type="button" onClick={() => send(text)}>
+                {text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  } else {
+    body = conversation.messages.map((message) => <AgentMessageView key={message.key} message={message} onApply={conversation.apply} />)
+  }
+
+  return (
+    <aside className="r-assist r-assist--page" style={{ width }} aria-label="Assistant">
+      <ResizeHandle width={width} />
+      <header className="r-assist__head">
+        <div className="r-assist__title">
+          <h2>Assistant</h2>
+          <p>For the {PAGE_NAMES[page]} page</p>
+        </div>
+        {agent && (
+          <Menu
+            label="Assistant options"
+            items={[{ id: 'new', label: 'New conversation', onSelect: conversation.startNew, disabled: !conversation.messages.length }]}
+            trigger={<IconButton label="Assistant options" icon={<IconMore size={18} />} tooltipSide="bottom" />}
+          />
+        )}
+        <IconButton label="Close assistant" icon={<IconClosePanel size={18} />} onClick={() => setPageAgentOpen(page, false)} tooltipSide="bottom" />
+      </header>
+      {agent && <ScopeLine page={page} />}
+      <div className="r-assist__thread" ref={threadRef}>
+        {body}
+      </div>
+      <p className="r-sr-only" aria-live="polite">
+        {live}
+      </p>
+      {agent && !conversation.noEngine && (
+        <footer className="r-assist__foot">
+          <Composer
+            placeholder={PLACEHOLDERS[agent]}
+            quote={null}
+            onClearQuote={() => undefined}
+            streaming={conversation.streaming}
+            disabled={conversation.thread === null}
+            focusToken={ui.focusToken}
+            focusScope="page"
+            onSend={send}
+            onStop={conversation.stop}
+            leading={
+              <AttachButton
+                threadId={conversation.thread?.id ?? null}
+                disabled={conversation.streaming}
+                onUploaded={(file) => {
+                  setRefusal(null)
+                  setFiles((current) => [...current, file])
+                }}
+                onRefused={setRefusal}
+              />
+            }
+            top={
+              <>
+                {files.length > 0 && (
+                  <div className="r-composer__files">
+                    {files.map((file) => (
+                      <FilePill key={file.id} name={file.filename} onRemove={() => setFiles((current) => current.filter((entry) => entry.id !== file.id))} />
+                    ))}
+                  </div>
+                )}
+                {refusal && (
+                  <p className="r-error-text r-composer__refusal" role="alert">
+                    {refusal}
+                  </p>
+                )}
+              </>
+            }
+          />
+        </footer>
+      )}
+    </aside>
+  )
+}
