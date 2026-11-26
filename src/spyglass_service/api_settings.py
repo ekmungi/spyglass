@@ -15,6 +15,7 @@ from spyglass_service.config import Settings, save_overlay
 from spyglass_service.radar.filing_config import (
     BACKGROUND_UNAVAILABLE, background_unlocked, effective_mode,
 )
+from spyglass_service.radar.llm_chain import provider_order
 
 router = APIRouter(prefix="/api")
 
@@ -141,6 +142,16 @@ def _display_path(value: Path | None, vault: Path | None) -> str | None:
     return str(value)
 
 
+def _judging_engine_in_use(settings: Settings) -> str:
+    """The engine the daily judging tries first, as the judging itself works it out.
+
+    When the reader never chose one, the judging takes the first engine they set up, which can
+    differ from the stored default. The page is told that engine, so it never names one engine
+    while stories go to another.
+    """
+    return provider_order(settings)[0]
+
+
 def _serialize(settings: Settings) -> dict:
     """The editable subset the Settings tab renders."""
     vault = settings.vault_path
@@ -181,7 +192,7 @@ def _serialize(settings: Settings) -> dict:
         "privacy_allow_bot_checks": settings.privacy_allow_bot_checks,
         "jina_enabled": settings.jina_enabled,
         "outside_programs_may_open_addresses": settings.outside_programs_may_open_addresses,
-        "radar_llm_provider": settings.radar_llm_provider,
+        "radar_llm_provider": _judging_engine_in_use(settings),
         "radar_antigravity_model": settings.radar_antigravity_model,
         "radar_llm_fallback": settings.radar_llm_fallback,
         "radar_capture_poll_seconds": settings.radar_capture_poll_seconds,

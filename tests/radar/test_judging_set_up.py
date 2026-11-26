@@ -107,3 +107,19 @@ def test_a_reader_whose_saved_settings_name_an_engine_keeps_it(tmp_path, db, ins
     state = setup_state(db, settings)
     assert state["judging_engine"] and state["assistant_engine"]
     assert llm_chain.provider_order(settings) == ["claude_code"]
+
+
+def test_the_settings_page_is_told_the_judging_engine_in_use_when_none_was_chosen(tmp_path, installed) -> None:
+    from spyglass_service.api_settings import _serialize
+
+    settings = make_settings(tmp_path)
+    assert _serialize(settings)["radar_llm_provider"] == "openrouter"
+    switched = with_secrets(settings, assist_claude_code_enabled=True)
+    assert _serialize(switched)["radar_llm_provider"] == "claude_code"
+
+
+def test_the_settings_page_is_told_the_judging_engine_the_reader_chose(tmp_path, installed) -> None:
+    from spyglass_service.api_settings import _serialize
+
+    chosen = make_settings(tmp_path, radar_llm_provider="gemini", assist_claude_code_enabled=True)
+    assert _serialize(chosen)["radar_llm_provider"] == "gemini"
