@@ -22,7 +22,7 @@ export const PROFILE_TABS: ReadonlyArray<{ key: ProfileTabKey; label: string }> 
  */
 export function firstTabWithProblem(errors: ProfileErrors, profile: Profile): ProfileTabKey | null {
   if (errors.statement) return 'about'
-  if (Object.keys(errors.sections).length > 0) return 'sections'
+  if (Object.keys(errors.sections).length > 0 || profile.sections.length > LIMITS.sections) return 'sections'
   if (Object.keys(errors.topics).length > 0 || profile.topics.length > LIMITS.topics) return 'topics'
   if (Object.keys(errors.avoid).length > 0 || errors.lists.length > 0) return 'avoid'
   return null

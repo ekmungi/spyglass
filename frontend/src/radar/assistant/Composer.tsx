@@ -11,7 +11,8 @@ export interface ComposerProps {
   streaming: boolean
   disabled: boolean
   focusToken: number
-  onSend: (text: string) => void
+  /** Receives the trimmed text; return false to refuse it, which keeps the text in the box. */
+  onSend: (text: string) => void | boolean
   onStop: () => void
   /** Shown above the box (the page assistant lists attached files and refused uploads here). */
   top?: ReactNode
@@ -48,7 +49,7 @@ export function Composer({ placeholder, quote, onClearQuote, streaming, disabled
   const submit = () => {
     const value = text.trim()
     if (!value || streaming || disabled) return
-    onSend(value)
+    if (onSend(value) === false) return
     setText('')
   }
 

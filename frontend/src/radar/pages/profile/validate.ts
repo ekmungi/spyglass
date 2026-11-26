@@ -1,5 +1,6 @@
 // Validation for the profile form. The limits mirror the service's, so a refusal from the server
 // is rare and every message names the field and what to do.
+import { MAX_SECTIONS, TOO_MANY_SECTIONS } from '../../api/limits'
 import type { Profile } from '../../api/types'
 
 export const LIMITS = {
@@ -9,6 +10,7 @@ export const LIMITS = {
   topicName: 200,
   topics: 100,
   avoid: 50,
+  sections: MAX_SECTIONS,
 } as const
 
 export interface ProfileErrors {
@@ -41,6 +43,8 @@ export function validateProfile(draft: Profile): ProfileErrors {
     if (section.description.length > LIMITS.description) entry.description = `Keep the description under ${LIMITS.description} characters.`
     if (Object.keys(entry).length) errors.sections[index] = entry
   })
+
+  if (draft.sections.length > LIMITS.sections) errors.lists.push(TOO_MANY_SECTIONS)
 
   const keys = new Set(draft.sections.map((section) => section.key))
   const seenTopics = new Set<string>()

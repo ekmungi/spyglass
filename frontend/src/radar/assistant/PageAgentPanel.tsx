@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, IconButton, IconClosePanel, IconMore, Menu, Skeleton } from '../ui'
 import { navigate } from '../router'
+import { MAX_AGENT_CHARS, MESSAGE_TOO_LONG } from '../api/limits'
 import type { AgentAttachment } from './agentApi'
 import { AgentMessageView, FilePill } from './AgentMessageView'
 import { ResizeHandle } from './AssistantPanel'
@@ -74,11 +75,19 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
     conversation.startNew()
   }
 
-  /** Send the message with the files attached so far, then forget them. */
-  const send = (content: string) => {
+  /**
+   * Send the message with the files attached so far, then forget them. A message over the service's
+   * limit is not sent: the reason is shown and false is returned, so the composer keeps the text.
+   */
+  const send = (content: string): boolean => {
+    if (content.length > MAX_AGENT_CHARS) {
+      setRefusal(MESSAGE_TOO_LONG)
+      return false
+    }
     conversation.send(content, files)
     setFiles([])
     setRefusal(null)
+    return true
   }
 
   // A first message handed over from the set-up page goes out once the conversation is ready.
@@ -195,6 +204,7 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
             leading={
               <AttachButton
                 threadId={conversation.thread?.id ?? null}
+                fileCount={files.length}
                 disabled={conversation.streaming}
                 onUploaded={(file) => {
                   setRefusal(null)

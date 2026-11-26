@@ -228,6 +228,56 @@ describe('PageAgentPanel new conversation', () => {
   })
 })
 
+describe('PageAgentPanel limits', () => {
+  const TOO_LONG = 'A message can hold at most 20,000 characters. Shorten it, or send it in parts.'
+
+  it('does not send a message over 20,000 characters, keeps the text, and says why in a plain sentence', async () => {
+    const service = serveAgents({ thread: aThread('sources') })
+    render(<PageAgentPanel page="sources" />)
+    await screen.findByLabelText('Message the assistant')
+    say('x'.repeat(20001))
+    expect(await screen.findByRole('alert')).toHaveTextContent(TOO_LONG)
+    expect(service.calls.some((call) => call.endsWith('/messages'))).toBe(false)
+    expect((box() as HTMLTextAreaElement).value).toHaveLength(20001)
+  })
+
+  it('sends a message of exactly 20,000 characters', async () => {
+    const service = serveAgents({ thread: aThread('sources') })
+    render(<PageAgentPanel page="sources" />)
+    await screen.findByLabelText('Message the assistant')
+    say('x'.repeat(20000))
+    await waitFor(() => expect(service.lastMessage()?.content).toHaveLength(20000))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('takes ten files and refuses the eleventh with a plain sentence, without uploading it', async () => {
+    let count = 0
+    const service = serveAgents({ thread: aThread('sources'), attach: () => json({ id: 100 + ++count, filename: `file${count}.pdf`, size: 1 }) })
+    render(<PageAgentPanel page="sources" />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Attach a file' })).toBeEnabled())
+    for (let index = 1; index <= 10; index += 1) {
+      fireEvent.change(screen.getByLabelText('Choose a file to attach'), { target: { files: [new File(['x'], `file${index}.pdf`)] } })
+      await screen.findByText(`file${index}.pdf`)
+    }
+    fireEvent.change(screen.getByLabelText('Choose a file to attach'), { target: { files: [new File(['x'], 'one-more.pdf')] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('You can attach at most 10 files to one message.')
+    expect(service.calls.filter((call) => call.endsWith('/attachments'))).toHaveLength(10)
+    expect(screen.queryByText('one-more.pdf')).toBeNull()
+  })
+
+  it('shows a plain sentence, not the validation text, when the service refuses the message', async () => {
+    serveAgents({
+      thread: aThread('sources'),
+      messages: () => json({ detail: [{ type: 'string_too_long', loc: ['body', 'content'], msg: 'String should have at most 20000 characters' }] }, 422),
+    })
+    render(<PageAgentPanel page="sources" />)
+    await screen.findByLabelText('Message the assistant')
+    say('hello')
+    expect(await screen.findByText(TOO_LONG)).toBeInTheDocument()
+    expect(screen.queryByText(/String should have/)).toBeNull()
+  })
+})
+
 describe('PageAgentPanel without an AI engine', () => {
   const refuse = () => json({ detail: 'No AI engine is set up. Add one in Settings.' }, 409)
 

@@ -1,5 +1,7 @@
 // ApiError: every failed radar request becomes one typed error with a message a reader can act on.
 
+import { limitSentence } from './limits'
+
 export type ApiErrorKind = 'network' | 'http' | 'parse' | 'aborted'
 
 export class ApiError extends Error {
@@ -25,6 +27,25 @@ export function tidyDetail(text: string): string {
   return text
 }
 
+interface ValidationEntry {
+  type?: unknown
+  loc?: unknown
+  msg?: unknown
+}
+
+/**
+ * One validation entry as a sentence: a list or text over its limit (on a field that has a plain
+ * sentence) says so in plain words; any other entry keeps its own message.
+ */
+function plainEntry(entry: ValidationEntry): string | null {
+  const field = Array.isArray(entry.loc) ? entry.loc[entry.loc.length - 1] : null
+  if (typeof entry.type === 'string' && entry.type.endsWith('too_long')) {
+    const sentence = limitSentence(field)
+    if (sentence) return sentence
+  }
+  return typeof entry.msg === 'string' ? tidyDetail(entry.msg) : null
+}
+
 /** Pull FastAPI's `detail` (a string or a list of validation errors) out of an error body. */
 export function extractDetail(body: unknown): string | null {
   if (!body || typeof body !== 'object') return typeof body === 'string' && body.trim() ? body.trim() : null
@@ -32,9 +53,9 @@ export function extractDetail(body: unknown): string | null {
   if (typeof detail === 'string') return tidyDetail(detail)
   if (Array.isArray(detail)) {
     const messages = detail
-      .map((entry) => (entry && typeof entry === 'object' ? (entry as { msg?: unknown }).msg : null))
-      .filter((msg): msg is string => typeof msg === 'string')
-    return messages.length ? messages.map(tidyDetail).join('; ') : null
+      .map((entry) => (entry && typeof entry === 'object' ? plainEntry(entry as ValidationEntry) : null))
+      .filter((msg): msg is string => msg !== null)
+    return messages.length ? messages.join('; ') : null
   }
   const message = (body as { message?: unknown }).message
   return typeof message === 'string' ? message : null

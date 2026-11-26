@@ -12,7 +12,9 @@ const good: Profile = {
   avoid: ['Sports'],
 }
 
-const check = (profile: Profile) => firstTabWithProblem(validateProfile(profile), profile)
+const manySections = (count: number) => Array.from({ length: count }, (_, index) => ({ key: `s${index}`, label: `Section ${index}`, description: '' }))
+
+const check =(profile: Profile) => firstTabWithProblem(validateProfile(profile), profile)
 
 describe('firstTabWithProblem', () => {
   it('finds nothing in a profile that can be saved', () => {
@@ -34,5 +36,11 @@ describe('firstTabWithProblem', () => {
   it('sends a too-long list to its own tab', () => {
     expect(check({ ...good, avoid: Array.from({ length: 51 }, (_, index) => `Subject ${index}`) })).toBe('avoid')
     expect(check({ ...good, topics: Array.from({ length: 101 }, (_, index) => ({ name: `Topic ${index}`, section: '' })) })).toBe('topics')
+    expect(check({ ...good, sections: manySections(21), topics: [], avoid: [''] })).toBe('sections')
+  })
+
+  it('refuses more than 20 sections with a plain sentence, and accepts exactly 20', () => {
+    expect(validateProfile({ ...good, sections: manySections(20), topics: [] }).lists).toEqual([])
+    expect(validateProfile({ ...good, sections: manySections(21), topics: [] }).lists).toEqual(['You can have at most 20 sections.'])
   })
 })
