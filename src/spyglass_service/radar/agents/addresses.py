@@ -132,9 +132,22 @@ def address_problem(address: str) -> str | None:
     return None if public else "the address is not a public web address"
 
 
+def _ascii_host(host: str) -> str:
+    """An international host name in its ASCII form (punycode), as the network sees it."""
+    try:
+        return host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return host.encode("ascii", "backslashreplace").decode("ascii")
+
+
 def _host_and_port(scheme: str, netloc: str) -> str:
-    """The host part as written, in lower case, with a port that is not the scheme's default."""
-    host = netloc.rsplit("@", 1)[-1].lower()
+    """The host part in lower case and ASCII form, with a port that is not the scheme's default."""
+    hostport = netloc.rsplit("@", 1)[-1].lower()
+    name, colon, port = hostport.rpartition(":")
+    if colon and "]" not in port and port.isdigit():
+        host = f"{_ascii_host(name)}:{port}"
+    else:
+        host = _ascii_host(hostport)
     name, colon, port = host.rpartition(":")
     if colon and "]" not in port and port == _DEFAULT_PORTS.get(scheme):
         host = name

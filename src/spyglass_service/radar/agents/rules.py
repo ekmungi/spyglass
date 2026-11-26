@@ -5,9 +5,11 @@ only with the reader's own words), and addresses may be opened.
 
 Level A, "outside names seen": the page description holds a name from outside (a feed title, a
 watched name), or an action that returns outside text ran. A direct write runs only when it is not a
-removal, the reader named the thing it acts on, and every free-text input (a name, a label, a
-search, other names, a note, a topic) is the reader's own words; any other write is refused and
-goes through a proposal. Only addresses on sites the reader named are opened.
+removal, the reader named the thing it acts on, and every free-text input (any text input but an
+id, a switch, a choice from a fixed list or an address) appears whole in one of the reader's
+messages; any other write is refused and goes through a proposal. Only addresses on sites the
+reader named are opened, and a link is sent to From you only through a proposal, because it is
+fetched later outside the turn's site limit.
 
 The Profile agent opens only sites the reader named at every level, and an address with a user name
 or a password is refused everywhere.
@@ -38,6 +40,11 @@ AFTER_READING_ADDRESS = "After reading a page or a file, I can only open address
 UNNAMED_SITE = ("I can only open addresses on sites you named; other sites are offered as a "
                 "proposal, and Spyglass tests the ones you choose.")
 NAMED_SITES = "I can only open addresses on sites you named."
+# A link sent to From you is fetched later by every method Spyglass has, outside any site limit.
+LINK_BY_PROPOSAL = ("While this conversation holds outside text, a link is sent to From you only "
+                    "through a proposal you choose.")
+# Actions whose work is done later, outside the turn and its site limit; never run directly then.
+DEFERRED_FETCHES = frozenset({"sources_send_link"})
 PROFILE_DIRECT = ("Only words you wrote yourself go into your profile directly; anything else is "
                   "offered as a proposal.")
 # The levels as numbers (stored on the conversation) and as words (in the conversation's answer).
@@ -57,14 +64,14 @@ def _writes(name: str) -> bool:
 class Caution:
     """The level of a conversation during one turn, and the reader's words it is checked against.
 
-    `hosts` are the hosts the reader wrote and `said` their messages as lists of words. `level`
+    `hosts` are the hosts the reader wrote and `said` their messages in normal form. `level`
     rises as calls are noted; `judged` is the level the current reply's calls are judged by.
     """
 
     agent: Agent
     ctx: ActionContext
     hosts: frozenset[str]
-    said: tuple[tuple[str, ...], ...]
+    said: tuple[str, ...]
     level: int = ZERO
     judged: int = ZERO
 
@@ -85,6 +92,8 @@ class Caution:
         unnamed_site = not all(host_allowed(a, self.hosts) for a in found)
         if self.agent.named_sites_only and unnamed_site:
             return NAMED_SITES
+        if name in DEFERRED_FETCHES and self.site_limit() is not None:
+            return LINK_BY_PROPOSAL
         if self.judged >= MATERIAL:
             if writes:
                 return AFTER_READING

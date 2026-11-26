@@ -46,7 +46,7 @@ from spyglass_service.radar.agents.proposals import (
     drop_summary,
     new_row,
 )
-from spyglass_service.radar.agents.naming import said_words
+from spyglass_service.radar.agents.naming import said_texts
 from spyglass_service.radar.agents.protocol import ActionCall, BlockFilter, parse_reply
 from spyglass_service.radar.agents.rules import (  # noqa: F401 -- the sentences are part of the loop's interface
     AFTER_READING,
@@ -90,7 +90,7 @@ class _Turn:
         self.db, self.settings, self.agent, self.thread_id = db, settings, agent, thread_id
         self.engine, self.engine_id, self.model, self.token = engine, engine_id, model, token
         self.ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
-        self.caution = Caution(agent, self.ctx, hosts_named(said), said_words(said))
+        self.caution = Caution(agent, self.ctx, hosts_named(said), said_texts(said))
         self.saved_level = 0
         self.words: list[str] = []
         self.steps: list[dict] = []

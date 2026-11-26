@@ -5,7 +5,7 @@ from spyglass_service.radar.agents.naming import (
     description_has_outside,
     is_removal,
     said_has,
-    said_words,
+    said_texts,
 )
 
 
@@ -16,27 +16,35 @@ def test_removals_are_known_by_name_and_by_their_words():
 
 
 def test_a_name_must_match_whole_words():
-    said = said_words(["Please start the brief earlier."])
+    said = said_texts(["Please start the brief earlier."])
     assert not said_has(said, "art")
     assert not said_has(said, "star")
 
 
 def test_a_short_name_never_counts():
-    said = said_words(["Follow AI and ML news."])
+    said = said_texts(["Follow AI and ML news."])
     assert not said_has(said, "AI") and not said_has(said, "ML")
 
 
-def test_a_name_matches_without_regard_to_case_or_punctuation():
-    said = said_words(["Remove the BBC feed.", "Add solid-state batteries, please."])
+def test_a_name_matches_without_regard_to_case_but_with_its_punctuation():
+    said = said_texts(["Remove the BBC feed.", "Add solid-state batteries, please."])
     assert said_has(said, "BBC")
     assert said_has(said, "Solid-State Batteries")
+    assert not said_has(said, "solid state batteries")
     assert not said_has(said, "") and not said_has(said, None)
 
 
+def test_the_whole_value_must_appear_symbols_included():
+    said = said_texts(["Follow Umicore please."])
+    assert said_has(said, "Umicore")
+    assert not said_has(said, "Umicore -.-. .... .-")
+    assert not said_has(said, "a") and not said_has(said, "Um")
+
+
 def test_a_name_split_across_two_messages_does_not_match():
-    said = said_words(["I like Battery", "News a lot."])
+    said = said_texts(["I like Battery", "News a lot."])
     assert not said_has(said, "Battery News")
-    assert said_has(said_words(["I like Battery News a lot."]), "Battery News")
+    assert said_has(said_texts(["I like Battery News a lot."]), "Battery News")
 
 
 def test_a_host_counts_only_as_a_whole_token():

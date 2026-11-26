@@ -86,7 +86,7 @@ def test_a_direct_follow_with_the_readers_own_words_runs(db, settings):
     store_profile(db, settings)
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
-    events, _engine = run_turn(db, settings, tid, "Please follow AI safety news.", [
+    events, _engine = run_turn(db, settings, tid, "Please follow AI safety news in my rules section.", [
         calls(("watch_follow_subject", {"label": "AI safety", "query": "AI safety",
                                         "section": "rules"})), "Done."])
     assert steps_of(events)[0]["ok"]

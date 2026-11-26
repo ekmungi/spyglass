@@ -1,14 +1,15 @@
 """Whether the reader named the thing a direct write acts on, and the other checks of the outside-text rules.
 
 "Named" means written in the reader's own messages of this conversation: the host of an address as a
-whole token (`addresses.hosts_named`), or a name whose whole words appear, in order and without
-regard to case, as a run of whole words in ONE of the reader's messages. A name shorter than three
-characters never counts. An id is looked up first, so the check is made against the name of the
-feed, watched name or subject the id points at. A removal never counts as named here: after
-outside text it always goes through a proposal.
+whole token (`addresses.hosts_named`), or a value that appears WHOLE in ONE of the reader's messages,
+punctuation and symbols included, with a word boundary on both sides. Both are compared after the
+same normalising (NFKC, lower case, runs of white space as one space). A value with fewer than
+three letters or digits never counts. An id is looked up first, so the check is made against the
+name of the feed, watched name or subject the id points at. A removal never counts as named here:
+after outside text it always goes through a proposal.
 """
 
-import re
+import unicodedata
 from typing import Any
 
 from sqlmodel import Session
@@ -28,8 +29,7 @@ REMOVALS = frozenset({"sources_remove_feed", "sources_remove_builtin", "watch_re
                       "watch_unfollow_subject", "profile_remove_section", "profile_remove_topic",
                       "profile_remove_avoid"})
 _REMOVAL_WORDS = ("remove", "delete", "unfollow", "clear", "forget", "purge")
-# A word, for comparing names with the reader's messages; and the shortest name that can count.
-_WORD = re.compile(r"\w+")
+# The fewest letters and digits a value must hold to count as the reader's words.
 MIN_NAME_CHARS = 3
 
 
@@ -38,27 +38,38 @@ def is_removal(name: str) -> bool:
     return name in REMOVALS or any(word in name for word in _REMOVAL_WORDS)
 
 
-def words(text: object) -> tuple[str, ...]:
-    """The words of a text, in lower case."""
-    return tuple(w.casefold() for w in _WORD.findall(str(text or "")))
+def normal_text(text: object) -> str:
+    """Text in the form values and messages are compared in: NFKC, lower case, single spaces."""
+    return " ".join(unicodedata.normalize("NFKC", str(text if text is not None else "")).casefold()
+                    .split())
 
 
-def said_words(messages: list[str]) -> tuple[tuple[str, ...], ...]:
-    """The reader's messages as lists of words, one list per message."""
-    return tuple(words(m) for m in messages)
+def said_texts(messages: list[str]) -> tuple[str, ...]:
+    """The reader's messages in normal form, one text per message."""
+    return tuple(normal_text(m) for m in messages)
 
 
-def said_has(said: tuple[tuple[str, ...], ...], text: object) -> bool:
-    """Whether the name `text` appears as a run of whole words in one of the reader's messages."""
+def _whole_in(value: str, message: str) -> bool:
+    """Whether `value` appears in `message` with no letter or digit right before or after it."""
+    start = message.find(value)
+    while start >= 0:
+        end = start + len(value)
+        before = message[start - 1] if start else " "
+        after = message[end] if end < len(message) else " "
+        if not before.isalnum() and not after.isalnum():
+            return True
+        start = message.find(value, start + 1)
+    return False
+
+
+def said_has(said: tuple[str, ...], text: object) -> bool:
+    """Whether the whole value `text` appears in one of the reader's messages (see the module text)."""
     if not isinstance(text, str | int) or isinstance(text, bool):
         return False
-    raw = str(text).strip()
-    name = words(raw)
-    if len(raw) < MIN_NAME_CHARS or not name:
+    value = normal_text(text)
+    if sum(ch.isalnum() for ch in value) < MIN_NAME_CHARS:
         return False
-    size = len(name)
-    return any(message[i:i + size] == name for message in said
-               for i in range(len(message) - size + 1))
+    return any(_whole_in(value, message) for message in said)
 
 
 def feed_by_id(ctx: ActionContext, feed_id: object) -> Feed | None:
@@ -81,7 +92,7 @@ def watch_label(ctx: ActionContext, target: object, item_id: object) -> str | No
         return entity.name if entity is not None else None
 
 
-def _feed_named(ctx: ActionContext, args: dict, said: tuple[tuple[str, ...], ...],
+def _feed_named(ctx: ActionContext, args: dict, said: tuple[str, ...],
                 hosts: frozenset[str]) -> bool:
     """Whether the reader named the feed an id points at, by its name or its site."""
     feed = feed_by_id(ctx, args.get("id"))
@@ -90,7 +101,7 @@ def _feed_named(ctx: ActionContext, args: dict, said: tuple[tuple[str, ...], ...
     return said_has(said, feed.name) or host_of(feed.feed_url) in hosts
 
 
-def target_named(ctx: ActionContext, call: ActionCall, said: tuple[tuple[str, ...], ...],
+def target_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...],
                  hosts: frozenset[str]) -> bool:
     """Whether the reader named what a Sources or Watch write acts on (never true for a removal).
 
@@ -123,18 +134,17 @@ def target_named(ctx: ActionContext, call: ActionCall, said: tuple[tuple[str, ..
     return False
 
 
-# The free-text inputs that can carry the reader's data out (a name or a query is searched in the
-# news; a note goes with a link). After outside text, a direct write needs each of them, when given,
-# to be the reader's own words.
-FREE_TEXT = ("name", "label", "query", "aliases", "note", "topic")
+# The inputs of a write that are not free text: numbers, switches, a choice from a fixed list, and
+# addresses (which have their own rule). Every other text input of a write is free text.
+NOT_FREE_TEXT = frozenset({"id", "enabled", "paused", "deep", "target", "kind", "url", "website"})
 
 
-def free_text_named(call: ActionCall, said: tuple[tuple[str, ...], ...]) -> bool:
-    """Whether every free-text input of a call is absent or a run of whole words the reader wrote."""
-    for key in FREE_TEXT:
-        value = call.args.get(key)
-        values = value if isinstance(value, list) else [value]
-        for one in values:
+def free_text_named(call: ActionCall, said: tuple[str, ...]) -> bool:
+    """Whether every free-text input of a write is absent or appears whole in a reader's message."""
+    for key, value in call.args.items():
+        if key in NOT_FREE_TEXT or isinstance(value, bool | int | float | dict):
+            continue
+        for one in (value if isinstance(value, list) else [value]):
             if one is None or (isinstance(one, str) and not one.strip()):
                 continue
             if not said_has(said, one):
@@ -177,8 +187,7 @@ def target_identity(ctx: ActionContext, action: str, args: dict) -> str | None:
     return None
 
 
-def profile_text_named(ctx: ActionContext, call: ActionCall,
-                       said: tuple[tuple[str, ...], ...]) -> bool:
+def profile_text_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...]) -> bool:
     """Whether every text a Profile write stores (or the thing it removes) is in the reader's words.
 
     The text about the reader that the agent drafts is not, so it goes through a proposal.

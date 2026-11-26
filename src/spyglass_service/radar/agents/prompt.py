@@ -145,12 +145,16 @@ def history(stored: list[StoredMessage]) -> list[dict]:
 
 
 def material_text(call: ActionCall, result: dict) -> str:
-    """The text a reading tool returned, inside the material fence with the sentence about it."""
+    """The text a reading tool returned, inside the material fence with the sentence about it.
+
+    The source (an address or a file's name) can come from anyone, so it sits inside the fence too,
+    on one line of its own.
+    """
     where = "a web page" if call.name == "read_web_page" else "a file the reader attached"
     text = str(result.get("material") or "").replace(MARKER, _DEFUSED)
-    source = str(result.get("source") or "")[:300]
+    source = outside_text(str(result.get("source") or ""))
     cut = " The text was cut short." if result.get("truncated") else ""
-    return f"Source: {source}.{cut}\n{MATERIAL_NOTE.format(where=where)}\n{fence(text)}"
+    return f"{MATERIAL_NOTE.format(where=where)}{cut}\n{fence(f'Source: {source}' + chr(10) + text)}"
 
 
 def result_text(index: int, call: ActionCall, ok: bool, refused: bool, payload: object, *,

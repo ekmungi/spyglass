@@ -9,6 +9,7 @@ either `{"actions": [{"name": ..., "args": {...}}]}` or `{"proposal": {"intro": 
 """
 
 import json
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,6 +23,14 @@ MAX_CALLS = 20
 MAX_ITEMS = 60
 # A block longer than this is not read (a sane block is a few kilobytes).
 MAX_BLOCK_CHARS = 100_000
+# Characters no input may hold: they are invisible or reorder text, so they could carry data past
+# a chip or past the reader's eye. Format (Cf), private use (Co), unassigned (Cn), surrogates (Cs),
+# control characters (Cc, every one but the ordinary space, which is not a control character) and
+# line or paragraph separators; variation selectors are listed by range below.
+_HIDDEN_CATEGORIES = frozenset({"Cf", "Co", "Cn", "Cs", "Cc", "Zl", "Zp"})
+_VARIATION_SELECTORS = ((0xFE00, 0xFE0F), (0xE0100, 0xE01EF), (0x180B, 0x180F))
+HIDDEN_INPUT = ("An input of the block holds an invisible or control character, which inputs may not "
+                "hold. Write every input in plain visible characters.")
 
 
 @dataclass(frozen=True)
@@ -169,6 +178,26 @@ def split_blocks(text: str) -> tuple[str, list[str], bool]:
     return words, stream.blocks, stream.unclosed
 
 
+def _hidden_char(ch: str) -> bool:
+    """Whether a character is invisible, reorders text, or is a control character."""
+    point = ord(ch)
+    return (unicodedata.category(ch) in _HIDDEN_CATEGORIES
+            or any(low <= point <= high for low, high in _VARIATION_SELECTORS))
+
+
+def holds_hidden(value: Any, depth: int = 0) -> bool:
+    """Whether any text in an input value, at any depth and in any key, holds a hidden character."""
+    if depth > 8:
+        return True
+    if isinstance(value, str):
+        return any(_hidden_char(ch) for ch in value)
+    if isinstance(value, dict):
+        return any(holds_hidden(k, depth + 1) or holds_hidden(v, depth + 1) for k, v in value.items())
+    if isinstance(value, list | tuple):
+        return any(holds_hidden(v, depth + 1) for v in value)
+    return False
+
+
 def _proposal(model: _Proposal) -> Proposal:
     """The checked shape as plain frozen data."""
     groups = tuple(ProposalGroup(g.label, tuple(
@@ -196,11 +225,16 @@ def _read_block(body: str) -> tuple[list[ActionCall], Proposal | None, str | Non
     if block.actions is not None:
         if len(block.actions) > MAX_CALLS:
             return [], None, f"A block may ask for at most {MAX_CALLS} actions."
+        if any(holds_hidden(c.args) or holds_hidden(c.name) for c in block.actions):
+            return [], None, HIDDEN_INPUT
         return [ActionCall(c.name, dict(c.args)) for c in block.actions], None, None
     if block.proposal is None:
         return [], None, 'The action block must hold "actions" or "proposal".'
     if sum(len(g.items) for g in block.proposal.groups) > MAX_ITEMS:
         return [], None, f"A proposal may hold at most {MAX_ITEMS} items."
+    if any(holds_hidden(i.args) or holds_hidden(i.action)
+           for g in block.proposal.groups for i in g.items):
+        return [], None, HIDDEN_INPUT
     return [], _proposal(block.proposal), None
 
 

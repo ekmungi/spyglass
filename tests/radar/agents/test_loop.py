@@ -131,7 +131,8 @@ def test_web_page_material_is_wrapped_too(db, settings, monkeypatch):
     _events, engine = run_turn(db, settings, tid, "Read example.org", [
         calls(("read_web_page", {"url": "https://example.org/a"})), "It says page words."])
     sent = engine.calls[1]["messages"][-1]["content"]
-    assert "came from a web page" in sent and "<spyglass_material>\nPage words." in sent
+    assert "came from a web page" in sent
+    assert "<spyglass_material>\nSource: https://example.org/a\nPage words." in sent
 
 
 def test_without_an_engine_the_stream_says_no_assistant_is_set_up(db, settings):
