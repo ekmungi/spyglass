@@ -157,3 +157,5 @@
     grid-template-columns: 1fr;
   }
 }
+/* The character count of the About you text, with the small help button that opens the topic on where it is used. */
+.rpr-count { display: inline-flex; align-items: center; gap: var(--space-1); }

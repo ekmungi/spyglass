@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
+import { currentRoute } from '../../router'
 import ProfilePage from '../ProfilePage'
 import { parseProfileReply, type ProfileReply } from './api'
 import { forgetDraft } from './draftMemory'
@@ -549,5 +550,11 @@ describe('ProfilePage sections as rows that open', () => {
     expect(await screen.findByText('Give this topic a name, or remove it.')).toBeVisible()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Topics' })).toHaveAttribute('aria-disabled', 'true'))
   })
-})
 
+  it('points the About you text to the help topic on where the profile is used', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.click(screen.getByRole('button', { name: 'Where this text is used' }))
+    expect(currentRoute()).toEqual({ name: 'help', task: 'where-your-profile-is-used' })
+  })
+})

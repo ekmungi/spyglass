@@ -39,6 +39,7 @@ export const SETUP_GROUP: HelpGroup = {
       next: 'Spyglass sends each question to the engine of the assistant and judges each new story with the first choice. When that engine is out of credit, at its limit or not signed in, it uses the next one in the Then try list.',
       target: { name: 'settings', section: 'engines' },
       keywords: ['ai', 'engine', 'judging', 'judge', 'assistant', 'cost', 'brief', 'then try', 'fallback'],
+      readMore: ['which-ai-does-what'],
     },
     {
       id: 'use-the-assistant-of-a-page',

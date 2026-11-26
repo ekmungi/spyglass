@@ -6,7 +6,9 @@ import './profile/profile.css'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/errors'
 import type { Profile } from '../api/types'
-import { Button, SectionRow, Skeleton, Tabs, type TabItem } from '../ui'
+import { PROFILE_USE_TOPIC } from '../help/topics'
+import { navigate } from '../router'
+import { Button, IconButton, IconHelp, SectionRow, Skeleton, Tabs, type TabItem } from '../ui'
 import { loadProfile, saveProfile, type ProfileReply } from './profile/api'
 import { AvoidEditor } from './profile/AvoidEditor'
 import { forgetDraft, recallDraft, rememberDraft } from './profile/draftMemory'
@@ -224,8 +226,9 @@ export default function ProfilePage() {
               aria-describedby={shown.statement ? `${statementId}-error` : undefined}
               onChange={(event) => change((profile) => ({ ...profile, statement: event.target.value }))}
             />
-            <span className="r-meta">
+            <span className="r-meta rpr-count">
               {current.statement.length} of {LIMITS.statement} characters
+              <IconButton size="sm" label="Where this text is used" icon={<IconHelp size={16} />} onClick={() => navigate({ name: 'help', task: PROFILE_USE_TOPIC })} />
             </span>
             {shown.statement && (
               <span id={`${statementId}-error`} className="r-error-text">
