@@ -1,0 +1,93 @@
+/* The block "Which AI does what" at the top of the AI engines tab. Tokens only. */
+/* One row for the assistant, one for the daily judging. */
+.rst-who {
+  margin: 0 0 var(--space-8);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+}
+.rst-who__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+.rst-who__title h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+.rst-who__row {
+  display: grid;
+  grid-template-columns: 20px 150px minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: 10px var(--space-4);
+}
+.rst-who__row + .rst-who__row {
+  border-top: 1px solid var(--rule);
+}
+.rst-who__icon {
+  display: inline-grid;
+  color: var(--muted);
+}
+.rst-who__what {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.rst-who__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.rst-who__value strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.rst-who__then {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.rst-who__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.rst-who__warn {
+  grid-column: 3 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+.rst-who__edit {
+  grid-column: 2 / -1;
+  padding: var(--space-2) 0 var(--space-1);
+}
+.rst-who__edit .rst-defaults {
+  padding: var(--space-2) 0 var(--space-3);
+}
+.rst-who__edit .rst-sub {
+  margin: 0;
+}
+
+/* A narrow window: the engine moves under the job. */
+@media (max-width: 720px) {
+  .rst-who__row {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+  }
+  .rst-who__value {
+    grid-column: 2 / -1;
+  }
+}

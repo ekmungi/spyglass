@@ -1,6 +1,7 @@
 // WhoDoesWhat: the block at the top of the AI engines tab that says which AI does what: the assistant
 // with its engine and model, and the daily judging with its first choice and the "then try" list. Each
 // row's Change opens the editor that the two far-apart sections of the tab used to hold.
+import './whoDoesWhat.css'
 import { useId, useState } from 'react'
 import { IconAsk, IconJudging, Tooltip } from '../../ui'
 import type { EngineRow, SettingsValues } from './api'

@@ -1,5 +1,5 @@
-/* The AI engines tab: the block "Which AI does what", three named groups, and one bordered card of one
-   line per engine. Tokens only, apart from the nine tile colours below. */
+/* The AI engines tab: three named groups and one bordered card of one line per engine (the block "Which
+   AI does what" has its own sheet, whoDoesWhat.css). Tokens only, apart from the nine tile colours below. */
 
 /* Each engine's tile colour: nine clearly different colours that are not the companies' own. White text
    on each keeps at least 4.5 to 1; the dark theme lightens the darkest so a tile stands off the page. */
@@ -56,89 +56,6 @@
   background: transparent;
   color: var(--muted);
   box-shadow: inset 0 0 0 1.5px var(--rule-strong);
-}
-
-/* "Which AI does what": one row for the assistant, one for the daily judging. */
-.rst-who {
-  margin: 0 0 var(--space-8);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-lg);
-  background: var(--paper-raised);
-}
-.rst-who__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  padding: 10px var(--space-4);
-  border-bottom: 1px solid var(--rule);
-}
-.rst-who__title h2 {
-  margin: 0;
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--ink);
-}
-.rst-who__row {
-  display: grid;
-  grid-template-columns: 20px 150px minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-3);
-  align-items: center;
-  padding: 10px var(--space-4);
-}
-.rst-who__row + .rst-who__row {
-  border-top: 1px solid var(--rule);
-}
-.rst-who__icon {
-  display: inline-grid;
-  color: var(--muted);
-}
-.rst-who__what {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink);
-}
-.rst-who__value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-.rst-who__value strong {
-  font-weight: 600;
-  color: var(--ink);
-}
-.rst-who__then {
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-.rst-who__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.rst-who__warn {
-  grid-column: 3 / -1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--danger);
-}
-.rst-who__edit {
-  grid-column: 2 / -1;
-  padding: var(--space-2) 0 var(--space-1);
-}
-.rst-who__edit .rst-defaults {
-  padding: var(--space-2) 0 var(--space-3);
-}
-.rst-who__edit .rst-sub {
-  margin: 0;
 }
 
 /* The three groups, each with its heading and how many of its engines are set up. */
@@ -321,11 +238,5 @@
   .rst-card__line > .r-tip:last-child {
     grid-column: 3;
     grid-row: 1;
-  }
-  .rst-who__row {
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-  }
-  .rst-who__value {
-    grid-column: 2 / -1;
   }
 }
