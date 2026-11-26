@@ -1,0 +1,188 @@
+"""The upgrade step for a data folder made by release 0.43.0 or earlier.
+
+Until release 0.70 Spyglass judged a reader with no profile against a built-in one, searched the
+news for that profile's topics, and always read Hacker News and community papers. Now none of that
+is built in. So that an existing reader keeps receiving what they received, this step runs once at
+start and writes into the folder what used to be implied:
+
+- the built-in profile, but only when the folder has no stored profile (a stored one is kept);
+- an entry for Hacker News (with the search it always ran) and one for community papers in the feed
+  list, switched on;
+- a followed subject for each topic of the profile, so the news search keeps looking for it.
+
+A folder that holds no item, no feed and no stored profile is a new one and gets nothing. Either
+way a marker is stored, so the step never runs twice, and a new folder never receives the old
+profile later. The whole step is one transaction: a failure leaves the folder as it was.
+The text of the old built-in profile lives only in this module.
+"""
+
+import copy
+import logging
+
+from sqlalchemy import Engine
+from sqlmodel import Session, select
+
+from spyglass_service.feed_registry import add_builtin_source
+from spyglass_service.models import Feed, Item
+from spyglass_service.radar.models import RadarDoc, dumps, utcnow
+from spyglass_service.radar.profile_defaults import PROFILE_KEY, load_profile
+from spyglass_service.radar.sources.news_search import query_from_name
+from spyglass_service.radar.tracks import MAX_LABEL, MAX_QUERY, add_subjects
+
+logger = logging.getLogger(__name__)
+
+# The RadarDoc that records the step has run (or was not needed).
+UPGRADE_KEY = "upgrade_070"
+
+# The search Hacker News ran besides the front page, which the new entry keeps for an old reader.
+OLD_HN_SEARCH = "AI OR LLM OR GPT OR Claude OR agents OR OpenAI OR Anthropic OR model"
+
+_OLD_SECTIONS: list[dict] = [
+    {"key": "models", "label": "Models & platforms",
+     "description": "Major model releases and platform or product updates from AI companies."},
+    {"key": "labs", "label": "Labs & research",
+     "description": "What the major AI research labs publish: blog posts, notable research, "
+                    "technical reports."},
+    {"key": "agents", "label": "Building with agents",
+     "description": "Practical agent engineering: harnesses, MCP servers, coding agents, "
+                    "skills, memory, how-to guides and useful repositories."},
+    {"key": "health", "label": "Healthcare AI & medtech",
+     "description": "AI in healthcare and medical imaging; validation and regulation of "
+                    "AI systems used in clinical settings."},
+    {"key": "industry", "label": "Industry & use cases",
+     "description": "How companies in different industries put AI to use; adoption reports "
+                    "and case studies."},
+    {"key": "direction", "label": "Where AI is heading",
+     "description": "Strategy, economics, policy and well-argued views on the direction of "
+                    "the AI industry."},
+]
+
+# The profile of release 0.43.0, which every reader without a stored profile was judged against.
+_OLD_PROFILE: dict = {
+    "version": 1,
+    "statement": (
+        "Someone who follows AI closely and builds with AI agents, and wants a short daily "
+        "picture of AI and the fields they care about."
+    ),
+    "sections": _OLD_SECTIONS,
+    "topics": [
+        {"name": "New model releases", "section": "models"},
+        {"name": "Open-weights models", "section": "models"},
+        {"name": "Agent tooling and coding agents", "section": "agents"},
+        {"name": "Evaluation methods for AI systems", "section": "labs"},
+        {"name": "AI in medical imaging", "section": "health"},
+        {"name": "AI regulation", "section": "health"},
+        {"name": "AI in science", "section": "industry"},
+        {"name": "Industry adoption of AI", "section": "industry"},
+    ],
+    "avoid": [
+        "Consumer gadget deals and reviews", "Games, puzzles and entertainment",
+        "Sports", "Celebrity and lifestyle", "Generic listicles with no new information",
+    ],
+}
+
+
+def _nothing() -> dict:
+    """The result of a run that changed nothing."""
+    return {"ran": False, "profile_written": False, "sources_added": [], "subjects_added": []}
+
+
+def _is_new_folder(session: Session) -> bool:
+    """True when the folder holds no item, no feed and no stored profile."""
+    return (
+        session.exec(select(Item.id).limit(1)).first() is None
+        and session.exec(select(Feed.id).limit(1)).first() is None
+        and session.get(RadarDoc, PROFILE_KEY) is None
+    )
+
+
+def _write_doc(session: Session, key: str, body: dict) -> None:
+    """Add or replace a RadarDoc row without committing."""
+    row = session.get(RadarDoc, key)
+    if row is None:
+        session.add(RadarDoc(key=key, body=dumps(body)))
+    else:
+        row.body, row.updated_at = dumps(body), utcnow()
+        session.add(row)
+
+
+def _subjects_for(profile: dict) -> list[dict]:
+    """A followed subject for each topic of `profile`; none when it has no section.
+
+    The label is the topic's name, the query a search for that name, and the section the topic's
+    own, or the first section when the topic has none or names one the profile does not hold.
+    """
+    sections = [s.get("key") for s in profile.get("sections") or [] if isinstance(s, dict)]
+    sections = [key for key in sections if key]
+    if not sections:
+        return []
+    subjects = []
+    for topic in profile.get("topics") or []:
+        name = " ".join(str(topic.get("name", "")).split())[:MAX_LABEL].rstrip()
+        query = query_from_name(name)[:MAX_QUERY].rstrip()
+        if not name or not query:
+            continue
+        section = topic.get("section")
+        subjects.append({
+            "label": name, "query": query, "kind": "topic",
+            "section": section if section in sections else sections[0],
+        })
+    return subjects
+
+
+def _missing_kinds(session: Session) -> list[str]:
+    """The built-in kinds that have no entry in the feed list yet."""
+    present = set(session.exec(select(Feed.kind)).all())
+    return [kind for kind in ("hacker_news", "community_papers") if kind not in present]
+
+
+def _upgrade(session: Session) -> dict:
+    """The work of the step inside the caller's transaction; the caller commits."""
+    result = {**_nothing(), "ran": True}
+    profile = load_profile(session)
+    if profile is None:
+        profile = copy.deepcopy(_OLD_PROFILE)
+        _write_doc(session, PROFILE_KEY, profile)
+        result["profile_written"] = True
+    for kind in _missing_kinds(session):
+        text = OLD_HN_SEARCH if kind == "hacker_news" else ""
+        add_builtin_source(session, kind, search_text=text, commit=False)
+        result["sources_added"].append(kind)
+    added = add_subjects(session, _subjects_for(profile))
+    result["subjects_added"] = [t["label"] for t in added]
+    _write_doc(session, UPGRADE_KEY, {**result, "ran_at": utcnow().isoformat()})
+    return result
+
+
+def run_upgrade_070(engine: Engine, settings: object) -> dict:
+    """Run the step once for this data folder; a later call changes nothing.
+
+    Args:
+        engine: Database engine of the data folder.
+        settings: The runtime settings (not read; the step takes no input from outside the folder).
+
+    Returns:
+        {"ran": bool, "profile_written": bool, "sources_added": [kind], "subjects_added": [label]}.
+        `ran` is False when the step already ran and for a new folder.
+
+    Raises:
+        Exception: Whatever failed inside the step, after everything it did was rolled back.
+    """
+    with Session(engine) as session:
+        if session.get(RadarDoc, UPGRADE_KEY) is not None:
+            return _nothing()
+        try:
+            if _is_new_folder(session):
+                _write_doc(session, UPGRADE_KEY, {"new_folder": True, "ran_at": utcnow().isoformat()})
+                session.commit()
+                return _nothing()
+            result = _upgrade(session)
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+    logger.info(
+        "Upgraded the data folder: profile written %s, sources added %s, %d subjects followed.",
+        result["profile_written"], result["sources_added"], len(result["subjects_added"]),
+    )
+    return result

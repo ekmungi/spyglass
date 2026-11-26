@@ -41,6 +41,7 @@ from spyglass_service.documents import set_yt_transcribe_cmd
 from spyglass_service.yt_discovery import discover_yt_transcribe
 from spyglass_service.extension_copy import sync_extension_copy
 from spyglass_service.radar.import_key import button_key
+from spyglass_service.radar.upgrade_070 import run_upgrade_070
 from spyglass_service.capabilities import LocalModelMissing
 from spyglass_service.embeddings import EmbeddingIndex, embed_pending_all
 from spyglass_service.enrich import enrich_item, run_scheduled_enrich
@@ -351,6 +352,15 @@ def create_app(
                 _set_rebucket_marker(engine)
             # Snapshot the just-initialized DB before anything mutates it this run.
             await _run_backup()
+            # One-time: an existing folder keeps what the built-in searches used to give it (the
+            # old profile when none is stored, the two sources, a subject for each topic). It
+            # runs before the scheduler starts, and it is one transaction, so a failure leaves
+            # the folder as it was and is tried again at the next start.
+            if radar:
+                try:
+                    await run_in_threadpool(run_upgrade_070, engine, settings)
+                except Exception:  # noqa: BLE001 -- the service must still start
+                    logger.exception("The upgrade step for this data folder failed; it will run again")
             # Pictures and PDFs the reader sent in that are still in a trimmed cache move to their
             # own store before any fetch can push them out. Repeating it is harmless.
             await run_in_threadpool(_keep_sent_files)

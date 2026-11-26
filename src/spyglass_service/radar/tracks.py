@@ -80,8 +80,8 @@ def _read(session: Session) -> dict:
     return {"next_id": next_id, "tracks": tracks}
 
 
-def _write(session: Session, doc: dict) -> None:
-    """Store the document (caller holds the lock)."""
+def _write(session: Session, doc: dict, *, commit: bool = True) -> None:
+    """Store the document (caller holds the lock); `commit=False` leaves the commit to the caller."""
     row = session.get(RadarDoc, TRACKS_KEY)
     if row is None:
         row = RadarDoc(key=TRACKS_KEY, body=dumps(doc))
@@ -89,7 +89,8 @@ def _write(session: Session, doc: dict) -> None:
         row.body = dumps(doc)
         row.updated_at = utcnow()
     session.add(row)
-    session.commit()
+    if commit:
+        session.commit()
 
 
 def list_tracks(engine: Engine) -> list[dict]:
@@ -209,6 +210,49 @@ def create_track(
         }
         _write(session, {"next_id": doc["next_id"] + 1, "tracks": [*doc["tracks"], track]})
         return dict(track)
+
+
+def add_subjects(session: Session, subjects: list[dict]) -> list[dict]:
+    """Follow several subjects inside the caller's transaction; nothing is committed here.
+
+    Each subject is a dict with `label`, `query`, `section` and `kind`. A subject whose label
+    matches one already followed (ignoring case and punctuation) is skipped. The profile's topics
+    are not touched: this is for subjects whose label is already a topic.
+
+    Args:
+        session: The caller's open session; the caller commits or rolls back.
+        subjects: The subjects to follow.
+
+    Returns:
+        The tracks that were added, in order.
+
+    Raises:
+        TrackError: A label, query or kind is not acceptable, or a section is not in the profile.
+    """
+    added: list[dict] = []
+    with _LOCK:
+        doc = _read(session)
+        tracks = list(doc["tracks"])
+        next_id = doc["next_id"]
+        for subject in subjects:
+            label = clean_text(subject.get("label"), MAX_LABEL, "label")
+            if any(norm_label(str(t.get("label", ""))) == norm_label(label) for t in tracks):
+                continue
+            if subject.get("kind") not in KINDS:
+                raise TrackError(f"kind must be one of: {', '.join(KINDS)}")
+            track = {
+                "id": next_id, "label": label,
+                "query": clean_text(subject.get("query"), MAX_QUERY, "query"),
+                "section": validate_section(session, str(subject.get("section", ""))),
+                "kind": subject["kind"], "active": True, "created_at": utcnow().isoformat(),
+                "from_item_id": None, "last_run_at": None, "last_new": 0, "topic_added": False,
+            }
+            tracks.append(track)
+            added.append(dict(track))
+            next_id += 1
+        if added:
+            _write(session, {"next_id": next_id, "tracks": tracks}, commit=False)
+    return added
 
 
 def update_track(engine: Engine, track_id: int, changes: dict) -> dict:
