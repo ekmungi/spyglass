@@ -62,6 +62,13 @@ def run_turn(db, settings, thread_id: int, content: str, replies: list[str], *,
     return events, engine
 
 
+def raise_to(db, thread_id: int, level: int) -> None:
+    """Put a conversation at `level`, as if an earlier turn had brought outside text in."""
+    from spyglass_service.radar.agents.conversations import conversation_token, raise_level
+
+    raise_level(db, thread_id, level, conversation_token(db, thread_id))
+
+
 def kinds(events: list[dict]) -> list[str]:
     """The type of each event."""
     return [e["type"] for e in events]

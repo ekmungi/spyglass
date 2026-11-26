@@ -198,6 +198,8 @@ class AssistThread(SQLModel, table=True):
     `agent_level` is the highest level of outside text an agent's conversation has taken in (0 none,
     1 outside names seen, 2 material read); it never goes down. `agent_token` is a random code
     made with an agent's conversation: a turn remembers it and stores nothing when it has changed.
+    `agent_addresses` is a JSON list of the web addresses Spyglass itself returned in an agent's
+    conversation (feed search candidates and the like), which its actions may use later.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -206,6 +208,7 @@ class AssistThread(SQLModel, table=True):
     agent: str | None = Field(default=None, index=True)
     agent_level: int = 0
     agent_token: str | None = None
+    agent_addresses: str | None = None
     title: str = ""
     engine: str | None = None
     model: str | None = None

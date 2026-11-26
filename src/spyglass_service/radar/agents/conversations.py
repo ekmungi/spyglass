@@ -124,6 +124,34 @@ def raise_level(db: DbEngine, thread_id: int, level: int, token: str | None) -> 
         session.commit()
 
 
+# The most returned addresses a conversation keeps; the oldest go first.
+MAX_RETURNED = 300
+
+
+def stored_addresses(db: DbEngine, thread_id: int) -> frozenset[str]:
+    """The web addresses Spyglass itself returned in the conversation (empty when there are none)."""
+    with Session(db) as session:
+        thread = session.get(AssistThread, thread_id)
+        found = loads(thread.agent_addresses, []) if thread is not None else []
+    return frozenset(a for a in found if isinstance(a, str)) if isinstance(found, list) else frozenset()
+
+
+def add_addresses(db: DbEngine, thread_id: int, addresses: list[str], token: str | None) -> None:
+    """Keep more returned addresses on the conversation, only while it has `token`."""
+    if not addresses:
+        return
+    with ids.LOCK, Session(db) as session:
+        thread = session.get(AssistThread, thread_id)
+        if thread is None or thread.agent_token != token:
+            return
+        found = loads(thread.agent_addresses, [])
+        kept = [a for a in found if isinstance(a, str)] if isinstance(found, list) else []
+        kept = list(dict.fromkeys([*kept, *addresses]))[-MAX_RETURNED:]
+        thread.agent_addresses = dumps(kept)
+        session.add(thread)
+        session.commit()
+
+
 def delete_thread(db: DbEngine, data_dir: Path, thread_id: int) -> None:
     """Delete a conversation, its messages, steps, proposals and attached files."""
     with Session(db) as session:

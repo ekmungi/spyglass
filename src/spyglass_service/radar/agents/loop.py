@@ -5,10 +5,11 @@ and its actions. It answers in words and may add one block. Spyglass runs each r
 through `run_action` with the agent's list as `allowed`, gives the results back and asks again, for
 at most eight model calls per message. A reply that cannot be read is sent back once.
 
-Which direct actions run depends on how much outside text the turn holds (`rules.Caution`): a
-turn starts at level A when the page description holds names from outside, rises to level A when
-an action returns outside text, and to level B when it reads a web page or a file. After material
-was read, a proposal item on a host the reader did not name is dropped.
+Which direct actions run depends on how much outside text the conversation holds (`rules.Caution`):
+a turn starts at level A when a file is attached to the message or the conversation, rises to level
+A when an action returns outside text, and to level B when it reads a web page or a file. From level
+A on (for the Profile agent always), an action or a proposal item may use only an address the reader
+wrote or one Spyglass returned in the conversation; the returned ones are kept on the conversation.
 
 `run_agent_turn` yields the events of the stream: delta, step, proposal, error, done (and ping,
 which the address turns into an idle comment line).
@@ -25,15 +26,17 @@ from sqlmodel import Session
 
 from spyglass_service.radar.actions.registry import ActionContext, run_action
 from spyglass_service.radar.agents import prompt
-from spyglass_service.radar.agents.addresses import hosts_named
+from spyglass_service.radar.agents.addresses import addresses_written, hosts_named
 from spyglass_service.radar.agents.conversations import (
     AgentThreadNotFound,
+    add_addresses,
     agent_thread,
     attachment_details,
     raise_level,
     settings_data_dir,
     store_answer,
     store_user_message,
+    stored_addresses,
     stored_level,
     stored_messages,
     user_texts,
@@ -49,11 +52,10 @@ from spyglass_service.radar.agents.proposals import (
 from spyglass_service.radar.agents.naming import said_texts
 from spyglass_service.radar.agents.protocol import ActionCall, BlockFilter, parse_reply
 from spyglass_service.radar.agents.rules import (  # noqa: F401 -- the sentences are part of the loop's interface
+    ADDRESS_NOT_GIVEN,
     AFTER_READING,
-    AFTER_READING_ADDRESS,
     OUTSIDE,
     PROFILE_DIRECT,
-    UNNAMED_SITE,
     Caution,
 )
 from spyglass_service.radar.assist import threads
@@ -75,7 +77,7 @@ REPLACED = "This conversation was replaced while the answer was being written."
 def _left_out_sentence(dropped: list[str]) -> str:
     """The fixed sentence used when the model could not say itself that items were left out."""
     n = len(dropped)
-    why = ("their addresses were not ones you gave me" if set(dropped) == {"unnamed_host"}
+    why = ("their addresses were not ones you gave me" if set(dropped) == {"not_given"}
            else "I may not offer them")
     return f"I left out {n} suggestion{'s' if n != 1 else ''} because {why}."
 
@@ -90,7 +92,8 @@ class _Turn:
         self.db, self.settings, self.agent, self.thread_id = db, settings, agent, thread_id
         self.engine, self.engine_id, self.model, self.token = engine, engine_id, model, token
         self.ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
-        self.caution = Caution(agent, self.ctx, hosts_named(said), said_texts(said))
+        self.caution = Caution(agent, self.ctx, hosts_named(said), said_texts(said),
+                               written=addresses_written(said), messages=tuple(said))
         self.saved_level = 0
         self.words: list[str] = []
         self.steps: list[dict] = []
@@ -142,16 +145,31 @@ class _Turn:
             raise_level(self.db, self.thread_id, self.caution.level, self.token)
             self.saved_level = self.caution.level
 
+    def _checked(self, call: ActionCall) -> tuple[ActionCall, str | None]:
+        """The call as it may run (in the reader's spelling) and the sentence that refuses it, if any."""
+        if call.name not in self.agent.actions:
+            return call, None  # run_action refuses it with its own sentence
+        refusal = self.caution.refusal(call)
+        if refusal:
+            return call, refusal
+        spelled = self.caution.spelled(call)
+        if spelled is None:
+            return call, PROFILE_DIRECT if self.agent.name == "profile" else AFTER_READING
+        return spelled, None
+
     def run_call(self, index: int, call: ActionCall) -> tuple[dict, str]:
         """Run or refuse one requested action; return its step and its result text for the model."""
         name, own = call.name, call.name in self.agent.actions
-        refusal = self.caution.refusal(call) if own else None
+        call, refusal = self._checked(call)
+        result = None
         if refusal:
             step = refused_step(name, refusal)
             text = prompt.result_text(index, call, False, True, refusal)
         else:
-            # The sites this reply may open, every redirect hop included (None: no limit).
-            ctx = dataclasses.replace(self.ctx, allowed_hosts=self.caution.site_limit())
+            # The hosts and exact addresses this call may open, every redirect hop included.
+            limit = self.caution.limit_for(call)
+            ctx = dataclasses.replace(self.ctx, allowed_hosts=limit[0] if limit else None,
+                                      allowed_addresses=limit[1] if limit else frozenset())
             result = run_action(ctx, name, call.args, actor=actor_for(self.agent),
                                 allowed=self.agent.actions)
             step = step_for(name, call.args, result)
@@ -159,7 +177,10 @@ class _Turn:
             text = prompt.result_text(index, call, result.ok, result.refused, payload,
                                       outside=outside_for(self.agent, name))
         if own:
-            self.caution.note(call, ran=refusal is None)  # rises for the next replies and turns
+            # The level rises for the next replies and turns; addresses Spyglass returned are kept.
+            found = self.caution.note(call, ran=refusal is None,
+                                      result=result.result if result is not None and result.ok else None)
+            add_addresses(self.db, self.thread_id, found, self.token)
             self.save_level()
         return step, text
 
@@ -207,8 +228,8 @@ class _Turn:
             parsed = parse_reply(raw)
             sent_back = parsed.error
             if parsed.proposal is not None:
-                named = self.caution.hosts if self.caution.material else None
-                checked = check_proposal(self.agent, parsed.proposal, named, self.ctx)
+                checked = check_proposal(self.agent, parsed.proposal,
+                                         self.caution.proposal_limit(), self.ctx)
                 if checked.item_count:
                     if checked.dropped:
                         yield from self.tell_drops(system, messages, raw, checked,
@@ -315,8 +336,10 @@ def _turn_events(db: DbEngine, settings: Any, app_state: Any, start: _Start, thr
     try:
         turn.saved_level = stored_level(db, thread_id)
         turn.caution.raise_to(turn.saved_level)  # a conversation never goes back to a lower level
+        turn.caution.returned.update(stored_addresses(db, thread_id))
         state, outside = prompt.page_state(turn.ctx, agent)
-        if outside:  # a description with outside names starts the turn at level A
+        # A file's name is outside text: a message or a conversation with a file starts at level A.
+        if outside or attachments or any(s.attachments for s in start.prior):
             turn.caution.raise_to(OUTSIDE)
             turn.save_level()
         system = prompt.build_system(agent, state)

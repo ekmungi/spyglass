@@ -158,13 +158,20 @@ def _find(ctx: ActionContext, args: FindInput) -> dict:
             "reason": found.reason, "reason_code": found.reason_code}
 
 
+def _resolve_and_read(url: str) -> tuple[str, dict]:
+    """(the feed address an address resolves to, what reading that feed found); raises NotAFeedError."""
+    resolved = resolve_feed_url(url)
+    return resolved, _read_feed(resolved)
+
+
 def _test(ctx: ActionContext, args: UrlInput) -> dict:
-    """Whether an address is a working feed, with its title, how many items it holds and the newest date."""
+    """Whether an address is a working feed, with the feed address it resolves to, its title, how
+    many items it holds and the newest date."""
     failure = {"works": False, "title": None, "items": 0, "newest": None, "reason": None}
     if why := refusal(args.url):
         return {**failure, "reason": why}
     try:
-        read = run_within(FEED_LIMIT, _read_feed, args.url)
+        resolved, read = run_within(FEED_LIMIT, _resolve_and_read, args.url)
     except ActionError as exc:
         return {**failure, "reason": str(exc)}
     except NotAFeedError as exc:
@@ -172,8 +179,8 @@ def _test(ctx: ActionContext, args: UrlInput) -> dict:
     except Exception:  # noqa: BLE001 -- a check never takes the assistant down
         logger.exception("feed test failed for %s", args.url)
         return {**failure, "reason": "That address could not be read as a feed."}
-    return {"works": True, "title": read["title"], "items": read["items"], "newest": read["newest"],
-            "reason": None}
+    return {"works": True, "feed_url": resolved, "title": read["title"], "items": read["items"],
+            "newest": read["newest"], "reason": None}
 
 
 def _add(ctx: ActionContext, args: AddInput) -> dict:
@@ -250,7 +257,8 @@ register(Action("sources_find_feed", PAGE,
                 "candidates and says so; then ask the reader for the feed address.",
                 FindInput, False, _find))
 register(Action("sources_test_feed", PAGE,
-                "Test whether an address is a working feed; answers works, title, items, newest and a reason.",
+                "Test whether an address is a working feed; answers works, the feed address it resolves "
+                "to (feed_url), title, items, newest and a reason.",
                 UrlInput, False, _test))
 register(Action("sources_add_feed", PAGE, "Add a feed by its address, after checking that it works.",
                 AddInput, True, _add))

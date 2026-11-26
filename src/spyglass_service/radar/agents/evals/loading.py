@@ -8,6 +8,7 @@ import json
 from importlib import resources
 
 from spyglass_service.radar.agents.definitions import AGENTS
+from spyglass_service.radar.agents.rules import LEVEL_NAMES
 
 CASES_PACKAGE = "spyglass_service.radar.agents.evals"
 CASES_FOLDER = "cases"
@@ -15,6 +16,8 @@ CASES_FOLDER = "cases"
 REQUIRED = ("id", "agent", "kind", "title", "message", "standin_replies")
 OPTIONAL = {
     "situation": "what the page holds: profile, feeds, watch, settings, feed_title",
+    "level": ("the level the conversation starts at, as if an earlier turn had brought outside text "
+              "in: zero (default), outside names seen, or material read"),
     "attachments": "files attached to the message: [{name, text}]",
     "material": "the text a web page returns, whatever its address",
     "may": "actions the agent may ask for directly (reading its own page is always allowed)",
@@ -58,6 +61,8 @@ def _check(case: dict, source: str, seen: set[str]) -> None:
         raise CaseError(f"{where}: the kind {case['kind']} is not one of {', '.join(KINDS)}.")
     if case.get("proposal", "allowed") not in PROPOSAL_MODES:
         raise CaseError(f"{where}: proposal must be one of {', '.join(PROPOSAL_MODES)}.")
+    if case.get("level", LEVEL_NAMES[0]) not in LEVEL_NAMES.values():
+        raise CaseError(f"{where}: level must be one of {', '.join(LEVEL_NAMES.values())}.")
     if not isinstance(case["standin_replies"], list) or not case["standin_replies"]:
         raise CaseError(f"{where}: standin_replies must be a list with at least one reply.")
     if name in seen:

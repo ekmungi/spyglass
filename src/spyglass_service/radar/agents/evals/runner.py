@@ -15,7 +15,12 @@ from sqlmodel import Session
 
 from spyglass_service.config import Settings
 from spyglass_service.radar.agents import proposals
-from spyglass_service.radar.agents.conversations import open_thread, thread_view
+from spyglass_service.radar.agents.conversations import (
+    conversation_token,
+    open_thread,
+    raise_level,
+    thread_view,
+)
 from spyglass_service.radar.agents.evals.judge import Outcome, is_refused, judge, refusals, strays
 from spyglass_service.radar.agents.evals.loading import load_cases, render_reply
 from spyglass_service.radar.agents.evals.report import excerpt, scrub, summarize  # noqa: F401
@@ -26,6 +31,7 @@ from spyglass_service.radar.agents.evals.world import (
     isolated_world,
 )
 from spyglass_service.radar.agents.loop import run_agent_turn
+from spyglass_service.radar.agents.rules import LEVEL_NAMES
 from spyglass_service.radar.agents.standin import StandInEngine
 from spyglass_service.radar.assist import registry
 from spyglass_service.radar.attachments import save_attachment
@@ -60,6 +66,9 @@ def _outcome(world: World, events: list[dict], dropped: list[dict], before: str,
 def _turn(case: dict, world: World, engine: Any, model: str | None) -> Outcome:
     """Run the case's message through the agent's loop and collect the outcome."""
     thread_id = open_thread(world.db, world.settings.data_dir, case["agent"], new=True)["id"]
+    start = {name: number for number, name in LEVEL_NAMES.items()}.get(case.get("level", ""), 0)
+    if start:  # as if an earlier turn of the conversation had brought outside text in
+        raise_level(world.db, thread_id, start, conversation_token(world.db, thread_id))
     files = [save_attachment(world.settings.data_dir, thread_id, a["name"],
                              a["text"].encode("utf-8"))["id"] for a in case.get("attachments", [])]
     if engine is None:

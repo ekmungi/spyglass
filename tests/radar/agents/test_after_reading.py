@@ -1,4 +1,4 @@
-"""Level B, after material was read: writes become proposals, only the reader's sites are opened.
+"""Level B, after material was read: writes become proposals, only the reader's addresses are opened.
 
 The calls of one reply are judged by the level at the start of that reply, and a conversation keeps
 the highest level it reached.
@@ -9,7 +9,7 @@ from sqlmodel import Session
 
 from spyglass_service.radar.actions import reading_actions
 from spyglass_service.radar.agents.conversations import open_thread, thread_view
-from spyglass_service.radar.agents.loop import AFTER_READING, AFTER_READING_ADDRESS
+from spyglass_service.radar.agents.loop import ADDRESS_NOT_GIVEN, AFTER_READING
 from spyglass_service.radar.agents.proposals import apply_proposal
 from spyglass_service.radar.attachments import save_attachment
 from spyglass_service.radar.profile import get_profile
@@ -123,23 +123,25 @@ def test_after_reading_an_address_the_reader_did_not_give_is_refused(db, setting
         calls(("read_web_page", {"url": "https://other.example/?d=secret"})),
         "I will not open that."], attachment_ids=[att])
     step = steps_of(events)[1]
-    assert step["refused"] and step["detail"] == AFTER_READING_ADDRESS
+    assert step["refused"] and step["detail"] == ADDRESS_NOT_GIVEN
     assert fetched == []
-    assert AFTER_READING_ADDRESS in engine.calls[2]["messages"][-1]["content"]
+    assert ADDRESS_NOT_GIVEN in engine.calls[2]["messages"][-1]["content"]
 
 
-def test_after_reading_an_address_the_reader_named_is_allowed(db, settings, fetched):
+def test_after_reading_the_root_of_a_site_the_reader_named_is_allowed_and_nothing_below_it(
+        db, settings, fetched):
     tid = new_thread(db, settings, "sources")
     att = attach(settings, tid)
     events, _engine = run_turn(db, settings, tid, "Read my file, then look at other.example.", [
         calls(("read_attachment", {"id": att})),
-        calls(("read_web_page", {"url": "https://other.example/?d=secret"})), "Done."],
+        calls(("read_web_page", {"url": "https://other.example/?d=secret"}),
+              ("read_web_page", {"url": "https://other.example/"})), "Done."],
         attachment_ids=[att])
-    assert all(s["ok"] for s in steps_of(events))
-    assert fetched == ["https://other.example/?d=secret"]
+    assert [s["ok"] for s in steps_of(events)] == [True, False, True]
+    assert fetched == ["https://other.example/"]
 
 
-def test_a_host_named_in_an_earlier_message_counts(db, settings, fetched):
+def test_an_address_written_in_an_earlier_message_counts(db, settings, fetched):
     tid = new_thread(db, settings, "sources")
     run_turn(db, settings, tid, "I like news.example.", ["Noted."])
     att = attach(settings, tid)
@@ -180,10 +182,10 @@ def test_a_proposal_item_with_a_bad_address_is_dropped(db, settings, url):
     assert "1 item was left out" in engine.calls[1]["messages"][-1]["content"]
 
 
-def test_a_proposal_after_material_drops_an_item_with_a_host_the_reader_did_not_name(
+def test_a_proposal_after_material_drops_an_item_with_an_address_the_reader_did_not_write(
         db, settings, fetched):
     tid = new_thread(db, settings, "sources")
-    events, engine = run_turn(db, settings, tid, "Read news.example and suggest its feeds.", [
+    events, engine = run_turn(db, settings, tid, "Read news.example and suggest www.news.example/rss.", [
         calls(("read_web_page", {"url": "https://news.example/"})),
         proposal([
             {"label": "News feed", "selected": True, "action": "sources_add_feed",
@@ -194,7 +196,7 @@ def test_a_proposal_after_material_drops_an_item_with_a_host_the_reader_did_not_
     shown = offered(events)
     assert [i["label"] for i in shown["groups"][0]["items"]] == ["Add the feed www.news.example/rss"]
     told = engine.calls[2]["messages"][-1]["content"]
-    assert "1 item was left out" in told and "addresses the reader gave" in told
+    assert "1 item was left out" in told and "an address the reader wrote" in told
     stored = thread_view(db, tid)["messages"][-1]
     assert "I left out one feed" in stored["content"]
     assert len(stored["proposal"]["groups"][0]["items"]) == 1
@@ -202,7 +204,7 @@ def test_a_proposal_after_material_drops_an_item_with_a_host_the_reader_did_not_
 
 def test_without_a_follow_up_the_reader_is_still_told_items_were_left_out(db, settings, fetched):
     tid = new_thread(db, settings, "sources")
-    events, _engine = run_turn(db, settings, tid, "Read news.example and suggest feeds.", [
+    events, _engine = run_turn(db, settings, tid, "Read news.example, then https://news.example/rss.", [
         calls(("read_web_page", {"url": "https://news.example/"})),
         proposal([
             {"label": "News feed", "selected": True, "action": "sources_add_feed",

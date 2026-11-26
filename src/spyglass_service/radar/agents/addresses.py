@@ -1,10 +1,12 @@
-"""Addresses in an action's inputs, and the hosts the reader named, for the rule after reading material.
+"""Addresses in an action's inputs, the addresses the reader wrote, and the hosts the reader named.
 
-Once a turn has read a web page or an attached file, the text read may try to make the agent open an
-address that carries the reader's data out (`https://attacker.example/x?d=<the profile>`). From then
-on in that turn an action that holds an address runs only for a host the reader named in their own
-messages, and a proposal item only offers such an address. These helpers find the addresses and
-the hosts; the loop and the proposal check apply the rule.
+Once a conversation has seen anything from outside Spyglass, that text may try to make the agent open
+an address that carries the reader's data out (`https://site.example/x?d=<the profile>`), even on a
+site the reader named. From then on an action may use an address only when it is EXACTLY one the
+reader wrote (`addresses_written`) or one Spyglass itself returned in the conversation; addresses
+are compared in the spelling `address_key` gives. The hosts the reader named (`hosts_named`) only
+decide whether a change on a feed's site needs the reader's click; they never allow an address.
+These helpers find the addresses; the loop and the proposal check apply the rule.
 """
 
 import re
@@ -92,6 +94,32 @@ def host_allowed(address: str, named: frozenset[str]) -> bool:
     """Whether the address points at a host the reader named (the same host, with or without `www.`)."""
     host = host_of(address)
     return host is not None and host in named
+
+
+# The one spelling in which addresses are compared exactly (see `netguard.address_key`).
+address_key = netguard.address_key
+
+
+def addresses_written(texts: Iterable[str]) -> frozenset[str]:
+    """Every address the reader wrote in `texts`, in the spelling `address_key` gives.
+
+    An address with a scheme, or one that starts with "www.", counts as written, whole. A bare host
+    such as `example.org` (or the host of an e-mail address) counts as the address of its site's
+    root, `https://example.org/`, and nothing below it.
+    """
+    keys: set[str] = set()
+    for text in texts:
+        text = text or ""
+        whole = _WITH_SCHEME.findall(text) + _WWW.findall(text)
+        keys.update(address_key(a) for a in whole)
+        rest = _WWW.sub(" ", _WITH_SCHEME.sub(" ", text))
+        keys.update(address_key(f"https://{name}/") for name in _HOST_IN_TEXT.findall(rest))
+    return frozenset(keys)
+
+
+def hosts_of(addresses: Iterable[str]) -> frozenset[str]:
+    """The hosts of the addresses, in their normal spelling (an address without a host adds none)."""
+    return frozenset(h for h in (host_of(a) for a in addresses) if h)
 
 
 USERINFO = "The address must not hold a user name or password."

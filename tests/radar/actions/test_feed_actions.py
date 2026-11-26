@@ -76,7 +76,8 @@ def test_testing_a_real_feed_reports_title_item_count_and_newest_date(source_ctx
     result = run(source_ctx, "sources_test_feed", url=f"{fixtures_web_url}/sample_feed.xml")
     assert result.ok
     got = result.result
-    assert set(got) == {"works", "title", "items", "newest", "reason"}
+    assert set(got) == {"works", "feed_url", "title", "items", "newest", "reason"}
+    assert got["feed_url"] == f"{fixtures_web_url}/sample_feed.xml"
     assert got["works"] is True and got["title"] and got["items"] == 2 and got["reason"] is None
     assert got["newest"].startswith("2026-06-10")
 

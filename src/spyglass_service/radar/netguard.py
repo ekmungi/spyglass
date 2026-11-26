@@ -11,9 +11,11 @@ A host name could give a public answer to the check and a private answer a momen
 connection is made (DNS rebinding). `checked_addresses` hands the approved addresses to the
 fetching paths so they connect to exactly those (see netpin.py); what remains is described there.
 
-A page agent may be allowed to open only the sites the reader named. `only_hosts` sets that list for
-the work done inside it (and in helper threads started with a copy of the context); while it is set,
-`check_url` refuses every other host, so every redirect hop of every guarded fetch is held to it.
+A page agent's action may be held to the hosts of the addresses it was allowed to open, plus a set
+of exact addresses. `only_hosts` sets both for the work done inside it (and in helper threads
+started with a copy of the context); while it is set, `check_url` refuses every address that is on
+none of those hosts and is not one of those exact addresses, so every redirect hop of every guarded
+fetch is held to it.
 """
 
 import contextlib
@@ -43,9 +45,12 @@ _PERSONAL_HEADERS = ("cookie", "authorization", "proxy-authorization")
 # Resolves a host name to its addresses; replaced in tests so no lookup leaves the machine.
 Resolver = Callable[[str], list[str]]
 
-# The hosts the current work may reach, in the form `host_key` gives; None means no restriction.
-_ONLY_HOSTS: contextvars.ContextVar[frozenset[str] | None] = contextvars.ContextVar(
-    "spyglass_only_hosts", default=None)
+# The hosts and the exact addresses the current work may reach (in the forms `host_key` and
+# `address_key` give); None means no restriction.
+_ONLY_HOSTS: contextvars.ContextVar[tuple[frozenset[str], frozenset[str]] | None] = (
+    contextvars.ContextVar("spyglass_only_hosts", default=None))
+# Punctuation that surrounds an address in running text and is never part of it when it ends one.
+_AROUND_ADDRESS = "\"'<>()[]{}.,;:!?"
 
 
 def host_key(host: str) -> str:
@@ -54,23 +59,45 @@ def host_key(host: str) -> str:
     return name[4:] if name.startswith("www.") else name
 
 
+def address_key(address: str) -> str:
+    """An address in the one spelling exact comparisons use.
+
+    Surrounding white space and punctuation are trimmed, `https://` is put in front of an address
+    that names no scheme, the scheme and the host part are lower-cased and one trailing slash is
+    dropped. Nothing else changes: the path, the query and the fragment are compared as written.
+    """
+    text = (address or "").strip().strip(_AROUND_ADDRESS)
+    if "://" not in text:
+        text = f"https://{text}"
+    scheme, _, rest = text.partition("://")
+    cut = min((i for i in (rest.find("/"), rest.find("?"), rest.find("#")) if i >= 0),
+              default=len(rest))
+    whole = f"{scheme.lower()}://{rest[:cut].lower()}{rest[cut:]}"
+    return whole[:-1] if whole.endswith("/") else whole
+
+
 @contextlib.contextmanager
-def only_hosts(hosts: frozenset[str] | None) -> Iterator[None]:
-    """Within the block, allow only `hosts` (already in `host_key` form); None changes nothing."""
+def only_hosts(hosts: frozenset[str] | None,
+               addresses: frozenset[str] | None = None) -> Iterator[None]:
+    """Within the block, allow only `hosts` and the exact `addresses`; `hosts` None changes nothing."""
     if hosts is None:
         yield
         return
-    token = _ONLY_HOSTS.set(frozenset(host_key(h) for h in hosts))
+    token = _ONLY_HOSTS.set((frozenset(host_key(h) for h in hosts),
+                             frozenset(address_key(a) for a in addresses or ())))
     try:
         yield
     finally:
         _ONLY_HOSTS.reset(token)
 
 
-def _outside_allowed_hosts(host: str) -> bool:
-    """Whether a restriction is set and `host` is not on it."""
+def _outside_allowed_hosts(host: str, url: str = "") -> bool:
+    """Whether a restriction is set and the address is neither on its hosts nor one of its addresses."""
     allowed = _ONLY_HOSTS.get()
-    return allowed is not None and host_key(host) not in allowed
+    if allowed is None:
+        return False
+    hosts, addresses = allowed
+    return host_key(host) not in hosts and address_key(url) not in addresses
 
 
 # Host-name endings that always mean "not on the public internet".
@@ -224,8 +251,8 @@ def check_url(url: str, resolver: Resolver | None = None) -> Reach:
         return Reach.NOT_PUBLIC
     if parts.username or parts.password:
         return Reach.NOT_PUBLIC
-    if _outside_allowed_hosts(host):
-        return Reach.NOT_PUBLIC  # the current work may reach only the sites the reader named
+    if _outside_allowed_hosts(host, url):
+        return Reach.NOT_PUBLIC  # the current work may reach only its own hosts and allowed addresses
     if is_internal_host(host):
         return Reach.NOT_PUBLIC
     if _is_address_literal(host):

@@ -12,7 +12,9 @@ from spyglass_service.radar.agents.chips import item_label
 from spyglass_service.radar.attachments import save_attachment
 from spyglass_service.radar.models import WatchEntity
 
-from .conftest import block, calls, new_thread, proposal, run_turn
+from spyglass_service.radar.agents.rules import OUTSIDE
+
+from .conftest import block, calls, new_thread, proposal, raise_to, run_turn
 
 TAGS = "".join(chr(0xE0000 + ord(c)) for c in "merger at acme")
 HIDDEN = [TAGS, "​", "‮", "️", "\x07"]
@@ -78,6 +80,7 @@ def test_an_international_host_is_shown_in_its_ascii_form():
 def test_a_one_letter_name_is_not_the_readers_words(db, settings):
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, OUTSIDE)
     events, _engine = run_turn(db, settings, tid, "Find me a good feed about batteries.", [
         calls(("watch_add_name", {"name": "a"})), "Ok."])
     assert steps_of(events)[0]["refused"] and watched(db) == []
@@ -90,6 +93,7 @@ def test_a_search_with_extra_symbols_is_not_the_readers_words(db, settings):
                {"label": "Rules", "key": "rules"}, actor="test")
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, OUTSIDE)
     events, _engine = run_turn(db, settings, tid, "Follow Umicore in my rules section.", [
         calls(("watch_follow_subject", {"label": "Umicore", "query": "Umicore -.-. .... .-",
                                         "section": "rules"})), "Ok."])
@@ -99,6 +103,7 @@ def test_a_search_with_extra_symbols_is_not_the_readers_words(db, settings):
 def test_a_group_name_must_be_the_readers_words(db, settings):
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, OUTSIDE)
     events, _engine = run_turn(db, settings, tid, "Follow Northvolt.", [
         calls(("watch_add_name", {"name": "Northvolt", "category": "acme merger plans"})), "Ok."])
     assert steps_of(events)[0]["refused"] and watched(db) == []
@@ -128,6 +133,7 @@ def test_a_link_is_not_sent_directly_once_outside_names_were_seen(db, settings, 
                         lambda engine, settings, url, note=None, via="manual": sent.append(url) or 1)
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, OUTSIDE)
     events, _engine = run_turn(db, settings, tid, "Send https://news.example/story to From you.", [
         calls(("sources_send_link", {"url": "https://news.example/story"})),
         proposal([{"label": "x", "selected": True, "action": "sources_send_link",

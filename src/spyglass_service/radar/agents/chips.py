@@ -3,7 +3,7 @@
 The reader must see what pressing a chip really does, so an item's label is never the model's. It is
 a short verb phrase and the thing acted on, for example "Add the feed example.org/rss.xml", "Watch
 Umicore", "Remove the feed Example News" (a name is looked up by its id). A removal's label always
-starts with "Remove". Every input with a value that the label does not show is listed in the
+starts with "Remove"; lowering the retention is one, and its label says which stored text is deleted. Every input with a value that the label does not show is listed in the
 item's detail (`item_detail`): a search, other names, a note, a section, a feed's name, an
 address. The model's own words are never shown on an item.
 
@@ -18,7 +18,7 @@ import re
 from spyglass_service import feed_registry
 from spyglass_service.radar.actions.registry import ActionContext, get_action
 from spyglass_service.radar.agents.addresses import addresses_in, shown_address
-from spyglass_service.radar.agents.naming import feed_by_id, is_removal, section_label, watch_label
+from spyglass_service.radar.agents.naming import feed_by_id, removes, section_label, watch_label
 from spyglass_service.radar.agents.protocol import ProposalItem
 
 MAX_LABEL = 200
@@ -71,9 +71,17 @@ def _value(value: object) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
-def _settings(args: dict) -> str:
-    """The one setting a change sets (a change with several values was split before)."""
+def _settings(ctx: ActionContext | None, args: dict) -> str:
+    """The one setting a change sets (a change with several values was split before).
+
+    A lower retention says what it deletes: the stored text of untouched stories past that age.
+    """
     values = args.get("values") if isinstance(args.get("values"), dict) else {}
+    if removes(ctx, "settings_set", args):
+        now = getattr(ctx.settings, "radar_retention_days", None) if ctx is not None else None
+        kept = "" if now is None else (" (kept for good now)" if not now else f" (kept {now} days now)")
+        return (f"Remove the stored text of untouched stories older than "
+                f"{plain(values.get('radar_retention_days'))} days{kept}")
     pairs = ", ".join(f"{plain(k)} to {plain(_value(v))}" for k, v in values.items())
     return f"Change the {plain(args.get('group'))} setting {pairs}"
 
@@ -117,7 +125,7 @@ def _profile_label(ctx: ActionContext | None, action: str, args: dict) -> str | 
         "profile_remove_topic": lambda: f"Remove the topic {plain(args.get('name'))}",
         "profile_add_avoid": lambda: f"Leave out {plain(args.get('text'))}",
         "profile_remove_avoid": lambda: f"Remove the line to leave out {plain(args.get('text'))}",
-        "settings_set": lambda: _settings(args),
+        "settings_set": lambda: _settings(ctx, args),
     }
     make = labels.get(action)
     return make() if make else None
@@ -139,7 +147,7 @@ def item_label(ctx: ActionContext | None, action: str, args: dict) -> str:
     where = shown_address(addresses_in(args), limit=None, full=True)
     label = (_sources_label(ctx, action, args, where) or _profile_label(ctx, action, args)
              or _fallback(ctx, action, args))
-    if is_removal(action) and not label.startswith("Remove"):
+    if removes(ctx, action, args) and not label.startswith("Remove"):
         label = f"Remove: {label}"
     return plain(label)
 

@@ -150,6 +150,7 @@ def test_which_engine_gets_the_readers_data_is_chosen_by_hand(keyed, group, valu
 
 def test_a_model_of_the_engine_in_use_may_still_be_chosen(keyed, monkeypatch) -> None:
     monkeypatch.setattr(settings_actions, "_engine_models", lambda ctx: {"some/model"})
+    monkeypatch.setattr(settings_actions, "listed_models", lambda ctx, engine_id: {"some/model"})
     assert _set(keyed, "judging", radar_triage_model="some/model").ok
     assert _set(keyed, "assistant", assist_default_model="some/model").ok
     other = _set(keyed, "assistant", assist_default_model="other/model")
@@ -215,3 +216,24 @@ def test_every_field_the_settings_page_saves_is_settable_or_by_hand() -> None:
     settable = {f for g in settings_actions.GROUPS.values() for f in g}
     unplaced = set(SettingsPatch.model_fields) - settable - set(settings_actions.BY_HAND)
     assert unplaced == set()
+
+
+def test_a_judging_model_its_engine_does_not_list_is_refused(keyed, monkeypatch) -> None:
+    monkeypatch.setattr(settings_actions, "listed_models", lambda ctx, engine_id: {"some/model"})
+    other = _set(keyed, "judging", radar_claude_triage_model="opus")
+    assert other.refused and other.error == settings_actions.MODEL_SENTENCE
+
+
+def test_a_judging_model_of_an_engine_without_a_list_is_set_by_hand(keyed, monkeypatch) -> None:
+    monkeypatch.setattr(settings_actions, "listed_models", lambda ctx, engine_id: set())
+    result = _set(keyed, "judging", radar_antigravity_model="gemini-x")
+    assert result.refused and result.error == settings_actions.JUDGING_BY_HAND_SENTENCE
+    assert _set(keyed, "judging", radar_antigravity_model="").ok
+
+
+def test_lowering_the_retention_is_told_apart_from_raising_it(keyed) -> None:
+    keyed.settings.radar_retention_days = 120
+    assert settings_actions.lowers_retention(keyed.settings, {"radar_retention_days": 30})
+    assert not settings_actions.lowers_retention(keyed.settings, {"radar_retention_days": 200})
+    assert not settings_actions.lowers_retention(keyed.settings, {"radar_retention_days": 0})
+    assert not settings_actions.lowers_retention(keyed.settings, {"radar_brief_time": "06:30"})

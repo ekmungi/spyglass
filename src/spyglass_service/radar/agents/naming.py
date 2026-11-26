@@ -6,17 +6,20 @@ punctuation and symbols included, with a word boundary on both sides. Both are c
 same normalising (NFKC, lower case, runs of white space as one space). A value with fewer than
 three letters or digits never counts. An id is looked up first, so the check is made against the
 name of the feed, watched name or subject the id points at. A removal never counts as named here:
-after outside text it always goes through a proposal.
+after outside text it always goes through a proposal. A number counts when the same number is
+written in one of the reader's messages. When a value counts, the reader's own spelling of it is what
+is stored (`spelled_args`).
 """
 
+import re
 import unicodedata
-from typing import Any
 
 from sqlmodel import Session
 
 from spyglass_service.models import Feed
 from spyglass_service.radar import tracks
 from spyglass_service.radar.actions.registry import ActionContext
+from spyglass_service.radar.actions.settings_actions import lowers_retention
 from spyglass_service.radar.agents.addresses import addresses_in, host_allowed, host_of
 from spyglass_service.radar.agents.definitions import BUILTIN_NAMES
 from spyglass_service.radar.agents.protocol import ActionCall
@@ -34,8 +37,18 @@ MIN_NAME_CHARS = 3
 
 
 def is_removal(name: str) -> bool:
-    """Whether an action deletes something."""
+    """Whether an action deletes something, by its name."""
     return name in REMOVALS or any(word in name for word in _REMOVAL_WORDS)
+
+
+def removes(ctx: ActionContext | None, name: str, args: dict) -> bool:
+    """Whether a call deletes something: a removal by name, or a settings change that lowers the
+    retention so that stored text is deleted sooner (without a context, any retention counts)."""
+    if is_removal(name):
+        return True
+    values = args.get("values") if name == "settings_set" and isinstance(args, dict) else None
+    return isinstance(values, dict) and lowers_retention(
+        ctx.settings if ctx is not None else None, values)
 
 
 def normal_text(text: object) -> str:
@@ -70,6 +83,42 @@ def said_has(said: tuple[str, ...], text: object) -> bool:
     if sum(ch.isalnum() for ch in value) < MIN_NAME_CHARS:
         return False
     return any(_whole_in(value, message) for message in said)
+
+
+_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w])")
+
+
+def number_said(said: tuple[str, ...], value: object) -> bool:
+    """Whether the number `value` is written as a whole number in one of the reader's messages."""
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return False
+    for message in said:
+        for token in _NUMBER.findall(message):
+            try:
+                if float(token.replace(",", ".")) == float(value):
+                    return True
+            except ValueError:
+                continue
+    return False
+
+
+def settings_named(args: dict, said: tuple[str, ...]) -> bool:
+    """Whether every value of a settings change is the reader's own: a number or a text they wrote.
+
+    A switch counts too: an action can only switch a privacy protection on, which carries nothing.
+    """
+    values = args.get("values")
+    if not isinstance(values, dict) or not values:
+        return False
+    for value in values.values():
+        if isinstance(value, bool):
+            continue
+        if isinstance(value, int | float):
+            if not number_said(said, value):
+                return False
+        elif not (isinstance(value, str) and (value == "" or said_has(said, value))):
+            return False
+    return True
 
 
 def feed_by_id(ctx: ActionContext, feed_id: object) -> Feed | None:
@@ -131,12 +180,15 @@ def target_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...],
         return said_has(said, watch_label(ctx, args.get("target", "name"), args.get("id")))
     if name == "watch_propose_names":
         return said_has(said, args.get("topic"))
+    if name == "settings_set":
+        return settings_named(args, said)
     return False
 
 
 # The inputs of a write that are not free text: numbers, switches, a choice from a fixed list, and
 # addresses (which have their own rule). Every other text input of a write is free text.
-NOT_FREE_TEXT = frozenset({"id", "enabled", "paused", "deep", "target", "kind", "url", "website"})
+NOT_FREE_TEXT = frozenset({"id", "enabled", "paused", "deep", "target", "kind", "url", "website",
+                           "group"})
 
 
 def free_text_named(call: ActionCall, said: tuple[str, ...]) -> bool:
@@ -207,32 +259,4 @@ def profile_text_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ..
         return said_has(said, args.get("name"))
     if name in ("profile_add_avoid", "profile_remove_avoid"):
         return said_has(said, args.get("text"))
-    return False
-
-
-def description_has_outside(read: str, result: Any) -> bool:
-    """Whether the result of a page read holds any name that came from outside Spyglass.
-
-    The feed list does when it holds a feed; the watch list when it holds a name or a subject. Any
-    other read that can return outside text does when its result holds any text at all.
-    """
-    if not isinstance(result, dict):
-        return bool(result)
-    if read == "sources_list":
-        return bool(result.get("feeds"))
-    if read == "watch_list":
-        return any(result.get(k) for k in ("names", "suggested", "subjects"))
-    return _holds_text(result, 0)
-
-
-def _holds_text(value: Any, depth: int) -> bool:
-    """Whether a value holds a non-empty text anywhere (keys aside)."""
-    if depth > 8:
-        return True
-    if isinstance(value, str):
-        return bool(value.strip())
-    if isinstance(value, dict):
-        return any(_holds_text(v, depth + 1) for v in value.values())
-    if isinstance(value, list | tuple):
-        return any(_holds_text(v, depth + 1) for v in value)
     return False

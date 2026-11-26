@@ -5,9 +5,11 @@ grouped as the page groups them. It never accepts a secret, and it leaves out wh
 addresses, commands, the vault folder and every path, the filing settings, the connector fields and
 switching a privacy protection off. Which engine judges and which answers in the assistant are
 chosen by hand. A model name must be a plain name (letters, digits, dot, dash, underscore and one
-slash, no colon), and the assistant's model one the engine in use lists, so an action never opens a
-new destination for the reader's data (a suffix such as ":online" would switch on a web search).
-Each refusal is a plain sentence.
+slash, no colon), the assistant's model one the engine in use lists, and a judging model one its
+engine lists (by hand only when that engine lists none), so an action never opens a new destination
+for the reader's data (a suffix such as ":online" would switch on a web search). Lowering the
+retention deletes stored text sooner; `lowers_retention` tells the page agents so. Each refusal is
+a plain sentence.
 """
 
 import re
@@ -56,6 +58,14 @@ MODEL_FIELDS = frozenset({"relevance_model", "radar_triage_model", "radar_digest
 PLAIN_MODEL = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?")
 MODEL_SENTENCE = ("That model name is not accepted here. Choose a model that the engine in use lists in "
                   "Settings, AI engines.")
+# The judging models and the engine each belongs to; a model must be one that engine lists, and
+# without a list it is set by hand only. (The relevance model is a fixed choice of the page.)
+JUDGING_ENGINE = {"radar_triage_model": "openrouter", "radar_digest_model": "openrouter",
+                  "radar_writer_model": "openrouter", "radar_claude_triage_model": "claude_code",
+                  "radar_claude_digest_model": "claude_code",
+                  "radar_claude_writer_model": "claude_code", "radar_antigravity_model": "antigravity"}
+JUDGING_BY_HAND_SENTENCE = ("That judging model is set by hand in Settings, AI engines, because its "
+                            "engine lists no models the assistant can choose from.")
 
 # The fields the assistant may change, in the groups the Settings page keeps them in.
 GROUPS: dict[str, tuple[str, ...]] = {
@@ -172,20 +182,57 @@ def _engine_models(ctx: ActionContext) -> set[str]:
     return {str(m.get("id")) for m in (row or {}).get("models") or [] if m.get("id")}
 
 
-def _check_models(ctx: ActionContext, updates: dict) -> None:
-    """Refuse a model name that is not plain, or an assistant model the engine in use does not list."""
+def listed_models(ctx: ActionContext, engine_id: str) -> set[str]:
+    """The models one engine lists, as the Settings page shows them (empty when it lists none)."""
+    with ctx.session() as session:
+        rows = engine_registry.list_engines(ctx.settings, session)
+    row = next((r for r in rows if r.get("id") == engine_id), None)
+    return {str(m.get("id")) for m in (row or {}).get("models") or [] if m.get("id")}
+
+
+def _check_plain(updates: dict) -> None:
+    """Refuse a model name that is not plain (letters, digits, dot, dash, underscore, one slash)."""
     for field, value in updates.items():
         if field in MODEL_FIELDS and value != "" and not PLAIN_MODEL.fullmatch(str(value)):
             raise ActionRefused(MODEL_SENTENCE)
+
+
+def _check_models(ctx: ActionContext, updates: dict) -> None:
+    """Refuse a model name that is not plain, an assistant model the engine in use does not list, and
+    a judging model its engine does not list (by hand only when the engine lists none)."""
+    _check_plain(updates)
     if "assist_default_model" in updates:
         listed = _engine_models(ctx)
         if listed and updates["assist_default_model"] not in listed:
             raise ActionRefused(MODEL_SENTENCE)
+    for field, value in updates.items():
+        if field in JUDGING_ENGINE and value != "":
+            listed = listed_models(ctx, JUDGING_ENGINE[field])
+            if not listed:
+                raise ActionRefused(JUDGING_BY_HAND_SENTENCE)
+            if value not in listed:
+                raise ActionRefused(MODEL_SENTENCE)
+
+
+def lowers_retention(settings: Any, values: dict) -> bool:
+    """Whether a change makes Spyglass delete stored text sooner (a removal for the page agents).
+
+    The retention keeps the stored text of untouched stories for that many days; 0 keeps it for good.
+    A new positive value deletes sooner when it is below the current one or the current one is 0.
+    Without settings to compare with, any positive value counts.
+    """
+    new = values.get("radar_retention_days")
+    if not isinstance(new, int) or isinstance(new, bool) or new <= 0:
+        return False
+    if settings is None:
+        return True
+    current = int(getattr(settings, "radar_retention_days", 0) or 0)
+    return current <= 0 or new < current
 
 
 def _set(ctx: ActionContext, args: SetInput) -> dict:
     """Change fields of one group. A privacy protection is only switched on; engines are chosen by hand."""
-    _check_models(ctx, {k: v for k, v in args.values.items() if k != "assist_default_model"})
+    _check_plain({k: v for k, v in args.values.items() if k != "assist_default_model"})
     updates = _validated(args.values, GROUPS[args.group], f"the group {args.group}")
     for field, value in updates.items():
         if field in PROTECTED_VALUE and value != PROTECTED_VALUE[field]:

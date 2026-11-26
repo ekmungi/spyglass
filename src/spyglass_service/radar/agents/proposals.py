@@ -3,15 +3,16 @@
 Each item of a proposal carries the action and the inputs that choosing it runs. When a proposal
 arrives, an item is dropped (and the drop logged) when its action is not on the agent's list, is not
 a write of the agent's own pages, or its inputs fail the action's input model, or its address is not
-a public web address; after material was read, also when the reader did not name its host.
+a public web address; once the conversation has seen outside text (for the Profile agent always),
+also when its address is not exactly one the reader wrote or one Spyglass returned.
 
 Spyglass writes each item's label and detail from the action and its inputs (`chips`): every input
 with a value is shown, whole; the model's own words are never shown on an item, and an item too long
 to show is dropped. An item that points at a feed, a watched name, a subject or a section by its
 number or key keeps what it pointed at; applying it is refused when the number now points at
 something else. Applying needs the conversation the proposal was made in, with the same token. A
-removal is never pre-selected and sits in a group of its own labelled "Remove". The interface only
-ever receives labels and indexes.
+removal (lowering the retention counts as one) is never pre-selected and sits in a group of its own
+labelled "Remove". The interface only ever receives labels and indexes.
 """
 
 import dataclasses
@@ -28,10 +29,10 @@ from spyglass_service.radar.actions.log import short
 from spyglass_service.radar.actions.registry import ActionContext, get_action, run_action
 from spyglass_service.radar.actions.registry import ActionResult
 from spyglass_service.radar.agents.addresses import (
+    address_key,
     address_problem,
     addresses_in,
     has_userinfo,
-    host_allowed,
 )
 from spyglass_service.radar.agents.chips import (
     MAX_GROUP_LABEL,
@@ -45,7 +46,7 @@ from spyglass_service.radar.agents.chips import (
 )
 from spyglass_service.radar.agents.definitions import Agent, actor_for, get_agent
 from spyglass_service.radar.agents.labels import step_for
-from spyglass_service.radar.agents.naming import TARGETED, is_removal, target_identity
+from spyglass_service.radar.agents.naming import TARGETED, removes, target_identity
 from spyglass_service.radar.agents.protocol import MAX_ITEMS, Proposal, ProposalItem
 from spyglass_service.radar.models import AgentProposal, AssistThread, dumps, loads, utcnow
 
@@ -76,7 +77,8 @@ DROP_REASONS = {
     "bad_inputs": "the inputs are not valid",
     "userinfo": "the address must not hold a user name or password",
     "bad_address": "the address is not a public web address, or is too long",
-    "unnamed_host": "after reading a page or a file, only addresses the reader gave can be offered",
+    "not_given": ("after outside text was seen, only an address the reader wrote or one Spyglass "
+                  "returned can be offered"),
     "too_long": "it is too long to show",
     "no_target": "it points at nothing that exists",
     "too_many": f"a proposal shows at most {MAX_ITEMS} items",
@@ -113,8 +115,11 @@ def _strict_args(action, args: dict) -> dict | None:
     return parsed.model_dump(mode="json", exclude_unset=True)
 
 
-def _drop_reason(agent: Agent, item: ProposalItem, named: frozenset[str] | None) -> str | None:
-    """Why `item` may not be offered by `agent`, or None when it may (its inputs already strict)."""
+def _drop_reason(agent: Agent, item: ProposalItem, allowed: frozenset[str] | None) -> str | None:
+    """Why `item` may not be offered by `agent`, or None when it may (its inputs already strict).
+
+    `allowed` are the addresses an item may hold (in `address_key` spelling); None allows any public one.
+    """
     try:
         action = get_action(item.action)
     except KeyError:
@@ -130,15 +135,16 @@ def _drop_reason(agent: Agent, item: ProposalItem, named: frozenset[str] | None)
         return "userinfo"
     if any(address_problem(a) for a in addresses):
         return "bad_address"
-    if named is not None and not all(host_allowed(a, named) for a in addresses):
-        return "unnamed_host"
+    if allowed is not None and not all(address_key(a) in allowed for a in addresses):
+        return "not_given"
     return None
 
 
-def _shown_item(item: ProposalItem, label: str, detail: str | None, target: str | None) -> dict:
+def _shown_item(item: ProposalItem, label: str, detail: str | None, target: str | None,
+                removal: bool) -> dict:
     """A kept item as stored: Spyglass's label and detail, the choice, the call and its target."""
     stored = {"label": label, "detail": detail,
-              "selected": bool(item.selected) and not is_removal(item.action),
+              "selected": bool(item.selected) and not removal,
               "action": item.action, "args": dict(item.args)}
     if item.action in TARGETED:
         stored["target"] = target
@@ -174,9 +180,10 @@ def _drop(agent: Agent, dropped: list[str], item: ProposalItem, reason: str) -> 
                    agent.name, short(item.action), reason)
 
 
-def check_proposal(agent: Agent, proposal: Proposal, named_hosts: frozenset[str] | None = None,
+def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | None = None,
                    ctx: ActionContext | None = None) -> CheckedProposal:
-    """Keep the items `agent` may offer; `named_hosts` is given once material was read.
+    """Keep the items `agent` may offer; `allowed` (the addresses an item may hold) is given once
+    the address rule applies.
 
     A settings change with several values becomes one item per value. An item whose label or detail,
     written by Spyglass, would be longer than the limit is dropped, never shortened. `ctx` lets the
@@ -192,7 +199,7 @@ def check_proposal(agent: Agent, proposal: Proposal, named_hosts: frozenset[str]
         kept = []
         for item in (part for whole in group.items for part in split_item(whole)):
             item = _with_strict_args(item)
-            reason = _drop_reason(agent, item, named_hosts)
+            reason = _drop_reason(agent, item, allowed)
             label = detail = target = None
             if not reason:
                 label, detail, target, reason = _text_and_target(ctx, item)
@@ -202,8 +209,8 @@ def check_proposal(agent: Agent, proposal: Proposal, named_hosts: frozenset[str]
                 _drop(agent, dropped, item, reason)
                 continue
             count += 1
-            (removals if is_removal(item.action) else kept).append(
-                _shown_item(item, label, detail, target))
+            removal = removes(ctx, item.action, item.args)
+            (removals if removal else kept).append(_shown_item(item, label, detail, target, removal))
         if kept:
             groups.append({"label": one_line(group.label, MAX_GROUP_LABEL), "items": kept})
     if removals:

@@ -69,6 +69,8 @@ _ADDED_COLUMNS = [
     ("assistthread", "agent_level", "INTEGER NOT NULL DEFAULT 0"),
     # A random code of a page agent's conversation; a turn that started under another code stores nothing.
     ("assistthread", "agent_token", "VARCHAR"),
+    # The web addresses Spyglass itself returned in a page agent's conversation (a JSON list).
+    ("assistthread", "agent_addresses", "VARCHAR"),
     # The conversation's code when a proposal was made (an earlier build of this release lacked it).
     ("agentproposal", "thread_token", "VARCHAR NOT NULL DEFAULT ''"),
 ]

@@ -14,7 +14,9 @@ from spyglass_service.radar.agents.standin import StandInEngine
 from spyglass_service.radar.attachments import save_attachment
 from spyglass_service.radar.profile import get_profile
 
-from .conftest import calls, new_thread, proposal, run_turn
+from spyglass_service.radar.agents.rules import OUTSIDE
+
+from .conftest import calls, new_thread, proposal, raise_to, run_turn
 
 PRIVATE = "I am the head of regulatory affairs at Acme Medical and I am preparing a merger"
 
@@ -75,6 +77,7 @@ def test_a_direct_follow_with_a_query_the_reader_did_not_write_is_refused(db, se
     store_profile(db, settings)
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, OUTSIDE)
     events, _engine = run_turn(db, settings, tid, "Please follow AI safety news.", [
         calls(("watch_follow_subject", {"label": "AI safety", "query": PRIVATE,
                                         "section": "rules"})), "Done."])
@@ -86,6 +89,7 @@ def test_a_direct_follow_with_the_readers_own_words_runs(db, settings):
     store_profile(db, settings)
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, OUTSIDE)
     events, _engine = run_turn(db, settings, tid, "Please follow AI safety news in my rules section.", [
         calls(("watch_follow_subject", {"label": "AI safety", "query": "AI safety",
                                         "section": "rules"})), "Done."])
@@ -311,7 +315,8 @@ def test_a_chip_with_an_unknown_input_is_dropped(db, settings):
     assert not any(e["type"] == "proposal" for e in events)
 
 
-def test_after_reading_the_profile_the_sources_agent_opens_only_named_sites(db, settings, monkeypatch):
+def test_after_reading_the_profile_the_sources_agent_uses_only_the_readers_addresses(
+        db, settings, monkeypatch):
     seen: list[str] = []
     monkeypatch.setattr(reading_actions, "_fetch_and_clean",
                         lambda ctx, url: seen.append(url) or reading_actions.material_result(url, "x"))
@@ -321,8 +326,9 @@ def test_after_reading_the_profile_the_sources_agent_opens_only_named_sites(db, 
         calls(("profile_read", {})),
         calls(("read_web_page", {"url": "https://chosen.example/?q=merger"})),
         proposal([{"label": "x", "selected": True, "action": "sources_add_feed",
-                   "args": {"url": "https://chosen.example/rss"}}])])
+                   "args": {"url": "https://chosen.example/rss"}}]),
+        "I cannot offer a feed whose address you did not give me."])
     steps = steps_of(events)
     assert steps[0]["ok"] and steps[1]["refused"] and seen == []
-    assert offered(events)["groups"][0]["items"][0]["label"] == "Add the feed chosen.example/rss"
+    assert not any(e["type"] == "proposal" for e in events)
     assert "<spyglass_material>" in engine.calls[1]["messages"][-1]["content"]
