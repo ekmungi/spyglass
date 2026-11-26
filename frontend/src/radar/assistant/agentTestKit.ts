@@ -67,10 +67,12 @@ export interface FakeAgentsOptions {
   /** The empty conversation a request for a new one answers with. */
   fresh?: AgentThread
   /** What the message address answers; default is an empty finished answer. */
-  messages?: () => Response
+  messages?: () => Response | Promise<Response>
   attach?: () => Response
   /** The set-up state the service answers with; default is 404 (not known). */
   setup?: () => object
+  /** The engines list the service answers with; without it that address answers 404. */
+  engines?: () => object[]
   apply?: (selected: number[]) => ApplyResult
   attachment?: AgentAttachment
 }
@@ -87,6 +89,7 @@ export function serveAgents(options: FakeAgentsOptions = {}): FakeAgents {
       return json(wantsNew && options.fresh ? options.fresh : (options.thread ?? aThread('profile')))
     }
     if (url.endsWith('/setup') && options.setup) return json(options.setup())
+    if (url.endsWith('/engines') && options.engines) return json(options.engines())
     if (/\/attachments$/.test(url)) return options.attach ? options.attach() : json(options.attachment ?? { id: 21, filename: 'report.pdf', size: 1200 })
     if (/\/messages$/.test(url)) {
       last = JSON.parse(String(init?.body ?? '{}'))

@@ -5,7 +5,6 @@
 // sentence instead.
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, IconButton, IconClosePanel, IconMore, Menu, Skeleton } from '../ui'
-import { navigate } from '../router'
 import { MAX_AGENT_CHARS, MESSAGE_TOO_LONG } from '../api/limits'
 import type { AgentAttachment } from './agentApi'
 import { AgentMessageView, FilePill } from './AgentMessageView'
@@ -13,8 +12,10 @@ import { ResizeHandle } from './AssistantPanel'
 import { useAssistState } from './assistStore'
 import { AttachButton } from './AttachButton'
 import { Composer } from './Composer'
-import { agentOf, PAGE_NAMES, requestSettingsTab, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
+import { EngineMenu } from './EngineMenu'
+import { agentOf, openAiEngines, PAGE_NAMES, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
 import { useAgentThread } from './useAgentThread'
+import { useAssistantEngine } from './useAssistantEngine'
 import './assistant.css'
 import './pageAgent.css'
 
@@ -31,6 +32,40 @@ const PLACEHOLDERS: Record<string, string> = {
   profile: 'Answer, or say what to change',
   sources: 'Paste an address, attach a file, or say what you want to follow',
   settings: 'Say what you want to change',
+}
+
+/** What the engine menu says under its list: the choice is the setting Settings shows, not a choice of this conversation. */
+const SAME_SETTING = 'This is the same setting as The assistant in Settings.'
+
+/**
+ * The control in the header that shows which AI engine and model answer, and changes the saved setting.
+ * It shows nothing while the engines load or when they cannot be read, and it is locked while an answer
+ * is being written (the answer in progress keeps the engine it started with; a change applies from the
+ * next message).
+ */
+function EngineControl({ page, locked }: { page: PanelPage; locked: boolean }) {
+  const assistant = useAssistantEngine()
+  if (assistant.error) return null
+  if (assistant.loading) return <Skeleton width={160} height={24} />
+  return (
+    <>
+      <EngineMenu
+        engines={assistant.engines}
+        choice={assistant.choice}
+        onChoose={(pick) => void assistant.choose(pick)}
+        onSetUp={() => openAiEngines(page)}
+        onOpen={assistant.refresh}
+        disabled={locked}
+        busy={assistant.saving}
+        footnote={SAME_SETTING}
+      />
+      {assistant.saveError && (
+        <p className="r-error-text r-engine-menu__error" role="alert">
+          {assistant.saveError}
+        </p>
+      )}
+    </>
+  )
 }
 
 /** The line under the header: what the assistant may do here. Sources may also read the profile. */
@@ -165,6 +200,11 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
           />
         )}
         <IconButton label="Close assistant" icon={<IconClosePanel size={18} />} onClick={() => setPageAgentOpen(page, false)} tooltipSide="bottom" />
+        {agent && (
+          <div className="r-assist__head-engine">
+            <EngineControl page={page} locked={conversation.streaming} />
+          </div>
+        )}
       </header>
       {agent && <ScopeLine page={page} />}
       <div className="r-assist__thread" ref={threadRef}>
@@ -176,9 +216,9 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
               action={
                 // Already on Settings: show its AI engines tab; elsewhere: go to Settings.
                 page === 'settings' ? (
-                  <Button onClick={() => requestSettingsTab('engines')}>Go to AI engines</Button>
+                  <Button onClick={() => openAiEngines('settings')}>Go to AI engines</Button>
                 ) : (
-                  <Button onClick={() => navigate({ name: 'settings', section: 'engines' })}>Open Settings</Button>
+                  <Button onClick={() => openAiEngines(page)}>Open Settings</Button>
                 )
               }
             />

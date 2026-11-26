@@ -99,6 +99,15 @@ export function requestSettingsTab(tab: string): void {
   set({ settingsTab: { tab, token: (state.settingsTab?.token ?? 0) + 1 } })
 }
 
+/**
+ * Show Settings on its AI engines tab. On Settings itself the tab is asked for, because the address
+ * already names the page; from another page the address is followed.
+ */
+export function openAiEngines(from: PanelPage): void {
+  if (from === 'settings') requestSettingsTab('engines')
+  else navigate({ name: 'settings', section: 'engines' })
+}
+
 /** Hand the queued message to the panel of `page` exactly once. */
 export function takeQueuedMessage(page: AgentName): string | null {
   const queued = state.queued
