@@ -645,3 +645,15 @@ explains the pages, the order of a first set-up, and how to find and repair a fa
 
 The first written test cases for the agents are in
 [agent-evaluations.md](agent-evaluations.md). They are a first set, and they will grow.
+
+## 16. How Spyglass works, in the Help page
+
+The **Help** page opens with a group called **How Spyglass works**. It holds nine topics that explain how
+the parts are connected: from a source to your brief, where your profile is used, which AI does what,
+what the page assistants can and cannot do, what leaves your computer, what you send in yourself, the
+watch list, reading an item, and where your data is kept. Press a topic to open it. It gives the answer
+in one sentence, then a flowchart in which each box is one step and a small tag says who does it (you,
+Spyglass or an AI model), then a description with tables where a list of facts is easier to read. Two
+boxes side by side happen at the same time. Each topic has its own address, such as
+`#/help/where-your-profile-is-used`, and the **About you** text on the Profile page has a small help
+button that opens that topic. Below the group, **How to** lists short steps for each task.

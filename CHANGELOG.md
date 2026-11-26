@@ -101,6 +101,15 @@ earlier release provided, so what you read does not change.
   and kept for good, and says its name; if the backup fails, nothing is deleted. A reset is refused
   while a collection runs, needs no restart, and is done by hand only: no assistant, action or tool
   of the tool server can do it.
+- **How Spyglass works, in Help.** A new group at the top of the Help page explains how the parts are
+  connected, in nine topics: from a source to your brief, where your profile is used, which AI does
+  what, what the page assistants can and cannot do, what leaves your computer, what you send in
+  yourself, the watch list, reading an item, and where your data is kept. Each topic gives the answer
+  in one sentence, then a flowchart that says who does each step (you, Spyglass or an AI model), then
+  a description. A topic opens in place like a task and has its own address, `#/help/<topic>`. The
+  flowchart is one small component, an ordered list of boxes joined by arrows, that follows the light
+  and dark themes and stacks side-by-side steps in a narrow window. The About you text of the Profile
+  page and the help item about the AI now point to their topics.
 
 ### Changed
 - A followed search is called a **subject** everywhere. "Topic" is a word of the Profile page only.
