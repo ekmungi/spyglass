@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine
 from sqlmodel import Session
 
+from spyglass_service.radar import netguard
 from spyglass_service.radar.actions.log import record_write, short
 
 logger = logging.getLogger(__name__)
@@ -35,12 +36,15 @@ class ActionContext:
     """What an action needs: the database engine, the settings object and the app's state (may be None).
 
     `thread_id` is the conversation an agent's action runs in (None for the tool server).
+    `allowed_hosts` limits every address the action opens, redirect hops included, to these hosts;
+    None means no limit (the tool server, and a page agent before anything from outside was seen).
     """
 
     engine: Engine
     settings: Any
     app_state: Any = None
     thread_id: int | None = None
+    allowed_hosts: frozenset[str] | None = None
 
     def session(self) -> Session:
         """A new database session; leaving it without a commit rolls the work back."""
@@ -166,7 +170,8 @@ def _run(ctx: ActionContext, name: str, args: dict | None, actor: str,
     except ValidationError as exc:
         return _failed(action, ctx, actor, args, _plain_validation(exc))
     try:
-        result = action.run(ctx, parsed)
+        with netguard.only_hosts(ctx.allowed_hosts):
+            result = action.run(ctx, parsed)
     except ActionRefused as exc:
         return _failed(action, ctx, actor, args, str(exc), refused=True)
     except ActionError as exc:

@@ -10,13 +10,19 @@ credential headers and one fixed, generic User-Agent (`page_client` builds such 
 A host name could give a public answer to the check and a private answer a moment later, when the
 connection is made (DNS rebinding). `checked_addresses` hands the approved addresses to the
 fetching paths so they connect to exactly those (see netpin.py); what remains is described there.
+
+A page agent may be allowed to open only the sites the reader named. `only_hosts` sets that list for
+the work done inside it (and in helper threads started with a copy of the context); while it is set,
+`check_url` refuses every other host, so every redirect hop of every guarded fetch is held to it.
 """
 
+import contextlib
+import contextvars
 import ipaddress
 import socket
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from enum import Enum
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from urllib.parse import urlsplit
@@ -36,6 +42,36 @@ _PERSONAL_HEADERS = ("cookie", "authorization", "proxy-authorization")
 
 # Resolves a host name to its addresses; replaced in tests so no lookup leaves the machine.
 Resolver = Callable[[str], list[str]]
+
+# The hosts the current work may reach, in the form `host_key` gives; None means no restriction.
+_ONLY_HOSTS: contextvars.ContextVar[frozenset[str] | None] = contextvars.ContextVar(
+    "spyglass_only_hosts", default=None)
+
+
+def host_key(host: str) -> str:
+    """A host in one spelling for comparing: lower case, no trailing dot, no leading `www.`."""
+    name = (host or "").lower().strip("[]").rstrip(".")
+    return name[4:] if name.startswith("www.") else name
+
+
+@contextlib.contextmanager
+def only_hosts(hosts: frozenset[str] | None) -> Iterator[None]:
+    """Within the block, allow only `hosts` (already in `host_key` form); None changes nothing."""
+    if hosts is None:
+        yield
+        return
+    token = _ONLY_HOSTS.set(frozenset(host_key(h) for h in hosts))
+    try:
+        yield
+    finally:
+        _ONLY_HOSTS.reset(token)
+
+
+def _outside_allowed_hosts(host: str) -> bool:
+    """Whether a restriction is set and `host` is not on it."""
+    allowed = _ONLY_HOSTS.get()
+    return allowed is not None and host_key(host) not in allowed
+
 
 # Host-name endings that always mean "not on the public internet".
 _INTERNAL_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home", ".intranet")
@@ -188,6 +224,8 @@ def check_url(url: str, resolver: Resolver | None = None) -> Reach:
         return Reach.NOT_PUBLIC
     if parts.username or parts.password:
         return Reach.NOT_PUBLIC
+    if _outside_allowed_hosts(host):
+        return Reach.NOT_PUBLIC  # the current work may reach only the sites the reader named
     if is_internal_host(host):
         return Reach.NOT_PUBLIC
     if _is_address_literal(host):

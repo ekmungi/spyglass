@@ -14,9 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from spyglass_service import capabilities
 from spyglass_service.api_settings import SettingsPatch
 from spyglass_service.config import save_overlay
-from spyglass_service.radar import llm_chain
 from spyglass_service.radar.actions.log import looks_secret, set_input_filter, short
-from spyglass_service.radar.assist import registry as engine_registry
 from spyglass_service.radar.actions.registry import (
     Action,
     ActionContext,
@@ -40,16 +38,19 @@ REASON_RETIRED = "a setting that no longer does anything"
 # The Slack channel decides whose messages count as the reader's own links, and the mail address is
 # what Spyglass scrubs from outgoing text, so neither may be changed by an agent or an outside program.
 REASON_IDENTITY = "it decides whose messages are yours or what is scrubbed from outgoing text"
+# Which engine judges the stories and which one answers in the assistant decides which service the
+# reader's profile, stories and questions go to, so only the reader chooses it, by hand.
+REASON_DESTINATION = "it decides where the reader's data is sent"
 # The longest value any text field accepts through an action.
 MAX_VALUE_CHARS = 200
 
 # The fields the assistant may change, in the groups the Settings page keeps them in.
 GROUPS: dict[str, tuple[str, ...]] = {
     "brief": ("radar_brief_time", "radar_timezone", "radar_collect_hours", "relevance_threshold"),
-    "judging": ("radar_llm_provider", "radar_llm_fallback", "relevance_model", "radar_triage_model",
-                "radar_digest_model", "radar_writer_model", "radar_claude_triage_model",
-                "radar_claude_digest_model", "radar_claude_writer_model", "radar_antigravity_model"),
-    "assistant": ("assist_default_engine", "assist_default_model", "chat_model"),
+    "judging": ("relevance_model", "radar_triage_model", "radar_digest_model", "radar_writer_model",
+                "radar_claude_triage_model", "radar_claude_digest_model", "radar_claude_writer_model",
+                "radar_antigravity_model"),
+    "assistant": ("assist_default_model", "chat_model"),
     "reading": ("fulltext_refresh_hours", "radar_capture_poll_seconds", "radar_retention_days"),
     "privacy": ("privacy_send_examples", "privacy_proxy_images", "privacy_allow_bot_checks",
                 "jina_enabled"),
@@ -71,6 +72,8 @@ BY_HAND: dict[str, str] = {
     "gmail_address": REASON_IDENTITY, "gmail_newsletter_label": REASON_IDENTITY,
     "gmail_capture_label": REASON_IDENTITY, "slack_capture_channel": REASON_IDENTITY,
     "inbox_channel": REASON_IDENTITY,
+    "radar_llm_provider": REASON_DESTINATION, "radar_llm_fallback": REASON_DESTINATION,
+    "assist_default_engine": REASON_DESTINATION,
 }
 
 
@@ -148,41 +151,12 @@ def _apply(ctx: ActionContext, updates: dict) -> dict:
     return {"changed": updates}
 
 
-def _need_setup(why: str | None) -> ActionError:
-    """The plain sentence for an engine that is not configured, naming where to set it up."""
-    return ActionError(f"{why or 'That engine is not set up.'} Set it up in Settings, under AI engines, "
-                       "and then ask again.")
-
-
-def _check_engines(ctx: ActionContext, updates: dict) -> None:
-    """Allow an engine only when it is configured now, so no action opens a new destination."""
-    names: list[str] = []
-    if updates.get("radar_llm_provider"):
-        names.append(updates["radar_llm_provider"])
-    if updates.get("radar_llm_fallback"):
-        names += [n.strip() for n in updates["radar_llm_fallback"].split(",") if n.strip()]
-    for name in names:
-        if name not in llm_chain.PROVIDERS:
-            raise ActionError(f"{short(name)} is not an engine of the daily judging. "
-                              f"Choose from: {', '.join(llm_chain.PROVIDERS)}.")
-        ready, why = llm_chain.provider_ready(ctx.settings, name)
-        if not ready:
-            raise _need_setup(why)
-    wanted = updates.get("assist_default_engine")
-    if wanted:
-        with ctx.session() as session:
-            rows = engine_registry.list_engines(ctx.settings, session)
-        if not any(row["id"] == wanted and row["available"] for row in rows):
-            raise _need_setup(f"The assistant engine {short(wanted)} is not set up or not switched on.")
-
-
 def _set(ctx: ActionContext, args: SetInput) -> dict:
-    """Change fields of one group. A privacy protection is only switched on; an engine only if configured."""
+    """Change fields of one group. A privacy protection is only switched on; engines are chosen by hand."""
     updates = _validated(args.values, GROUPS[args.group], f"the group {args.group}")
     for field, value in updates.items():
         if field in PROTECTED_VALUE and value != PROTECTED_VALUE[field]:
             raise ActionRefused(PRIVACY_OFF_SENTENCE)
-    _check_engines(ctx, updates)
     return _apply(ctx, updates)
 
 

@@ -123,8 +123,8 @@ def test_one_refused_switch_stops_the_whole_request(ctx) -> None:
 
 
 def test_a_long_value_is_a_plain_error_and_stores_nothing(ctx) -> None:
-    for field, group in (("chat_model", "assistant"), ("assist_default_engine", "assistant"),
-                         ("assist_default_model", "assistant"), ("radar_triage_model", "judging")):
+    for field, group in (("chat_model", "assistant"), ("assist_default_model", "assistant"),
+                         ("radar_triage_model", "judging")):
         result = _set(ctx, group, **{field: "a" * 201})
         assert not result.ok and not result.refused and "200" in result.error and field in result.error
     assert _overlay(ctx) == {} and ctx.settings.chat_model != "a" * 201
@@ -136,38 +136,27 @@ def test_the_assistant_group_takes_its_fields(ctx) -> None:
     assert ctx.settings.assist_default_model == "llama3"
 
 
-def test_the_judging_engine_must_be_configured_now(keyed) -> None:
-    assert _set(keyed, "judging", radar_llm_provider="openrouter").ok
-    assert keyed.settings.radar_llm_provider == "openrouter"
-    not_set = _set(keyed, "judging", radar_llm_provider="gemini")
-    assert not not_set.ok and "Settings" in not_set.error and "AI engines" in not_set.error
-    assert keyed.settings.radar_llm_provider == "openrouter"
-    assert not _set(keyed, "judging", radar_llm_provider="nonsense").ok
+@pytest.mark.parametrize("group,values", [
+    ("judging", {"radar_llm_provider": "openrouter"}),
+    ("judging", {"radar_llm_fallback": "openrouter"}),
+    ("assistant", {"assist_default_engine": "openrouter"})])
+def test_which_engine_gets_the_readers_data_is_chosen_by_hand(keyed, group, values) -> None:
+    result = _set(keyed, group, **values)
+    assert not result.ok and result.refused and result.error == settings_actions.BY_HAND_SENTENCE
+    assert _overlay(keyed) == {}
+    field = next(iter(values))
+    assert settings_actions.BY_HAND[field] == settings_actions.REASON_DESTINATION
+
+
+def test_a_model_of_the_engine_in_use_may_still_be_chosen(keyed) -> None:
+    assert _set(keyed, "judging", radar_triage_model="some/model").ok
+    assert _set(keyed, "assistant", assist_default_model="some/model").ok
 
 
 def test_nothing_is_stored_when_one_value_of_the_request_is_not_configured(ctx) -> None:
     result = _set(ctx, "judging", radar_llm_provider="gemini", radar_triage_model="some/model")
     assert not result.ok and "Settings" in result.error
     assert _overlay(ctx) == {} and ctx.settings.radar_triage_model != "some/model"
-
-
-def test_the_fallback_list_may_name_only_configured_engines(keyed) -> None:
-    assert _set(keyed, "judging", radar_llm_fallback="openrouter").ok
-    assert _set(keyed, "judging", radar_llm_fallback="").ok
-    for value in ("openrouter, gemini", "claude_code", "made_up"):
-        result = _set(keyed, "judging", radar_llm_fallback=value)
-        assert not result.ok, value
-    assert keyed.settings.radar_llm_fallback == ""
-
-
-def test_the_default_assistant_engine_must_be_configured_now(keyed) -> None:
-    assert _set(keyed, "assistant", assist_default_engine="openrouter").ok
-    assert keyed.settings.assist_default_engine == "openrouter"
-    missing = _set(keyed, "assistant", assist_default_engine="anthropic")
-    assert not missing.ok and "Settings" in missing.error
-    assert not _set(keyed, "assistant", assist_default_engine="no-such-engine").ok
-    assert keyed.settings.assist_default_engine == "openrouter"
-    assert _set(keyed, "assistant", assist_default_engine="").ok  # "" means the first one that works
 
 
 def test_the_record_keeps_only_field_names_on_the_allow_list(ctx) -> None:

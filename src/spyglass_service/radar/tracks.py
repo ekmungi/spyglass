@@ -186,12 +186,13 @@ def _rename_topic(session: Session, old: str, new: str, section: str) -> None:
 
 def create_track(
     engine: Engine, *, label: str, query: str, section: str, kind: str,
-    from_item_id: int | None = None,
+    from_item_id: int | None = None, mirror_topic: bool = True,
 ) -> dict:
-    """Store a new track and add its label to the profile topics.
+    """Store a new track and add its label to the profile topics (unless `mirror_topic` is False).
 
     Raises TrackError for bad input and TrackConflict when a track has the same normalised
-    label. Does not search; see `run_track_now`.
+    label. Does not search; see `run_track_now`. A page agent's action passes
+    `mirror_topic=False`: an action of the Sources page never writes to the profile.
     """
     label = clean_text(label, MAX_LABEL, "label")
     query = clean_text(query, MAX_QUERY, "query")
@@ -206,7 +207,7 @@ def create_track(
             "id": doc["next_id"], "label": label, "query": query, "section": section,
             "kind": kind, "active": True, "created_at": utcnow().isoformat(),
             "from_item_id": from_item_id, "last_run_at": None, "last_new": 0,
-            "topic_added": _add_topic(session, label, section),
+            "topic_added": _add_topic(session, label, section) if mirror_topic else False,
         }
         _write(session, {"next_id": doc["next_id"] + 1, "tracks": [*doc["tracks"], track]})
         return dict(track)
@@ -255,8 +256,11 @@ def add_subjects(session: Session, subjects: list[dict]) -> list[dict]:
     return added
 
 
-def update_track(engine: Engine, track_id: int, changes: dict) -> dict:
-    """Apply label, query, section and/or active changes; returns the updated track."""
+def update_track(engine: Engine, track_id: int, changes: dict, *, mirror_topic: bool = True) -> dict:
+    """Apply label, query, section and/or active changes; returns the updated track.
+
+    With `mirror_topic` False the profile topic the track once added is left as it is.
+    """
     with _LOCK, Session(engine) as session:
         doc = _read(session)
         current = next((t for t in doc["tracks"] if t["id"] == track_id), None)
@@ -277,7 +281,7 @@ def update_track(engine: Engine, track_id: int, changes: dict) -> dict:
             updated["section"] = validate_section(session, changes["section"])
         if "active" in changes:
             updated["active"] = bool(changes["active"])
-        if updated.get("topic_added") and (
+        if mirror_topic and updated.get("topic_added") and (
             updated["label"] != current["label"] or updated["section"] != current["section"]
         ):
             _rename_topic(session, current["label"], updated["label"], updated["section"])
@@ -286,14 +290,17 @@ def update_track(engine: Engine, track_id: int, changes: dict) -> dict:
         return dict(updated)
 
 
-def delete_track(engine: Engine, track_id: int) -> None:
-    """Remove a track; its profile topic goes too, but only if the track added that topic."""
+def delete_track(engine: Engine, track_id: int, *, mirror_topic: bool = True) -> None:
+    """Remove a track; its profile topic goes too, but only if the track added that topic.
+
+    With `mirror_topic` False the profile is not touched.
+    """
     with _LOCK, Session(engine) as session:
         doc = _read(session)
         current = next((t for t in doc["tracks"] if t["id"] == track_id), None)
         if current is None:
             raise TrackNotFound(f"track {track_id} not found")
-        if current.get("topic_added"):
+        if mirror_topic and current.get("topic_added"):
             _drop_topic(session, str(current["label"]))
         _write(session, {
             "next_id": doc["next_id"],

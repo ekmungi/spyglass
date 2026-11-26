@@ -87,15 +87,16 @@ def test_a_name_that_does_not_exist_is_refused_by_every_action(source_ctx) -> No
         assert not result.ok and result.error == "There is no name with that number on the watch list."
 
 
-def test_following_a_subject_stores_it_adds_the_topic_and_searches_once(source_ctx, searches) -> None:
+def test_following_a_subject_stores_it_leaves_the_profile_and_searches_once(source_ctx, searches) -> None:
     store_sample_profile(source_ctx.engine)
+    with Session(source_ctx.engine) as session:
+        before = get_profile(session)["topics"]
     result = run(source_ctx, "watch_follow_subject", label="Capsule endoscopy AI", section="health")
     assert result.ok and result.result["new_items"] == 3
     assert result.result["label"] == "Followed the subject" and result.result["detail"] == "Capsule endoscopy AI"
     assert searches == ["Capsule endoscopy AI"]  # the query defaults to the label
     with Session(source_ctx.engine) as session:
-        topics = [t["name"] for t in get_profile(session)["topics"]]
-    assert "Capsule endoscopy AI" in topics
+        assert get_profile(session)["topics"] == before  # an action of the Sources page never writes there
     listed = run(source_ctx, "watch_list").result["subjects"]
     assert [s["label"] for s in listed] == ["Capsule endoscopy AI"] and listed[0]["active"] is True
 

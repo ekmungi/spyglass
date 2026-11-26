@@ -5,6 +5,7 @@ thread and the action gives up after its limit with a plain sentence. The helper
 running to its own end, so it is used only for work that changes nothing (reading a site).
 """
 
+import contextvars
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -17,14 +18,17 @@ TIMEOUT_SENTENCE = "The site did not answer in time."
 def run_within(seconds: float, work: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     """The result of `work(*args, **kwargs)`, or ActionError when it takes longer than `seconds`.
 
-    An exception raised by `work` is raised again here, in the calling thread.
+    An exception raised by `work` is raised again here, in the calling thread. The work runs with a
+    copy of the caller's context, so a restriction such as the sites a page agent may open holds
+    in the helper thread too.
     """
     outcome: dict[str, Any] = {}
+    context = contextvars.copy_context()
 
     def target() -> None:
         """Run the work and keep its result or its exception."""
         try:
-            outcome["value"] = work(*args, **kwargs)
+            outcome["value"] = context.run(work, *args, **kwargs)
         except BaseException as exc:  # noqa: BLE001 -- handed to the calling thread below
             outcome["error"] = exc
 

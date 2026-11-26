@@ -129,10 +129,10 @@ def _add_name(ctx: ActionContext, args: AddNameInput) -> dict:
 
 
 def _follow_subject(ctx: ActionContext, args: FollowSubjectInput) -> dict:
-    """Follow a subject: store it, add it to the profile topics and search for it once now."""
+    """Follow a subject: store it and search for it once now; the profile's topics are not touched."""
     try:
         track = tracks.create_track(ctx.engine, label=args.label, query=args.query or args.label,
-                                    section=args.section, kind=args.kind)
+                                    section=args.section, kind=args.kind, mirror_topic=False)
     except TrackError as exc:  # includes TrackConflict
         raise ActionError(str(exc)) from exc
     new_items = run_track_now(ctx.engine, ctx.settings, track)
@@ -143,7 +143,8 @@ def _set_paused(ctx: ActionContext, args: PauseInput) -> dict:
     """Pause or resume a name or a subject; resuming a suggested name starts following it."""
     if args.target == "subject":
         try:
-            track = tracks.update_track(ctx.engine, args.id, {"active": not args.paused})
+            track = tracks.update_track(ctx.engine, args.id, {"active": not args.paused},
+                                        mirror_topic=False)
         except TrackNotFound as exc:
             raise ActionError(_NO_SUBJECT) from exc
         label = "Paused the subject" if args.paused else "Resumed the subject"
@@ -160,7 +161,7 @@ def _move(ctx: ActionContext, args: MoveInput) -> dict:
     """Move a name to another group, or a subject to another section of the profile."""
     if args.target == "subject":
         try:
-            track = tracks.update_track(ctx.engine, args.id, {"section": args.to})
+            track = tracks.update_track(ctx.engine, args.id, {"section": args.to}, mirror_topic=False)
         except TrackNotFound as exc:
             raise ActionError(_NO_SUBJECT) from exc
         except TrackError as exc:
@@ -191,7 +192,7 @@ def _unfollow(ctx: ActionContext, args: IdInput) -> dict:
     """Stop following a subject; the profile topic it added goes with it."""
     try:
         track = tracks.get_track(ctx.engine, args.id)
-        tracks.delete_track(ctx.engine, args.id)
+        tracks.delete_track(ctx.engine, args.id, mirror_topic=False)
     except TrackNotFound as exc:
         raise ActionError(_NO_SUBJECT) from exc
     return {"removed": args.id, "label": "Stopped following the subject", "detail": track["label"]}
@@ -222,16 +223,19 @@ register(Action("watch_add_name", PAGE,
                 "Follow a name: an organisation, lab, regulator, person or publication.",
                 AddNameInput, True, _add_name))
 register(Action("watch_follow_subject", PAGE,
-                "Follow a subject with a news search; give its profile section (see the Profile page).",
+                "Follow a subject with a news search; give its profile section (see the Profile page). "
+                "It does not add a topic to the profile.",
                 FollowSubjectInput, True, _follow_subject))
 register(Action("watch_set_paused", PAGE,
                 "Pause or resume a name or a subject (resuming a suggested name follows it).",
                 PauseInput, True, _set_paused))
-register(Action("watch_move", PAGE, "Move a name to another group, or a subject to another profile section.",
+register(Action("watch_move", PAGE, "Move a name to another group, or a subject to another profile section "
+                "(the profile itself is not changed).",
                 MoveInput, True, _move))
 register(Action("watch_remove", PAGE, "Stop following a name and remove it from the watch list.",
                 IdInput, True, _remove))
-register(Action("watch_unfollow_subject", PAGE, "Stop following a subject.", IdInput, True, _unfollow))
+register(Action("watch_unfollow_subject", PAGE, "Stop following a subject; the profile's topics stay as they are.",
+                IdInput, True, _unfollow))
 register(Action("watch_propose_names", PAGE,
                 "Ask the model for organisations in a topic and keep the verified ones as suggestions to review.",
                 TopicInput, True, _propose_names))

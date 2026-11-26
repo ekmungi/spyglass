@@ -15,6 +15,7 @@ REASON_NO_ACTION = "no action in this version"
 # Every reason an element may be done by hand for.
 BY_HAND_REASONS = frozenset({
     REASON_KEY, s.REASON_ADDRESS, s.REASON_COMMAND, s.REASON_PATH, s.REASON_FILING, s.REASON_IDENTITY,
+    s.REASON_DESTINATION,
     "switching a privacy protection off", s.REASON_RETIRED, REASON_LOCAL, REASON_NO_ACTION,
 })
 

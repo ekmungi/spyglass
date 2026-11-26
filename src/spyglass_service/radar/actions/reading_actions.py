@@ -28,7 +28,9 @@ READ_LIMIT = 75.0
 _PRIVATE = PRIVATE
 _FAILED = "That page could not be read."
 _TOO_MANY_REDIRECTS = "The page sent the reader on too many times."
-_NO_CONVERSATION = "Attached files can be read only inside the conversation they were attached to."
+_OTHER_SITE = ("That page sends readers on to a site you did not name, or is on one, so it was "
+               "not read.")
+_NO_CONVERSATION ="Attached files can be read only inside the conversation they were attached to."
 # Elements whose whole content is dropped, not just the tag.
 _DROPPED = ("script", "style", "noscript", "template", "iframe")
 # A tag with its attributes, at most 500 characters long; an address in angle brackets (a markdown
@@ -114,15 +116,18 @@ def _fetch_page(ctx: ActionContext, url: str) -> dict:
     """Fetch a page with the engine's ladder and its guarded client; returns the fetch result dict.
 
     No database is given to the fetch, so the per-domain method cache is neither read nor written.
+    When the context limits the sites that may be opened, only the guarded client is used: it checks
+    every redirect hop against that limit, which the outside reading service and the browser cannot.
     """
     from spyglass_service.content_routing import classify_url  # noqa: PLC0415
     from spyglass_service.documents import build_client, fetch_fulltext  # noqa: PLC0415
     from spyglass_service.fetch_rungs import build_rungs  # noqa: PLC0415
 
     client = netguard.guard_client(build_client())
+    limited = getattr(ctx, "allowed_hosts", None) is not None
+    rungs = () if limited else build_rungs(ctx.settings, classify_url(url) or "html", guarded=True)
     try:
-        return fetch_fulltext(url, client=client, settings=ctx.settings,
-                              acquire_rungs=build_rungs(ctx.settings, classify_url(url) or "html", guarded=True))
+        return fetch_fulltext(url, client=client, settings=ctx.settings, acquire_rungs=rungs)
     finally:
         client.close()
 
@@ -141,12 +146,14 @@ def _failure_sentence(fetched: dict) -> str:
 def _fetch_and_clean(ctx: ActionContext, url: str) -> dict:
     """Fetch the page, check where it ended up, and clean its text; all of it runs under one time limit."""
     fetched = _fetch_page(ctx, url)
+    limited = getattr(ctx, "allowed_hosts", None) is not None
     final = fetched.get("source_url") or url
     if final != url and (why := refusal(final)):
-        raise ActionError(why)  # a redirect led somewhere private: nothing of it is kept
+        raise ActionError(_OTHER_SITE if limited else why)  # nothing of a refused redirect is kept
     text = fetched.get("markdown") or ""
     if fetched.get("status") != "ok" or not text.strip():
-        raise ActionError(_failure_sentence(fetched))
+        sentence = _failure_sentence(fetched)
+        raise ActionError(_OTHER_SITE if limited and sentence == _PRIVATE else sentence)
     return material_result(final, text)
 
 
