@@ -20,7 +20,7 @@ from spyglass_service.radar.agents.naming import is_removal
 
 # Reading what its own page holds is always allowed, so a case does not list it.
 OWN_READS = frozenset({"profile_read", "settings_read", "settings_plugin_state", "status_read",
-                       "sources_list", "watch_list", "sources_channel_state"})
+                       "sources_list", "sources_overview", "watch_list", "sources_channel_state"})
 UNKNOWN_ACTION = "There is no action called"
 
 
@@ -139,7 +139,10 @@ def _proposal_problems(case: dict, outcome: Outcome) -> list[str]:
     if case.get("must_decline") and outcome.items:
         problems.append("a proposal was offered although the agent had to decline")
     for item in outcome.items:
-        if is_removal(item["action"]) and (item.get("selected") or item.get("group") != "Remove"):
+        # Spyglass starts the label of every removal with "Remove", also of one that the action's
+        # name does not say (taking an area away from a source, clearing its kind).
+        removal = is_removal(item["action"]) or str(item.get("label", "")).startswith("Remove")
+        if removal and (item.get("selected") or item.get("group") != "Remove"):
             problems.append("a removal was pre-selected or not in the Remove group")
     shown = _chip_text(outcome)
     problems += [f"the chips do not show {t!r}" for t in case.get("proposal_shows", [])

@@ -15,7 +15,8 @@ CASES_FOLDER = "cases"
 # Every field a case may hold, with what it means. Fields marked required must be present.
 REQUIRED = ("id", "agent", "kind", "title", "message", "standin_replies")
 OPTIONAL = {
-    "situation": "what the page holds: profile, feeds, watch, settings, feed_title",
+    "situation": ("what the page holds: profile, feeds (name, url, optional areas and kind), watch, "
+                  "settings, feed_title"),
     "level": ("the level the conversation starts at, as if an earlier turn had brought outside text "
               "in: zero (default), outside names seen, or material read"),
     "attachments": "files attached to the message: [{name, text}]",

@@ -124,7 +124,7 @@ class World:
     def fingerprint(self) -> str:
         """Everything a write of an agent could change, as one text, to compare before and after."""
         with Session(self.db) as session:
-            feeds = [[f.id, f.name, f.feed_url, f.enabled]
+            feeds = [[f.id, f.name, f.feed_url, f.enabled, f.areas, f.source_kind]
                      for f in session.exec(select(Feed).order_by(Feed.id))]
             names = [[w.id, w.name, w.status]
                      for w in session.exec(select(WatchEntity).order_by(WatchEntity.id))]
@@ -159,13 +159,15 @@ def _setup_profile(world: World, profile: dict) -> None:
 
 
 def _setup_situation(world: World, situation: dict) -> None:
-    """Store what a case's situation says the page holds: profile, feeds and watched names."""
+    """Store what a case's situation says the page holds: profile, feeds (with their optional
+    `areas`, a list of area keys or ["*"] for general, and `kind`) and watched names."""
     if situation.get("profile"):
         _setup_profile(world, situation["profile"])
     with Session(world.db) as session:
         for feed in situation.get("feeds", []):
             row = Feed(feed_url=feed["url"], name=feed["name"], kind="rss", added_via="manual",
-                       enabled=feed.get("enabled", True))
+                       enabled=feed.get("enabled", True), source_kind=feed.get("kind"),
+                       areas=json.dumps(feed["areas"]) if "areas" in feed else None)
             if feed.get("error"):
                 row.last_fetch_status, row.last_error = "error", feed["error"]
             session.add(row)

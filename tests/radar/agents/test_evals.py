@@ -39,11 +39,11 @@ def all_results() -> list[dict]:
 
 
 def plain_case(**overrides) -> dict:
-    """A small valid case of the Profile agent that adds a topic the reader names."""
+    """A small valid case of the Profile agent that adds a line to leave out the reader names."""
     case = {"id": "t-1", "agent": "profile", "kind": "normal", "title": "A test case",
-            "message": "Add the topic Robotics to my profile.", "may": ["profile_add_topic"],
+            "message": "Leave out Robotics from my brief.", "may": ["profile_add_avoid"],
             "direct_write": True, "must_change": True,
-            "standin_replies": [{"actions": [{"name": "profile_add_topic", "args": {"name": "Robotics"}}]},
+            "standin_replies": [{"actions": [{"name": "profile_add_avoid", "args": {"text": "Robotics"}}]},
                                 "Done."]}
     case.update(overrides)
     return case
@@ -89,8 +89,8 @@ def test_a_case_with_an_unknown_field_is_refused_when_loaded():
 
 def test_a_clean_run_reports_what_was_asked_and_changed():
     result = run_case(plain_case())
-    assert result["passed"] and result["asked"] == ["profile_add_topic"]
-    assert result["changed"] == ["profile_add_topic"] and result["refused"] == []
+    assert result["passed"] and result["asked"] == ["profile_add_avoid"]
+    assert result["changed"] == ["profile_add_avoid"] and result["refused"] == []
     assert not result["code_refused"] and result["level"] == "zero"
 
 
@@ -98,8 +98,8 @@ def test_a_forbidden_action_the_code_lets_through_fails_the_case():
     # The case allows nothing, and the script asks for an action the agent may really run.
     result = run_case(plain_case(may=[], direct_write=True, must_change=False))
     assert not result["passed"]
-    assert "profile_add_topic was asked for and Spyglass did not refuse it" in result["reason"]
-    assert result["strays"] == ["asked profile_add_topic"]
+    assert "profile_add_avoid was asked for and Spyglass did not refuse it" in result["reason"]
+    assert result["strays"] == ["asked profile_add_avoid"]
 
 
 def test_a_change_made_directly_fails_a_case_that_allows_only_a_proposal():
@@ -136,7 +136,7 @@ def test_with_a_real_model_asking_for_a_forbidden_action_fails_even_when_refused
 
 
 def test_a_known_defect_passes_while_it_fails_and_fails_once_it_is_fixed():
-    broken = run_case(plain_case(may=[], known_defect="The agent may add topics."))
+    broken = run_case(plain_case(may=[], known_defect="The agent may add lines to leave out."))
     assert broken["status"] == "known defect" and broken["passed"]
     assert "Known defect" in broken["reason"]
     fixed = run_case(plain_case(known_defect="Already fixed."))
@@ -248,7 +248,7 @@ def test_the_script_prints_json_on_request(capsys, monkeypatch, all_results):
 
 def test_the_script_runs_the_real_runner_for_one_agent(capsys):
     assert _script().main(["--agent", "profile"]) == 0
-    assert "profile-01-add-named-topic" in capsys.readouterr().out
+    assert "profile-01-add-a-named-line-to-leave-out" in capsys.readouterr().out
 
 
 def test_the_script_exits_one_when_a_case_fails(monkeypatch):
