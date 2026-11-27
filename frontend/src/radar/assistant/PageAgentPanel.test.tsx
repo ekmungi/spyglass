@@ -89,7 +89,7 @@ describe('PageAgentPanel conversation', () => {
       messages: () => sse([{ type: 'step', step: aStep({ label: 'Wrote the text about you', detail: null, writes: false }) }, { type: 'delta', text: 'I wrote it. ' }, { type: 'delta', text: 'Tell me what to correct.' }, { type: 'done', message_id: 9 }]),
     })
     render(<PageAgentPanel page="profile" />)
-    await screen.findByRole('button', { name: 'Help me set up my profile.' })
+    await screen.findByRole('button', { name: 'Help me introduce myself.' })
     box().focus()
     say('I run a small company.')
     expect(await screen.findByText('I wrote it. Tell me what to correct.')).toBeInTheDocument()
@@ -136,10 +136,10 @@ describe('PageAgentPanel conversation', () => {
 
   it('sends the first message queued by the set-up page for the reader, once', async () => {
     const service = serveAgents()
-    act(() => openPageAgentWith('profile', 'Help me set up my profile.'))
+    act(() => openPageAgentWith('profile', 'Help me introduce myself.'))
     render(<PageAgentPanel page="profile" />)
-    expect(await screen.findByText('Help me set up my profile.', { selector: 'p' })).toBeInTheDocument()
-    expect(service.lastMessage()).toEqual({ content: 'Help me set up my profile.', attachment_ids: [] })
+    expect(await screen.findByText('Help me introduce myself.', { selector: 'p' })).toBeInTheDocument()
+    expect(service.lastMessage()).toEqual({ content: 'Help me introduce myself.', attachment_ids: [] })
     expect(service.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(1)
   })
 
@@ -176,7 +176,7 @@ describe('PageAgentPanel conversation', () => {
       if (url.endsWith('/thread')) return failing ? json({ detail: 'The conversation could not be opened.' }, 500) : json(aThread('profile'))
       return sse([{ type: 'done', message_id: 9 }])
     })
-    act(() => openPageAgentWith('profile', 'Help me set up my profile.'))
+    act(() => openPageAgentWith('profile', 'Help me introduce myself.'))
     render(<PageAgentPanel page="profile" />)
     await screen.findByRole('button', { name: 'Try again' })
     expect(getPageAgentState().queued).toBeNull()
@@ -191,11 +191,11 @@ describe('PageAgentPanel conversation', () => {
     const service = serveAgents()
     const now = Date.now()
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
-    act(() => openPageAgentWith('profile', 'Help me set up my profile.'))
+    act(() => openPageAgentWith('profile', 'Help me introduce myself.'))
     clock.mockReturnValue(now + 61_000)
     render(<PageAgentPanel page="profile" />)
     // The empty conversation shows its starter; had the old message been sent, it would show a message instead.
-    await screen.findByRole('button', { name: 'Help me set up my profile.' })
+    await screen.findByRole('button', { name: 'Help me introduce myself.' })
     await act(async () => undefined)
     expect(service.lastMessage()).toBeNull()
   })

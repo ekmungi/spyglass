@@ -1,6 +1,6 @@
-// What each set-up button does. Each is one small named function. Steps 2 and 3 open the page's
-// assistant and send its first message.
-import { openPageAgentWith } from '../assistant/pageAgentStore'
+// What each set-up button does. Each is one small named function. Step 2 and step 4 open the page's
+// assistant and send its first message; step 3 opens the assistant and lets it invite the reader.
+import { focusPageAgent, openPageAgentWith } from '../assistant/pageAgentStore'
 import { navigate } from '../router'
 
 /** Step 1: go to the AI engines tab of Settings, where an engine is chosen and its key pasted. */
@@ -9,20 +9,32 @@ export function openAiSettings(): void {
 }
 
 /** The first message the interview starts with, sent for the reader. */
-export const INTERVIEW_MESSAGE = 'Help me set up my profile.'
+export const INTERVIEW_MESSAGE = 'Help me introduce myself.'
 
-/** The first message the choice of sources starts with, sent for the reader. */
-export const SOURCES_MESSAGE = 'Propose sources from my profile.'
+/** The first message the search for sources starts with, sent for the reader on a new conversation. */
+export const SOURCES_MESSAGE = 'Propose sources for every area of mine that has none.'
 
 /** Step 2: go to the Profile page with its assistant open, and start the interview there. */
 export function startInterview(): void {
   openPageAgentWith('profile', INTERVIEW_MESSAGE)
 }
 
-/** Step 3: go to the Sources page with its assistant open, and ask it for proposals from the profile. */
-export function chooseSources(): void {
-  openPageAgentWith('sources', SOURCES_MESSAGE)
+/**
+ * Step 3: go to the Following page with its assistant open and its composer ready. Nothing is sent: the
+ * empty panel invites the reader to name areas or to ask for some.
+ */
+export function chooseAreas(): void {
+  focusPageAgent('sources')
+  navigate({ name: 'following' })
+}
+
+/**
+ * Step 4: go to the Following page with its assistant open on a new conversation, and ask it to propose
+ * sources for every area that has none. The assistant looks sites up only in the first reply of a conversation.
+ */
+export function findSources(): void {
+  openPageAgentWith('sources', SOURCES_MESSAGE, { fresh: true })
 }
 
 /** The click handler of each step's button, in step order; the last step has no button. */
-export const STEP_ACTIONS: readonly (() => void)[] = [openAiSettings, startInterview, chooseSources]
+export const STEP_ACTIONS: readonly (() => void)[] = [openAiSettings, startInterview, chooseAreas, findSources]

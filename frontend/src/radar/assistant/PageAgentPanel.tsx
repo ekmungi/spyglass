@@ -23,9 +23,15 @@ import './pageAgent.css'
 export const NO_AGENT_TEXT = 'This page has no assistant yet.'
 
 const STARTERS: Record<string, string[]> = {
-  profile: ['Help me set up my profile.'],
+  profile: ['Help me introduce myself.'],
   sources: ['Suggest areas of interest from my profile.', 'Find sources for my areas.'],
   settings: ['What can you change on this page?'],
+}
+
+/** What an empty panel says first. The Following assistant invites the reader to name areas of interest. */
+const INTRO_TEXT = 'Ask for a change to this page, or start with this.'
+const INTRO_TEXTS: Record<string, string> = {
+  sources: 'Name the areas you want to follow, or ask me to suggest some.',
 }
 
 const PLACEHOLDERS: Record<string, string> = {
@@ -178,7 +184,7 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
   } else if (conversation.messages.length === 0) {
     body = (
       <div className="r-assist__intro">
-        <p className="r-assist__intro-text">Ask for a change to this page, or start with this.</p>
+        <p className="r-assist__intro-text">{INTRO_TEXTS[agent] ?? INTRO_TEXT}</p>
         <ul className="r-assist__starters">
           {(STARTERS[agent] ?? []).map((text) => (
             <li key={text}>

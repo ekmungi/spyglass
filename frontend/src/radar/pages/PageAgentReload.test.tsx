@@ -67,7 +67,7 @@ describe('the Profile page beside its assistant', () => {
       </>,
     )
     await waitFor(() => expect(statementBox()).toHaveValue(''))
-    await screen.findByRole('button', { name: 'Help me set up my profile.' })
+    await screen.findByRole('button', { name: 'Help me introduce myself.' })
     profileApi.loadProfile.mockResolvedValue(profileWith('I run a small battery recycling company.'))
     send('I run a small battery recycling company.')
     await waitFor(() => expect(statementBox()).toHaveValue('I run a small battery recycling company.'))
@@ -85,7 +85,7 @@ describe('the Profile page beside its assistant', () => {
     await waitFor(() => expect(statementBox()).toHaveValue('Old text.'))
     fireEvent.change(statementBox(), { target: { value: 'My own unsaved words.' } })
     profileApi.loadProfile.mockResolvedValue(profileWith('The assistant wrote this.'))
-    await screen.findByRole('button', { name: 'Help me set up my profile.' })
+    await screen.findByRole('button', { name: 'Help me introduce myself.' })
     send('Please write it.')
     expect(await screen.findByText('The assistant changed this page. Your unsaved edits are kept.')).toBeInTheDocument()
     expect(statementBox()).toHaveValue('My own unsaved words.')

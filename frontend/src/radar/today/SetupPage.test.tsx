@@ -13,18 +13,31 @@ import { buildItems } from '../mock/items'
 import { TodayPage } from '../pages/TodayPage'
 import { COLLECTING_COMPOSE_AFTER_MS, COLLECTING_POLL_MS, CollectingNotice } from './CollectingNotice'
 import { SetupPage } from './SetupPage'
-import { getSetup, setupStepStates, type SetupState } from './setupApi'
+import { getSetup, isStepDisabled, setupStepStates, type SetupState } from './setupApi'
 
 const NOT_STARTED: SetupState = {
   assistant_engine: false,
   judging_engine: false,
+  introduced: false,
+  areas: false,
   profile: false,
   sources: false,
   ready: false,
-  missing: ['engine', 'profile', 'sources'],
+  missing: ['engine', 'introduction', 'areas', 'sources'],
 }
-const ENGINE_DONE: SetupState = { ...NOT_STARTED, assistant_engine: true, judging_engine: true, missing: ['profile', 'sources'] }
-const READY: SetupState = { assistant_engine: true, judging_engine: true, profile: true, sources: true, ready: true, missing: [] }
+const ENGINE_DONE: SetupState = { ...NOT_STARTED, assistant_engine: true, judging_engine: true, missing: ['introduction', 'areas', 'sources'] }
+const INTRODUCED: SetupState = { ...ENGINE_DONE, introduced: true, missing: ['areas', 'sources'] }
+const HAS_AREAS: SetupState = { ...INTRODUCED, areas: true, profile: true, missing: ['sources'] }
+const READY: SetupState = {
+  assistant_engine: true,
+  judging_engine: true,
+  introduced: true,
+  areas: true,
+  profile: true,
+  sources: true,
+  ready: true,
+  missing: [],
+}
 
 beforeEach(() => {
   clearResourceCache()
@@ -37,28 +50,49 @@ afterEach(() => {
 })
 
 describe('setupStepStates', () => {
-  it('marks the first missing step as the current one and the later ones as waiting', () => {
-    expect(setupStepStates(NOT_STARTED)).toEqual(['current', 'waiting', 'waiting', 'waiting'])
-    expect(setupStepStates(ENGINE_DONE)).toEqual(['done', 'current', 'open', 'waiting'])
+  it('marks the first step still to do as the current one and every later one as waiting', () => {
+    expect(setupStepStates(NOT_STARTED)).toEqual(['current', 'waiting', 'waiting', 'waiting', 'waiting'])
+    expect(setupStepStates(ENGINE_DONE)).toEqual(['done', 'current', 'waiting', 'waiting', 'waiting'])
+    expect(setupStepStates(INTRODUCED)).toEqual(['done', 'done', 'current', 'waiting', 'waiting'])
+    expect(setupStepStates(HAS_AREAS)).toEqual(['done', 'done', 'done', 'current', 'waiting'])
+  })
+
+  it('makes the first brief the current step once the four steps before it are done', () => {
+    expect(setupStepStates(READY)).toEqual(['done', 'done', 'done', 'done', 'current'])
   })
 
   it('counts the engine as done only when both the assistant and the judging engine are set', () => {
-    const onlyAssistant: SetupState = { ...NOT_STARTED, assistant_engine: true, missing: ['engine', 'profile', 'sources'] }
-    expect(setupStepStates(onlyAssistant)[0]).toBe('current')
+    const onlyAssistant: SetupState = { ...NOT_STARTED, assistant_engine: true }
+    expect(setupStepStates(onlyAssistant)).toEqual(['current', 'waiting', 'waiting', 'waiting', 'waiting'])
   })
 
-  it('opens steps 2 and 3 once the assistant works, and leaves the primary mark on step 1', () => {
-    const onlyAssistant: SetupState = { ...NOT_STARTED, assistant_engine: true, missing: ['engine', 'profile', 'sources'] }
-    expect(setupStepStates(onlyAssistant)).toEqual(['current', 'open', 'open', 'waiting'])
+  it('shows a later step as done when its own part is done, even if an earlier step is not', () => {
+    const noIntroduction: SetupState = { ...READY, ready: false, introduced: false, profile: false, missing: ['introduction'] }
+    expect(setupStepStates(noIntroduction)).toEqual(['done', 'current', 'done', 'done', 'waiting'])
   })
 
-  it('shows a later step as done when it is not missing, even if an earlier one is', () => {
-    const noProfile: SetupState = { ...READY, ready: false, profile: false, missing: ['profile'] }
-    expect(setupStepStates(noProfile)).toEqual(['done', 'current', 'done', 'waiting'])
+  it('reads the flags: introduced for step 2, areas for step 3, sources for step 4', () => {
+    expect(setupStepStates({ ...ENGINE_DONE, areas: true })).toEqual(['done', 'current', 'done', 'waiting', 'waiting'])
+    expect(setupStepStates({ ...ENGINE_DONE, sources: true })).toEqual(['done', 'current', 'waiting', 'done', 'waiting'])
+  })
+})
+
+describe('isStepDisabled', () => {
+  it('opens a step only when every step before it is done', () => {
+    const off = (state: SetupState) => [1, 2, 3].map((index) => isStepDisabled(index, state))
+    expect(off(NOT_STARTED)).toEqual([true, true, true])
+    expect(off(ENGINE_DONE)).toEqual([false, true, true])
+    expect(off(INTRODUCED)).toEqual([false, false, true])
+    expect(off(HAS_AREAS)).toEqual([false, false, false])
   })
 
-  it('makes step 3 current only once the profile is done, and open (not primary) before that', () => {
-    expect(setupStepStates({ ...ENGINE_DONE, profile: true, missing: ['sources'] })).toEqual(['done', 'done', 'current', 'waiting'])
+  it('never switches the first step off', () => {
+    expect(isStepDisabled(0, NOT_STARTED)).toBe(false)
+  })
+
+  it('keeps the steps off while only the assistant has an engine', () => {
+    const half: SetupState = { ...NOT_STARTED, assistant_engine: true }
+    expect([1, 2, 3].map((index) => isStepDisabled(index, half))).toEqual([true, true, true])
   })
 })
 
@@ -75,27 +109,36 @@ describe('getSetup', () => {
 })
 
 describe('SetupPage', () => {
-  it('shows the title, the lead and the four steps in order, in the mock-up wording', () => {
+  it('shows the title, the lead and the five steps in order', () => {
     render(<SetupPage state={NOT_STARTED} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Set up Spyglass' })).toBeInTheDocument()
-    expect(screen.getByText(/Spyglass is empty\. It collects nothing and judges nothing until the three steps below are done/)).toBeInTheDocument()
+    expect(screen.getByText(/Spyglass is empty\. It collects nothing and judges nothing until the first four steps below are done/)).toBeInTheDocument()
     const steps = screen.getAllByRole('listitem')
-    expect(steps).toHaveLength(4)
-    const names = ['Set up the AI', 'Introduce yourself', 'Choose where your material comes from', 'Your first brief']
+    expect(steps).toHaveLength(5)
+    const names = ['Set up the AI', 'Introduce yourself', 'Your areas of interest', 'Sources for your areas', 'Your first brief']
     names.forEach((name, index) => expect(within(steps[index]).getByText(name, { selector: 'span' })).toBeInTheDocument())
     expect(within(steps[0]).getByText(/the assistant that helps you on every page, and the daily judging/)).toBeInTheDocument()
-    expect(within(steps[1]).getByText(/The assistant interviews you/)).toBeInTheDocument()
-    expect(within(steps[2]).getByText(/The assistant proposes sources to read/)).toBeInTheDocument()
-    expect(within(steps[3]).getByText(/It starts by itself when step 3 is done/)).toBeInTheDocument()
+    expect(within(steps[1]).getByText(/The assistant asks you a few questions, one at a time/)).toBeInTheDocument()
+    expect(within(steps[2]).getByText(/An area of interest is a broad field you want to keep up with/)).toBeInTheDocument()
+    expect(within(steps[3]).getByText(/proposes trusted sources for each of your areas/)).toBeInTheDocument()
+    expect(within(steps[3]).getByText(/add a source yourself on the Following page/)).toBeInTheDocument()
+    expect(within(steps[4]).getByText(/It starts by itself when step 4 is done/)).toBeInTheDocument()
     steps.forEach((step) => expect(within(step).getByText('What you do:')).toBeInTheDocument())
+  })
+
+  it('does not use the words section or topic anywhere on the page', () => {
+    render(<SetupPage state={NOT_STARTED} />)
+    expect(screen.getByRole('region', { name: 'Set up Spyglass' }).textContent).not.toMatch(/\b(section|topic)s?\b/i)
   })
 
   it('says where each step stands', () => {
     const { rerender } = render(<SetupPage state={NOT_STARTED} />)
     const states = () => screen.getAllByRole('listitem').map((step) => within(step).getByTestId('setup-state').textContent)
-    expect(states()).toEqual(['Not set', 'After step 1', 'After step 2', 'After step 3'])
+    expect(states()).toEqual(['Not set', 'After step 1', 'After step 2', 'After step 3', 'After step 4'])
     rerender(<SetupPage state={ENGINE_DONE} />)
-    expect(states()).toEqual(['Done', 'Not started', 'Not started', 'After step 3'])
+    expect(states()).toEqual(['Done', 'Not started', 'After step 2', 'After step 3', 'After step 4'])
+    rerender(<SetupPage state={HAS_AREAS} />)
+    expect(states()).toEqual(['Done', 'Done', 'Done', 'Not started', 'After step 4'])
   })
 
   it('marks a finished step with a check circle beside the word "Done", and no other step with one', () => {
@@ -134,42 +177,39 @@ describe('SetupPage', () => {
     )
   })
 
-  it('gives step 1 the primary button and switches steps 2 and 3 off until the engine is set', () => {
+  it('gives step 1 the primary button and switches the other steps off until the steps before them are done', () => {
     render(<SetupPage state={NOT_STARTED} />)
     const ai = screen.getByRole('button', { name: 'Set up the AI' })
     expect(ai).toBeEnabled()
     expect(ai).toHaveClass('r-btn--primary')
     expect(screen.getByRole('button', { name: 'Start the interview' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Choose sources' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Choose areas' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Find sources' })).toBeDisabled()
     // The last step has no button.
-    expect(within(screen.getAllByRole('listitem')[3]).queryByRole('button')).toBeNull()
+    expect(within(screen.getAllByRole('listitem')[4]).queryByRole('button')).toBeNull()
   })
 
-  it('moves the primary button to step 2 once the engine is set, and switches step 3 on even with no profile', () => {
-    render(<SetupPage state={ENGINE_DONE} />)
+  it('moves the primary button to the next step as each step is done, and opens only the steps reached', () => {
+    const { rerender } = render(<SetupPage state={ENGINE_DONE} />)
     expect(screen.getByRole('button', { name: 'Set up the AI' })).not.toHaveClass('r-btn--primary')
     expect(screen.getByRole('button', { name: 'Start the interview' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Start the interview' })).toHaveClass('r-btn--primary')
-    // Step 3 is tied to step 1 only, not to the profile.
-    expect(screen.getByRole('button', { name: 'Choose sources' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Choose sources' })).not.toHaveClass('r-btn--primary')
+    expect(screen.getByRole('button', { name: 'Choose areas' })).toBeDisabled()
+    rerender(<SetupPage state={INTRODUCED} />)
+    expect(screen.getByRole('button', { name: 'Choose areas' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Choose areas' })).toHaveClass('r-btn--primary')
+    expect(screen.getByRole('button', { name: 'Find sources' })).toBeDisabled()
+    rerender(<SetupPage state={HAS_AREAS} />)
+    expect(screen.getByRole('button', { name: 'Find sources' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Find sources' })).toHaveClass('r-btn--primary')
   })
 
-  it('switches steps 2 and 3 on as soon as the assistant works, even before the judging engine does', () => {
-    const half: SetupState = { ...NOT_STARTED, assistant_engine: true, judging_engine: false, missing: ['engine', 'profile', 'sources'] }
-    render(<SetupPage state={half} />)
-    expect(screen.getByRole('button', { name: 'Start the interview' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Choose sources' })).toBeEnabled()
-    // Step 1 is still the one to do, so it keeps the primary button.
-    expect(screen.getByRole('button', { name: 'Set up the AI' })).toHaveClass('r-btn--primary')
-    expect(screen.getByRole('button', { name: 'Start the interview' })).not.toHaveClass('r-btn--primary')
-  })
-
-  it('keeps steps 2 and 3 off while the assistant has no engine', () => {
-    const none: SetupState = { assistant_engine: false, judging_engine: true, profile: true, sources: true, ready: false, missing: ['engine'] }
+  it('keeps steps 2 to 4 off while the assistant has no engine', () => {
+    const none: SetupState = { ...READY, assistant_engine: false, ready: false, missing: ['engine'] }
     render(<SetupPage state={none} />)
     expect(screen.getByRole('button', { name: 'Start the interview' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Choose sources' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Choose areas' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Find sources' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Set up the AI' })).toBeEnabled()
   })
 
@@ -180,7 +220,12 @@ describe('SetupPage', () => {
     rerender(<SetupPage state={ENGINE_DONE} />)
     fireEvent.click(screen.getByRole('button', { name: 'Start the interview' }))
     expect(window.location.hash).toBe('#/profile')
-    fireEvent.click(screen.getByRole('button', { name: 'Choose sources' }))
+    rerender(<SetupPage state={INTRODUCED} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose areas' }))
+    expect(window.location.hash).toBe('#/following')
+    window.history.replaceState(null, '', '/#/today')
+    rerender(<SetupPage state={HAS_AREAS} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Find sources' }))
     expect(window.location.hash).toBe('#/following')
   })
 })

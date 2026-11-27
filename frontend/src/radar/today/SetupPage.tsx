@@ -1,6 +1,6 @@
-// SetupPage: what Today shows on a new, empty Spyglass. Four steps (the AI, the profile, the sources,
-// the first brief), each with what it is for and what the reader does. Only the current step can be
-// started; steps 2 and 3 are switched off until the assistant has an engine.
+// SetupPage: what Today shows on a new, empty Spyglass. Five steps (the AI, the introduction, the areas
+// of interest, the sources, the first brief), each with what it is for and what the reader does. A
+// step can be started only when every step before it is done.
 import { Button, IconSelected } from '../ui'
 import { STEP_ACTIONS } from './setupActions'
 import { isStepDisabled, setupStepStates, type SetupState, type StepState } from './setupApi'
