@@ -152,6 +152,9 @@ describe('steps on the rebuilt pages', () => {
     expect(profile).toContain('{{Leave out}} tab')
     expect(profile).not.toMatch(/Sections|Topics/)
     expect(profile).toContain('Following')
+    const next = findTask('edit-your-profile')?.next ?? ''
+    expect(next).toContain('keeps what you typed')
+    expect(next).toContain('{{Reload and drop my edits}}')
   })
 
   it('send the reader to the Following page, where areas, sources and the box of links sent in are', () => {

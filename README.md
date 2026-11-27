@@ -3,7 +3,7 @@
 **Spyglass is a personal research radar that runs on your own computer.**
 
 You tell Spyglass which areas of interest you follow, which sources to read for them, and who you are in a
-short written profile. Spyglass collects new items from those sources every few hours, asks an AI model to
+short written profile. Spyglass collects new items from those sources every two hours by default, asks an AI model to
 judge each one against your profile and areas, and shows you what passed in a daily brief you can finish in a
 few minutes. Each item opens in a clean reader with a summary and an assistant that answers questions about
 it.
@@ -23,11 +23,12 @@ listed in [Privacy and safety](#privacy-and-safety).
 
 ### The core loop
 
-1. **You choose the sources.** RSS and Atom feeds, Hacker News and the daily list of new papers on
-   Hugging Face (both are entries of the feed list that you add yourself), arXiv keyword searches, and
-   the links you send in, each tied to the areas of interest it serves. Nothing is chosen for you, and no
-   news search runs unless you set one up.
-2. **Spyglass collects on a schedule.** It collects every two hours while it runs.
+1. **You choose the sources.** RSS and Atom feeds, and Hacker News and the daily list of new papers on
+   Hugging Face (both are entries of the feed list that you add yourself), each tied to the areas of
+   interest it serves, and the links you send in, which are not tied to areas. Nothing is chosen for you.
+   A new Spyglass runs no news search; a data folder upgraded from an earlier release keeps searching the
+   news for the subjects it had.
+2. **Spyglass collects on a schedule.** By default it collects every two hours while it runs.
 3. **An AI model judges each item in two passes.** A low-cost first pass reads the title and the
    snippet. Items that score high enough get a second pass, which reads the full text and writes a
    headline, two short texts and key points. The first text says what the piece reports. The second
@@ -63,7 +64,8 @@ listed in [Privacy and safety](#privacy-and-safety).
   bookmarks and the Gmail label.
 - **Names and searches, the earlier way.** A closed box on the Following page, shown only for a data
   folder that already has watch names or followed subjects, holds the watch list and the subjects
-  you follow, as before. New data folders have none, and set-up and the assistants never create any.
+  you follow, as before. New data folders have none, and set-up and the assistants never create any; a
+  folder upgraded from an earlier release also holds one followed subject for each detail it had.
 - **Find papers.** You type a subject, and Spyglass returns the few papers that matter, each with one
   line on how it relates to your field.
 - **Ask about the whole Feed.** The assistant also answers questions across the Feed, with numbered
@@ -80,8 +82,8 @@ listed in [Privacy and safety](#privacy-and-safety).
 - **Settings, Profile and Following** each keep their parts on one page width, in rows that open: a name, a
   short note and an arrow, with the first row open and the others closed on a first visit. Spyglass
   remembers which rows you opened, and a row that holds an error or text you have not saved stays open.
-  The Profile has one **Save profile** bar for all its tabs, and it says so, with a way to reload,
-  when the profile was changed elsewhere.
+  The Profile has one **Save profile** bar for all its tabs. When the profile was changed elsewhere, the
+  page takes the stored profile in and keeps what you typed on top of it.
 - **A browser extension** sends the page you are reading to Spyglass. See
   [Sending things in](#sending-things-in).
 - **Capture** from Raindrop bookmarks, a Slack channel and a Gmail label, set up under **Plugins and
@@ -249,8 +251,8 @@ powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1
 
 ### Set up Spyglass in the app
 
-A new Spyglass opens on **Today**, which shows "Set up Spyglass" with five steps. A step can be opened
-only when the steps before it are done.
+A new Spyglass opens on **Today**, which shows "Set up Spyglass" with five steps. Steps 2 to 4 open as soon as
+the assistant has an engine and the steps before them are done.
 
 1. **Set up the AI.** Open **Settings**, choose the **AI engines** tab and add an AI engine (the
    next section explains the choices). The list says which engines can also do the daily judging;
@@ -268,7 +270,7 @@ only when the steps before it are done.
    minutes, and offers only the feeds that work, each with its kind. You can also add a source
    yourself with **Add source** on the Following page.
 5. **Your first brief.** Nothing to do. When the first four steps are done, a first collection
-   starts within half a minute, and the first brief appears on **Today**. After that, Spyglass
+   starts within a minute, and the first brief appears on **Today**. After that, Spyglass
    collects every two hours and composes the brief at 06:30 by default.
 
 Until the steps are done, Spyglass collects nothing and judges nothing. A link you send in by hand is

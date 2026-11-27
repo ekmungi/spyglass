@@ -28,8 +28,8 @@ what each one changes.
 A new Spyglass starts empty. It has no profile, no areas of interest, no sources and no searches of
 its own, and it collects and judges nothing until four things are set: an AI engine, a few words about
 you, at least one area of interest and at least one source. Until then **Today** shows **Set up
-Spyglass** with five steps. Each says what it is for and what you do. A step can be opened only when
-the steps before it are done.
+Spyglass** with five steps. Each says what it is for and what you do. Steps 2 to 4 open as soon as the assistant has an
+engine and the steps before them are done.
 
 1. **Set up the AI.** Press **Set up the AI**. It opens **Settings**, on the **AI engines** tab. Add
    an engine and its key, or choose a program that is already signed in on this computer. The list
@@ -53,7 +53,7 @@ the steps before it are done.
    the button under the list. You can also add a source yourself with **Add source** on the Following
    page.
 5. **Your first brief.** There is nothing to do. When the four steps above are done, Spyglass
-   starts a first collection within half a minute and writes the first brief on **Today**.
+   starts a first collection within a minute and writes the first brief on **Today**.
 
 Until the steps are done, a link that you send in by hand is still stored. The polls that pick up
 links from your Slack channel and your mail label keep running, and so do backups. Nothing else is
@@ -136,9 +136,9 @@ with no tabs. Under the title, **Add area** and **Add source** sit beside one li
 **Areas of interest.** An area is a broad field you follow, such as AI in healthcare. It has a name and
 a description of what you want to know about it, and Spyglass reads the description when it judges
 stories. Each area is one box. It shows the description, its details as small chips, how many stories
-of the last 30 days were judged for it, and a menu with **Edit…**, **Move up**, **Move down** and
+of the last 30 days were judged for it and not filtered out, and a menu with **Edit…**, **Move up**, **Move down** and
 **Remove…**. Details are optional short subjects inside an area, such as Radiology AI: add them in
-**Edit…**, with **Add a detail**. They are never searched for. Removing an area also removes its details
+**Edit…**, with **Add a detail**. A new set-up does not search for them, but a data folder upgraded from an earlier release also holds one followed subject for each detail it had, and those still search the news until you stop them. Removing an area also removes its details
 and takes it off every source; the sources stay, and the confirmation says how many details and sources
 are affected. You can have at most 20 areas.
 
@@ -150,13 +150,13 @@ good enough for a brief. It has a switch and a menu with **Change its areas…**
 both. A source for which no area is chosen is not yet assigned, and one that serves every area is general;
 they have their own boxes, **Not yet assigned** and **General outlets**. What a source is for changes the
 page, the counts and the proposals of the assistant, and nothing else: every story is still judged
-against all your areas. A source is quiet when it works but brought nothing for 14 days.
+against all your areas. A source is quiet when it works, has been in the list for at least 14 days and brought nothing in the last 14 days.
 
 The **kind** says in one word who is speaking in a source: **Authorities** (bodies that make or enforce
 rules), **Organisations** (companies and other bodies speaking about themselves), **Research** (journals,
 studies and reports), **News** (journalists and the trade press) or **Voices** (experts, practitioners and
 communities). The assistant gives every source it proposes a kind, and Spyglass suggests one for a source
-you add by hand; you can change it or clear it. The form of the material, such as a video or a paper, is
+you add by hand when it recognises the site; you can change it or clear it. The form of the material, such as a video or a paper, is
 not a kind.
 
 An area that nothing reads for says "Nothing reads for this area yet" and has a **Find sources** button,
@@ -197,9 +197,10 @@ and at least one area. **Your projects** shows how many projects have a line the
 ("2 shared"). That count comes from what is saved, so it changes only after you save. One **Save profile**
 bar at the bottom serves every tab. It saves the project lines together with the rest, and **Discard
 changes** undoes everything you have not saved. If a tab holds something that cannot be saved, the page
-opens that tab and says what to fix. If the profile was changed elsewhere since you opened the page, the
-save is refused with a sentence and **Reload the profile** offers to read it again; what you typed stays
-until you choose that. **Learned** only lists the titles that your saves, votes and links taught
+opens that tab and says what to fix. If the profile was changed elsewhere since you opened the page, by an
+assistant or by a save that the service refused, Spyglass takes the stored profile in and keeps what you
+typed on top of it, so **Save profile** then works. **Reload and drop my edits**, shown after a refused
+save, drops what you typed on purpose. **Learned** only lists the titles that your saves, votes and links taught
 Spyglass. Changing the profile or the areas changes how everything is judged from the next collection
 onward. Edit them whenever your focus changes.
 

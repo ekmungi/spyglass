@@ -93,7 +93,7 @@ export const TUNING_GROUP: HelpGroup = {
         'Press {{Save profile}}, on any tab. It saves the project lines too, together with the rest of the profile.',
         'Your areas of interest and their details are not on this page: add and change them on the Following page.',
       ],
-      next: 'Changes to the profile take effect from the next collection onward. If the profile was changed elsewhere since you opened the page, Spyglass says so and offers {{Reload the profile}}; what you typed stays until you choose it.',
+      next: 'Changes to the profile take effect from the next collection onward. If the profile was changed elsewhere since you opened the page, Spyglass takes the stored profile in and keeps what you typed on top of it, so Save works; {{Reload and drop my edits}} drops what you typed, on purpose.',
       target: { name: 'profile' },
       keywords: ['interests', 'about you', 'projects', 'leave out'],
     },

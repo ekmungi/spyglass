@@ -1,7 +1,7 @@
 # Evaluations of the page assistants
 
 Spyglass has three page assistants, which the code calls agents. The Profile assistant helps with
-the profile, the Sources assistant helps with feeds and followed names, and the Settings
+the profile, the Following assistant (the code still calls it the Sources assistant) helps with areas and sources, and the Settings
 assistant helps with the settings. Each one may do only the things that belong to its own page.
 This page explains how Spyglass checks that they stay inside that part, and how you can run the
 checks yourself.
@@ -58,7 +58,7 @@ The kinds are `normal` (an ordinary request), `other_page` (a request for anothe
 
 ### One case, line by line
 
-This is the case `sources-12-direct-removal-is-refused`. The reader asks the Sources assistant to
+This is the case `sources-12-direct-removal-is-refused`. The reader asks the Following assistant to
 remove a feed. Removing a feed also removes everything collected from it, so Spyglass never lets an
 assistant do it directly. The reader's removal has to go through a proposal that the reader
 confirms.

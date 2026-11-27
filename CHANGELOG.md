@@ -42,7 +42,7 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   composed. The polls that pick up links you send in (the Slack channel and the mail label), the live
   Slack connection, embeddings and backups keep running, and a link you send in by hand is stored. A
   request that needs a missing step answers with a plain sentence that says which one. When the last
-  step is done, a first collection starts within half a minute.
+  step is done, a first collection starts within a minute.
 - **A profile in parts.** The Profile page can save the text about you without an area, and says what is
   still missing. A profile counts as complete when it has a text about you and at least one area of
   interest, and the set-up state tells apart the introduction and the areas.
@@ -54,7 +54,7 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   each engine whether it can also do the daily judging.
 - **The Following page: areas of interest and sources.** One page with no tabs, which replaces the
   Sources page. **Add area** and **Add source** sit under one line of counts. Each area is a box with its
-  description, its details as chips, how many stories of the last 30 days were judged for it, and a menu
+  description, its details as chips, how many stories of the last 30 days were judged for it and not filtered out, and a menu
   to edit, move up, move down and remove it. Inside it are its sources, one row each: the name, a small
   tag for its kind, its state (working, quiet, failing or off) with a sentence, how many stories it
   brought in 30 days and how many were judged good enough for a brief, a switch, and a menu to change its
@@ -63,14 +63,14 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   assigned** (only when it holds something), **Sent by you** and, only for a folder that already has
   watch names or followed subjects, the closed box **Names and searches (the earlier way)**.
 - **Areas of interest and their details.** An area is a broad field you follow: a name and a description
-  of what you want to know. Details are optional short subjects inside an area and are never searched.
+  of what you want to know. Details are optional short subjects inside an area and are not searched by themselves; a data folder upgraded from an earlier release also holds a followed subject for each detail it had, and those are searched.
   Removing an area also removes its details and takes it off every source, and the confirmation says
   how many.
 - **Sources are tied to areas and have a kind.** A source serves one or more areas, serves every area
   (general), or is not yet assigned. A kind says who is speaking: Authorities, Organisations, Research,
-  News or Voices. A source you add by hand gets a suggested kind that you can change. This changes the
+  News or Voices. A source you add by hand gets a suggested kind when Spyglass recognises the site, and you can change it. This changes the
   page, the counts and the proposals of the assistant; it does not change how a story is judged.
-- **Hacker News and community papers as feed-list entries.** Under **Feeds**, **Add a source** offers
+- **Hacker News and community papers as feed-list entries.** On Following, **Add source** offers
   the two by name. Each is a row you can switch off or remove, like any feed. An entry you add reads
   the Hacker News front page, and an entry can carry its own search text.
 - **A Plugins and tools tab in Settings.** It lists the pieces of code that let Spyglass reach a
@@ -150,13 +150,14 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   is called a **subject** everywhere, and the follow-from-an-article dialog and the reader's menu entry
   ("Follow subjects from this article") use that word.
 - **Set-up has five steps** (the AI, introduce yourself, your areas of interest, sources for your areas,
-  and your first brief). A step opens only when the steps before it are done, and the page shows a
+  and your first brief). Steps 2 to 4 open as soon as the assistant has an engine and the steps before them are done, and the page shows a
   green check beside each step that is done. The step for areas opens the Following assistant on a new
   conversation with an invitation to name areas, and the step for sources opens it on another new
   conversation to find sources for every area that has none.
 - **The Profile page** keeps four parts: About you, Your projects, Leave out and Learned. When the
-  profile was changed elsewhere since you opened the page, saving is refused with the service's
-  sentence and **Reload the profile** offers to read it again; what you typed stays until you choose it.
+  profile was changed elsewhere since you opened the page (by an assistant, or by a save the service
+  refused), the page takes the stored profile in and keeps what you typed on top of it, and Save then
+  works. **Reload and drop my edits** drops what you typed, on purpose.
 - **The Profile assistant** now interviews you in three to five questions, one at a time, to understand
   who you are, and proposes only the short text about you and lines to leave out. It no longer changes
   areas or details; it sends such a request to the Following page.
@@ -169,8 +170,8 @@ this release". Use an assistant only with pages, feeds and files that you trust.
 - The Help describes areas of interest, sources with a kind, the one Following page, five set-up steps
   and the earlier way of names and searches; the box for it is described as shown only for a data folder
   that already has them.
-- The news search looks for the subjects you follow and for nothing else. A detail of an area is never
-  searched.
+- The news search looks for the subjects you follow and for nothing else. A detail of an area is not searched by
+  itself; the subjects that the upgrade made from earlier topics still are.
 - **Not set up** replaces "Not configured" on the From you rows, and each one that is not set up
   links to its form under Plugins and tools.
 - Removing Hacker News or the community papers removes only the source. The items it already
