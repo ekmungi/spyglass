@@ -177,7 +177,9 @@ def test_tying_and_setting_a_kind_take_the_number_and_raise_no_level(db, setting
     add_area(db, settings, "Battery rules", "rules")
     feed_id = add_feed_row(db, PLANTED)
     tid = new_thread(db, settings, "sources")
-    events, engine = run_turn(db, settings, tid, f"Tie source {feed_id} to battery rules and make it news.", [
+    # The reader names the source by its site: a direct change needs the reader's own naming, and
+    # this source's name is outside text.
+    events, engine = run_turn(db, settings, tid, "Tie the source from news.example to battery rules and make it news.", [
         calls(("sources_set_areas", {"id": feed_id, "areas": ["rules"]}),
               ("sources_set_kind", {"id": feed_id, "kind": "news"})), "Done."])
     assert all(s["ok"] for s in steps_of(events))

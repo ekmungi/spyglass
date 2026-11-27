@@ -18,12 +18,17 @@ that page for you.
 An existing data folder keeps what it had. The first start after the upgrade writes down what the
 earlier release provided, so what you read does not change.
 
-The page assistants have known limits. Four independent reviews each found a way past their
+The page assistants have known limits. Five independent reviews each found a way past their
 protection. Every plain defect is fixed, and the limits that remain are listed in
 [docs/privacy-and-safety.md](docs/privacy-and-safety.md) under "Known limits of the page agents in
 this release". Use an assistant only with pages, feeds and files that you trust.
 
 ### Added
+- **The Following assistant changes something by itself only when you named it.** It adds a source,
+  sends a link, switches a source on or off or renames one at once only when you named that thing
+  in the conversation, with an address on a site you wrote. Everything else is offered as chips for
+  you to choose. Before, this rule began only after the assistant had looked something up, and a
+  text planted in the description of an area could make it change the list without asking.
 - **A cast vote is plain to see.** Once you press a thumb, only that thumb shows, filled. Press it
   again to take the vote back; both thumbs then show again.
 - **The text about you may be longer.** The Profile assistant no longer cuts the text about you to

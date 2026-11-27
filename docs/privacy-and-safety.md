@@ -240,7 +240,7 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
 ## Known limits of the page agents in this release
 
 The Profile, Following and Settings agents are new in this release. Their protection was attacked in
-four independent reviews, and each review found a way through. Every plain defect that was found is
+five independent reviews, and each review found a way through. Every plain defect that was found is
 fixed and is now a permanent test. The limits below remain, and they are stated here so that you can
 decide how to use the agents.
 
@@ -253,6 +253,16 @@ decide how to use the agents.
   agent at a hostile site or follow one, the AI model obeys the planted text, and the agent has read
   your data in that conversation. What can leak is parts of your profile or your list of sources.
   Keys and passwords cannot leak this way, because an agent never receives them.
+- **The text of an area can carry a planted instruction, and it stays.** The Following agent sees
+  the name, description and details of every area from the first message of every conversation. An
+  area's text is not always your own words: the agent may have suggested it after reading a page,
+  or a program you connected may have stored it. If such a text holds a planted instruction, the
+  agent cannot change anything by itself, because it changes something directly only when you
+  named it in the conversation, and everything else reaches you as a chip. It can still open
+  addresses that it builds itself while it looks for sources, and such an address can carry your
+  area texts and what you typed to the owner of a hostile site. Starting a new conversation does
+  not help here, because the area is still there. Read the description of an area before you add
+  it, and rewrite or remove an area whose text you did not expect.
 - **Short names from outside reach the agent.** The name of a feed or a site is written by its owner
   and is shown to the agent. It is kept short and marked as material, and it can still carry a
   planted instruction.
@@ -276,6 +286,6 @@ What is planned and not built: a design in which one AI model reads outside text
 your data, a second model holds your data and never sees the outside text, and a fixed rule asks for
 your click before anything is sent out after outside text was read.
 
-Until then, three habits lower the risk: use an agent only with sites you trust, start a new
-conversation after an agent has read a page or a file, and read every chip before you press its
-button.
+Until then, four habits lower the risk: use an agent only with sites you trust, start a new
+conversation after an agent has read a page or a file, read every chip before you press its
+button, and open the arrow beside a chip to read the whole text of an area before you add it.

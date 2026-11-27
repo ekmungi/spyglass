@@ -67,7 +67,9 @@ class Agent:
     `named_sites_only` the agent opens only sites the reader named, at every level: the profile can
     hold text that came from a CV or a page. With `removals_by_proposal` every removal is refused as
     a direct change at every level, so the reader confirms each one with a chip: the agent's page
-    text names its numbers and keys from the first message on.
+    text names its numbers and keys from the first message on. With `writes_named_only` a direct
+    change runs, at every level, only when the reader named it in this conversation: the page's own
+    text holds the areas' descriptions, and those can carry words that came from outside.
     """
 
     name: str
@@ -79,6 +81,7 @@ class Agent:
     page_reads: tuple[str, ...] = ()
     named_sites_only: bool = False
     removals_by_proposal: bool = False
+    writes_named_only: bool = False
 
 
 def _names(*pages: str) -> list[str]:
@@ -98,7 +101,8 @@ AGENTS: dict[str, Agent] = {
     "sources": Agent(
         name="sources", page="sources", instruction_file="sources.md", title="Following",
         actions=frozenset([*_names("sources"), *READING_TOOLS, "profile_read", "status_read"]),
-        write_pages=("sources",), page_reads=("sources_overview",), removals_by_proposal=True),
+        write_pages=("sources",), page_reads=("sources_overview",), removals_by_proposal=True,
+        writes_named_only=True),
     "settings": Agent(
         name="settings", page="settings", instruction_file="settings.md", title="Settings",
         actions=frozenset([*_names("settings"), "status_read"]),

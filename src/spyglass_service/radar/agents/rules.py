@@ -1,7 +1,8 @@
 """The outside-text rules: when a page agent's direct action is refused, by the level of the conversation.
 
-Level zero: nothing from outside Spyglass is in the conversation. Writes run (the Profile agent's
-only with the reader's own words), and the model may build addresses (except the Profile agent's).
+Level zero: nothing from outside Spyglass was read in the conversation. Writes run (the Profile
+agent's only with the reader's own words, the Following agent's only when the reader named the
+change, see below), and the model may build addresses (except the Profile agent's).
 
 Level A, "outside names seen": an action that returns outside text ran, or a file is attached to the
 conversation. Level B, "material read": a web page or an attached file was read.
@@ -22,6 +23,14 @@ spelling (`naming.AREA_TEXTS`). Every call's inputs were checked in strict mode 
 see them (`loop._Turn._checked`). For the Following agent a removal is
 a proposal at every level, because its page text names the numbers and keys from the start; taking
 an area or general away from a source, and clearing its kind, are removals too (`naming.removes`).
+
+The Following agent's page text also holds every area's description and details, and such a text
+can carry words from outside: the reader applied an area that was drafted after a page was read, or
+an outside program stored it. Level zero therefore does not mean that every word the model sees is
+the reader's. So for that agent the level A rule for a direct write holds from level zero on
+(`Agent.writes_named_only`): the reader named the thing it acts on, every address in it is on a
+site the reader named, and every free text is in the reader's own messages. Opening an address to
+read or test it is not a write and stays free at level zero, because finding sources needs it.
 
 The level only rises, and it is kept on the conversation, because earlier answers stay in what the
 next turn sends. The calls of one model reply are all judged by the level at the start of that
@@ -63,6 +72,10 @@ PROFILE_DIRECT = ("Only words you wrote yourself go into your profile directly; 
                   "offered as a proposal.")
 # The sentence that refuses a direct removal by an agent whose removals are always proposals.
 REMOVE_BY_PROPOSAL = "A removal is always offered as a proposal, so you confirm it with a chip."
+# The sentence that refuses a direct change the reader did not name, for an agent whose direct
+# changes must be named by the reader at every level.
+NOT_NAMED = ("I make a change directly only when you named it yourself in this conversation; "
+             "anything else is offered as a proposal.")
 # The sentence that refuses an area text that is not the reader's own words.
 AREA_DIRECT = ("Only words you wrote yourself go into an area directly; anything else is offered as "
                "a proposal.")
@@ -171,11 +184,18 @@ class Caution:
         if self.judged < OUTSIDE or not writes:
             if writes and self.agent.removals_by_proposal and removes(self.ctx, name, call.args):
                 return REMOVE_BY_PROPOSAL  # at level A and B a removal is refused below as before
+            if writes and self.agent.writes_named_only and not self._named_by_reader(call):
+                return NOT_NAMED  # the page's own text may hold outside words (see the module text)
             return None
-        named = (self.agent.name == "profile" or target_named(self.ctx, call, self.said, self.hosts))
-        if removes(self.ctx, name, call.args) or not named or not free_text_named(call, self.said):
+        if removes(self.ctx, name, call.args) or not self._named_by_reader(call):
             return AFTER_READING
         return None
+
+    def _named_by_reader(self, call: ActionCall) -> bool:
+        """Whether the reader named the thing a write acts on and wrote every free text in it."""
+        named = (self.agent.name == "profile"
+                 or target_named(self.ctx, call, self.said, self.hosts))
+        return named and free_text_named(call, self.said)
 
     def spelled(self, call: ActionCall) -> ActionCall | None:
         """The call with the reader's own spelling of every input that had to be in their words.
