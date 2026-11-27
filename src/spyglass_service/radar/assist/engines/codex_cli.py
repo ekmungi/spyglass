@@ -12,7 +12,9 @@ item.completed (item.type "agent_message" carries the text; others are reasoning
 execution and so on), turn.completed (usage), turn.failed and error.
 Codex has no documented switch that removes its tools, and `--sandbox read-only` still lets it
 read files. A run is therefore stopped at the first step that is neither the answer nor
-reasoning (`TEXT_ITEMS`), and the reader is told. This rule is untested against real Codex too.
+reasoning (`TEXT_ITEMS`), the process is ended, and the reader is told. The process also gets no
+environment variable named like a secret. These rules are untested against real Codex too, and
+they act after a step has begun, so they are a second line of defence and not a tool-free mode.
 Not confirmed by that page: the `--model` spelling, the `error` / `turn.failed` fields (read
 defensively here), and whether `resume` accepts the same flags after it (they are placed before
 it). Codex emits whole messages, not token deltas, so the answer arrives in one piece.
@@ -21,6 +23,7 @@ it). Codex emits whole messages, not token deltas, so the answer arrives in one 
 import json
 import logging
 import os
+import re
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -44,6 +47,14 @@ NOT_FOUND = ("The codex command was not found on this computer. Enter its path o
 TOOL_REFUSED = "Codex tried to use a tool and was refused. The answer was discarded."
 # The only kinds of step a run may take: the answer itself and the model's own reasoning.
 TEXT_ITEMS = ("agent_message", "reasoning")
+# Names of environment variables that hold a secret. Codex signs in by itself and needs none of
+# them, and a program that can run commands could read them.
+_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.I)
+
+
+def codex_env() -> dict[str, str]:
+    """The child's environment: this process's, without anything named like a secret."""
+    return {name: value for name, value in os.environ.items() if not _SECRET_NAME.search(name)}
 
 
 def find_codex(settings=None) -> str | None:
@@ -177,7 +188,7 @@ class CodexCliEngine:
                 f"<earlier_conversation>\n{history}\n</earlier_conversation>" if history else "",
                 latest) if p)
         child = ChildProcess(self.command(self.program() or "codex", model, session), cwd=cwd,
-                             env=dict(os.environ), stdin_text=prompt)
+                             env=codex_env(), stdin_text=prompt)
         state: dict = {}
         try:
             for line in child.lines(timeout_s=TIMEOUT_S):
@@ -185,6 +196,10 @@ class CodexCliEngine:
                     yield StreamEvent.ping()
                     continue
                 for event in parse_line(line, state):
+                    if event.kind == "error":
+                        # End the process before anyone hears of it: a refused tool step must
+                        # not keep running while the reader's side handles the message.
+                        child.close()
                     yield event
                     if event.kind in ("done", "error"):
                         return

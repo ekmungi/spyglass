@@ -194,3 +194,42 @@ def test_codex_is_stopped_at_its_first_step_that_is_not_text() -> None:
     # The answer and the model's own reasoning are the only steps that pass.
     assert codex_cli.parse_line(json.dumps({"type": "item.started", "item": {"type": "agent_message"}}), {}) == []
     assert codex_cli.parse_line(json.dumps({"type": "item.completed", "item": {"type": "reasoning"}}), {}) == []
+
+
+def test_codex_gets_no_secret_of_another_service_in_its_environment(monkeypatch) -> None:
+    """Codex signs in by itself, so a key or token in this process's environment never reaches it."""
+    for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
+                 "SLACK_BOT_TOKEN", "MY_SECRET", "DB_PASSWORD"):
+        monkeypatch.setenv(name, "leak-me")
+    monkeypatch.setenv("SPYGLASS_PLAIN", "kept")
+    env = codex_cli.codex_env()
+    assert "leak-me" not in env.values()
+    assert env["SPYGLASS_PLAIN"] == "kept" and "PATH" in {name.upper() for name in env}
+
+
+def test_codex_is_stopped_before_the_refusal_is_handed_on(tmp_path, monkeypatch) -> None:
+    """At a tool step the process is ended first; only then does the reader's side hear of it."""
+    import json
+
+    order: list[str] = []
+
+    class Child:
+        stderr_tail = ""
+
+        def __init__(self, command, **kwargs):
+            self.env = kwargs["env"]
+
+        def lines(self, timeout_s):
+            yield json.dumps({"type": "item.started", "item": {"type": "command_execution"}})
+            yield json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "x"}})
+
+        def close(self):
+            order.append("closed")
+
+    monkeypatch.setattr(codex_cli, "ChildProcess", Child)
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: "codex")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "leak-me")
+    engine = CodexCliEngine(Settings(_env_file=None, data_dir=tmp_path), enabled=True)
+    for event in engine.stream(system="s", messages=[{"role": "user", "content": "q"}], model="default"):
+        order.append(event.kind)
+    assert order[:2] == ["closed", "error"]

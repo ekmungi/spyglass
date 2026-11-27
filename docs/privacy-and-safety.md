@@ -126,8 +126,10 @@ The rules are written into the code in a few central places, and tests check eac
 - **AI programs on your computer.** Claude Code runs with every tool, setting, plugin, server and
   command switched off, so it can only answer in text. A test fails if any of those switches is
   ever removed. Codex has no such switch. Spyglass starts it in its read-only mode, in which it can
-  still read files on your computer, and ends a run at its first step that is not text. This rule
-  has not been tried with a real Codex installation, so switch Codex on only if you accept that
+  still read files on your computer. Spyglass ends the Codex process at its first step that is not
+  text, and starts it without any environment setting that is named like a key or a password.
+  Both act after Codex has begun a step, so they limit the damage and do not prevent it. None of
+  this has been tried with a real Codex installation, so switch Codex on only if you accept that
   it may read your files while it reads text from the web.
 - **Filing into your vault.** Spyglass never writes into your notes vault. **File in vault** only
   adds an item to a queue inside Spyglass. **File now** opens one Claude Code session of your own
