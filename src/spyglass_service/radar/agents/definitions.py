@@ -136,8 +136,17 @@ def instruction_text(file_name: str) -> str:
     return folder.joinpath(file_name).read_text(encoding="utf-8")
 
 
+def whole_instruction(file_name: str) -> str:
+    """One instruction file with the shared rules of conversation in the place it marks for them.
+
+    A file without the mark, such as the guide for an outside program, comes back as it is.
+    """
+    text = instruction_text(file_name)
+    if CONVERSATION_PLACE not in text:
+        return text
+    return text.replace(CONVERSATION_PLACE, instruction_text(CONVERSATION_FILE).strip())
+
+
 def load_instructions(agent: Agent) -> str:
-    """The instruction file of an agent, as the model receives it: its own file with the shared
-    rules of conversation in the place the file marks for them."""
-    return instruction_text(agent.instruction_file).replace(
-        CONVERSATION_PLACE, instruction_text(CONVERSATION_FILE).strip())
+    """The instruction file of an agent, as the model receives it."""
+    return whole_instruction(agent.instruction_file)

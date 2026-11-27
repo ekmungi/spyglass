@@ -200,6 +200,29 @@ def test_apply_takes_a_changed_value_and_a_row_of_the_readers_own(db, settings):
     assert stored["statement"] == "I design cells." and stored["avoid"] == ["Robotics", "Sports results"]
 
 
+def test_a_choice_that_is_too_large_or_keyed_by_a_huge_index_is_refused_before_any_work(db, settings):
+    client = make_client(db, settings, [proposal([
+        {"label": "x", "selected": True, "action": "profile_add_avoid", "args": {"text": "Robotics"}}])])
+    tid = open_conversation(client)["id"]
+    events = frames(client.post(f"{PREFIX}/agents/threads/{tid}/messages",
+                                json={"content": "Suggest.", "attachment_ids": []}))
+    url = f"{PREFIX}/agents/proposals/{next(e['proposal']['id'] for e in events if e['type'] == 'proposal')}/apply"
+    assert client.post(url, json={"selected": [0], "edits": {"9" * 5000: {"text": "x"}}}).status_code == 422
+    huge = client.post(url, json={"selected": [0], "edits": {"0": {"text": "x" * 200_000}}})
+    assert huge.status_code == 413
+    with Session(db) as session:
+        assert (get_profile(session) or {}).get("avoid", []) == []
+
+
+def test_an_outside_program_gets_a_page_instruction_with_the_shared_rules_in_place():
+    from spyglass_service.radar.agents.definitions import CONVERSATION_PLACE
+    from spyglass_service.radar.mcp_actions import guide_answer
+
+    for job in ("page:profile", "page:sources", "page:settings"):
+        text = guide_answer(job)["instructions"]
+        assert CONVERSATION_PLACE not in text and "## How you talk with the reader" in text
+
+
 def test_apply_of_an_unknown_proposal_or_index_is_refused(db, settings):
     client = make_client(db, settings, [proposal([
         {"label": "Robotics", "selected": True, "action": "profile_add_avoid",

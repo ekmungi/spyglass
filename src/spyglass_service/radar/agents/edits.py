@@ -10,9 +10,17 @@ go through `run_action`, which checks them as it checks the same entry made by h
 from typing import Any
 
 from spyglass_service.radar import areas
+from spyglass_service.radar.actions.area_actions import MAX_NEW_DETAILS
 from spyglass_service.radar.actions.profile_actions import MAX_STATEMENT
 from spyglass_service.radar.actions.registry import ActionContext
-from spyglass_service.radar.agents.addresses import MAX_ADDRESS, USERINFO, address_problem, host_of
+from spyglass_service.radar.actions.settings_actions import GROUPS as SETTING_GROUPS
+from spyglass_service.radar.agents.addresses import (
+    MAX_ADDRESS,
+    USERINFO,
+    address_problem,
+    host_of,
+    shown_address,
+)
 from spyglass_service.radar.agents.protocol import holds_hidden
 from spyglass_service.radar.profile import get_profile
 from spyglass_service.radar.source_ties import GENERAL, KIND_LABELS
@@ -26,8 +34,9 @@ EDIT_KEYS: dict[str, tuple[str, ...]] = {
     "sources_add_feed": ("name", "kind", "for"),
     "settings_set": ("value",),
 }
-# The most details one area row shows, chosen and further ones together.
-MAX_ROW_DETAILS = 12
+# The most details one area row shows, chosen and further ones together. It is the most a new area
+# can be given, so every detail that would be written is shown; only further ones are ever left out.
+MAX_ROW_DETAILS = MAX_NEW_DETAILS
 # The longest line to leave out the empty row takes (the profile's own limit for one line).
 MAX_AVOID_LINE = 200
 NOT_A_FIELD = "That value cannot be changed here, so this row was not written."
@@ -35,6 +44,7 @@ HIDDEN = "A changed value holds an invisible character, so this row was not writ
 WRONG_FORM = "A changed value is not in the right form, so this row was not written."
 NO_NAME = "Give the row a name first."
 NO_ADDRESS = "Give the address of a site or feed first."
+NO_HOST = "That is not the address of a site: it names no site such as example.org."
 _TEXT_KEYS = frozenset({"statement", "label", "description", "name"})
 
 
@@ -101,11 +111,17 @@ def _feed_fields(ctx: ActionContext | None, args: dict) -> list[dict]:
 
 
 def _setting_field(ctx: ActionContext | None, args: dict) -> list[dict]:
-    """The one value of a setting, with the value it has now; nothing when there is not exactly one."""
+    """The one value of a setting, with the value it has now; nothing when there is not exactly one.
+
+    Only a setting an assistant may change gets a row. Any other name, a key or a password among
+    them, gets none, so its present value is never read, shown or stored with the proposal.
+    """
     values = args.get("values")
     if not isinstance(values, dict) or len(values) != 1:
         return []
     (name, value), = values.items()
+    if name not in SETTING_GROUPS.get(str(args.get("group")), ()):
+        return []
     kind = "switch" if isinstance(value, bool) else "number" if isinstance(value, int | float) else "line"
     if kind == "line" and not isinstance(value, str):
         return []
@@ -131,9 +147,19 @@ def fields_for(ctx: ActionContext | None, action: str, args: dict, options: dict
 
 
 def site_of(action: str, args: dict) -> str | None:
-    """The site a source row names under its fields (the host of its address), or None."""
+    """The address a source row names under its fields, whole, as a chip's label shows it; or None.
+
+    The address cannot be changed in the row, so the reader must be able to read all of it: its
+    host, its port when it is not the usual one, its path and anything after it.
+    """
     url = args.get("url") if action == "sources_add_feed" else None
-    return host_of(url) if isinstance(url, str) else None
+    return (shown_address([url], limit=None, full=True) or None) if isinstance(url, str) else None
+
+
+def has_caption(action: str) -> bool:
+    """Whether a row shows its label above its fields, because the fields alone do not say what it
+    changes: a changed area's row holds the new words, not the name of the area they replace."""
+    return action == "profile_update_section"
 
 
 def _names(value: object) -> list[str]:
@@ -187,7 +213,7 @@ def merged_args(action: str, args: dict, edit: object) -> dict:
         elif key == "details":
             out["details"] = _names(value)
         elif key == "kind":
-            if value not in ("", None) and value not in KIND_LABELS:
+            if value not in ("", None) and not (isinstance(value, str) and value in KIND_LABELS):
                 raise EditRefused(WRONG_FORM)
             out = {k: v for k, v in out.items() if k != "kind"} if value in ("", None) else {**out, "kind": value}
         elif key == "for":
@@ -282,6 +308,10 @@ def added_args(template: dict, values: Any) -> tuple[str, dict]:
     url, name = _text(values, "url"), _text(values, "name")
     if not url:
         raise EditRefused(NO_ADDRESS)
+    if host_of(url) is None:  # no host, a host without a dot, or a space in it: not an address
+        raise EditRefused(NO_HOST)
+    if "://" not in url:
+        url = f"https://{url}"
     problem = address_problem(url)
     if problem:
         raise EditRefused(USERINFO if problem == USERINFO else f"The address was not added: {problem}.")

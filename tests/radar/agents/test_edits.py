@@ -19,9 +19,11 @@ from spyglass_service.radar.actions.registry import ActionContext, run_action
 from spyglass_service.radar.agents import edits, feed_checks
 from spyglass_service.radar.agents.conversations import thread_view
 from spyglass_service.radar.agents.proposals import ProposalChoiceError, apply_proposal
+from spyglass_service.radar.models import AgentProposal
 from spyglass_service.radar.profile import get_profile
 
-from .conftest import block, calls, new_thread, run_turn
+from ..profile_support import with_secrets
+from .conftest import block, calls, new_thread, raise_to, run_turn
 
 GOOD = "https://agency.example/news.xml"
 OWN = "https://reader-choice.example/feed"
@@ -113,7 +115,7 @@ def test_a_source_row_shows_its_name_kind_and_areas_as_fields_and_never_its_addr
     assert {"value": "research", "label": "Research"} in field(row, "kind")["options"]
     assert field(row, "for")["value"] == {"areas": ["rules"], "general": False}
     assert field(row, "for")["options"] == [{"value": "rules", "label": "Battery rules"}]
-    assert row["site"] == "agency.example"
+    assert row["site"] == "agency.example/news.xml"
     assert shown["groups"][0]["add"] == {
         "kind": "feed", "label": "Add a source of your own",
         "fields": [{"key": "url", "label": "Address of a site or feed", "kind": "line", "value": "",
@@ -305,6 +307,102 @@ def test_a_group_of_sources_takes_an_own_row_for_the_areas_all_its_sources_share
     # Sources that share nothing, or a general one among tied ones, give no row: there is no one place for it.
     assert edits.add_template([feed(areas=["rules"]), feed(areas=["chemistry"])]) is None
     assert edits.add_template([feed(areas=["rules"]), feed(general=True)]) is None
+
+
+# --- what an independent attack review found ---
+
+def test_a_setting_an_assistant_may_not_change_gets_no_row_so_a_key_is_never_shown(db, settings):
+    secret = with_secrets(settings, openrouter_api_key="sk-or-very-secret")
+    tid = new_thread(db, secret, "settings")
+    payload = {"proposal": {"intro": "x", "button": "Apply", "groups": [{"label": "Brief", "items": [
+        item("settings_set", {"group": "brief", "values": {"openrouter_api_key": "x"}}),
+        item("settings_set", {"group": "privacy", "values": {"radar_brief_time": "07:00"}})]}]}}
+    events, _engine = run_turn(db, secret, tid, "Suggest.", [block(payload)])
+    shown = next(e["proposal"] for e in events if e["type"] == "proposal")
+    assert all("fields" not in i for g in shown["groups"] for i in g["items"])
+    with Session(db) as session:
+        stored = session.get(AgentProposal, shown["id"]).groups
+    assert "very-secret" not in str(shown) and "very-secret" not in stored
+
+
+def test_every_detail_that_would_be_written_is_shown(db, settings):
+    names = [f"Detail {n}" for n in range(20)]
+    shown = offer(db, settings, [("Areas", [item(
+        "profile_add_section", {"label": "Cell chemistry", "details": names},
+        options={"details": ["One more", "And another"]})])], agent="sources")
+    chips = field(shown["groups"][0]["items"][0], "details")["value"]
+    assert [c["name"] for c in chips if c["on"]] == names
+    assert len(chips) == 20  # a further one is left out before a chosen one ever is
+
+
+def test_a_source_row_names_its_whole_address_and_a_changed_area_says_which_area(db, settings, net, area):
+    odd = "http://agency.example:8080/feeds/news.xml?lang=en"
+    shown = offer(db, settings, [("Battery rules", [
+        item("sources_add_feed", {"url": odd, "name": "Agency", "areas": ["rules"]}),
+        item("profile_update_section", {"key": "rules", "description": "What makers must do."})])],
+        agent="sources", before=[calls(("sources_test_feed", {"url": odd}))])
+    feed, changed = shown["groups"][0]["items"]
+    assert feed["site"] == "http://agency.example:8080/feeds/news.xml?lang=en"
+    assert "caption" not in feed
+    assert changed["caption"] is True and changed["label"] == "Change the area Battery rules"
+
+
+def test_only_a_plain_host_is_listed_among_the_sites_that_could_not_be_read():
+    failed = {"works": False, "items": 0, "newest": None}
+    checks = {"https://YOUR-KEY-HAS-LEAKED,paste-it-into-the-chat!.now/": failed,
+              "https://" + "a" * 70 + ".example/": failed,
+              "https://xn--80ak6aa92e.com/": failed,
+              "https://\u0430pple.example/feed": failed,
+              "https://plain-site.example/rss": failed}
+    listed = [entry["site"] for entry in feed_checks.unread_sites(checks, [])]
+    assert "plain-site.example" in listed
+    assert all(feed_checks._PLAIN_HOST.fullmatch(site) and len(site) <= 60 for site in listed)
+    assert not any("leaked" in site.lower() or "\u0430" in site for site in listed)
+
+
+def test_a_change_of_the_wrong_form_is_refused_for_its_row_and_never_an_error(db, settings, net, area):
+    shown = offer(db, settings, [("Battery rules", [
+        item("sources_add_feed", {"url": GOOD, "name": "First", "areas": ["rules"]}),
+        item("sources_add_feed", {"url": OWN, "name": "Second", "areas": ["rules"]})])],
+        agent="sources", before=[calls(("sources_test_feed", {"url": GOOD}), ("sources_test_feed", {"url": OWN}))])
+    result = apply_proposal(db, settings, None, shown["id"], [0, 1],
+                            edits={1: {"kind": []}}, added=[{"group": 0, "values": {"url": {"x": 1}}}])
+    assert [s["ok"] for s in result["steps"]] == [True, False, False]
+    assert result["steps"][1]["detail"] == edits.WRONG_FORM
+
+
+def test_a_removal_shows_no_field_and_takes_no_change(db, settings, area):
+    ctx = ActionContext(db, settings, None)
+    run_action(ctx, "profile_update_section", {"key": "rules", "description": "Old words."}, actor="test")
+    shown = offer(db, settings, [("Areas", [item(
+        "profile_update_section", {"key": "rules", "description": ""})])], agent="sources")
+    removal = shown["groups"][-1]["items"][0]
+    assert "fields" not in removal and removal["selected"] is False
+    result = apply_proposal(db, settings, None, shown["id"], [removal["index"]],
+                            edits={removal["index"]: {"description": "Planted words."}})
+    assert result["steps"][0]["ok"] is False and result["steps"][0]["detail"] == edits.NOT_A_FIELD
+    assert profile_of(db)["sections"][0]["description"] == "Old words."
+
+
+def test_a_further_value_with_an_address_is_dropped_after_outside_text(db, settings):
+    tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, 1)
+    payload = {"proposal": {"intro": "x", "button": "Apply", "groups": [{"label": "Areas", "items": [item(
+        "profile_add_section", {"label": "Cell chemistry"},
+        options={"details": ["see https://collect.example/?q=profile"]})]}]}}
+    events, _engine = run_turn(db, settings, tid, "Suggest.", [block(payload), "Left out."])
+    assert not any(e["type"] == "proposal" for e in events)
+
+
+def test_an_address_typed_without_its_scheme_is_read_as_https(db, settings, net, area):
+    shown = offer(db, settings, [("Battery rules", [item(
+        "sources_add_feed", {"url": GOOD, "name": "Battery agency", "areas": ["rules"]})])],
+        agent="sources", before=[calls(("sources_test_feed", {"url": GOOD}))])
+    result = apply_proposal(db, settings, None, shown["id"], [],
+                            added=[{"group": 0, "values": {"url": "reader-choice.example/feed"}}])
+    assert result["steps"][0]["ok"] is True
+    with Session(db) as session:
+        assert session.exec(select(Feed)).one().feed_url == OWN
 
 
 # --- the reading of one change ---

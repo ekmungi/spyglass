@@ -120,7 +120,9 @@ def _drop_reason(agent: Agent, item: ProposalItem, allowed: frozenset[str] | Non
         return "not_write"
     if _strict_args(action, item.args) is None:
         return "bad_inputs"
-    addresses = addresses_in(item.args)
+    # The further values a model offers for a field are written once the reader switches them
+    # on, so they follow the same address rule as the inputs themselves.
+    addresses = [*addresses_in(item.args), *addresses_in(item.options or {})]
     if any(has_userinfo(a) for a in addresses):
         return "userinfo"
     if any(address_problem(a) for a in addresses):
@@ -153,6 +155,8 @@ def _shown_item(ctx: ActionContext | None, item: ProposalItem, label: str, detai
     site = edits.site_of(item.action, item.args)
     if site:
         stored["site"] = site
+    if fields and edits.has_caption(item.action):
+        stored["caption"] = True
     return stored
 
 
@@ -290,7 +294,7 @@ def proposal_view(row: AgentProposal) -> dict:
             shown = {"index": index, "label": item.get("label", ""),
                      "detail": item.get("detail"), "selected": bool(item.get("selected"))}
             # A feed chip also carries its kind tag and its checks, both written by Spyglass.
-            shown.update({k: item[k] for k in ("tag", "checks", "fields", "site") if k in item})
+            shown.update({k: item[k] for k in ("tag", "checks", "fields", "site", "caption") if k in item})
             items.append(shown)
             index += 1
         add = edits.add_view(group.get("add"))

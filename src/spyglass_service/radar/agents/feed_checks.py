@@ -11,6 +11,7 @@ are put in the order of the five kinds.
 """
 
 import dataclasses
+import re
 from datetime import UTC, datetime
 
 from sqlalchemy import Engine as DbEngine
@@ -35,6 +36,11 @@ UNREAD_LABEL = "Could not be read"
 UNREAD_REASON = "Spyglass found no feed it can read at the address that was tried."
 # The most such sites one proposal lists.
 MAX_UNREAD = 20
+# A model chooses the addresses it tests, so a host is listed only when it is a plain name: lower
+# case letters, digits, dots and dashes, and no longer than this. Anything else could be a sentence
+# dressed as a host, or a name in letters that only look like the ones the reader knows.
+MAX_UNREAD_HOST = 60
+_PLAIN_HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+")
 UNTESTED_DETAIL = "not tested yet; Spyglass tests it when you add it"
 
 
@@ -171,6 +177,7 @@ def unread_sites(checks: dict[str, dict], offered: list[dict]) -> list[dict]:
     sites: list[str] = []
     for address, entry in checks.items():
         host = host_of(address)
-        if host and not entry.get("works") and host not in have and host not in sites:
+        if (host and not entry.get("works") and host not in have and host not in sites
+                and len(host) <= MAX_UNREAD_HOST and _PLAIN_HOST.fullmatch(host)):
             sites.append(host)
     return [{"site": site, "reason": UNREAD_REASON} for site in sites[:MAX_UNREAD]]

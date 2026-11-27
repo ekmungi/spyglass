@@ -145,10 +145,16 @@ def _run_item(ctx: ActionContext, item: dict, change: dict | None, actor: str,
         return step_for(action, args, ActionResult(False, None, TARGET_CHANGED)), None
     if change is None:
         return step_for(action, args, run_action(ctx, action, args, actor=actor, allowed=allowed)), None
+    shown = {field.get("key") for field in item.get("fields") or [] if isinstance(field, dict)}
     try:
+        if not isinstance(change, dict) or set(change) - shown:
+            # Only a value the row showed as a field can be changed (a removal shows none).
+            raise edit_rules.EditRefused(edit_rules.NOT_A_FIELD)
         merged = edit_rules.merged_args(action, args, change)
     except edit_rules.EditRefused as exc:
         return step_for(action, args, ActionResult(False, None, str(exc))), None
+    except (TypeError, ValueError):  # a value of a form no check foresaw: refused, never an error
+        return step_for(action, args, ActionResult(False, None, edit_rules.WRONG_FORM)), None
     result = run_action(ctx, action, merged, actor=actor, allowed=allowed)
     return step_for(action, merged, result), _rewritten(ctx, item, merged) if result.ok else None
 
@@ -160,6 +166,9 @@ def _run_row(ctx: ActionContext, template: dict, values: Any, actor: str,
         action, args = edit_rules.added_args(template, values)
     except edit_rules.EditRefused as exc:
         return step_for(ADD_ACTIONS[template["kind"]], None, ActionResult(False, None, str(exc))), None
+    except (TypeError, ValueError):  # a value of a form no check foresaw: refused, never an error
+        return step_for(ADD_ACTIONS[template["kind"]], None,
+                        ActionResult(False, None, edit_rules.WRONG_FORM)), None
     result = run_action(ctx, action, args, actor=actor, allowed=allowed)
     stored = _rewritten(ctx, {"action": action, "selected": True}, args) if result.ok else None
     return step_for(action, args, result), stored

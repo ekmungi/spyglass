@@ -30,7 +30,7 @@ from pydantic import ConfigDict, Field
 import spyglass_service.radar.actions  # noqa: F401 -- importing it registers every action
 from spyglass_service.radar.actions.registry import Action, ActionContext, all_actions, run_action
 from spyglass_service.radar.agents.addresses import ADDRESS_KEYS
-from spyglass_service.radar.agents.definitions import READING_TOOLS, instruction_text, returns_outside
+from spyglass_service.radar.agents.definitions import READING_TOOLS, returns_outside, whole_instruction
 from spyglass_service.radar.agents.naming import is_removal
 from spyglass_service.radar.mcp_fence import NOTICE, fence, material_text, one_line
 
@@ -191,7 +191,7 @@ def guide_answer(job: str) -> dict | None:
     if file_name is None:
         return None
     try:
-        text = instruction_text(file_name)
+        text = whole_instruction(file_name)
     except FileNotFoundError:
         return {"job": job, "error": "not_available", "detail": "These instructions are not available yet."}
     return {"job": job, "instructions": text}

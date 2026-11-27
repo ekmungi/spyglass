@@ -73,6 +73,7 @@ def _sources() -> list[Coverage]:
     rows = (
         ("sources", "The Following page as the reader sees it: areas, details and each source's tie",
          "sources_overview"),
+        ("sources", "The stories kept for an area in the last 30 days", "sources_area_stories"),
         ("sources", "Add an area of interest", "profile_add_section"),
         ("sources", "An area's name and description", "profile_update_section"),
         ("sources", "Move an area up or down", "profile_move_section"),

@@ -321,6 +321,17 @@ textarea.r-prop__in {
 .r-prop__facts .r-prop__checks {
   flex-basis: auto;
 }
+/* The whole address of a source: it wraps inside the row however long it is. */
+.r-prop__site {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* What a row changes, where its fields alone do not say it (a changed area). */
+.r-prop__caption {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-2);
+}
 /* The further sources of a group, folded under one line. */
 .r-prop__fold {
   margin: 0 0 var(--space-2);

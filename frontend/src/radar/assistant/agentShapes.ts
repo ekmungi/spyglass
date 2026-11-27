@@ -40,6 +40,7 @@ function cleanGroup(value: unknown): ProposalGroup | null {
       checks: Array.isArray(entry.checks) ? entry.checks.filter((check): check is string => isText(check) && check.trim() !== '') : [],
       fields: cleanFields(entry.fields),
       site: isText(entry.site) ? entry.site : null,
+      caption: entry.caption === true,
     })
   }
   const unread = Array.isArray(value.unread)

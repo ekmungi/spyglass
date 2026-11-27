@@ -36,6 +36,7 @@ export function ProposalRow({ item, on, values, disabled, onToggle, onChange }: 
     <div className={on ? 'r-prop__row' : 'r-prop__row r-prop__row--off'}>
       <input type="checkbox" className="r-prop__check" aria-label={item.label} checked={on} disabled={disabled} onChange={onToggle} />
       <div className="r-prop__fields">
+        {item.caption && <span className="r-prop__caption">{item.label}</span>}
         {fields.map((field, position) => {
           const was = wasText(field)
           return (

@@ -7,6 +7,7 @@ JSON body, a body not declared as JSON.
 """
 
 import asyncio
+import json
 import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -46,6 +47,11 @@ router = APIRouter(prefix="/agents")
 GUARDS = [Depends(refuse_cross_site), Depends(require_json)]
 READ_GUARDS = [Depends(refuse_cross_site)]
 NO_THREAD = "There is no such conversation."
+# The longest index a changed value may be keyed by (a proposal holds at most 60 items), and the
+# most text the changed values and own rows of one choice may hold together: room for the longest
+# text about the reader and twenty rows, with a wide margin.
+MAX_INDEX_DIGITS = 4
+MAX_CHOICE_CHARS = 60_000
 # The multipart body may carry a little more than the file itself (the part's headers).
 _FORM_OVERHEAD = 64 * 1024
 
@@ -93,9 +99,17 @@ class ApplyIn(BaseModel):
 
 def _edits_by_index(edits: dict[str, dict[str, Any]]) -> dict[int, dict[str, Any]]:
     """The changes keyed by item index; an index that is not a whole number answers 422."""
-    if not all(key.isascii() and key.isdecimal() for key in edits):
+    if not all(key.isascii() and key.isdecimal() and len(key) <= MAX_INDEX_DIGITS for key in edits):
         raise HTTPException(status_code=422, detail="That change is not part of this proposal.")
     return {int(key): value for key, value in edits.items()}
+
+
+def _refuse_too_large(body: "ApplyIn") -> None:
+    """Answer 413 for a choice whose changed values and own rows are larger than any real one."""
+    size = len(json.dumps({"edits": body.edits, "added": [row.model_dump() for row in body.added]},
+                          default=str))
+    if size > MAX_CHOICE_CHARS:
+        raise HTTPException(status_code=413, detail="That choice is too large to apply.")
 
 
 def _db(request: Request):
@@ -212,6 +226,7 @@ async def post_message(thread_id: int, body: AgentMessageIn, request: Request) -
 @router.post("/proposals/{proposal_id}/apply", dependencies=GUARDS)
 def post_apply(proposal_id: int, body: ApplyIn, request: Request) -> dict:
     """Write the chosen items of a proposal, once; a second call returns the first result."""
+    _refuse_too_large(body)
     try:
         return apply_proposal(_db(request), request.app.state.settings, request.app.state,
                               proposal_id, body.selected, edits=_edits_by_index(body.edits),

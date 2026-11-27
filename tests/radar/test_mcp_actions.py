@@ -279,7 +279,9 @@ def test_the_setting_is_off_by_default_saved_with_the_settings_and_changed_by_ha
 async def test_the_four_instruction_names_return_their_text(state, job, file_name) -> None:
     answer = await call(state, "get_instructions", {"job": job})
     assert answer["job"] == job
-    assert answer["instructions"] == definitions.instruction_text(file_name)
+    # A page's instruction comes whole: with the shared rules of conversation in the marked place.
+    assert answer["instructions"] == definitions.whole_instruction(file_name)
+    assert definitions.CONVERSATION_PLACE not in answer["instructions"]
     assert answer["instructions"].strip()
 
 
@@ -296,7 +298,7 @@ async def test_a_missing_instruction_file_gets_a_plain_answer(state, monkeypatch
     def missing(file_name: str) -> str:
         raise FileNotFoundError(file_name)
 
-    monkeypatch.setattr(mcp_actions, "instruction_text", missing)
+    monkeypatch.setattr(mcp_actions, "whole_instruction", missing)
     answer = await call(state, "get_instructions", {"job": "page:profile"})
     assert answer == {"job": "page:profile", "error": "not_available",
                       "detail": "These instructions are not available yet."}

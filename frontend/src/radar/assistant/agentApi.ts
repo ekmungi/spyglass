@@ -63,8 +63,10 @@ export interface ProposalItem {
   checks?: string[]
   /** The values the reader may change; empty for an item that stays a chip. */
   fields?: ProposalField[]
-  /** The site a source's address belongs to, shown small under its row. */
+  /** The whole address of a proposed source, shown small under its row; it cannot be changed there. */
   site?: string | null
+  /** True when the row shows its label above its fields, because the fields alone do not say what it changes. */
+  caption?: boolean
 }
 
 /** The empty row of a group, which the reader fills in to add something of their own. */

@@ -265,3 +265,15 @@ describe('what a proposal says besides its items', () => {
     expect(screen.getByRole('button', { name: 'Find sources for these areas' })).toBeInTheDocument()
   })
 })
+
+describe('a row says everything it would write', () => {
+  it('names the area a change replaces, and the whole address of a source', () => {
+    const changed = { index: 0, label: 'Change the area Battery rules', detail: null, selected: true, caption: true, fields: [{ key: 'description', label: 'What you want to know', kind: 'note', value: 'What makers must do.', limit: 600 }] }
+    const source = { index: 1, label: 'Add the feed http://agency.example:8080/feeds/news.xml?lang=en', detail: null, selected: true, site: 'http://agency.example:8080/feeds/news.xml?lang=en', fields: [{ key: 'name', label: 'Name', kind: 'line', value: 'Agency', limit: 200 }] }
+    render(<ProposalCard proposal={proposal([changed, source])} onApply={vi.fn()} />)
+    expect(screen.getByText('Change the area Battery rules')).toHaveClass('r-prop__caption')
+    expect(screen.getByText('http://agency.example:8080/feeds/news.xml?lang=en')).toHaveClass('r-prop__site')
+    // A row without the mark shows no caption: its fields say what it is.
+    expect(screen.queryByText(/^Add the feed/)).toBeNull()
+  })
+})
