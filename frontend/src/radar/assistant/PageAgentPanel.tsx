@@ -13,7 +13,7 @@ import { useAssistState } from './assistStore'
 import { AttachButton } from './AttachButton'
 import { Composer } from './Composer'
 import { EngineMenu } from './EngineMenu'
-import { agentOf, openAiEngines, PAGE_NAMES, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
+import { agentOf, openAiEngines, PAGE_NAMES, peekQueuedMessage, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
 import { useAgentThread } from './useAgentThread'
 import { useAssistantEngine } from './useAssistantEngine'
 import './assistant.css'
@@ -24,13 +24,13 @@ export const NO_AGENT_TEXT = 'This page has no assistant yet.'
 
 const STARTERS: Record<string, string[]> = {
   profile: ['Help me set up my profile.'],
-  sources: ['Propose sources from my profile.'],
+  sources: ['Suggest areas of interest from my profile.', 'Find sources for my areas.'],
   settings: ['What can you change on this page?'],
 }
 
 const PLACEHOLDERS: Record<string, string> = {
   profile: 'Answer, or say what to change',
-  sources: 'Paste an address, attach a file, or say what you want to follow',
+  sources: 'Name an area, paste an address, or attach a file',
   settings: 'Say what you want to change',
 }
 
@@ -125,15 +125,25 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
     return true
   }
 
-  // A first message handed over from the set-up page goes out once the conversation is ready.
+  // A first message handed over from another place (the set-up page, "Find sources" on an area) goes out once
+  // the conversation is ready. When it asks for a new conversation and the present one has messages, the
+  // new one is started first and the message waits for it: `started` remembers which queued message that
+  // was done for, so the effect does not start a second one when the new thread arrives.
+  const started = useRef<number | null>(null)
   const ready = agent !== null && conversation.thread !== null && !conversation.streaming && !conversation.noEngine
   useEffect(() => {
     if (!ready || !agent) return
+    const waiting = peekQueuedMessage(agent)
+    if (waiting?.fresh && conversation.messages.length > 0 && started.current !== ui.queued?.at) {
+      started.current = ui.queued?.at ?? null
+      startNew()
+      return
+    }
     const queued = takeQueuedMessage(agent)
     if (queued) conversation.send(queued, [])
     // `conversation.send` is recreated with the thread; the queue itself is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, ui.queued])
+  }, [ready, ui.queued, conversation.thread?.id])
 
   // A first message that could not be sent because the conversation did not load is dropped, so that
   // it is never sent later by surprise (for example after "Try again").

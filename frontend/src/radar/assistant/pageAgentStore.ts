@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { navigate } from '../router'
 import type { AgentName } from './agentApi'
+import type { Route } from '../router'
 
 /** The pages that carry the assistant button and the panel beside them. */
 export type PanelPage = AgentName | 'papers' | 'help'
@@ -13,15 +14,24 @@ export function agentOf(page: PanelPage): AgentName | null {
   return page === 'profile' || page === 'sources' || page === 'settings' ? page : null
 }
 
-/** The page whose panel belongs to a route name, or null for a route with none (Today, the Feed, the reader). */
+/**
+ * The page whose panel belongs to a route name, or null for a route with none (Today, the Feed, the reader).
+ * The Following page's assistant is still the one the service names `sources`.
+ */
 export function panelPageOf(routeName: string): PanelPage | null {
-  return routeName === 'profile' || routeName === 'sources' || routeName === 'settings' || routeName === 'papers' || routeName === 'help' ? routeName : null
+  if (routeName === 'following') return 'sources'
+  return routeName === 'profile' || routeName === 'settings' || routeName === 'papers' || routeName === 'help' ? routeName : null
 }
 
-/** What the panel says about the page ("Profile", "Sources", "Settings"). */
+/** The route of the page an agent belongs to. */
+function routeOfAgent(page: AgentName): Route {
+  return page === 'sources' ? { name: 'following' } : { name: page }
+}
+
+/** What the panel says about the page ("Profile", "Following", "Settings"). */
 export const PAGE_NAMES: Record<PanelPage, string> = {
   profile: 'Profile',
-  sources: 'Sources',
+  sources: 'Following',
   settings: 'Settings',
   papers: 'Find papers',
   help: 'How to',
@@ -30,6 +40,8 @@ export const PAGE_NAMES: Record<PanelPage, string> = {
 export interface QueuedMessage {
   page: AgentName
   content: string
+  /** True when the message must start a new conversation (the assistant looks sites up only at the start of one). */
+  fresh: boolean
   /** When it was queued; a message nobody picked up within QUEUED_MESSAGE_TTL_MS is dropped. */
   at: number
 }
@@ -88,10 +100,13 @@ export function focusPageAgent(page: PanelPage): void {
   set({ open: { ...state.open, [page]: true }, focusToken: state.focusToken + 1 })
 }
 
-/** Go to a page with its panel open and a first message sent for the reader once the panel is ready. */
-export function openPageAgentWith(page: AgentName, content: string): void {
-  set({ open: { ...state.open, [page]: true }, queued: { page, content, at: Date.now() } })
-  navigate({ name: page })
+/**
+ * Go to a page with its panel open and a first message sent for the reader once the panel is ready.
+ * With `fresh` the panel begins a new conversation before sending it, unless the conversation is empty.
+ */
+export function openPageAgentWith(page: AgentName, content: string, options: { fresh?: boolean } = {}): void {
+  set({ open: { ...state.open, [page]: true }, queued: { page, content, fresh: options.fresh === true, at: Date.now() } })
+  navigate(routeOfAgent(page))
 }
 
 /** Ask the Settings page to show one of its tabs (also when its address already names that tab). */
@@ -106,6 +121,13 @@ export function requestSettingsTab(tab: string): void {
 export function openAiEngines(from: PanelPage): void {
   if (from === 'settings') requestSettingsTab('engines')
   else navigate({ name: 'settings', section: 'engines' })
+}
+
+/** The message waiting for the panel of `page` and whether it wants a new conversation, without taking it. */
+export function peekQueuedMessage(page: AgentName): { content: string; fresh: boolean } | null {
+  const queued = state.queued
+  if (!queued || queued.page !== page || Date.now() - queued.at > QUEUED_MESSAGE_TTL_MS) return null
+  return { content: queued.content, fresh: queued.fresh }
 }
 
 /** Hand the queued message to the panel of `page` exactly once. */

@@ -31,7 +31,7 @@ function say(text: string) {
 describe('PageAgentPanel header', () => {
   it.each([
     ['profile', 'Profile', false],
-    ['sources', 'Sources', true],
+    ['sources', 'Following', true],
     ['settings', 'Settings', false],
   ] as const)('says what it is for on the %s page and that it changes that page only', async (page, name, readsProfile) => {
     serveAgents({ thread: aThread(page) })
@@ -141,6 +141,31 @@ describe('PageAgentPanel conversation', () => {
     expect(await screen.findByText('Help me set up my profile.', { selector: 'p' })).toBeInTheDocument()
     expect(service.lastMessage()).toEqual({ content: 'Help me set up my profile.', attachment_ids: [] })
     expect(service.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(1)
+  })
+
+  it('starts a new conversation first when the queued message asks for one, then sends it there', async () => {
+    const service = serveAgents({
+      thread: aThread('sources', [aMessage({ id: 1, role: 'user', content: 'Earlier talk.' })]),
+      fresh: { ...aThread('sources'), id: 8 },
+    })
+    act(() => openPageAgentWith('sources', 'Find sources for the area "Medical imaging".', { fresh: true }))
+    render(<PageAgentPanel page="sources" />)
+    await waitFor(() => expect(service.lastMessage()).toEqual({ content: 'Find sources for the area "Medical imaging".', attachment_ids: [] }))
+    // The request for a new thread came before the message, and the message went to the new thread.
+    const order = service.calls.filter((call) => call.endsWith('/thread') || call.endsWith('/messages'))
+    expect(order).toEqual(['POST /agents/sources/thread', 'POST /agents/sources/thread', 'POST /agents/threads/8/messages'])
+    // The earlier conversation is not on screen any more.
+    expect(screen.queryByText('Earlier talk.')).toBeNull()
+    expect(service.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(1)
+  })
+
+  it('sends a queued message at once, with no new conversation, when the conversation is still empty', async () => {
+    const service = serveAgents({ thread: aThread('sources'), fresh: { ...aThread('sources'), id: 8 } })
+    act(() => openPageAgentWith('sources', 'Find sources for the area "Medical imaging".', { fresh: true }))
+    render(<PageAgentPanel page="sources" />)
+    await waitFor(() => expect(service.lastMessage()).not.toBeNull())
+    expect(service.calls.filter((call) => call.endsWith('/thread'))).toHaveLength(1)
+    expect(service.calls.filter((call) => call.endsWith('/messages'))).toEqual(['POST /agents/threads/5/messages'])
   })
 
   it('drops the queued first message when the conversation cannot be loaded, and never sends it later', async () => {
