@@ -266,7 +266,7 @@ export default function ProfilePage() {
               id={statementId}
               className="r-textarea"
               rows={5}
-              placeholder="Empty. The assistant drafts this from the interview, or you write it yourself."
+              placeholder="Empty. The assistant drafts this from what you tell it, or you write it yourself."
               value={current.statement}
               aria-invalid={shown.statement ? true : undefined}
               aria-describedby={shown.statement ? `${statementId}-error` : undefined}

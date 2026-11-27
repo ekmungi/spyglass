@@ -87,7 +87,7 @@ export const TUNING_GROUP: HelpGroup = {
       purpose: 'Say who you are and what you need to know, so everything is judged against it.',
       steps: [
         'Open {{Profile}}.',
-        'Open the {{About you}} tab and write who you are and what you need to know, or press {{Assistant for this page}} and let it interview you and draft the text.',
+        'Open the {{About you}} tab and write who you are and what you need to know, or press {{Assistant for this page}}, tell it about yourself once, and change the text it drafts before you save it.',
         'Open the {{Leave out}} tab and list the kinds of material you never want in your brief.',
         'Open the {{Your projects}} tab and write one line about each project the assistant may mention.',
         'Press {{Save profile}}, on any tab. It saves the project lines too, together with the rest of the profile.',

@@ -24,6 +24,28 @@ protection. Every plain defect is fixed, and the limits that remain are listed i
 this release". Use an assistant only with pages, feeds and files that you trust.
 
 ### Added
+- **You change a proposal in the chat before you accept it.** The text about you sits in a box
+  you can type in, with its length and a way back to the assistant's draft. A proposed area is a
+  row with its name, its description and its details, and a proposed source is a row with its
+  name, its kind and the areas it is read for. A group can end with an empty row for an area, a
+  line to leave out or a source of your own. One press writes what the proposal holds at that
+  moment. An address is never open to change; a source of your own is tested before it is added.
+- **The assistants ask once.** The Profile assistant sends one message that says what the profile
+  is for and asks for everything at once. Your answer leads straight to the proposal, and what
+  it could not learn is named beside the proposal instead of asked in a further round. The
+  Following assistant asks nothing before it suggests areas.
+- **An assistant knows what its page already holds.** An empty panel offers the introduction
+  only on a profile without a text. On a later visit it offers a review: "How would you improve
+  my profile?", "my areas?", "my sources?" or "my settings?". A review gives at most three
+  reasons and one proposal.
+- **Areas come with their finer subjects.** The assistant offers each area with details, the
+  narrower subjects inside it: the ones your profile names are switched on, further ones are
+  switched off for you to choose. In a review it reads the headlines Spyglass kept for each area
+  and offers the subjects it finds there. Details weigh most in judging, and they stay optional.
+- **Every working source is offered.** A proposal of sources holds every feed that passed the
+  test. The ones the assistant recommends are switched on, the others are folded under "More
+  that passed the test", and the sites it could not read are listed at the end. After areas are
+  added, a button starts the search for their sources.
 - **The Following assistant changes something by itself only when you named it.** It adds a source,
   sends a link, switches a source on or off or renames one at once only when you named that thing
   in the conversation, with an address on a site you wrote. Everything else is offered as chips for

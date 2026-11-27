@@ -41,13 +41,16 @@ engine and the step before them is done. A source counts only when it serves one
    button under them.
 3. **Choose what you follow.** Press **Choose areas**. The Following page opens with its assistant on
    a new conversation, which suggests areas of interest. It reads your profile and offers four to
-   seven areas, each as a chip with a name and a one-line description; you can also name areas
-   yourself, or give it a link, a PDF or a text file to draw areas from. Switch each area on or off,
-   and press the button under the list. Once an area exists, the button reads **Find sources**. The
+   seven areas, each as a row with a name, a one-line description and its details, which are the
+   narrower subjects inside the area. You can change every one of them in the row, switch an area
+   or a detail on or off, and add an area of your own in the last row. Then press the button under
+   the list; a button under the result starts the search for sources. Once an area exists, the button reads **Find sources**. The
    assistant opens on another new conversation and proposes two to five sources for every area that
    has none, and a short group of general outlets. It looks each one up and tests it before it offers
-   it, which can take a few minutes. Each chip shows the name of a source, its kind and the checks
-   that passed. A site that has no feed is named in the answer and is not offered. Switch the sources
+   it, which can take a few minutes. Each row shows the name of a source, its kind and the checks
+   that passed, and you can change its name, its kind and the areas it is read for. Sources that
+   work but that the assistant does not recommend are folded under **More that passed the test**,
+   and the sites it could not read are listed at the end. A site that has no feed is named in the answer and is not offered. Switch the sources
    you want on and press the button under the list. You can also add a source yourself with **Add
    source** on the Following page. The step lists its two parts, your areas and the sources for them,
    and is done when both are.
@@ -192,7 +195,7 @@ you follow and for nothing else, and the assistants never create one.
 
 **The Profile page.** The **Profile** page holds you in your own words, on four tabs: **About you**,
 **Your projects**, **Leave out** and **Learned**. **About you** is the short text that says who you are
-(up to 2,000 characters); the Profile assistant drafts it from the interview. Your areas and their details
+(up to 2,000 characters); the Profile assistant drafts it from what you tell it. Your areas and their details
 are not on this page but on **Following**, and a profile with no area says "Still missing: at least one
 area of interest" with an **Open Following** button. A profile is complete when it has a text about you
 and at least one area. **Your projects** shows how many projects have a line the assistant may see
@@ -636,8 +639,9 @@ Feed, and it changes only its own page. It does so through a fixed list of built
 under the panel's title says so.
 
 - **What you can ask for.**
-  - On **Profile**: an interview that ends in a short text about you and lines to leave out, or a
-    change to the statement or a line to leave out. Areas are set on **Following**, and the
+  - On **Profile**: one question about you that ends in a short text about you and lines to leave
+    out, a review of the text you have ("How would you improve my profile?"), or a change to the
+    statement or a line to leave out. Areas are set on **Following**, and the
     assistant of **Profile** says so when it is asked for one.
   - On **Following**: to name areas or ask for suggestions drawn from your profile, a page or a file;
     to add details; to find sources for your areas; to find the feed of a site, test a feed, add,
@@ -658,7 +662,10 @@ under the panel's title says so.
 - **Giving it something to read.** Paste an address, or press the paperclip **Attach a file** to give
   it a PDF, a plain text or a Markdown file (up to 20 MB, and a PDF up to 200 pages). A file belongs
   to the conversation it was attached in.
-- **Proposals.** When the agent has found several things, it shows them as chips, grouped. A chip
+- **Proposals.** When the agent has found several things, it shows them grouped. The text about
+  you, a new area and a new source are rows: you change the words in place, and a box at the start
+  of a row switches it on or off. A group can end with an empty row for an area, a line or a source
+  of your own. Everything else is a chip. A chip
   that is on is part of the proposal. Press a chip to switch it off or on, then press the button
   under the list, for example **Put this in my profile (2)**. Spyglass writes only the chips left on,
   and lists each step it took: what it did, and what it was about. A step it could not do says why.

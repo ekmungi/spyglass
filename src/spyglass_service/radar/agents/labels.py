@@ -28,6 +28,7 @@ LABELS: dict[str, tuple[str, str]] = {
     "settings_plugin_state": ("Checked the optional parts", "check the optional parts"),
     "status_read": ("Checked the state of Spyglass", "check the state of Spyglass"),
     "sources_overview": ("Read the Following page", "read the Following page"),
+    "sources_area_stories": ("Read the stories kept for an area", "read the stories kept for the area"),
     "sources_set_areas": ("Changed what a source is for", "change what the source is for"),
     "sources_set_kind": ("Set the kind of a source", "set the kind of the source"),
     "sources_list": ("Read the list of sources", "read the list of sources"),

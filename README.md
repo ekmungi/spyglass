@@ -74,8 +74,9 @@ listed in [Privacy and safety](#privacy-and-safety).
   you have not opened, saved or filed. In the reader, **More** has **Show related in the Feed**,
   which lists the items close in meaning to the one you are reading.
 - **An assistant on every page.** A button at the top right of each page opens an assistant. On
-  Profile, Following and Settings it is an agent for that page: it interviews you, or reads a link or
-  an attached PDF or text file, and proposes what it found as chips that you switch on or off. See
+  Profile, Following and Settings it is an agent for that page: it asks you once, or reads a link or
+  an attached PDF or text file, and proposes what it found in a list that you can change before you
+  accept it. See
   [The page assistants](#the-page-assistants).
 - **Plugins and tools.** A tab of **Settings** lists the pieces that let Spyglass reach a kind of
   source, each with a state, and sets up the Slack, mail and Raindrop connectors in a form.
@@ -300,8 +301,10 @@ through a fixed list of built-in actions. Nothing outside that list can be chang
   followed subject or a watch name. The Settings agent changes the brief time, the time zone, the
   collection interval, the reading settings and the other plain settings, and can switch a privacy
   protection on.
-- **How it works.** It either asks you questions, or reads a link or an attached PDF or text file.
-  It then proposes what it found as chips. You switch each chip on or off and press the button under
+- **How it works.** It asks you once for what it needs, or reads a link or an attached PDF or text
+  file, and it never asks a second round. It then proposes what it found. A text, an area or a
+  source is a row whose words you can change in place, and a group can end with an empty row for
+  something of your own; everything else is a chip. You switch each chip on or off and press the button under
   the list, and Spyglass writes only the chips you left on, listing each step. Spyglass writes the
   text of each chip itself from the action it stands for, so a chip shows everything that choosing it
   does, including the address it opens. A chip for a source also shows its kind and the checks that

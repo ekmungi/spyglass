@@ -8,7 +8,7 @@ export const PROFILE_USE: HelpTopic = {
   answer: 'Your profile steers the daily judging, the assistants on Today, the Feed and the reader, and Find papers, and each part of it does a different job.',
   flowLabel: 'How your profile reaches each place that uses it',
   flow: [
-    { name: 'You introduce yourself', by: 'you', text: 'You write a few sentences about yourself and list what to leave out. The Profile assistant can draft them from an interview.' },
+    { name: 'You introduce yourself', by: 'you', text: 'You write a few sentences about yourself and list what to leave out. The Profile assistant can draft them from what you tell it.' },
     { name: 'You name your areas', by: 'you', text: 'On the Following page you add areas of interest, each with a description and, if you like, details.' },
     { name: 'Spyglass keeps it', by: 'spyglass', text: 'It stays on this computer and is read again each time a job needs it.' },
     {
