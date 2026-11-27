@@ -49,6 +49,8 @@ export interface FeedCandidate {
   name: string
   kind: string
   already_subscribed: boolean
+  /** One of the five kinds of source the service suggests for it, when it can. */
+  suggested_kind?: string | null
 }
 
 type Raw = Record<string, unknown>

@@ -12,7 +12,7 @@ import { mockFetch, resetMockState } from '../mock'
 import ProfilePage from './ProfilePage'
 import PapersPage from './PapersPage'
 import SettingsPage from './SettingsPage'
-import SourcesPage from './SourcesPage'
+import FollowingPage from './FollowingPage'
 import WatchPage from './WatchPage'
 import { timing } from './sources/timing'
 import { clearLoadCache } from './sources/useLoad'
@@ -103,27 +103,28 @@ describe('Watch register in sample mode', () => {
   })
 })
 
-describe('Sources page in sample mode', () => {
-  it('lists feeds and collectors from the service shapes, and a collection runs to its end', async () => {
+describe('Following page in sample mode', () => {
+  it('shows areas with their sources, every kind and state, the other boxes, and a collection runs to its end', async () => {
     const original = timing.pollMs
     timing.pollMs = 300
     try {
-      window.history.replaceState(null, '', '/#/sources')
-      render(<SourcesPage />)
-      // The sample's failing feed marks the Feeds tab; the sample has no Searches or FDA tab.
-      const feeds = await screen.findByRole('tab', { name: /^Feeds/ }, { timeout: 4000 })
-      expect(await within(feeds).findByRole('img', { name: '1 feed is failing' }, { timeout: 4000 })).toBeInTheDocument()
-      expect(screen.queryByRole('tab', { name: /^Searches/ })).not.toBeInTheDocument()
-      fireEvent.click(feeds)
-      // The sample's failing feed is listed at once, the working ones (and Hacker News) behind a button.
-      expect(await screen.findByText('Policy & Compute')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Show the working feeds' }))
-      expect(screen.getByText('Signal Ledger')).toBeInTheDocument()
+      window.history.replaceState(null, '', '/#/following')
+      render(<FollowingPage />)
+      expect(await screen.findByRole('heading', { name: 'AI in healthcare' }, { timeout: 4000 })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Medical imaging and robotics' })).toBeInTheDocument()
+      // One area has no source, and says so.
+      expect(screen.getByText('Nothing reads for this area yet')).toBeInTheDocument()
+      // All five kinds are shown as tags, and the failing, the quiet and the switched-off sources in words.
+      for (const kind of ['Authorities', 'Organisations', 'Research', 'News', 'Voices']) expect(screen.getAllByText(kind, { selector: '.rf-kind' }).length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Failing').length).toBeGreaterThan(0)
+      expect(screen.getByText('Quiet')).toBeInTheDocument()
+      expect(screen.getByText('Off')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'General outlets' })).toBeInTheDocument()
       expect(screen.getByText('Hacker News')).toBeInTheDocument()
-      // The community papers are not in the sample list, so "Add a source" still offers them, and only them.
-      fireEvent.click(screen.getByRole('button', { name: 'Choose a source' }))
-      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([expect.stringContaining('Community papers (Hugging Face)')])
-      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+      expect(screen.getByRole('heading', { name: 'Not yet assigned' })).toBeInTheDocument()
+      expect(screen.getByText('Open Weights Weekly')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Sent by you' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Names and searches (the earlier way)' })).toBeInTheDocument()
       expect(document.body.textContent).not.toMatch(/FDA decisions|FDA device/)
       fireEvent.click(screen.getByRole('button', { name: 'Collect now' }))
       expect(await screen.findByText(/Collecting now/, {}, { timeout: 4000 })).toBeInTheDocument()

@@ -1,0 +1,128 @@
+/* Following page: the line of counts with its two buttons, the pieces inside an area's box (description,
+   details as chips, the "nothing reads here yet" line), the kind tag of a source, and the small forms in the
+   dialogs. Tokens only, so the light and the dark theme both work. Rows, names and states come from
+   sources.css and sectionRow.css. */
+.rf-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.rf-bar .r-page-meta {
+  margin: 0;
+  padding-top: var(--space-2);
+}
+.rf-bar__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Inside an area's box. */
+.rf-description {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.rf-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.rf-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.rf-nothing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+.rf-nothing p {
+  margin: 0;
+}
+
+/* The kind of a source: a small text tag between its name and its state. */
+.rf-kind {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The dialogs. */
+.rf-dialog {
+  display: grid;
+  gap: var(--space-4);
+}
+.rf-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+.rf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.rf-findrow,
+.rf-adddetail {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-3);
+}
+.rf-adddetail {
+  margin-bottom: var(--space-2);
+}
+.rf-checks {
+  display: grid;
+  gap: var(--space-2);
+}
+.rf-checks p {
+  margin: 0;
+}
+.rf-checklist {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rf-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.rf-check svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ok);
+}
+.rf-check--bad svg {
+  color: var(--danger);
+}
+.rf-ready {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}

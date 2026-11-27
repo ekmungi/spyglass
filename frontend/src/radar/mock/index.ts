@@ -8,6 +8,7 @@ import { buildPapers, buildStatus, buildTodayStatus, ENGINES, EXAMPLES, groupWat
 import { keyPointsFor, readerFor } from './readers'
 import { claudeRoute, privacyRoute, projectsRoute, resetClaudeMock } from './claude'
 import { filingRoute, resetFilingMock } from './filing'
+import { followingRoute, resetFollowingMock } from './following'
 import { filingSummaryMock } from './filingRun'
 import { feedTurn, isFeedThread, itemsByIds, relatedToItem, relatedToText, rememberRetrieved, resetFeedMock, retrievedOf } from './feedAssist'
 import { savedView } from './feedViews'
@@ -36,6 +37,7 @@ export function resetMockState(): void {
   resetFeedMock()
   resetPluginsMock()
   resetAgentsMock()
+  resetFollowingMock()
   engines = ENGINES
   profile = PROFILE
 }
@@ -263,6 +265,7 @@ async function route(method: string, path: string, params: URLSearchParams, body
     return json({ profile, examples: EXAMPLES })
   }
   if (method === 'GET' && path === '/sources') return json(SOURCES)
+  if (parts[0] === 'following') return followingRoute(method, parts, body)
   if (method === 'POST' && path === '/capture') {
     const url = String(body.url ?? '')
     if (!/^https?:\/\//i.test(url)) return json({ detail: 'Enter a full web address starting with http:// or https://.' }, 422)

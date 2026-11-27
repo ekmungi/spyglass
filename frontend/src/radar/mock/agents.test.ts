@@ -27,4 +27,18 @@ describe('sample page agents', () => {
     expect(applied.applied).toBe(true)
     expect(applied.steps).toHaveLength(1)
   })
+
+  it('proposes sources grouped by area with their kinds from the Following assistant, and only text and leave-out lines from the Profile assistant', async () => {
+    const proposalOf = async (agent: string) => {
+      const thread = await (await post(`/agents/${agent}/thread`, { new: true })).json()
+      await (await post(`/agents/threads/${thread.id}/messages`, { content: 'hello', attachment_ids: [] })).text()
+      return (await (await mockFetch(`/api/radar/agents/threads/${thread.id}`)).json()).messages[1].proposal
+    }
+    const sources = await proposalOf('sources')
+    expect(sources.groups.map((group: { label: string }) => group.label)).toEqual(['Medical imaging and robotics', 'AI in healthcare', 'General outlets'])
+    expect(sources.groups[0].items[0].label).toMatch(/· (Authorities|Organisations|Research|News|Voices)$/)
+    const profile = await proposalOf('profile')
+    expect(profile.groups.map((group: { label: string }) => group.label)).toEqual(['Text about you', 'Leave out'])
+    expect(JSON.stringify(profile)).not.toMatch(/section|topic/i)
+  })
 })

@@ -1,4 +1,4 @@
-// FromYou: the ways a link gets into Spyglass (Slack, Raindrop, Gmail, the Add link box), each
+// FromYou (shown as "Sent by you" on the Following page): the ways a link gets into Spyglass (Slack, Raindrop, Gmail, the Add link box), each
 // shown with its name and whether it is set up; what it does and what to do when it is not set up
 // are behind the row's Details button.
 import { useId, useState, type FormEvent } from 'react'
@@ -13,12 +13,14 @@ import { CHANNELS, channelRow, isChannelFailing, type Channel } from './fromYouC
 
 export interface FromYouProps {
   collectors: readonly CollectorRow[]
+  /** A short quiet line for the closed row ("Set up", "Not set up"). */
+  note?: string
 }
 
 /** The "From you" group. The Add link row works at once; the other three report their setup state. */
-export function FromYou({ collectors }: FromYouProps) {
+export function FromYou({ collectors, note }: FromYouProps) {
   return (
-    <SectionRow id="sources-from-you" title="From you" defaultOpen>
+    <SectionRow id="following-sent-by-you" title="Sent by you" note={note}>
       <ul className="r-rows">
         {CHANNELS.map((channel) => (
           <ChannelRow key={channel.id} channel={channel} row={channelRow(channel, collectors)} />

@@ -1,14 +1,15 @@
 // Tests that the page beside the page assistant shows the new state without a reload after a step that
-// writes: the Profile text, and a feed added on Sources. Edits the reader has not saved are kept.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+// writes: the Profile text, and a source added on Following. Edits the reader has not saved are kept.
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
 import { aMessage, aProposal, aStep, aThread, serveAgents, sse } from '../assistant/agentTestKit'
 import { PageAgentPanel } from '../assistant/PageAgentPanel'
 import { resetPageAgentState } from '../assistant/pageAgentStore'
 import ProfilePage from './ProfilePage'
-import SourcesPage from './SourcesPage'
-import type { FeedRow, SourcesView, StatusView } from './sources/api'
+import FollowingPage from './FollowingPage'
+import { aSource, aView } from './following/testKit'
+import type { StatusView } from './sources/api'
 import { forgetDraft } from './profile/draftMemory'
 import type { ProfileReply } from './profile/api'
 import { clearLoadCache } from './sources/useLoad'
@@ -16,6 +17,8 @@ import { clearLoadCache } from './sources/useLoad'
 const profileApi = vi.hoisted(() => ({ loadProfile: vi.fn(), saveProfile: vi.fn(), loadProjects: vi.fn(), saveProjects: vi.fn() }))
 vi.mock('./profile/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./profile/api')>()), ...profileApi }))
 const sourcesApi = vi.hoisted(() => ({ loadSources: vi.fn(), loadStatus: vi.fn() }))
+const followingApi = vi.hoisted(() => ({ loadFollowing: vi.fn() }))
+vi.mock('./following/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./following/api')>()), ...followingApi }))
 vi.mock('./sources/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./sources/api')>()), ...sourcesApi }))
 const watchApi = vi.hoisted(() => ({ getWatch: vi.fn(), getTracks: vi.fn() }))
 vi.mock('./watch/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./watch/api')>()), ...watchApi }))
@@ -26,8 +29,6 @@ const profileWith = (statement: string): ProfileReply => ({
 })
 
 const recent = new Date(Date.now() - 3600_000).toISOString()
-const feed = (id: number, name: string): FeedRow => ({ id, name, url: `https://example.org/${id}/feed`, kind: 'rss', enabled: true, lastFetchAt: recent, status: 'ok', error: null, items: 4 })
-const sourcesWith = (feeds: FeedRow[]): SourcesView => ({ feeds, collectors: [] })
 const idle: StatusView = { lastCollectAt: recent, nextBriefAt: new Date(Date.now() + 8 * 3600_000).toISOString(), running: false }
 
 beforeEach(() => {
@@ -37,6 +38,7 @@ beforeEach(() => {
   forgetDraft()
   profileApi.loadProjects.mockResolvedValue(null)
   sourcesApi.loadStatus.mockResolvedValue(idle)
+  sourcesApi.loadSources.mockResolvedValue({ feeds: [], collectors: [] })
   watchApi.getWatch.mockResolvedValue({ groups: [], entities: [] })
   watchApi.getTracks.mockResolvedValue([])
 })
@@ -90,22 +92,23 @@ describe('the Profile page beside its assistant', () => {
   })
 })
 
-describe('the Sources page beside its assistant', () => {
-  it('shows a feed added by an applied proposal without a reload', async () => {
-    sourcesApi.loadSources.mockResolvedValue(sourcesWith([feed(1, 'Signal Ledger')]))
+describe('the Following page beside its assistant', () => {
+  it('shows a source added by an applied proposal without a reload', async () => {
+    followingApi.loadFollowing.mockResolvedValue(aView())
     serveAgents({ thread: aThread('sources', [aMessage({ content: 'Select what to follow.', proposal: aProposal() })]) })
-    window.history.replaceState(null, '', '/#/sources')
+    window.history.replaceState(null, '', '/#/following')
     render(
       <>
-        <SourcesPage />
+        <FollowingPage />
         <PageAgentPanel page="sources" />
       </>,
     )
-    fireEvent.click(await screen.findByRole('tab', { name: /^Feeds/ }))
-    const working = async () => Number((await screen.findByText(/^\d+ working\./)).textContent?.match(/^(\d+)/)?.[1])
-    const before = await working()
-    sourcesApi.loadSources.mockResolvedValue(sourcesWith([feed(1, 'Signal Ledger'), feed(2, 'Environment | The Guardian')]))
+    expect(await screen.findByText('2 areas · 4 sources')).toBeInTheDocument()
+    const more = aView()
+    more.unassigned = [...more.unassigned, aSource({ id: 20, name: 'Environment | The Guardian' })]
+    followingApi.loadFollowing.mockResolvedValue(more)
     fireEvent.click(await screen.findByRole('button', { name: 'Add to the watch list (2)' }))
-    await waitFor(async () => expect(await working()).toBe(before + 1))
+    expect(await screen.findByText('2 areas · 5 sources')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Not yet assigned' })).getByText('Environment | The Guardian')).toBeInTheDocument()
   })
 })

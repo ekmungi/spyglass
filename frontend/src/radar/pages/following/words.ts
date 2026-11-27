@@ -1,0 +1,57 @@
+// The sentences of the Following page: the state of a source and its counts, the one line of counts under
+// the title, and the confirmation that names what removing an area affects. Plain complete sentences.
+import { relativeTime } from '../../lib/format'
+import type { FollowingArea, FollowingSource, FollowingView } from './types'
+
+/** "1 story" or "12 stories": the number with its noun in the right form. */
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+/** The one-word state of a source. */
+export function stateLabel(source: FollowingSource): string {
+  return { working: 'Working', quiet: 'Quiet', failing: 'Failing', off: 'Off' }[source.state]
+}
+
+/** The sentence under a source's name: the service's own for a failing or quiet one, and when a working one last brought something. */
+export function sourceSentence(source: FollowingSource): string {
+  if (source.state === 'off') return 'Switched off. Nothing is read from it.'
+  if (source.state === 'failing') return source.state_detail ?? 'The last fetch failed.'
+  if (source.state === 'quiet') return source.state_detail ?? 'Nothing new has come from this source lately.'
+  const when = relativeTime(source.newest_at)
+  return when ? `Newest story ${when}.` : 'Nothing has been read from it yet.'
+}
+
+/** The two counts of a source; the second is left out where the service cannot tell. */
+export function countsLine(source: FollowingSource): string {
+  const stories = `${plural(source.stories_30d, 'story', 'stories')} in 30 days`
+  return source.in_brief_30d === null ? stories : `${stories} · ${source.in_brief_30d} reached a brief`
+}
+
+/** Every source of the page once (a source tied to two areas is listed under both, but counted once). */
+function distinctSources(view: FollowingView): FollowingSource[] {
+  const seen = new Map<number, FollowingSource>()
+  for (const entry of [...view.areas.flatMap((area) => area.sources), ...view.general, ...view.unassigned]) seen.set(entry.id, entry)
+  return [...seen.values()]
+}
+
+/** The one line of counts under the title. */
+export function pageCounts(view: FollowingView): string {
+  const sources = distinctSources(view)
+  if (view.areas.length === 0 && sources.length === 0) return 'No areas and no sources yet'
+  const needLook = sources.filter((entry) => entry.state === 'failing' || entry.state === 'quiet').length
+  return [plural(view.areas.length, 'area', 'areas'), plural(sources.length, 'source', 'sources'), needLook > 0 ? `${needLook} need a look` : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** The confirmation text for removing an area: how many details and sources are affected, as the service counts them. */
+export function removeAreaSentence(area: FollowingArea): string {
+  const details = area.details.length
+  const sources = area.sources.length
+  if (details === 0 && sources === 0) return `Removing ${area.label} removes only the area. It has no details and no sources.`
+  const removes = details > 0 ? `removes its ${plural(details, 'detail', 'details')}` : ''
+  const takesOff = sources > 0 ? `takes it off ${plural(sources, 'source', 'sources')}` : ''
+  const tail = sources > 0 ? ' The sources stay. A source with no other area becomes not yet assigned.' : ''
+  return `Removing ${area.label} also ${[removes, takesOff].filter(Boolean).join(' and ')}.${tail}`
+}

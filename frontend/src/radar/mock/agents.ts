@@ -20,15 +20,31 @@ const step = (label: string, detail: string | null, writes: boolean): AgentStep 
 
 /** The sample proposal for an agent: what its chips would be. */
 function sampleProposal(agent: string): AgentProposal {
+  // The Following assistant proposes sources grouped by area, each with its kind and the checks that passed;
+  // the Profile assistant proposes only the text about the reader and lines to leave out.
   const groups =
     agent === 'sources'
       ? [
-          { label: 'Feeds to read', items: [{ index: 0, label: 'Battery recycling news', detail: null, selected: true }, { index: 1, label: 'EU battery rules', detail: null, selected: false }] },
-          { label: 'Subjects to watch', items: [{ index: 2, label: 'Battery passport', detail: null, selected: true }] },
+          {
+            label: 'Medical imaging and robotics',
+            items: [
+              { index: 0, label: 'Clinical AI Review · Research', detail: 'Feed found, 12 items, newest 3 hours ago', selected: true },
+              { index: 1, label: 'Medtech Dispatch · News', detail: 'Feed found, 9 items, newest 5 hours ago', selected: true },
+              { index: 2, label: 'Endoscopy Letters · Research', detail: 'Feed found, 4 items, newest 9 days ago', selected: false },
+            ],
+          },
+          {
+            label: 'AI in healthcare',
+            items: [
+              { index: 3, label: 'Regulatory Watch Bulletin · Authorities', detail: 'Feed found, 6 items, newest yesterday', selected: true },
+              { index: 4, label: 'Aster Health Newsroom · Organisations', detail: 'Feed found, 8 items, newest 3 hours ago', selected: true },
+            ],
+          },
+          { label: 'General outlets', items: [{ index: 5, label: 'Signal Ledger · News', detail: 'Feed found, 15 items, newest 1 hour ago', selected: true }] },
         ]
       : [
-          { label: 'Sections of your brief', items: [{ index: 0, label: 'Recycling technology', detail: null, selected: true }, { index: 1, label: 'Rules and policy', detail: null, selected: true }] },
-          { label: 'Topics', items: [{ index: 2, label: 'Direct recycling', detail: null, selected: true }, { index: 3, label: 'Second-life batteries', detail: null, selected: false }] },
+          { label: 'Text about you', items: [{ index: 0, label: 'A researcher in medical imaging who builds with AI agents', detail: null, selected: true }] },
+          { label: 'Leave out', items: [{ index: 1, label: 'Sports', detail: null, selected: true }, { index: 2, label: 'Celebrity and lifestyle', detail: null, selected: false }] },
         ]
   const id = nextId++
   const proposal: AgentProposal = {
