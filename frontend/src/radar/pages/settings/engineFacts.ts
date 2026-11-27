@@ -112,9 +112,15 @@ export function aboutText(engine: EngineRow, reasonShown: boolean): string {
 }
 
 /** The word on an engine's badge: it works, this version holds it back, or the reader has not set it up. */
-export function badgeOf(engine: Pick<EngineRow, 'available' | 'supported'>): string {
+export function badgeOf(engine: Pick<EngineRow, 'available' | 'supported' | 'program'>): string {
   if (engine.available) return 'Available'
-  return engine.supported === false ? 'Not available yet' : 'Not configured'
+  if (engine.supported === false) return 'Not available yet'
+  return programMissing(engine) ? 'Not found' : 'Not configured'
+}
+
+/** Whether the engine runs a program of the reader's that Spyglass could not find and the reader has not pointed to. */
+export function programMissing(engine: Pick<EngineRow, 'program'>): boolean {
+  return engine.program != null && engine.program.path === null
 }
 
 /** Whether the reader has done their part for an engine (stored a key, switched it on, or it has an address) and it still does not work. */
@@ -138,6 +144,10 @@ export function hintOf(engine: EngineRow, use: EngineUse): { text: string; bad: 
     if (use.assistant) return { bad: true, text: `The assistant is set to use it, but it does not work now: ${reason}` }
     // Held back in this version: nothing the reader did is wrong, so the reason is said quietly.
     if (engine.supported === false) return { bad: false, text: engine.reason ?? 'Not available in this version of Spyglass.' }
+    // A program that was not found: most readers simply do not have it, so it is said quietly until they switch it on.
+    if (programMissing(engine)) {
+      return { bad: engine.enabled === true, text: `${splitLabel(engine.label).name} was not found on this computer. Give the path to ${engine.program?.file}, or install it.` }
+    }
     if (failsAfterSetUp(engine)) return { bad: controlOf(engine) !== 'address', text: engine.reason ?? 'It does not work now.' }
   }
   if (controlOf(engine) === 'key' && engine.key_source === 'env') {

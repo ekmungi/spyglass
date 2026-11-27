@@ -187,7 +187,11 @@ class AntigravityEngine:
         The safety check of Antigravity's own settings is left to `available`: its reason tells the
         reader what to change there, which they can only do with the switch on.
         """
-        return None if find_agy() is not None else NOT_FOUND
+        return None if self.program() is not None else NOT_FOUND
+
+    def program(self) -> str | None:
+        """The agy program a run would start now: the reader's path or the one found; else None."""
+        return find_agy(self._settings)
 
     def stream(
         self,
@@ -206,7 +210,7 @@ class AntigravityEngine:
             yield StreamEvent.error("That model name is not valid for Antigravity.")
             return
         try:
-            command = build_command(find_agy() or "agy", model=model)
+            command = build_command(self.program() or "agy", model=model)
         except ValueError as exc:
             yield StreamEvent.error(str(exc))
             return

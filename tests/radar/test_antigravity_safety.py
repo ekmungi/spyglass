@@ -222,9 +222,9 @@ def test_env_for_the_child_drops_other_services_secrets(monkeypatch):
 def test_ready_needs_the_command_and_a_passing_gate(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    monkeypatch.setattr(agy_cli, "find_agy", lambda: None)
+    monkeypatch.setattr(agy_cli, "find_agy", lambda *_: None)
     assert agy_cli.ready(SimpleNamespace(data_dir=tmp_path)) == (False, agy_cli.NOT_FOUND)
-    monkeypatch.setattr(agy_cli, "find_agy", lambda: "agy.exe")
+    monkeypatch.setattr(agy_cli, "find_agy", lambda *_: "agy.exe")
     monkeypatch.setattr(agy_cli, "settings_file", lambda: tmp_path / "absent.json")
     assert agy_cli.ready(SimpleNamespace()) == (True, None)
     unsafe = write(tmp_path, {"toolPermission": "always-proceed"})
@@ -245,3 +245,16 @@ def test_find_agy_uses_path_then_the_installer_folder(tmp_path, monkeypatch):
     assert found is None or Path(found) == exe  # the installer folder is a Windows location
     monkeypatch.setattr(agy_cli.shutil, "which", lambda name: "/usr/bin/agy")
     assert agy_cli.find_agy() == "/usr/bin/agy"
+
+
+def test_find_agy_prefers_the_path_the_reader_gave_and_never_swaps_it(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(agy_cli.shutil, "which", lambda name: "/usr/bin/agy")
+    given = tmp_path / "agy.exe"
+    given.write_bytes(b"")
+    assert agy_cli.find_agy(SimpleNamespace(agy_command=str(given))) == str(given)
+    # The chosen file is gone: absent, not quietly replaced by another agy on PATH.
+    given.unlink()
+    assert agy_cli.find_agy(SimpleNamespace(agy_command=str(given))) is None
+    assert agy_cli.find_agy(SimpleNamespace(agy_command=None)) == "/usr/bin/agy"

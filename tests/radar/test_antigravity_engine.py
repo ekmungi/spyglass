@@ -84,7 +84,7 @@ def child(monkeypatch):
 @pytest.fixture
 def make_engine(tmp_path, monkeypatch):
     """An engine factory with a found command and a settings file the test controls."""
-    monkeypatch.setattr(antigravity, "find_agy", lambda: "agy.exe")
+    monkeypatch.setattr(antigravity, "find_agy", lambda *_: "agy.exe")
 
     def make(settings_value=None, *, enabled: bool = True) -> AntigravityEngine:
         path = tmp_path / "agy-settings.json"
@@ -128,7 +128,7 @@ def test_off_until_switched_on(make_engine):
 
 
 def test_switch_comes_from_settings_when_not_overridden(tmp_path, monkeypatch):
-    monkeypatch.setattr(antigravity, "find_agy", lambda: "agy.exe")
+    monkeypatch.setattr(antigravity, "find_agy", lambda *_: "agy.exe")
     on = Settings(_env_file=None, data_dir=tmp_path, assist_antigravity_enabled=True)
     assert AntigravityEngine(on, settings_path=tmp_path / "none.json").enabled is True
     off = Settings(_env_file=None, data_dir=tmp_path)
@@ -137,7 +137,7 @@ def test_switch_comes_from_settings_when_not_overridden(tmp_path, monkeypatch):
 
 def test_unavailable_without_the_command(make_engine, monkeypatch):
     engine = make_engine()
-    monkeypatch.setattr(antigravity, "find_agy", lambda: None)
+    monkeypatch.setattr(antigravity, "find_agy", lambda *_: None)
     ok, reason = engine.available()
     assert ok is False and "agy command" in reason
 
@@ -251,7 +251,7 @@ def test_invalid_model_is_refused_without_running(make_engine, child):
 # ---- registry ------------------------------------------------------------------------------
 
 def test_registry_lists_antigravity_after_claude_code(tmp_path, monkeypatch):
-    monkeypatch.setattr(antigravity, "find_agy", lambda: "agy.exe")
+    monkeypatch.setattr(antigravity, "find_agy", lambda *_: "agy.exe")
     monkeypatch.setattr(antigravity, "settings_file", lambda: tmp_path / "none.json")
     order = list(registry.ENGINE_ORDER)
     assert order.index("antigravity") == order.index("claude_code") + 1
@@ -264,7 +264,7 @@ def test_registry_lists_antigravity_after_claude_code(tmp_path, monkeypatch):
 
 
 def test_registry_switch_and_extra_models_from_the_engines_document(tmp_path, monkeypatch):
-    monkeypatch.setattr(antigravity, "find_agy", lambda: "agy.exe")
+    monkeypatch.setattr(antigravity, "find_agy", lambda *_: "agy.exe")
     monkeypatch.setattr(antigravity, "settings_file", lambda: tmp_path / "none.json")
     engine = create_db_engine(tmp_path / "t.db")
     init_db(engine)

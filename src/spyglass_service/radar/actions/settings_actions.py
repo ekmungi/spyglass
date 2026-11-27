@@ -91,6 +91,7 @@ BY_HAND: dict[str, str] = {
     "preferences_note_path": REASON_PATH, "detail_notes_subdir": REASON_FILING,
     "port": REASON_ADDRESS, "obsidian_mcp_server": REASON_ADDRESS, "obsidian_probe_url": REASON_ADDRESS,
     "yt_transcribe_cmd": REASON_COMMAND, "claude_command": REASON_COMMAND,
+    "agy_command": REASON_COMMAND,
     "job_timeout_minutes": REASON_FILING, "job_model_prepare": REASON_FILING,
     "job_model_file": REASON_FILING, "radar_filing_mode": REASON_FILING,
     "radar_filing_quiet_minutes": REASON_FILING, "radar_filing_daily_time": REASON_FILING,

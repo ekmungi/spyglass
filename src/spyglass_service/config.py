@@ -52,7 +52,7 @@ OVERLAY_KEYS = (
     "gmail_newsletter_label", "gmail_capture_label", "slack_capture_channel",
     "assist_claude_code_enabled", "assist_codex_cli_enabled",
     "assist_default_engine", "assist_default_model", "radar_llm_provider",
-    "assist_antigravity_enabled", "radar_antigravity_model",
+    "assist_antigravity_enabled", "radar_antigravity_model", "agy_command",
     "radar_claude_triage_model", "radar_claude_digest_model", "radar_claude_writer_model",
     "privacy_send_examples", "privacy_proxy_images", "privacy_allow_bot_checks",
     "outside_programs_may_open_addresses",
@@ -318,6 +318,9 @@ class Settings(BaseSettings):
     # Google's Antigravity command line, run headless on the reader's own Google plan.
     assist_antigravity_enabled: bool = False
     radar_antigravity_model: str = ""
+    # The full path to the agy program when Spyglass does not find it by itself; set by the
+    # reader on the Settings page only, like claude_command.
+    agy_command: str | None = None
     # The name the operating system's keyring files Spyglass's keys under. A second copy of
     # Spyglass that must not share keys with the first (a test copy, say) sets another name.
     keyring_service: str = "spyglass"

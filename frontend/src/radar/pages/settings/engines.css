@@ -146,7 +146,8 @@
 }
 .rst-card__line {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto 280px 26px;
+  /* The control column holds a key box and Save, or a path box, Browse and the switch. */
+  grid-template-columns: 28px minmax(0, 1fr) auto 360px 26px;
   gap: var(--space-3);
   align-items: center;
   box-sizing: border-box;
@@ -218,6 +219,23 @@
   gap: var(--space-2);
   width: 100%;
   min-width: 0;
+}
+/* A switch stays at the right end of the control column, with or without a path box before it. */
+.rst-inline-field--end {
+  justify-content: flex-end;
+}
+.rst-inline-field > form.rst-inline-field {
+  flex: 1 1 auto;
+  width: auto;
+}
+/* The path to a program reads as a path; a program Spyglass found by itself is shown in grey. */
+.rst-path {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+}
+.rst-path--auto {
+  color: var(--muted);
 }
 .rst-inline-field .r-input {
   flex: 1 1 auto;

@@ -1,11 +1,12 @@
 // EngineControl: the one control on an engine's card line: the key field with its save button, the
-// switch of a program, or the address field with its save button. A pasted key is sent once and is
+// switch of a program with the box for its path, or the address field with its save button. A pasted key is sent once and is
 // never shown again; the card's note says how each change went.
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '../../ui'
 import { Switch } from '../sources/Switch'
 import { configureEngine, type EngineRow } from './api'
-import { controlOf } from './engineFacts'
+import { controlOf, programMissing } from './engineFacts'
+import { ProgramPath } from './ProgramPath'
 import type { SaveState } from './useSaveState'
 
 export interface EngineControlProps {
@@ -70,7 +71,14 @@ export function EngineControl({ engine, save, onChange }: EngineControlProps) {
   if (control === 'switch') {
     // A program this version holds back keeps its switch, off and unusable, so the row reads like its neighbours.
     const held = engine.supported === false
-    return <Switch label={`Use ${engine.label}`} checked={!held && engine.enabled === true} disabled={busy || held} onChange={(next) => void toggle(next)} />
+    // A program that was not found cannot be switched on: the reader gives its path first.
+    const missing = programMissing(engine)
+    return (
+      <span className="rst-inline-field rst-inline-field--end">
+        <ProgramPath engine={engine} save={save} onChange={onChange} />
+        <Switch label={`Use ${engine.label}`} checked={!held && engine.enabled === true} disabled={busy || held || missing} onChange={(next) => void toggle(next)} />
+      </span>
+    )
   }
   if (control === 'address') {
     return (

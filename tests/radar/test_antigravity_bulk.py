@@ -53,7 +53,7 @@ class Runner:
 @pytest.fixture
 def settings(tmp_path, monkeypatch) -> Settings:
     """Settings with the command found and a safe (absent) Antigravity settings file."""
-    monkeypatch.setattr(llm_agy, "find_agy", lambda: "agy.exe")
+    monkeypatch.setattr(llm_agy, "find_agy", lambda *_: "agy.exe")
     monkeypatch.setattr(llm_agy, "settings_file", lambda: tmp_path / "none.json")
     return Settings(_env_file=None, data_dir=tmp_path / "data")
 
@@ -154,10 +154,10 @@ def test_failures_are_llm_unavailable(settings, run, expected):
 
 
 def test_missing_command_and_unsafe_settings_are_unavailable(tmp_path, settings, monkeypatch):
-    monkeypatch.setattr(llm_agy, "find_agy", lambda: None)
+    monkeypatch.setattr(llm_agy, "find_agy", lambda *_: None)
     with pytest.raises(LlmUnavailable, match="agy command"):
         agy_chat_json(MESSAGES, SCHEMA, model="", settings=settings, runner=Runner())
-    monkeypatch.setattr(llm_agy, "find_agy", lambda: "agy.exe")
+    monkeypatch.setattr(llm_agy, "find_agy", lambda *_: "agy.exe")
     unsafe = tmp_path / "unsafe.json"
     unsafe.write_text(json.dumps({"permissions": {"allow": ["command(git)"]}}), encoding="utf-8")
     monkeypatch.setattr(llm_agy, "settings_file", lambda: unsafe)

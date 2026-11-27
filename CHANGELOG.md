@@ -24,6 +24,20 @@ protection. Every plain defect is fixed, and the limits that remain are listed i
 this release". Use an assistant only with pages, feeds and files that you trust.
 
 ### Added
+- **A box for the path to Claude Code and Antigravity.** On **Settings**, **AI engines**, the row of
+  each of these two programs has a box that shows where the program is, a **Browse** button and the
+  switch. A program Spyglass found by itself is shown in grey. When it is not found, the badge reads
+  "Not found", the switch cannot be used, and you give the path by typing it (the button then reads
+  **Save**) or by choosing the file with **Browse**, which opens the ordinary Windows window. The
+  file must exist and must be named after the program; emptying the box returns to the automatic
+  search. No assistant can set this path. On other systems than Windows you type the path.
+- **A proposal shows what each item would write.** An arrow beside a chip of an assistant's proposal
+  unfolds the words that item would put in, such as the text about you, so you can read them in
+  the chat before you choose. Long chip names wrap.
+- **A program that is missing or held back cannot be switched on.** Switching on Claude Code or
+  Antigravity is refused with the reason when the program is not found. Codex CLI is held back in
+  this version, because it can read files on the computer; its row says so and its switch cannot
+  be used.
 - **An engine menu in the chat of the page assistants.** Under the title of the assistant of
   Profile, Following and Settings, a control shows which AI engine and model answer, with the engine's
   mark. Press it to choose another engine, or another model of the engine in use, without leaving

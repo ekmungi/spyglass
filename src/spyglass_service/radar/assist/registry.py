@@ -15,6 +15,7 @@ import httpx
 from sqlmodel import Session
 
 from spyglass_service.config import Settings
+from spyglass_service.radar.assist import program_path as programs
 from spyglass_service.radar.assist import secrets_store
 from spyglass_service.radar.assist.engines.anthropic_api import DEFAULT_MODELS as ANTHROPIC_MODELS
 from spyglass_service.radar.assist.engines.anthropic_api import AnthropicEngine
@@ -221,6 +222,9 @@ def _describe(settings: Settings, engine_id: str, engine: Engine, doc: dict) -> 
             getattr(engine, "enabled", False)) and supported,
         # False for a program this version holds back: its row shows no working switch.
         "supported": supported,
+        # For a program whose path the reader may give: the path in use and who chose it.
+        "program": programs.describe(settings, engine_id, engine.program()) if (
+            programs.takes_path(engine_id)) else None,
         "needs_key": engine_id in ("openrouter", "anthropic", "openai", "gemini"),
         # Whether the daily judging chain can use this engine as well as the assistant.
         "can_judge": engine_id in JUDGING_ENGINES,
@@ -270,6 +274,7 @@ def configure_engine(settings: Settings, session: Session, engine_id: str, *,
                      enabled: bool | None = None, api_key: str | None = None,
                      base_url: str | None = None, models: list | None = None,
                      label: str | None = None, default_model: str | None = None,
+                     program_path: str | None = None,
                      transport: httpx.BaseTransport | None = None) -> dict:
     """Apply a configuration change and return the engine's new /engines row.
 
@@ -288,6 +293,14 @@ def configure_engine(settings: Settings, session: Session, engine_id: str, *,
             "custom servers have an address you can set.")
     if base_url is not None and not valid_base_url(base_url):
         raise ConfigError("The address must start with http:// or https:// and name a host")
+    if program_path is not None:
+        if not programs.takes_path(engine_id):
+            raise ForbiddenSetting(f"{engine_id} takes no path to a program.")
+        try:
+            programs.store(settings, engine_id,
+                               programs.checked(engine_id, program_path))
+        except programs.PathRefused as exc:
+            raise ConfigError(str(exc)) from exc
     if enabled is True and engine_id in CLI_ENGINES:
         # A program that is missing, or held back in this version, is never stored as switched
         # on: the reader gets the reason and the switch stays off.

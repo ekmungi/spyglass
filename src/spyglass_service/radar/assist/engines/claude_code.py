@@ -153,7 +153,11 @@ class ClaudeCodeEngine:
 
     def blocked(self) -> str | None:
         """Why switching the engine on cannot work: the command is missing. None when it is found."""
-        return None if find_claude(self._settings) is not None else NOT_FOUND
+        return None if self.program() is not None else NOT_FOUND
+
+    def program(self) -> str | None:
+        """The claude program a run would start now: the reader's path or the one found; else None."""
+        return find_claude(self._settings)
 
     def command(self, claude: str, model: str, session: str | None,
                 system_file: Path | None = None) -> list[str]:

@@ -169,3 +169,41 @@ def test_extension_folder_route_returns_the_copy(desktop) -> None:
 def test_extension_folder_route_refuses_cross_site_requests(desktop) -> None:
     client, _ = desktop
     assert client.get(f"{BASE}/extension", headers=FOREIGN).status_code == 403
+
+
+def test_pick_program_opens_the_file_window_and_hands_back_the_path(desktop, monkeypatch) -> None:
+    from spyglass_service.desktop import file_window
+    from spyglass_service.radar.api import desktop as desktop_api
+
+    client, _ = desktop
+    asked: list = []
+
+    def pick(title, names):
+        asked.append((title, names))
+        return "C:\\Tools\\agy.exe"
+
+    monkeypatch.setattr(desktop_api, "pick_file", pick)
+    reply = client.post(f"{BASE}/pick-program", json={"engine": "antigravity"})
+    assert reply.status_code == 200 and reply.json() == {"path": "C:\\Tools\\agy.exe"}
+    assert "Antigravity" in asked[0][0] and "agy.exe" in asked[0][1]
+    monkeypatch.setattr(desktop_api, "pick_file", lambda title, names: None)
+    assert client.post(f"{BASE}/pick-program", json={"engine": "claude_code"}).json() == {"path": None}
+    # Only the two programs that take a path; a held-back program and a key engine do not.
+    for engine in ("codex_cli", "openrouter", "nope"):
+        assert client.post(f"{BASE}/pick-program", json={"engine": engine}).status_code == 404
+
+    def none(title, names):
+        raise file_window.NoFileWindow("Browse works on Windows only. Type the path in the box.")
+
+    monkeypatch.setattr(desktop_api, "pick_file", none)
+    missing = client.post(f"{BASE}/pick-program", json={"engine": "antigravity"})
+    assert missing.status_code == 501 and "Type the path" in missing.json()["detail"]
+
+    def busy(title, names):
+        raise file_window.WindowAlreadyOpen("The window to choose a file is already open.")
+
+    monkeypatch.setattr(desktop_api, "pick_file", busy)
+    assert client.post(f"{BASE}/pick-program", json={"engine": "antigravity"}).status_code == 409
+    cross = client.post(f"{BASE}/pick-program", json={"engine": "antigravity"},
+                        headers=FOREIGN)
+    assert cross.status_code == 403

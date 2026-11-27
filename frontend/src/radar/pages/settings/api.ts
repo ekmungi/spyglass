@@ -30,6 +30,9 @@ export async function configureEngine(id: string, change: EngineChange): Promise
   return withoutSecret(await request<EngineRow>('PUT', `/engines/${encodeURIComponent(id)}`, change))
 }
 
+/** Ask the service to show the window for choosing a program's file; `path` is null when the reader closed it. */
+export const pickProgram = (id: string) => request<{ path: string | null }>('POST', '/desktop/pick-program', { engine: id })
+
 /** Remove a custom server and its stored key. */
 export const removeEngine = (id: string) => request<unknown>('DELETE', `/engines/${encodeURIComponent(id)}`)
 

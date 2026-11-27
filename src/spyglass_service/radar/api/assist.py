@@ -42,6 +42,8 @@ class EngineUpdate(BaseModel):
     models: list[str | dict] | None = Field(default=None, max_length=100)
     label: str | None = Field(default=None, max_length=60)
     default_model: str | None = Field(default=None, max_length=200)
+    # The full path to the program of a subscription engine; an empty text returns to the search.
+    program_path: str | None = Field(default=None, max_length=400)
 
 
 class ThreadCreate(BaseModel):
@@ -127,6 +129,7 @@ def put_engine(engine_id: str, body: EngineUpdate, request: Request) -> dict:
                 request.app.state.settings, session, engine_id, enabled=body.enabled,
                 api_key=body.api_key, base_url=body.base_url, models=body.models,
                 label=body.label, default_model=body.default_model,
+                program_path=body.program_path,
                 transport=_transport(request))
         except registry.ConfigError as exc:
             status = (422 if isinstance(exc, registry.ForbiddenSetting)

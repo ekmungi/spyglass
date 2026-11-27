@@ -6,6 +6,7 @@ GET  /desktop/capabilities      which optional parts setup installed, and how to
 GET  /desktop/extension         the folder with this install's copy of the browser extension
 GET  /desktop/browsers         the installed browsers that have an extensions page
 POST /desktop/open-extensions   open one browser's extensions page
+POST /desktop/pick-program      show the "Open file" window for a subscription engine's program
 
 These routes change the user's machine (a sign-in entry, a browser window), so every one is
 same-origin only: a web page the reader happens to have open must not be able to call them.
@@ -20,9 +21,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from spyglass_service import capabilities
+from spyglass_service.desktop.file_window import NoFileWindow, WindowAlreadyOpen, pick_file
 from spyglass_service.desktop.platform_base import DesktopPlatform
 from spyglass_service.extension_copy import COPY_DIR
 from spyglass_service.radar.api.importer import same_origin_only
+from spyglass_service.radar.assist import program_path
 from spyglass_service.request_guards import require_json
 
 logger = logging.getLogger(__name__)
@@ -34,6 +37,12 @@ class AutostartBody(BaseModel):
     """JSON body of PUT /desktop/autostart."""
 
     enabled: bool
+
+
+class PickProgramBody(BaseModel):
+    """JSON body of POST /desktop/pick-program."""
+
+    engine: str
 
 
 class OpenExtensionsBody(BaseModel):
@@ -124,3 +133,24 @@ def open_extensions(body: OpenExtensionsBody, request: Request) -> Response:
     except KeyError:
         raise HTTPException(status_code=404, detail="no such browser") from None
     return Response(status_code=204)
+
+
+@router.post("/pick-program", dependencies=[Depends(require_json)])
+def pick_program(body: PickProgramBody) -> dict[str, str | None]:
+    """Show the "Open file" window for an engine's program and return the chosen path.
+
+    The path is only handed back: the page stores it through PUT /engines/{id}, which checks it.
+    404 for an engine that takes no path, 501 where there is no window (the reader types the
+    path), 409 while a window is already open. {"path": null} when the reader closed the window.
+    """
+    if not program_path.takes_path(body.engine):
+        raise HTTPException(status_code=404, detail="This engine takes no path to a program.")
+    program = program_path.PROGRAMS[body.engine]
+    try:
+        chosen = pick_file(f"Where is {program.name}? Choose {program_path.file_name(body.engine)}",
+                           program.files)
+    except WindowAlreadyOpen as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except NoFileWindow as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from exc
+    return {"path": chosen}

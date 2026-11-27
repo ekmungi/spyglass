@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from spyglass_service.radar.api import assist as assist_api
-from spyglass_service.radar.assist import registry, secrets_store
+from spyglass_service.radar import agy_cli
+from spyglass_service.radar.assist import program_path, registry, secrets_store
 from spyglass_service.radar.assist.engines import antigravity, claude_code, codex_cli
 from spyglass_service.radar.models import RadarDoc
 
@@ -96,7 +97,7 @@ def test_claude_code_needs_setting_or_switch_and_the_command(tmp_path, monkeypat
 def test_a_program_that_is_not_found_cannot_be_switched_on(tmp_path, monkeypatch, memory_keyring,
                                                            db):
     monkeypatch.setattr(claude_code, "find_claude", lambda s: None)
-    monkeypatch.setattr(antigravity, "find_agy", lambda: None)
+    monkeypatch.setattr(antigravity, "find_agy", lambda *_: None)
     settings = make_settings(tmp_path)
     with Session(db) as session:
         for engine_id in ("claude_code", "antigravity"):
@@ -128,6 +129,57 @@ def test_codex_cannot_be_switched_on_and_never_reads_as_switched_on(tmp_path, mo
         assert row["reason"] == codex_cli.UNSUPPORTED
     by_setting = rows_by_id(make_settings(tmp_path, assist_codex_cli_enabled=True))["codex_cli"]
     assert by_setting["enabled"] is False and by_setting["supported"] is False
+
+
+def test_a_program_path_is_checked_stored_and_used(tmp_path, monkeypatch, memory_keyring, db):
+    # Nothing on this computer answers to "agy": not on PATH, not in the installer's folder.
+    monkeypatch.setattr(agy_cli.shutil, "which", lambda name: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "empty"))
+    settings = make_settings(tmp_path)
+    program = tmp_path / "tools" / "agy.exe"
+    program.parent.mkdir()
+    program.write_bytes(b"")
+    with Session(db) as session:
+        missing = rows_by_id(settings, session)["antigravity"]
+        assert missing["program"] == {"path": None, "given": False, "file": program_path.file_name("antigravity")}
+        for bad, words in ((str(tmp_path / "tools" / "other.exe"), "must be named"),
+                           (str(tmp_path / "nowhere" / "agy.exe"), "No file was found"),
+                           ("agy.exe", "full path")):
+            with pytest.raises(registry.ConfigError, match=words):
+                configure(settings, session, "antigravity", program_path=bad)
+        assert settings.agy_command is None
+        row = configure(settings, session, "antigravity", program_path=f'  "{program}" ')
+        assert row["program"]["path"] == str(program) and row["program"]["given"] is True
+        assert settings.agy_command == str(program)
+        # Stored beside the other settings, so it is still there after a restart.
+        assert json.loads(settings.overlay_path.read_text(encoding="utf-8"))["agy_command"] == str(program)
+        # With the program known, switching on is no longer refused for a missing command.
+        monkeypatch.setattr(antigravity, "check_settings", lambda *a, **k: (True, None))
+        assert configure(settings, session, "antigravity", enabled=True)["available"] is True
+        # An empty box returns to the automatic search.
+        cleared = configure(settings, session, "antigravity", program_path="")
+        assert cleared["program"]["given"] is False and settings.agy_command is None
+        # A program this version holds back, and an engine with a key, take no path.
+        for engine_id in ("codex_cli", "openrouter"):
+            assert rows_by_id(settings, session)[engine_id]["program"] is None
+            with pytest.raises(registry.ForbiddenSetting):
+                configure(settings, session, engine_id, program_path=str(program))
+
+
+def test_the_claude_code_path_goes_to_the_setting_every_claude_run_reads(tmp_path, memory_keyring,
+                                                                           db):
+    settings = make_settings(tmp_path)
+    program = tmp_path / program_path.file_name("claude_code")
+    program.write_bytes(b"")
+    with Session(db) as session:
+        row = configure(settings, session, "claude_code", program_path=str(program))
+        assert row["program"] == {"path": str(program), "given": True,
+                                  "file": program_path.file_name("claude_code")}
+    assert settings.claude_command == str(program)
+    client = app_for(db, settings)
+    wrong = client.put("/api/radar/engines/claude_code", json={"program_path": str(tmp_path / "x.exe")})
+    assert wrong.status_code == 400 and "must be named" in wrong.json()["detail"]
+    assert client.put("/api/radar/engines/openai", json={"program_path": str(program)}).status_code == 422
 
 
 def test_configure_stores_key_in_keyring_only_and_never_returns_it(tmp_path, db, memory_keyring):

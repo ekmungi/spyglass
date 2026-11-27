@@ -181,7 +181,7 @@ def agy_chat_json(
     hits a usage limit, tries a tool or is too slow, and ValueError when the reply is not a
     valid object even after one repair request.
     """
-    agy = find_agy()
+    agy = find_agy(settings)
     if agy is None:
         raise LlmUnavailable(NOT_FOUND)
     cwd = workdir_for(settings)

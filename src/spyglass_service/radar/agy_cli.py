@@ -79,8 +79,15 @@ def settings_file() -> Path:
     return Path.home() / SETTINGS_RELATIVE
 
 
-def find_agy() -> str | None:
-    """The agy command: PATH first, then the Windows installer's folder; None when absent."""
+def find_agy(settings=None) -> str | None:
+    """The agy command: the path the reader gave, else PATH, then the Windows installer's folder.
+
+    None when it is absent. A given path that no longer holds a file counts as absent: the
+    reader chose that program, so Spyglass does not quietly run another one in its place.
+    """
+    given = getattr(settings, "agy_command", None)
+    if given:
+        return str(given) if Path(given).is_file() else None
     found = shutil.which("agy")
     if found:
         return found
@@ -183,7 +190,7 @@ def ready(settings) -> tuple[bool, str | None]:
 
     Creates nothing: the working folder is only named, for the trusted-workspace check.
     """
-    if find_agy() is None:
+    if find_agy(settings) is None:
         return False, NOT_FOUND
     data_dir = getattr(settings, "data_dir", None)
     workdir = Path(data_dir) / WORKDIR_NAME if data_dir else None

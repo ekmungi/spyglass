@@ -304,6 +304,14 @@ export interface Engine {
   can_judge?: boolean
   /** False for a program this version of Spyglass holds back: its switch cannot be used. A missing value means true. */
   supported?: boolean
+  /** For a program whose path the reader may give: the path in use (null when not found), whether the reader gave it, and the file name asked for. Null or missing for every other engine. */
+  program?: EngineProgram | null
+}
+
+export interface EngineProgram {
+  path: string | null
+  given: boolean
+  file: string
 }
 
 export interface EngineUpdate {
@@ -311,6 +319,8 @@ export interface EngineUpdate {
   api_key?: string
   base_url?: string
   models?: EngineModel[]
+  /** The full path to a subscription engine's program; an empty text returns to the automatic search. */
+  program_path?: string
 }
 
 export interface Thread {

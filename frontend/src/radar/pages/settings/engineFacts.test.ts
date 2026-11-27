@@ -107,10 +107,19 @@ describe('the second line of a card', () => {
     expect(hintOf(held, { ...NOT_USED, assistant: true })?.bad).toBe(true)
   })
 
-  it('words the badge by whether the engine works, is held back, or is not set up', () => {
+  it('words the badge by whether the engine works, is held back, was not found, or is not set up', () => {
     expect(badgeOf({ available: true })).toBe('Available')
     expect(badgeOf({ available: false })).toBe('Not configured')
     expect(badgeOf({ available: false, supported: false })).toBe('Not available yet')
+    expect(badgeOf({ available: false, program: { path: null, given: false, file: 'agy.exe' } })).toBe('Not found')
+    expect(badgeOf({ available: false, program: { path: 'C:\\agy.exe', given: true, file: 'agy.exe' } })).toBe('Not configured')
+  })
+
+  it('says what to do about a program that was not found: quietly, and in red once it is switched on', () => {
+    const missing = engine({ id: 'antigravity', label: 'Antigravity (your Google plan)', kind: 'cli', needs_key: false, enabled: false, available: false, reason: 'Switched off', program: { path: null, given: false, file: 'agy.exe' } })
+    const text = 'Antigravity was not found on this computer. Give the path to agy.exe, or install it.'
+    expect(hintOf(missing, NOT_USED)).toEqual({ bad: false, text })
+    expect(hintOf({ ...missing, enabled: true }, NOT_USED)).toEqual({ bad: true, text })
   })
 
   it('says that a key set outside Spyglass cannot be changed here', () => {
