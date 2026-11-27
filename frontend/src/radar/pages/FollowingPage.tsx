@@ -5,6 +5,7 @@
 // The page's assistant is the one the service names `sources`; it reloads the page after it changes something.
 import './sources/sources.css'
 import './following/following.css'
+import { useEffect, useRef } from 'react'
 import { clearResourceCache } from '../hooks/useResource'
 import { Button, EmptyState, IconAdd, SectionRow, Skeleton, toast } from '../ui'
 import { PageTitle } from '../assistant/PageAssistantButton'
@@ -33,7 +34,10 @@ export default function FollowingPage() {
   const status = useLoad<StatusView>((signal) => loadStatus(signal), 'following-status')
   const collectors = useLoad<SourcesView>((signal) => loadSources(signal), 'following-collectors')
   const view = following.data
+  // The assistant changes areas and sources: what is cached about the profile (the Feed's area tabs read it)
+  // and this page's own content are loaded again.
   const reloadAll = () => {
+    clearResourceCache('profile')
     following.reload()
     status.reload()
     collectors.reload()
@@ -41,7 +45,30 @@ export default function FollowingPage() {
   // The assistant adds areas and sources from the panel beside the page: load the content again.
   useReloadOnAgentChange('sources', reloadAll, false)
 
-  const changes = useFollowingChanges(following.reload)
+  const viewRef = useRef(view)
+  useEffect(() => {
+    viewRef.current = view
+  })
+  const changes = useFollowingChanges(following.reload, () => viewRef.current?.areas ?? [])
+  const { takeFocusArea } = changes
+  // Set when a dialog changed something: the control it was opened from may be gone once the page has loaded.
+  const checkFocus = useRef(false)
+  // After a move, the page has loaded the new order: the area's menu button gets focus back, since the box moved.
+  // After a dialog changed something, focus that was left on a control that is gone goes to the page heading.
+  useEffect(() => {
+    if (following.loading) return
+    const label = takeFocusArea()
+    if (label) Array.from(document.querySelectorAll<HTMLElement>('button')).find((button) => button.getAttribute('aria-label') === `Actions for ${label}`)?.focus()
+    if (checkFocus.current) {
+      checkFocus.current = false
+      const held = document.activeElement
+      const heading = document.querySelector<HTMLElement>('h1')
+      if ((!held || held === document.body) && heading) {
+        if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
+        heading.focus()
+      }
+    }
+  }, [following.loading, takeFocusArea])
   const areaDialog = useDialogRequest<{ area: FollowingArea | null }>()
   const removeDialog = useDialogRequest<FollowingArea>()
   const sourceDialog = useDialogRequest<SourceRequest>()
@@ -54,16 +81,15 @@ export default function FollowingPage() {
   }
 
   const onAreaAction = (action: AreaAction, area: FollowingArea) => {
-    const index = view?.areas.findIndex((entry) => entry.key === area.key) ?? 0
-    if (action === 'edit') areaDialog.show({ area })
-    else if (action === 'remove') removeDialog.show(area)
-    else void changes.move(area, action === 'up' ? index - 1 : index + 1)
+    if (action === 'edit') areaDialog.showLater({ area })
+    else if (action === 'remove') removeDialog.showLater(area)
+    else void changes.move(area.key, action === 'up' ? -1 : 1)
   }
 
   const onSourceAction = (action: SourceAction, source: FollowingSource) => {
     if (action === 'general') void changes.makeGeneral(source)
     else if (action === 'test') void changes.test(source)
-    else sourceDialog.show({ action, source })
+    else sourceDialog.showLater({ action, source })
   }
 
   const areaChoices = (view?.areas ?? []).map((area) => ({ key: area.key, label: area.label }))
@@ -83,6 +109,10 @@ export default function FollowingPage() {
             Add source
           </Button>
         </div>
+      </div>
+
+      <div role="status" aria-label="Changes" className="r-sr-only">
+        {changes.announcement}
       </div>
 
       <CollectBar status={status.data} onStatus={status.replace} onFinished={reloadAll} />
@@ -122,7 +152,8 @@ export default function FollowingPage() {
               area={area}
               index={index}
               total={view.areas.length}
-              busyId={changes.busyId}
+              busy={changes.busy}
+              notes={changes.notes}
               onAreaAction={onAreaAction}
               onFindSources={findSourcesFor}
               onToggle={(source, enabled) => void changes.toggle(source, enabled)}
@@ -135,7 +166,8 @@ export default function FollowingPage() {
             intro="These outlets serve every area. Every story from them is judged against all your areas."
             emptyText="No general outlet yet. An outlet that serves every area, such as Hacker News, is listed here."
             sources={view.general}
-            busyId={changes.busyId}
+            busy={changes.busy}
+            notes={changes.notes}
             onToggle={(source, enabled) => void changes.toggle(source, enabled)}
             onAction={onSourceAction}
           />
@@ -144,7 +176,8 @@ export default function FollowingPage() {
             title="Not yet assigned"
             intro="No area has been chosen for these yet. Until you choose, their stories are judged against all your areas, like a general outlet."
             sources={view.unassigned}
-            busyId={changes.busyId}
+            busy={changes.busy}
+            notes={changes.notes}
             onToggle={(source, enabled) => void changes.toggle(source, enabled)}
             onAction={onSourceAction}
           />
@@ -162,6 +195,8 @@ export default function FollowingPage() {
         open={areaDialog.open}
         area={areaDialog.value?.area ?? null}
         onClose={areaDialog.close}
+        returnFocus={areaDialog.returnFocus}
+        onPartial={areasChanged}
         onDone={(area, find) => {
           areaDialog.close()
           areasChanged()
@@ -175,7 +210,9 @@ export default function FollowingPage() {
           open={removeDialog.open}
           area={removeDialog.value}
           onClose={removeDialog.close}
+          returnFocus={removeDialog.returnFocus}
           onDone={(area) => {
+            checkFocus.current = true
             removeDialog.close()
             areasChanged()
             toast(`Removed ${area.label}`)
@@ -189,7 +226,9 @@ export default function FollowingPage() {
           request={sourceDialog.value}
           areas={areaChoices}
           onClose={sourceDialog.close}
+          returnFocus={sourceDialog.returnFocus}
           onDone={(message) => {
+            checkFocus.current = true
             sourceDialog.close()
             following.reload()
             if (message) toast(message)
@@ -203,10 +242,13 @@ export default function FollowingPage() {
           areas={areaChoices}
           haveBuiltins={haveBuiltins}
           onClose={addDialog.close}
-          onAdded={(name) => {
+          returnFocus={addDialog.returnFocus}
+          onAdded={(name, id) => {
             addDialog.close()
             following.reload()
             toast(`Added ${name}`)
+            // Read the new source once and say in its row what was found (an address cannot be tested before it is added).
+            if (id > 0) void changes.test({ id })
           }}
         />
       )}

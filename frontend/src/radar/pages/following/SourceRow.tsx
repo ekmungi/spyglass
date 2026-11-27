@@ -2,6 +2,7 @@
 // with the sentence about it, its two counts, an on/off switch and the menu of actions.
 import { IconAlert, IconButton, IconMore, Menu } from '../../ui'
 import { Switch } from '../sources/Switch'
+import type { TestNote } from './useFollowingChanges'
 import { KIND_LABELS, KIND_MEANING, type FollowingSource } from './types'
 import { countsLine, sourceSentence, stateLabel } from './words'
 
@@ -10,8 +11,10 @@ export type SourceAction = 'areas' | 'general' | 'kind' | 'test' | 'rename' | 'r
 
 export interface SourceRowProps {
   source: FollowingSource
-  /** True while a change to this source is on its way to the service. */
+  /** True while a change to this source is on its way to the service. The controls stay enabled, so focus is never lost. */
   busy: boolean
+  /** What the last test of this source found, shown under its counts. */
+  note?: TestNote
   onToggle: (source: FollowingSource, enabled: boolean) => void
   onAction: (action: SourceAction, source: FollowingSource) => void
 }
@@ -19,7 +22,7 @@ export interface SourceRowProps {
 const STATE_CLASS = { working: 'rs-ok', failing: 'rs-problem', quiet: 'r-meta', off: 'r-meta' } as const
 
 /** One row of a list of sources. A failing source carries a red alert mark before its name. */
-export function SourceRow({ source, busy, onToggle, onAction }: SourceRowProps) {
+export function SourceRow({ source, busy, note, onToggle, onAction }: SourceRowProps) {
   const failing = source.state === 'failing'
   const items: Array<{ id: SourceAction; label: string }> = [
     { id: 'areas', label: 'Change its areas…' },
@@ -51,9 +54,14 @@ export function SourceRow({ source, busy, onToggle, onAction }: SourceRowProps) 
         </div>
         <p className={failing ? 'rs-problem' : 'r-meta'}>{sourceSentence(source)}</p>
         <p className="r-meta">{countsLine(source)}</p>
+        {note && (
+          <p className={note.ok ? 'rf-testnote' : 'rs-problem'} aria-live="polite">
+            {note.text}
+          </p>
+        )}
       </div>
       <div className="rs-actions">
-        <Switch label={`${source.name} on or off`} checked={source.enabled} disabled={busy} onChange={(next) => onToggle(source, next)} />
+        <Switch label={`${source.name} on or off`} checked={source.enabled} onChange={(next) => onToggle(source, next)} />
         <Menu
           label={`Actions for ${source.name}`}
           items={items.map((item) => ({ id: item.id, label: item.label, onSelect: () => onAction(item.id, source) }))}

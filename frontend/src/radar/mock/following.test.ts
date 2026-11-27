@@ -80,3 +80,17 @@ describe('sample Following changes', () => {
     expect((await call('PATCH', `/following/sources/${loose.id}`, { areas: ['nope'] })).status).toBe(422)
   })
 })
+
+describe('sample test of a source', () => {
+  it('answers the service shape: works with items and the newest date, or does not with a reason', async () => {
+    const working = await call<{ works: boolean; items: number; newest_at: string | null; reason: string | null; suggested_kind: string | null }>('POST', '/following/sources/1/test')
+    expect(working.status).toBe(200)
+    expect(working.data).toMatchObject({ works: true, reason: null })
+    expect(working.data.items).toBeGreaterThan(0)
+    expect(working.data.newest_at).not.toBeNull()
+    const failing = await call<{ works: boolean; reason: string | null }>('POST', '/following/sources/8/test')
+    expect(failing.data.works).toBe(false)
+    expect(failing.data.reason).toMatch(/failed/)
+    expect((await call('POST', '/following/sources/999/test')).status).toBe(404)
+  })
+})

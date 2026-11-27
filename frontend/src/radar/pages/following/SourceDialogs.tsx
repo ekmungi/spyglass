@@ -3,11 +3,12 @@
 // change is made; a refusal is shown in the dialog as the service's own sentence, and nothing changes.
 import { useId, useState } from 'react'
 import { errorMessage } from '../../api/errors'
-import { Button, Dialog, Select } from '../../ui'
+import { Button, Dialog } from '../../ui'
 import { patchSource, removeSource, renameSource } from './api'
 import { AreaChoice } from './AreaChoice'
 import { choiceToPatch, type AreaChoiceValue } from './choiceValue'
-import { KIND_LABELS, KIND_MEANING, SOURCE_KINDS, type FollowingSource, type SourceKind } from './types'
+import { KindChoice } from './KindChoice'
+import type { FollowingSource, SourceKind } from './types'
 
 export interface SourceRequest {
   action: 'areas' | 'kind' | 'rename' | 'remove'
@@ -19,6 +20,8 @@ export interface SourceDialogProps {
   request: SourceRequest
   areas: ReadonlyArray<{ key: string; label: string }>
   onClose: () => void
+  /** The control focus goes back to when the dialog closes. */
+  returnFocus?: () => HTMLElement | null
   /** Called after the change was made, with a sentence for the toast (or null for none). */
   onDone: (message: string | null) => void
 }
@@ -57,12 +60,12 @@ function Footer({ label, busy, onClose, onSave }: { label: string; busy: boolean
 }
 
 /** "Areas of X": tick the areas the source is for, or general. */
-function AreasDialog({ open, request, areas, onClose, onDone }: SourceDialogProps) {
+function AreasDialog({ open, request, areas, onClose, returnFocus, onDone }: SourceDialogProps) {
   const { source } = request
   const [value, setValue] = useState<AreaChoiceValue>({ areas: source.areas, general: source.general })
   const { busy, problem, run } = useChange(onDone)
   return (
-    <Dialog open={open} onClose={onClose} title={`Areas of ${source.name}`} footer={<Footer label="Save" busy={busy} onClose={onClose} onSave={() => void run(() => patchSource(source.id, choiceToPatch(value, areas)), null)} />}>
+    <Dialog open={open} onClose={onClose} returnFocus={returnFocus} title={`Areas of ${source.name}`} footer={<Footer label="Save" busy={busy} onClose={onClose} onSave={() => void run(() => patchSource(source.id, choiceToPatch(value, areas)), null)} />}>
       <div className="rf-dialog">
         <AreaChoice areas={areas} value={value} onChange={setValue} />
         {problem && <p className="r-error-text" role="alert">{problem}</p>}
@@ -72,7 +75,7 @@ function AreasDialog({ open, request, areas, onClose, onDone }: SourceDialogProp
 }
 
 /** "Kind of X": one of the five kinds, or none. */
-function KindDialog({ open, request, onClose, onDone }: SourceDialogProps) {
+function KindDialog({ open, request, onClose, returnFocus, onDone }: SourceDialogProps) {
   const { source } = request
   const [kind, setKind] = useState<string>(source.kind ?? '')
   const { busy, problem, run } = useChange(onDone)
@@ -80,12 +83,12 @@ function KindDialog({ open, request, onClose, onDone }: SourceDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
+      returnFocus={returnFocus}
       title={`Kind of ${source.name}`}
       footer={<Footer label="Save" busy={busy} onClose={onClose} onSave={() => void run(() => patchSource(source.id, { kind: (kind || null) as SourceKind | null }), null)} />}
     >
       <div className="rf-dialog">
-        <Select label="Kind" value={kind} onChange={setKind} options={[{ value: '', label: 'Not set' }, ...SOURCE_KINDS.map((entry) => ({ value: entry, label: KIND_LABELS[entry] }))]} />
-        <p className="r-meta">{kind ? KIND_MEANING[kind as SourceKind] : 'The kind says who is speaking in the source. You can leave it unset.'}</p>
+        <KindChoice value={kind} onChange={setKind} />
         {problem && <p className="r-error-text" role="alert">{problem}</p>}
       </div>
     </Dialog>
@@ -93,7 +96,7 @@ function KindDialog({ open, request, onClose, onDone }: SourceDialogProps) {
 }
 
 /** "Rename X": a name of the reader's own. */
-function RenameDialog({ open, request, onClose, onDone }: SourceDialogProps) {
+function RenameDialog({ open, request, onClose, returnFocus, onDone }: SourceDialogProps) {
   const { source } = request
   const id = useId()
   const [name, setName] = useState(source.name)
@@ -103,6 +106,7 @@ function RenameDialog({ open, request, onClose, onDone }: SourceDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
+      returnFocus={returnFocus}
       title={`Rename ${source.name}`}
       footer={<Footer label="Save" busy={busy || !trimmed} onClose={onClose} onSave={() => void run(() => renameSource(source.id, trimmed), null)} />}
     >
@@ -118,7 +122,7 @@ function RenameDialog({ open, request, onClose, onDone }: SourceDialogProps) {
 }
 
 /** "Remove X?": what happens to the stories it brought, as before the Following page. */
-function RemoveDialog({ open, request, onClose, onDone }: SourceDialogProps) {
+function RemoveDialog({ open, request, onClose, returnFocus, onDone }: SourceDialogProps) {
   const { source } = request
   const { busy, problem, run } = useChange(onDone)
   const builtin = source.builtin !== null
@@ -126,6 +130,7 @@ function RemoveDialog({ open, request, onClose, onDone }: SourceDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
+      returnFocus={returnFocus}
       title={`Remove ${source.name}?`}
       footer={<Footer label="Remove source" busy={busy} onClose={onClose} onSave={() => void run(() => removeSource(source.id), `Removed ${source.name}`)} />}
     >
@@ -134,6 +139,7 @@ function RemoveDialog({ open, request, onClose, onDone }: SourceDialogProps) {
           {builtin
             ? 'This source is removed from the list. The items it already collected stay in Spyglass, and you can add the source again later.'
             : 'The feed and every item it collected are deleted from Spyglass. This cannot be undone.'}
+          {source.areas.length > 1 && ` It is listed under ${source.areas.length} areas and goes from ${source.areas.length === 2 ? 'both' : 'all of them'}.`}
         </p>
         {problem && <p className="r-error-text" role="alert">{problem}</p>}
       </div>

@@ -1,7 +1,7 @@
 // The sentences of the Following page: the state of a source and its counts, the one line of counts under
 // the title, and the confirmation that names what removing an area affects. Plain complete sentences.
 import { relativeTime } from '../../lib/format'
-import type { FollowingArea, FollowingSource, FollowingView } from './types'
+import type { FollowingArea, FollowingSource, FollowingView, SourceTest } from './types'
 
 /** "1 story" or "12 stories": the number with its noun in the right form. */
 export function plural(count: number, one: string, many: string): string {
@@ -54,4 +54,12 @@ export function removeAreaSentence(area: FollowingArea): string {
   const takesOff = sources > 0 ? `takes it off ${plural(sources, 'source', 'sources')}` : ''
   const tail = sources > 0 ? ' The sources stay. A source with no other area becomes not yet assigned.' : ''
   return `Removing ${area.label} also ${[removes, takesOff].filter(Boolean).join(' and ')}.${tail}`
+}
+
+/** What a test of a source says, in one sentence for the row: what it found, or the service's own reason. */
+export function testLine(result: SourceTest): { text: string; ok: boolean } {
+  if (!result.works) return { text: result.reason ? `Does not work: ${result.reason}` : 'Does not work.', ok: false }
+  const items = result.items === null ? '' : `: ${plural(result.items, 'item', 'items')}`
+  const newest = result.newest_at ? `${items ? ', the' : ': the'} newest ${relativeTime(result.newest_at)}` : ''
+  return { text: `Works${items}${newest}.`, ok: true }
 }

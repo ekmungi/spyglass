@@ -9,6 +9,7 @@ import FollowingPage from '../FollowingPage'
 import type { CollectorRow, StatusView } from '../sources/api'
 import { timing } from '../sources/timing'
 import { clearLoadCache } from '../sources/useLoad'
+import { register } from '../watch/testFixtures'
 import { aView } from './testKit'
 
 const sourcesApi = vi.hoisted(() => ({ loadSources: vi.fn(), loadStatus: vi.fn(), startCollect: vi.fn(), captureLink: vi.fn() }))
@@ -42,7 +43,7 @@ beforeEach(() => {
   followingApi.loadFollowing.mockResolvedValue(aView())
   sourcesApi.loadSources.mockResolvedValue({ feeds: [], collectors: collectors() })
   sourcesApi.loadStatus.mockResolvedValue(idle)
-  watchApi.getWatch.mockResolvedValue({ groups: [], suggested: [], rejected: [], sections: [] })
+  watchApi.getWatch.mockResolvedValue(register())
   watchApi.getTracks.mockResolvedValue([])
 })
 

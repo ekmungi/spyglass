@@ -65,7 +65,7 @@ describe('AddSourceDialog', () => {
     await waitFor(() =>
       expect(api.addSource).toHaveBeenCalledWith({ url: 'https://example.org/clinical/feed', name: 'Clinical AI', areas: ['imaging'], kind: 'research' }),
     )
-    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('Clinical AI Review'))
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('Clinical AI Review', 9))
   })
 
   it('adds a general source, and a source with no area and no kind when nothing is chosen', async () => {
@@ -146,11 +146,39 @@ describe('AddSourceDialog', () => {
     expect(within(dialog).queryByRole('button', { name: /Community papers/ })).not.toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add Hacker News' }))
     await waitFor(() => expect(api.addBuiltinSource).toHaveBeenCalledWith('hacker_news'))
-    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('Hacker News'))
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('Hacker News', 5))
   })
 
   it('offers no ready-made source when both are followed', () => {
     const dialog = open()
     expect(within(dialog).queryByText(/ready-made/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('AddSourceDialog late answers and kinds', () => {
+  it('never fills the form for another address than the one now in the field', async () => {
+    let answerFirst: (value: unknown) => void = () => undefined
+    api.discoverFeeds.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+    const dialog = open()
+    await find(dialog, 'https://old.example/')
+    fireEvent.change(within(dialog).getByLabelText('Address of a site or feed'), { target: { value: 'https://new.example/' } })
+    answerFirst({ candidates: [candidate({ feed_url: 'https://old.example/feed', name: 'The old feed' })], reason: null })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(within(dialog).queryByText('Found a feed: The old feed')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Add source' })).toBeDisabled()
+    // The address now in the field can still be found, and is the one that is added.
+    api.discoverFeeds.mockResolvedValueOnce({ candidates: [candidate({ feed_url: 'https://new.example/feed', name: 'The new feed' })], reason: null })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
+    await within(dialog).findByText('Found a feed: The new feed')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add source' }))
+    await waitFor(() => expect(api.addSource).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://new.example/feed' })))
+  })
+
+  it('shows the meaning of each kind as text beside the kind chooser', async () => {
+    const dialog = open()
+    await find(dialog)
+    await within(dialog).findByText('Found a feed: Clinical AI Review')
+    expect(within(dialog).getByText('Bodies that make or enforce rules')).toBeVisible()
+    expect(within(dialog).getByText('Experts, practitioners and communities')).toBeVisible()
   })
 })

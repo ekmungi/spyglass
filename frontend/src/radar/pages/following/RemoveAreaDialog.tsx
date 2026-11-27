@@ -12,12 +12,14 @@ export interface RemoveAreaDialogProps {
   open: boolean
   area: FollowingArea
   onClose: () => void
+  /** The control focus goes back to when the dialog closes. */
+  returnFocus?: () => HTMLElement | null
   /** Called once the area is gone. */
   onDone: (area: FollowingArea) => void
 }
 
 /** The confirmation dialog for one area. */
-export function RemoveAreaDialog({ open, area, onClose, onDone }: RemoveAreaDialogProps) {
+export function RemoveAreaDialog({ open, area, onClose, returnFocus, onDone }: RemoveAreaDialogProps) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -38,6 +40,7 @@ export function RemoveAreaDialog({ open, area, onClose, onDone }: RemoveAreaDial
     <Dialog
       open={open}
       onClose={onClose}
+      returnFocus={returnFocus}
       title={`Remove ${area.label}?`}
       footer={
         <>

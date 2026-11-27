@@ -8,7 +8,8 @@ import { notifyPageChanged } from '../../assistant/pageSignal'
 import { getPageAgentState, resetPageAgentState } from '../../assistant/pageAgentStore'
 import { resetSectionState } from '../../ui/sectionStore'
 import { ToastViewport } from '../../ui'
-import { clearToasts } from '../watch/testFixtures'
+import { clearResourceCache } from '../../hooks/useResource'
+import { clearToasts, register } from '../watch/testFixtures'
 import { clearLoadCache } from '../sources/useLoad'
 import FollowingPage from '../FollowingPage'
 import { aSource, aView } from './testKit'
@@ -32,6 +33,10 @@ const api = vi.hoisted(() => ({
   discoverFeeds: vi.fn(),
   captureLink: vi.fn(),
 }))
+vi.mock('../../hooks/useResource', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../hooks/useResource')>()
+  return { ...original, clearResourceCache: vi.fn(original.clearResourceCache) }
+})
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 // The earlier way of following is the Watch page as it was; keep this file offline.
 const watchApi = vi.hoisted(() => ({ getWatch: vi.fn(), getTracks: vi.fn() }))
@@ -50,7 +55,7 @@ beforeEach(() => {
   api.loadSources.mockResolvedValue({ feeds: [], collectors: [] })
   api.loadStatus.mockResolvedValue(idle)
   api.testSource.mockResolvedValue({ works: true, items: 12, newest_at: new Date().toISOString(), reason: null, suggested_kind: null })
-  watchApi.getWatch.mockResolvedValue({ groups: [], suggested: [], rejected: [], sections: [] })
+  watchApi.getWatch.mockResolvedValue(register())
   watchApi.getTracks.mockResolvedValue([])
 })
 
@@ -266,18 +271,20 @@ describe('the actions of a source', () => {
     await waitFor(() => expect(api.patchSource).toHaveBeenCalledWith(2, { kind: 'voices' }))
   })
 
-  it('tests a source now and tells the reader what came back', async () => {
+  it('tests a source now and tells the reader in the row what came back', async () => {
     await renderPage()
     choose('Actions for Clinical AI Review', 'Test now')
     await waitFor(() => expect(api.testSource).toHaveBeenCalledWith(1))
-    expect(await screen.findByText(/Clinical AI Review works: 12 items/)).toBeInTheDocument()
+    const row = screen.getByText('Clinical AI Review').closest('li') as HTMLElement
+    expect(await within(row).findByText('Works: 12 items, the newest just now.')).toBeInTheDocument()
   })
 
-  it('says why a test failed, in the words of the service', async () => {
+  it('says why a test failed, in the words of the service, in the row', async () => {
     api.testSource.mockResolvedValue({ works: false, items: null, newest_at: null, reason: 'The feed returned HTTP 404.', suggested_kind: null })
     await renderPage()
     choose('Actions for Clinical AI Review', 'Test now')
-    expect(await screen.findByText('Clinical AI Review does not work: The feed returned HTTP 404.')).toBeInTheDocument()
+    const row = screen.getByText('Clinical AI Review').closest('li') as HTMLElement
+    expect(await within(row).findByText('Does not work: The feed returned HTTP 404.')).toBeInTheDocument()
   })
 
   it('renames a source, and does not offer renaming for a built-in source', async () => {
@@ -308,5 +315,139 @@ describe('the actions of a source', () => {
     choose('Actions for Clinical AI Review', 'Make it general')
     expect(await screen.findByText('There is no area with the key nope.')).toBeInTheDocument()
     expect(api.loadFollowing).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('keeping the reader in place', () => {
+  it('keeps the switch focused and enabled while its change is on its way, and shows the row busy', async () => {
+    let finish: () => void = () => undefined
+    api.setSourceEnabled.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+    await renderPage()
+    const toggle = screen.getByRole('switch', { name: 'Clinical AI Review on or off' })
+    toggle.focus()
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle.closest('li')).toHaveAttribute('aria-busy', 'true'))
+    expect(toggle).toBeEnabled()
+    expect(toggle).toHaveFocus()
+    // A second press while the first change is on its way is not sent again.
+    fireEvent.click(toggle)
+    expect(api.setSourceEnabled).toHaveBeenCalledTimes(1)
+    finish()
+    await waitFor(() => expect(toggle.closest('li')).not.toHaveAttribute('aria-busy'))
+    expect(toggle).toHaveFocus()
+  })
+
+  it('marks only the row that is changing, so two quick changes do not cross', async () => {
+    const finishers: Record<number, () => void> = {}
+    api.setSourceEnabled.mockImplementation((id: number) => new Promise<void>((resolve) => (finishers[id] = resolve)))
+    await renderPage()
+    const first = screen.getByRole('switch', { name: 'Clinical AI Review on or off' }).closest('li') as HTMLElement
+    const second = screen.getByRole('switch', { name: 'Medtech Dispatch on or off' }).closest('li') as HTMLElement
+    fireEvent.click(screen.getByRole('switch', { name: 'Clinical AI Review on or off' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Medtech Dispatch on or off' }))
+    await waitFor(() => expect(first).toHaveAttribute('aria-busy', 'true'))
+    expect(second).toHaveAttribute('aria-busy', 'true')
+    finishers[1]()
+    await waitFor(() => expect(first).not.toHaveAttribute('aria-busy'))
+    // The first answer does not clear the second row's marker.
+    expect(second).toHaveAttribute('aria-busy', 'true')
+    finishers[2]()
+    await waitFor(() => expect(second).not.toHaveAttribute('aria-busy'))
+  })
+
+  it("moves an area by its key to the place it holds now, and keeps the focus on that area's menu button", async () => {
+    api.updateArea.mockResolvedValue({})
+    await renderPage()
+    const moved = aView()
+    moved.areas = [moved.areas[1], moved.areas[0]]
+    api.loadFollowing.mockResolvedValue(moved)
+    choose('Actions for Medical imaging and robotics', 'Move down')
+    await waitFor(() => expect(api.updateArea).toHaveBeenCalledWith('imaging', { position: 1 }))
+    await waitFor(() => expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Building with AI agents'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions for Medical imaging and robotics' })).toHaveFocus())
+    expect(screen.getByRole('status', { name: 'Changes' })).toHaveTextContent('Moved Medical imaging and robotics to place 2 of 2.')
+    // The list is now the other way round: moving the same area up uses its new place.
+    choose('Actions for Medical imaging and robotics', 'Move up')
+    await waitFor(() => expect(api.updateArea).toHaveBeenLastCalledWith('imaging', { position: 0 }))
+  })
+
+  it('sends one move at a time, because a place depends on the order the page shows', async () => {
+    let finish: () => void = () => undefined
+    api.updateArea.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+    await renderPage()
+    choose('Actions for Medical imaging and robotics', 'Move down')
+    await waitFor(() => expect(api.updateArea).toHaveBeenCalledTimes(1))
+    choose('Actions for Building with AI agents', 'Move up')
+    expect(api.updateArea).toHaveBeenCalledTimes(1)
+    finish()
+  })
+
+  it('returns focus to the menu button of the area or source whose dialog is closed', async () => {
+    await renderPage()
+    choose('Actions for Medical imaging and robotics', 'Edit…')
+    await screen.findByRole('dialog', { name: 'Edit Medical imaging and robotics' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions for Medical imaging and robotics' })).toHaveFocus())
+    choose('Actions for Clinical AI Review', 'Rename…')
+    await screen.findByRole('dialog', { name: 'Rename Clinical AI Review' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions for Clinical AI Review' })).toHaveFocus())
+  })
+
+  it('returns focus to the page heading when the source it was opened for has left the page', async () => {
+    api.removeSource.mockResolvedValue({})
+    await renderPage()
+    const without = aView()
+    without.areas[0].sources = without.areas[0].sources.filter((source) => source.id !== 1)
+    api.loadFollowing.mockResolvedValue(without)
+    choose('Actions for Clinical AI Review', 'Remove…')
+    const dialog = await screen.findByRole('dialog', { name: 'Remove Clinical AI Review?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove source' }))
+    await waitFor(() => expect(screen.queryByText('Clinical AI Review')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Following' })).toHaveFocus())
+  })
+
+  it('holds the page behind a dialog inert, and the dialog traps Tab', async () => {
+    await renderPage()
+    choose('Actions for Medical imaging and robotics', 'Edit…')
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Medical imaging and robotics' })
+    expect(screen.getByRole('heading', { level: 1, name: 'Following' }).closest('[inert]')).not.toBeNull()
+    const stops = Array.from(dialog.querySelectorAll<HTMLElement>('input, textarea, button')).filter((node) => !node.hasAttribute('disabled'))
+    const last = stops[stops.length - 1]
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(stops[0])
+  })
+
+  it('loads the profile the other pages read again, along with the page, after the assistant changed something', async () => {
+    await renderPage()
+    const before = api.loadFollowing.mock.calls.length
+    vi.mocked(clearResourceCache).mockClear()
+    act(() => notifyPageChanged('sources'))
+    await waitFor(() => expect(api.loadFollowing.mock.calls.length).toBeGreaterThan(before))
+    expect(clearResourceCache).toHaveBeenCalledWith('profile')
+  })
+})
+
+describe('what a kind means', () => {
+  it('shows the meaning of each kind as text in the kind chooser, not only as a tip', async () => {
+    await renderPage()
+    choose('Actions for Medtech Dispatch', 'Set its kind…')
+    const dialog = await screen.findByRole('dialog', { name: 'Kind of Medtech Dispatch' })
+    for (const meaning of ['Bodies that make or enforce rules', 'Companies and other bodies speaking about themselves', 'Journals, studies and reports', 'Journalists and the trade press', 'Experts, practitioners and communities']) {
+      expect(within(dialog).getByText(meaning)).toBeVisible()
+    }
+  })
+
+  it('says in the remove confirmation that a source listed under two areas goes from both', async () => {
+    const view = aView()
+    const shared = aSource({ id: 1, name: 'Clinical AI Review', areas: ['imaging', 'agents'] })
+    view.areas[0].sources = [shared]
+    view.areas[1].sources = [shared]
+    api.loadFollowing.mockResolvedValue(view)
+    await renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Clinical AI Review' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }))
+    expect(await screen.findByRole('dialog', { name: 'Remove Clinical AI Review?' })).toHaveTextContent('It is listed under 2 areas and goes from both')
   })
 })

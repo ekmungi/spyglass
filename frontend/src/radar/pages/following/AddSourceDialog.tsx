@@ -4,12 +4,13 @@
 // paper picks) are added by name. A refusal is shown in the dialog and adds nothing.
 import { useId, useState } from 'react'
 import { errorMessage } from '../../api/errors'
-import { Button, Dialog, IconSelected, IconWarning, Select } from '../../ui'
+import { Button, Dialog, IconSelected, IconWarning } from '../../ui'
 import { BUILTIN_SOURCES } from '../sources/builtinSources'
 import { addBuiltinSource, addSource, type NewSource } from './api'
 import { AreaChoice } from './AreaChoice'
 import { choiceToPatch, type AreaChoiceValue } from './choiceValue'
-import { KIND_LABELS, SOURCE_KINDS, type SourceKind } from './types'
+import { KindChoice } from './KindChoice'
+import type { SourceKind } from './types'
 import { checksFor, useFeedFinder } from './useFeedFinder'
 
 export interface AddSourceDialogProps {
@@ -18,12 +19,14 @@ export interface AddSourceDialogProps {
   /** The built-in sources already in the list, so only the missing ones are offered. */
   haveBuiltins: readonly string[]
   onClose: () => void
-  /** Called with the name of the source once it is added. */
-  onAdded: (name: string) => void
+  /** The control focus goes back to when the dialog closes. */
+  returnFocus?: () => HTMLElement | null
+  /** Called with the name and number of the source once it is added. */
+  onAdded: (name: string, id: number) => void
 }
 
 /** The dialog. Mount it again for each opening (a new `key`), so it starts empty. */
-export function AddSourceDialog({ open, areas, haveBuiltins, onClose, onAdded }: AddSourceDialogProps) {
+export function AddSourceDialog({ open, areas, haveBuiltins, onClose, returnFocus, onAdded }: AddSourceDialogProps) {
   const base = useId()
   const finder = useFeedFinder()
   const { chosen, choices, problem: findProblem, busy: finding, canTryAddress } = finder.state
@@ -49,7 +52,7 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, onAdded }:
     setProblem(null)
     try {
       const added = await addSource(body)
-      onAdded(added?.name || name.trim() || chosen.name)
+      onAdded(added?.name || name.trim() || chosen.name, added?.id ?? 0)
     } catch (cause) {
       setProblem(errorMessage(cause))
     } finally {
@@ -63,7 +66,7 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, onAdded }:
     setProblem(null)
     try {
       const added = await addBuiltinSource(kindKey)
-      onAdded(added?.name || label)
+      onAdded(added?.name || label, added?.id ?? 0)
     } catch (cause) {
       setProblem(errorMessage(cause))
     } finally {
@@ -83,7 +86,7 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, onAdded }:
   )
 
   return (
-    <Dialog open={open} onClose={onClose} title="Add a source" footer={footer}>
+    <Dialog open={open} onClose={onClose} returnFocus={returnFocus} title="Add a source" footer={footer}>
       <div className="rf-dialog">
         <form
           className="r-field"
@@ -156,12 +159,7 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, onAdded }:
             </div>
             <AreaChoice areas={areas} value={choice} onChange={setChoice} />
             <div className="r-field">
-              <Select
-                label="Kind"
-                value={kind}
-                onChange={setTypedKind}
-                options={[{ value: '', label: 'Not set' }, ...SOURCE_KINDS.map((entry) => ({ value: entry, label: KIND_LABELS[entry] }))]}
-              />
+              <KindChoice value={kind} onChange={setTypedKind} />
               {suggested && <span className="r-meta">Suggested by Spyglass. You can change it.</span>}
             </div>
           </>

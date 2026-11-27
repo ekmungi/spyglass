@@ -4,6 +4,7 @@
 // that nothing reads for says so and offers "Find sources", which hands the request to the assistant.
 import { Button, IconButton, IconMore, Menu, Pill, SectionRow } from '../../ui'
 import { SourceRow, type SourceAction } from './SourceRow'
+import type { TestNote } from './useFollowingChanges'
 import type { FollowingArea, FollowingSource } from './types'
 import { plural } from './words'
 
@@ -15,7 +16,9 @@ export interface AreaBoxProps {
   /** Where the area stands in the list, to disable "Move up" at the top and "Move down" at the bottom. */
   index: number
   total: number
-  busyId: number | null
+  /** The sources that have a change on their way, and what the last test of each found. */
+  busy: ReadonlySet<number>
+  notes: Readonly<Record<number, TestNote>>
   onAreaAction: (action: AreaAction, area: FollowingArea) => void
   onFindSources: (area: FollowingArea) => void
   onToggle: (source: FollowingSource, enabled: boolean) => void
@@ -23,7 +26,7 @@ export interface AreaBoxProps {
 }
 
 /** The box of one area; it is open at first, and the reader's choice is remembered. */
-export function AreaBox({ area, index, total, busyId, onAreaAction, onFindSources, onToggle, onSourceAction }: AreaBoxProps) {
+export function AreaBox({ area, index, total, busy, notes, onAreaAction, onFindSources, onToggle, onSourceAction }: AreaBoxProps) {
   const note = `${plural(area.sources.length, 'source', 'sources')} · ${plural(area.stories_30d, 'story', 'stories')} in 30 days`
   const items: Array<{ id: AreaAction; label: string; disabled?: boolean }> = [
     { id: 'edit', label: 'Edit…' },
@@ -65,7 +68,7 @@ export function AreaBox({ area, index, total, busyId, onAreaAction, onFindSource
       ) : (
         <ul className="r-rows">
           {area.sources.map((source) => (
-            <SourceRow key={source.id} source={source} busy={busyId === source.id} onToggle={onToggle} onAction={onSourceAction} />
+            <SourceRow key={source.id} source={source} busy={busy.has(source.id)} note={notes[source.id]} onToggle={onToggle} onAction={onSourceAction} />
           ))}
         </ul>
       )}

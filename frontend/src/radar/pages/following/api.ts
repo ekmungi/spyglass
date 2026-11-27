@@ -51,12 +51,9 @@ export async function patchSource(id: number, patch: SourcePatch): Promise<Follo
   return cleanSource(await request<unknown>('PATCH', `/following/sources/${id}`, patch))
 }
 
-/**
- * Test one source now. The service does not offer this address yet; until it does, the page shows the
- * sentence the service answers with for an unknown address.
- */
+/** Test one stored source now: the service reads it once and answers what it found (no body is sent). */
 export async function testSource(id: number): Promise<SourceTest> {
-  return cleanTest(await request<unknown>('POST', `/following/sources/${id}/test`, {}))
+  return cleanTest(await request<unknown>('POST', `/following/sources/${id}/test`))
 }
 
 export interface NewSource {

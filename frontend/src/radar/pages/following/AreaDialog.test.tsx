@@ -4,18 +4,19 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
 import { AreaDialog } from './AreaDialog'
-import { anArea } from './testKit'
+import { anArea, aView } from './testKit'
 
-const api = vi.hoisted(() => ({ addArea: vi.fn(), updateArea: vi.fn(), setAreaDetails: vi.fn() }))
+const api = vi.hoisted(() => ({ addArea: vi.fn(), updateArea: vi.fn(), setAreaDetails: vi.fn(), loadFollowing: vi.fn() }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 
 const onDone = vi.fn()
+const onPartial = vi.fn()
 const onClose = vi.fn()
 
 const imaging = anArea({ key: 'imaging', label: 'Medical imaging', description: 'Imaging AI.', details: ['Radiology AI', 'Endoscopy'] })
 
 function openWith(area = null as ReturnType<typeof anArea> | null) {
-  render(<AreaDialog open area={area} onClose={onClose} onDone={onDone} />)
+  render(<AreaDialog open area={area} onClose={onClose} onDone={onDone} onPartial={onPartial} />)
   return screen.getByRole('dialog')
 }
 
@@ -24,6 +25,8 @@ beforeEach(() => {
   api.addArea.mockImplementation(async (label: string, description: string) => anArea({ key: 'new', label, description }))
   api.updateArea.mockImplementation(async (key: string, patch: { label?: string; description?: string }) => anArea({ ...imaging, key, ...patch }))
   api.setAreaDetails.mockImplementation(async (key: string, details: string[]) => anArea({ ...imaging, key, details }))
+  // The details the service holds now: the same as when the dialog opened, unless a test says otherwise.
+  api.loadFollowing.mockImplementation(async () => aView({ areas: [imaging] }))
 })
 
 describe('adding an area', () => {
@@ -122,5 +125,45 @@ describe('editing an area', () => {
     expect(onClose).toHaveBeenCalled()
     expect(api.updateArea).not.toHaveBeenCalled()
     expect(api.setAreaDetails).not.toHaveBeenCalled()
+  })
+})
+
+describe('saving an area in one step', () => {
+  it('saves a new name and new details with one press of Save', async () => {
+    const dialog = openWith(imaging)
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Imaging and robots' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove detail Endoscopy' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
+    expect(api.updateArea).toHaveBeenCalledWith('imaging', { label: 'Imaging and robots', description: 'Imaging AI.' })
+    expect(api.setAreaDetails).toHaveBeenCalledWith('imaging', ['Radiology AI'])
+    expect(onPartial).not.toHaveBeenCalled()
+  })
+
+  it('says what was saved when the second call fails, loads the page again, and sends only the missing part on a second try', async () => {
+    api.setAreaDetails.mockRejectedValueOnce(new ApiError('The details could not be saved.', { status: 500, kind: 'http', path: '/x' }))
+    const dialog = openWith(imaging)
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Imaging and robots' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove detail Endoscopy' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('The name and description were saved, but the details were not: The details could not be saved.')).toBeInTheDocument()
+    expect(onPartial).toHaveBeenCalledTimes(1)
+    expect(onDone).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
+    // The name was saved the first time and is not sent again.
+    expect(api.updateArea).toHaveBeenCalledTimes(1)
+    expect(api.setAreaDetails).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a detail that was added elsewhere while the dialog was open, instead of overwriting the whole list', async () => {
+    api.loadFollowing.mockImplementation(async () => aView({ areas: [{ ...imaging, details: ['Radiology AI', 'Endoscopy', 'Added by the assistant'] }] }))
+    const dialog = openWith(imaging)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove detail Endoscopy' }))
+    const field = within(dialog).getByLabelText('Add a detail')
+    fireEvent.change(field, { target: { value: 'Surgical robots' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.setAreaDetails).toHaveBeenCalledWith('imaging', ['Radiology AI', 'Added by the assistant', 'Surgical robots']))
   })
 })
