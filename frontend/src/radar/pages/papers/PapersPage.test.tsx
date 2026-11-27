@@ -119,7 +119,7 @@ describe('PapersPage', () => {
     render(<PapersPage />)
     fireEvent.change(searchBox(), { target: { value: 'zzzz' } })
     fireEvent.click(screen.getByRole('button', { name: 'Find papers' }))
-    expect(await screen.findByText('No papers matched this topic.')).toBeInTheDocument()
+    expect(await screen.findByText('No papers matched this subject.')).toBeInTheDocument()
   })
 
   it('shows the service notice for an empty search', async () => {
@@ -127,7 +127,7 @@ describe('PapersPage', () => {
     render(<PapersPage />)
     fireEvent.change(searchBox(), { target: { value: 'zzzz' } })
     fireEvent.click(screen.getByRole('button', { name: 'Find papers' }))
-    expect(await screen.findByText('No papers matched this topic.')).toBeInTheDocument()
+    expect(await screen.findByText('No papers matched this subject.')).toBeInTheDocument()
     expect(screen.getByText('The paper index did not answer, so nothing could be searched.')).toBeInTheDocument()
   })
 

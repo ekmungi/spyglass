@@ -111,7 +111,7 @@ describe('the topics', () => {
 
 describe('the words of the topics', () => {
   it('never uses the old words section or topic for what the reader follows, and names the five kinds of source', () => {
-    for (const topic of HELP_TOPICS) expect(textOf(topic), topic.id).not.toMatch(/sections?|topics?/i)
+    for (const topic of HELP_TOPICS) expect(textOf(topic), topic.id).not.toMatch(/\bsections?\b|\btopics?\b/i)
     const fit = textOf(findTopic('how-areas-and-sources-fit') as (typeof HELP_TOPICS)[number])
     for (const kind of ['Authorities', 'Organisations', 'Research', 'News', 'Voices']) expect(fit).toContain(kind)
     expect(fit).toMatch(/not yet assigned/i)

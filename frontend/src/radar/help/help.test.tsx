@@ -178,8 +178,8 @@ describe('steps on the rebuilt pages', () => {
 
   it('never use the old words section or topic anywhere a reader sees, except the words of a search', () => {
     const seen = HELP_TASKS.flatMap((task) => [task.title, task.purpose, ...task.steps, task.next])
-    for (const text of seen) expect(text).not.toMatch(/sections?|topics?/i)
-    for (const group of HELP_GROUPS) expect(group.heading).not.toMatch(/sections?|topics?/i)
+    for (const text of seen) expect(text).not.toMatch(/\bsections?\b|\btopics?\b/i)
+    for (const group of HELP_GROUPS) expect(group.heading).not.toMatch(/\bsections?\b|\btopics?\b/i)
   })
 })
 

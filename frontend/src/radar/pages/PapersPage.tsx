@@ -63,7 +63,7 @@ export default function PapersPage() {
   return (
     <div className="r-page">
       <PageTitle page="papers">Find papers</PageTitle>
-      <p className="r-page-meta">The few papers that matter for a topic, ranked against your profile.</p>
+      <p className="r-page-meta">The few papers that matter for a subject, ranked against your profile.</p>
 
       <form className="rpp-search" onSubmit={submit} noValidate>
         <label htmlFor={inputId} className="rpp-search__label">
@@ -118,8 +118,8 @@ export default function PapersPage() {
 
       {memory.status === 'done' && memory.papers.length === 0 && (
         <EmptyState
-          title="No papers matched this topic."
-          body={memory.notice ?? 'Try a broader topic or different words. Names of methods and venues work well.'}
+          title="No papers matched this subject."
+          body={memory.notice ?? 'Try a broader subject or different words. Names of methods and venues work well.'}
         />
       )}
 
