@@ -216,7 +216,7 @@ describe('TodayPage', () => {
     await screen.findByText('Top stories')
     const top = document.querySelector('.r-brief__section--top') as HTMLElement
     fireEvent.keyDown(window, { key: 'j' })
-    fireEvent.click(within(top).getByRole('button', { name: 'More stories in this section' }))
+    fireEvent.click(within(top).getByRole('button', { name: 'More stories in this part of the brief' }))
     expect(within(top).getByText('6-9 of 9')).toBeInTheDocument()
 
     fireEvent.keyDown(window, { key: 's' })
@@ -243,7 +243,7 @@ describe('TodayPage', () => {
     fireEvent.keyDown(window, { key: 'j' })
     expect(document.querySelectorAll('.r-story.is-selected')).toHaveLength(1)
     const papers = () => document.querySelector('.r-brief__section--papers') as HTMLElement
-    fireEvent.click(within(papers()).getByRole('button', { name: 'More stories in this section' }))
+    fireEvent.click(within(papers()).getByRole('button', { name: 'More stories in this part of the brief' }))
     expect(within(papers()).getByText('4-6 of 6')).toBeInTheDocument()
 
     view.rerender(<TodayPage day={EARLIER} />)
@@ -298,7 +298,7 @@ describe('TodayPage', () => {
     await screen.findByText('Top stories')
     const skim = document.querySelector('.r-brief__section--skim') as HTMLElement
     expect(within(skim).getAllByRole('listitem')).toHaveLength(10)
-    expect(screen.queryAllByRole('button', { name: 'More stories in this section' })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: 'More stories in this part of the brief' })).toHaveLength(0)
     expect(screen.queryByText('The brief could not be loaded')).toBeNull()
   })
 

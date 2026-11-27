@@ -81,7 +81,7 @@ export function AddLinkDialog({ open, onClose }: { open: boolean; onClose: () =>
             </>
           }
         >
-          <p className="r-meta">It is in today&rsquo;s From you section. Spyglass can also suggest subjects from it to keep following.</p>
+          <p className="r-meta">It will be in today&rsquo;s brief under From you. Spyglass can also suggest subjects from it to keep following.</p>
         </Dialog>
         <FollowDialog open={open && following} source={{ kind: 'url', url: added.url }} onClose={close} />
       </>
@@ -121,7 +121,7 @@ export function AddLinkDialog({ open, onClose }: { open: boolean; onClose: () =>
             {error}
           </p>
         )}
-        <p className="r-meta">Spyglass reads it and adds it to today&rsquo;s From you section.</p>
+        <p className="r-meta">Spyglass reads it and adds it to today&rsquo;s brief under From you.</p>
         <p className="rim-doors">
           Behind a paywall or a bot check?{' '}
           <button type="button" onClick={() => setDoor('text')}>

@@ -27,8 +27,8 @@ function section(key: BriefSectionKey, picked: number, unpicked?: number, pool?:
 
 /** The headlines of the stories on screen, in order. */
 const headlines = () => Array.from(document.querySelectorAll('.r-story__headline'), (element) => element.textContent)
-const next = () => screen.getByRole('button', { name: 'More stories in this section' })
-const previous = () => screen.getByRole('button', { name: 'Previous stories in this section' })
+const next = () => screen.getByRole('button', { name: 'More stories in this part of the brief' })
+const previous = () => screen.getByRole('button', { name: 'Previous stories in this part of the brief' })
 
 afterEach(() => {
   cleanup()
@@ -56,8 +56,8 @@ describe('BriefSection', () => {
   it('shows no count and no arrows when the picked and unpicked stories fit on one page', () => {
     render(<BriefSection section={section('papers', 2, 1, 3)} />)
     expect(headlines()).toEqual(['Story 1', 'Story 2', 'Story 101'])
-    expect(screen.queryByRole('button', { name: 'More stories in this section' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Previous stories in this section' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More stories in this part of the brief' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Previous stories in this part of the brief' })).toBeNull()
     expect(screen.queryByText(/ of 3$/)).toBeNull()
     expect(screen.getByText('Three picked from many')).toBeInTheDocument()
   })
@@ -65,7 +65,7 @@ describe('BriefSection', () => {
   it('shows every story without arrows for a brief composed before unpicked stories were stored', () => {
     render(<BriefSection section={section('notable', 8)} />)
     expect(headlines()).toHaveLength(8)
-    expect(screen.queryByRole('button', { name: 'More stories in this section' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More stories in this part of the brief' })).toBeNull()
     expect(screen.queryByRole('img', { name: RING })).toBeNull()
     expect(screen.getByText('Three picked from many')).toBeInTheDocument()
   })
@@ -124,7 +124,7 @@ describe('BriefSection', () => {
     render(<BriefSection section={section('notable', 4, 11, 37)} />)
     const tip = screen.getByText('1-3 of 15').closest('.r-tip')
     expect(tip?.querySelector('.r-tip__bubble')?.textContent).toBe(
-      '37 stories were judged for this section today. The 15 best are here, and the Feed has the rest.',
+      '37 stories were judged for this part of the brief today. The 15 best are here, and the Feed has the rest.',
     )
   })
 

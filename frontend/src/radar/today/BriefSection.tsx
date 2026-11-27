@@ -59,7 +59,7 @@ function Pager({ page, total, pool, atStart, atEnd, onMove }: PagerProps) {
   // The slider keeps at most a dozen unpicked stories, so when more were judged the count says so.
   const judged =
     pool !== undefined && pool > total
-      ? `${pool} stories were judged for this section today. The ${total} best are here, and the Feed has the rest.`
+      ? `${pool} stories were judged for this part of the brief today. The ${total} best are here, and the Feed has the rest.`
       : null
   return (
     <span className="r-brief__pager">
@@ -68,14 +68,14 @@ function Pager({ page, total, pool, atStart, atEnd, onMove }: PagerProps) {
       {judged && <span className="r-sr-only">{judged}</span>}
       <IconButton
         size="sm"
-        label="Previous stories in this section"
+        label="Previous stories in this part of the brief"
         icon={<IconPrevious size={16} />}
         aria-disabled={atStart || undefined}
         onClick={() => onMove(-1)}
       />
       <IconButton
         size="sm"
-        label="More stories in this section"
+        label="More stories in this part of the brief"
         icon={<IconNext size={16} />}
         aria-disabled={atEnd || undefined}
         onClick={() => onMove(1)}
