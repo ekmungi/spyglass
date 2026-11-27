@@ -265,7 +265,7 @@ IN_LABEL: dict[str, frozenset[str]] = {
 WORDS = {"query": "search", "aliases": "other names", "note": "note", "section": "section",
          "kind": "kind", "category": "group", "website": "website", "description": "description",
          "statement": "text", "name": "name", "label": "label", "url": "address", "deep": "deep search",
-         "areas": "for", "general": "for"}
+         "areas": "for", "general": "for", "details": "details"}
 
 
 def _shown_value(ctx: ActionContext | None, key: str, value: object) -> str:

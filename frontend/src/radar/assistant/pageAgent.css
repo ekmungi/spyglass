@@ -182,6 +182,155 @@
   color: var(--muted);
   font-size: var(--text-2xs);
 }
+/* A row: an item whose values the reader changes in place. A box switches it on or off; a row that
+   is switched off stays readable but steps back. */
+.r-prop__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md, 8px);
+}
+.r-prop__row--off {
+  opacity: 0.6;
+}
+.r-prop__row--own {
+  border-style: dashed;
+}
+.r-prop__check {
+  margin: 7px 0 0;
+}
+.r-prop__plus {
+  width: 13px;
+  margin-top: 4px;
+  color: var(--muted);
+  text-align: center;
+}
+.r-prop__fields {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.r-prop__field {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+/* The fields of a row look like text until they are pointed at or typed in. */
+.r-prop__in {
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 6px;
+  border-color: transparent;
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+.r-prop__in:hover:not(:disabled),
+.r-prop__in:focus-visible,
+.r-prop__in--own,
+.r-prop__in--long {
+  border-color: var(--rule);
+  background: var(--surface);
+}
+.r-prop__field--name .r-prop__in {
+  font-weight: 600;
+}
+textarea.r-prop__in {
+  resize: vertical;
+  line-height: 1.45;
+  /* The box is as tall as its words where the browser can do that. */
+  field-sizing: content;
+}
+.r-prop__in--long {
+  min-height: 7em;
+  padding: var(--space-2);
+}
+.r-prop__in--short {
+  width: 8em;
+}
+.r-prop__in--detail {
+  width: 9em;
+  min-height: 24px;
+  font-size: var(--text-xs);
+  border-color: var(--rule);
+  border-style: dashed;
+}
+.r-prop__under {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.r-prop__count--over {
+  color: var(--danger, var(--ink));
+  font-weight: 600;
+}
+.r-prop__back {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.r-prop__sub,
+.r-prop__was {
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+.r-prop__minis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.r-prop__mini {
+  height: 22px;
+  padding: 0 8px;
+  background: transparent;
+  font-size: var(--text-xs);
+}
+.r-prop__mini[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.r-prop__mini:disabled {
+  cursor: default;
+}
+.r-prop__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.r-prop__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+.r-prop__facts .r-prop__checks {
+  flex-basis: auto;
+}
+/* The further sources of a group, folded under one line. */
+.r-prop__fold {
+  margin: 0 0 var(--space-2);
+}
+.r-prop__fold > summary {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  cursor: pointer;
+}
 .r-prop > .r-btn {
   margin-top: var(--space-3);
 }

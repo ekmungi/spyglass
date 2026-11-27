@@ -5,15 +5,17 @@ import json
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlmodel import Session
 
 from spyglass_service.radar import attachments
 from spyglass_service.radar.agents.standin import StandInEngine
 from spyglass_service.radar.api import agents as agents_api
 from spyglass_service.radar.api import assist as assist_api
 from spyglass_service.radar.assist import threads
+from spyglass_service.radar.profile import get_profile
 from spyglass_service.radar.setup_state import NO_ENGINE_DETAIL
 
-from .conftest import calls, proposal
+from .conftest import block, calls, proposal
 
 PREFIX = "/api/radar"
 CROSS_SITE = {"Sec-Fetch-Site": "cross-site"}
@@ -174,6 +176,28 @@ def test_apply_writes_once_and_a_second_call_returns_the_first_result(db, settin
     assert again.json() == body
     shown = client.get(f"{PREFIX}/agents/threads/{tid}").json()["messages"][-1]["proposal"]
     assert shown["applied"] and shown["applied_steps"] == body["steps"]
+
+
+def test_apply_takes_a_changed_value_and_a_row_of_the_readers_own(db, settings):
+    client = make_client(db, settings, [block({"proposal": {"intro": "Choose.", "button": "Apply", "groups": [
+        {"label": "About you", "items": [{"label": "x", "selected": True, "action": "profile_set_statement",
+                                         "args": {"statement": "I build batteries."}}]},
+        {"label": "Leave out", "items": [{"label": "x", "selected": True, "action": "profile_add_avoid",
+                                         "args": {"text": "Robotics"}}]}]}})])
+    tid = open_conversation(client)["id"]
+    events = frames(client.post(f"{PREFIX}/agents/threads/{tid}/messages",
+                                json={"content": "Suggest.", "attachment_ids": []}))
+    pid = next(e["proposal"]["id"] for e in events if e["type"] == "proposal")
+    url = f"{PREFIX}/agents/proposals/{pid}/apply"
+    # A change for an index that is not a whole number, or a row for a group that takes none, is refused.
+    assert client.post(url, json={"selected": [0], "edits": {"first": {"statement": "x"}}}).status_code == 422
+    assert client.post(url, json={"selected": [0], "added": [{"group": 0, "values": {"text": "x"}}]}).status_code == 422
+    done = client.post(url, json={"selected": [0, 1], "edits": {"0": {"statement": "I design cells."}},
+                                  "added": [{"group": 1, "values": {"text": "Sports results"}}]})
+    assert done.status_code == 200 and [s["ok"] for s in done.json()["steps"]] == [True, True, True]
+    with Session(db) as session:
+        stored = get_profile(session)
+    assert stored["statement"] == "I design cells." and stored["avoid"] == ["Robotics", "Sports results"]
 
 
 def test_apply_of_an_unknown_proposal_or_index_is_refused(db, settings):

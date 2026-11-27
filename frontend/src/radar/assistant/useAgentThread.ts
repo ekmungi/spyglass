@@ -11,6 +11,7 @@ import {
   type AgentName,
   type AgentThread,
   type ApplyResult,
+  type ProposalChoice,
 } from './agentApi'
 import { streamAgentMessage, type AgentStreamEvent } from './agentStream'
 import { cleanApplyResult, cleanMessage } from './agentShapes'
@@ -67,8 +68,8 @@ export interface AgentConversation {
   stop: () => void
   startNew: () => void
   reload: () => void
-  /** Write the chosen items of a proposal; throws the service's sentence when it fails. */
-  apply: (messageKey: string, proposalId: number, selected: number[]) => Promise<ApplyResult>
+  /** Write the reader's choice of a proposal; throws the service's sentence when it fails. */
+  apply: (messageKey: string, proposalId: number, choice: ProposalChoice) => Promise<ApplyResult>
 }
 
 /** The conversation of `agent`, or an empty one when the page has no agent (agent is null). */
@@ -216,8 +217,8 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
   }, [])
 
   const apply = useCallback(
-    async (messageKey: string, proposalId: number, selected: number[]) => {
-      const result = cleanApplyResult(await applyAgentProposal(proposalId, selected))
+    async (messageKey: string, proposalId: number, choice: ProposalChoice) => {
+      const result = cleanApplyResult(await applyAgentProposal(proposalId, choice))
       setMessages((current) =>
         current.map((message) =>
           message.key === messageKey && message.proposal

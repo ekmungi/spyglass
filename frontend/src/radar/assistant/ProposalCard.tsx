@@ -1,20 +1,37 @@
-// ProposalCard: the agent's proposal as groups of chips. A chip is a button that switches one item on
-// or off (aria-pressed), with an arrow beside it that unfolds what the item would write; the button
-// below names how many are chosen and writes only those. Once
-// applied, the chips are locked and the steps that were carried out are shown, with no button.
+// ProposalCard: the agent's proposal as groups of items. An item without fields is a chip that
+// switches on or off, with an arrow that unfolds what it would write. An item with fields is a row
+// whose values the reader changes in place, and a group can end with an empty row for something of
+// the reader's own. The button counts what is chosen, and one press writes it as it stands. Once
+// applied, everything is locked and the steps that were carried out are shown, with no button.
 import { useRef, useState } from 'react'
 import { errorMessage } from '../api/errors'
 import { Button } from '../ui'
-import type { AgentProposal, ApplyResult } from './agentApi'
+import type { AgentProposal, ApplyResult, FieldValue, ProposalChoice, ProposalGroup, ProposalItem } from './agentApi'
 import { ProposalChip } from './ProposalChip'
+import { ProposalOwnRow, ProposalRow } from './ProposalRow'
+import { buildChoice, countOwnRows, withEmptyRow, type ItemValues, type OwnRows } from './proposalValues'
 import { StepList } from './StepList'
+
+/** The words on a source that Spyglass has not tested in this conversation. */
+const UNTESTED = 'not tested yet'
 
 /** The indexes of the items the agent suggested, in order. */
 function suggested(proposal: AgentProposal): Set<number> {
   return new Set(proposal.groups.flatMap((group) => group.items.filter((item) => item.selected).map((item) => item.index)))
 }
 
-/** One proposal. `onApply` writes the chosen indexes and resolves with the service's answer. */
+/** Whether an item is shown as a row with fields (otherwise it is a chip). */
+const isRow = (item: ProposalItem) => (item.fields?.length ?? 0) > 0
+
+/**
+ * The source rows of a group that the agent found but did not recommend. They are kept under a folded
+ * line, so a long list of working sources does not bury the recommended ones.
+ */
+function foldedRows(group: ProposalGroup, locked: boolean): ProposalItem[] {
+  return locked ? [] : group.items.filter((item) => isRow(item) && item.site && !item.selected)
+}
+
+/** One proposal. `onApply` writes the reader's choice and resolves with the service's answer. */
 export function ProposalCard({
   proposal,
   note,
@@ -23,14 +40,17 @@ export function ProposalCard({
   proposal: AgentProposal
   /** The sentence the service returned when this proposal was applied just now, if it was. */
   note?: string
-  onApply: (selected: number[]) => Promise<ApplyResult>
+  onApply: (choice: ProposalChoice) => Promise<ApplyResult>
 }) {
   const [chosen, setChosen] = useState<Set<number>>(() => suggested(proposal))
+  const [values, setValues] = useState<Record<number, ItemValues>>({})
+  const [rows, setRows] = useState<Record<number, OwnRows>>({})
   const [busy, setBusy] = useState(false)
   // Set at once, so a second press in the same tick finds the first request already on its way.
   const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const locked = proposal.applied
+  const count = chosen.size + countOwnRows(proposal, rows)
 
   const toggle = (index: number) => {
     setChosen((current) => {
@@ -41,13 +61,27 @@ export function ProposalCard({
     })
   }
 
+  /** Keep a changed value; changing a row that is switched off switches it on, because the reader wants it. */
+  const change = (index: number, key: string, value: FieldValue) => {
+    setValues((current) => ({ ...current, [index]: { ...current[index], [key]: value } }))
+    setChosen((current) => (current.has(index) ? current : new Set(current).add(index)))
+  }
+
+  /** Keep what the reader typed into one row of their own, with one empty row left at the end. */
+  const typeInto = (group: number, firstKey: string, at: number, key: string, text: string) => {
+    setRows((current) => {
+      const now = withEmptyRow(current[group] ?? [], firstKey)
+      return { ...current, [group]: withEmptyRow(now.map((row, index) => (index === at ? { ...row, [key]: text } : row)), firstKey) }
+    })
+  }
+
   const apply = async () => {
     if (sending.current) return
     sending.current = true
     setBusy(true)
     setError(null)
     try {
-      await onApply([...chosen].sort((a, b) => a - b))
+      await onApply(buildChoice(proposal, chosen, values, rows))
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -56,26 +90,47 @@ export function ProposalCard({
     }
   }
 
+  const row = (item: ProposalItem) => (
+    <ProposalRow key={item.index} item={item} on={chosen.has(item.index)} values={values[item.index]} disabled={locked || busy} onToggle={() => toggle(item.index)} onChange={(key, value) => change(item.index, key, value)} />
+  )
+
   return (
     <div className="r-prop">
       {proposal.intro && <p className="r-prop__intro">{proposal.intro}</p>}
-      {proposal.groups.map((group, position) => (
-        <div key={`${group.label}-${position}`}>
-          <p className="r-prop__kind">{group.label}</p>
-          <div className="r-prop__chips" role="group" aria-label={group.label}>
-            {group.items.map((item) => (
-              <ProposalChip
-                key={item.index}
-                item={item}
-                pressed={chosen.has(item.index)}
-                disabled={locked || busy}
-                startOpen={group.items.length === 1}
-                onToggle={() => toggle(item.index)}
-              />
-            ))}
+      {proposal.groups.map((group, position) => {
+        const folded = foldedRows(group, locked)
+        const shown = group.items.filter((item) => !folded.includes(item))
+        const chips = shown.filter((item) => !isRow(item))
+        const add = group.add
+        const firstKey = add?.fields[0]?.key
+        return (
+          <div key={`${group.label}-${position}`}>
+            <p className="r-prop__kind">{group.label}</p>
+            {shown.filter(isRow).map(row)}
+            {folded.length > 0 && (
+              <details className="r-prop__fold">
+                <summary>
+                  {folded.every((item) => !item.checks?.includes(UNTESTED)) ? 'More that passed the test' : 'More sources'} ({folded.length})
+                </summary>
+                {folded.map(row)}
+              </details>
+            )}
+            {chips.length > 0 && (
+              <div className="r-prop__chips" role="group" aria-label={group.label}>
+                {chips.map((item) => (
+                  <ProposalChip key={item.index} item={item} pressed={chosen.has(item.index)} disabled={locked || busy} startOpen={group.items.length === 1} onToggle={() => toggle(item.index)} />
+                ))}
+              </div>
+            )}
+            {add &&
+              firstKey &&
+              !locked &&
+              withEmptyRow(rows[position] ?? [], firstKey).map((own, at) => (
+                <ProposalOwnRow key={at} add={add} row={own} disabled={busy} onChange={(key, text) => typeInto(position, firstKey, at, key, text)} />
+              ))}
           </div>
-        </div>
-      ))}
+        )
+      })}
       {locked ? (
         <>
           <StepList steps={proposal.applied_steps} label="What was put in" />
@@ -83,8 +138,8 @@ export function ProposalCard({
         </>
       ) : (
         <>
-          <Button size="sm" variant="primary" disabled={busy || chosen.size === 0} onClick={() => void apply()}>
-            {`${proposal.button} (${chosen.size})`}
+          <Button size="sm" variant="primary" disabled={busy || count === 0} onClick={() => void apply()}>
+            {`${proposal.button} (${count})`}
           </Button>
           {error && (
             <p className="r-msg__error" role="alert">

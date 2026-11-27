@@ -25,6 +25,9 @@ PAGE = "sources"
 # assistants' rules and their page text use; every input that names an area takes `AreaKey`.
 AREA_KEY_PATTERN = r"^[a-z][a-z0-9_-]{0,31}$"
 AreaKey = Annotated[str, StringConstraints(pattern=AREA_KEY_PATTERN)]
+# The most details that can be given together with a new area, and the form of one detail's name.
+MAX_NEW_DETAILS = 20
+DetailName = Annotated[str, StringConstraints(min_length=1, max_length=areas.MAX_NAME)]
 
 
 class _Input(BaseModel):
@@ -34,11 +37,12 @@ class _Input(BaseModel):
 
 
 class AddAreaInput(_Input):
-    """A new area: its name (label), an optional description and an optional key."""
+    """A new area: its name (label), an optional description, an optional key and optional details."""
 
     label: str = Field(min_length=1, max_length=areas.MAX_NAME)
     description: str = Field(default="", max_length=areas.MAX_DESCRIPTION)
     key: AreaKey | None = None
+    details: list[DetailName] = Field(default_factory=list, max_length=MAX_NEW_DETAILS)
 
 
 class UpdateAreaInput(_Input):
@@ -111,9 +115,19 @@ def _label_of(session: Session, key: str) -> str:
 
 
 def _add(ctx: ActionContext, args: AddAreaInput) -> dict:
-    """Add an area (its key is made from the name unless a free one is given)."""
+    """Add an area (its key is made from the name unless a free one is given), with its details.
+
+    The area is stored first. When its details are then refused, the area stays and the sentence
+    says so, because the reader asked for the area above all.
+    """
     with ctx.session() as session:
         section = _shared(lambda: areas.add_area(session, args.label, args.description, args.key))
+        if args.details:
+            try:
+                areas.set_details(session, section["key"], list(args.details))
+            except FollowingError as exc:
+                raise ActionError(f"The area {section['label']} was added, but its details were "
+                                  f"not: {exc}") from exc
         return _answer(session, section["key"], "Added the area", section["label"])
 
 
@@ -157,8 +171,9 @@ def _remove_detail(ctx: ActionContext, args: DetailInput) -> dict:
 
 
 for _name, _summary, _model, _run in (
-    ("profile_add_section", "Add an area of interest, with its name (label) and a one-line "
-     "description of what the reader wants to know about it.", AddAreaInput, _add),
+    ("profile_add_section", "Add an area of interest, with its name (label), a one-line "
+     "description of what the reader wants to know about it and, when wanted, its details.",
+     AddAreaInput, _add),
     ("profile_update_section", "Rename an area of interest or change its description, found by its key.",
      UpdateAreaInput, _update),
     ("profile_move_section", "Move an area of interest to another place in the list (0 is the top).",

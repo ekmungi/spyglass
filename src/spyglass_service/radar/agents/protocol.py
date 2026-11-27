@@ -11,9 +11,9 @@ either `{"actions": [{"name": ..., "args": {...}}]}` or `{"proposal": {"intro": 
 import json
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 # The opening of a block; the block ends at the next three backticks.
 MARKER = "```spyglass-action"
@@ -21,6 +21,9 @@ CLOSE = "```"
 # The most actions one block may ask for, and the most items one proposal may hold.
 MAX_CALLS = 20
 MAX_ITEMS = 60
+# The most further values an item may offer for one input, and the longest of them.
+MAX_OPTIONS = 20
+_Option = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 # A block longer than this is not read (a sane block is a few kilobytes).
 MAX_BLOCK_CHARS = 100_000
 # Characters no input may hold: they are invisible or reorder text, so they could carry data past
@@ -53,6 +56,8 @@ class ProposalItem:
     args: dict
     selected: bool = True
     detail: str | None = None
+    # Further values the reader may switch on, by the input's name (an area's further details).
+    options: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -99,6 +104,8 @@ class _Item(_Strict):
     selected: bool = True
     action: str = Field(min_length=1, max_length=80)
     args: dict[str, Any] = Field(default_factory=dict)
+    options: dict[str, Annotated[list[_Option], Field(max_length=MAX_OPTIONS)]] | None = Field(
+        default=None, max_length=4)
 
 
 class _Group(_Strict):
@@ -212,7 +219,8 @@ def _proposal(model: _Proposal) -> Proposal:
     """The checked shape as plain frozen data."""
     groups = tuple(ProposalGroup(g.label, tuple(
         ProposalItem(label=i.label, action=i.action, args=dict(i.args), selected=i.selected,
-                     detail=i.detail) for i in g.items)) for g in model.groups)
+                     detail=i.detail, options=dict(i.options) if i.options else None)
+        for i in g.items)) for g in model.groups)
     return Proposal(intro=model.intro, groups=groups, button=model.button)
 
 
@@ -242,7 +250,7 @@ def _read_block(body: str) -> tuple[list[ActionCall], Proposal | None, str | Non
         return [], None, 'The action block must hold "actions" or "proposal".'
     if sum(len(g.items) for g in block.proposal.groups) > MAX_ITEMS:
         return [], None, f"A proposal may hold at most {MAX_ITEMS} items."
-    if any(holds_hidden(i.args) or holds_hidden(i.action)
+    if any(holds_hidden(i.args) or holds_hidden(i.action) or holds_hidden(i.options or {})
            for g in block.proposal.groups for i in g.items):
         return [], None, HIDDEN_INPUT
     return [], _proposal(block.proposal), None

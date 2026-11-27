@@ -10,6 +10,7 @@ import asyncio
 import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -66,12 +67,35 @@ class AgentMessageIn(BaseModel):
     attachment_ids: list[int] = Field(default_factory=list, max_length=10)
 
 
+class AddedRowIn(BaseModel):
+    """One row the reader filled in: the group it belongs to and the values typed into it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    group: int = Field(ge=0, le=100)
+    values: dict[str, Any] = Field(default_factory=dict, max_length=8)
+
+
 class ApplyIn(BaseModel):
-    """Body of POST /agents/proposals/{id}/apply: the chosen item indexes."""
+    """Body of POST /agents/proposals/{id}/apply.
+
+    `selected` are the chosen item indexes. `edits` holds the reader's changes of an item's fields,
+    by the item's index (a JSON object's keys are text, so the index is written as text). `added`
+    holds the rows the reader filled in.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     selected: list[int] = Field(default_factory=list, max_length=100)
+    edits: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=100)
+    added: list[AddedRowIn] = Field(default_factory=list, max_length=20)
+
+
+def _edits_by_index(edits: dict[str, dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """The changes keyed by item index; an index that is not a whole number answers 422."""
+    if not all(key.isascii() and key.isdecimal() for key in edits):
+        raise HTTPException(status_code=422, detail="That change is not part of this proposal.")
+    return {int(key): value for key, value in edits.items()}
 
 
 def _db(request: Request):
@@ -190,7 +214,8 @@ def post_apply(proposal_id: int, body: ApplyIn, request: Request) -> dict:
     """Write the chosen items of a proposal, once; a second call returns the first result."""
     try:
         return apply_proposal(_db(request), request.app.state.settings, request.app.state,
-                              proposal_id, body.selected)
+                              proposal_id, body.selected, edits=_edits_by_index(body.edits),
+                              added=[row.model_dump() for row in body.added])
     except ProposalNotFound as exc:
         raise HTTPException(status_code=404, detail="There is no such proposal.") from exc
     except ProposalChoiceError as exc:

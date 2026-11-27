@@ -2,6 +2,7 @@
 // not have the shape of the contract is dropped, so a malformed answer can never crash the panel or
 // write the wrong item (an item without an index is never guessed).
 import type { AgentAttachment, AgentMessage, AgentProposal, AgentStep, ApplyResult, ProposalGroup } from './agentApi'
+import { cleanAddRow, cleanFields } from './fieldShapes'
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value: unknown): value is string => typeof value === 'string'
@@ -37,9 +38,11 @@ function cleanGroup(value: unknown): ProposalGroup | null {
       selected: entry.selected === true,
       tag: isText(entry.tag) ? entry.tag : null,
       checks: Array.isArray(entry.checks) ? entry.checks.filter((check): check is string => isText(check) && check.trim() !== '') : [],
+      fields: cleanFields(entry.fields),
+      site: isText(entry.site) ? entry.site : null,
     })
   }
-  return { label: value.label, items }
+  return { label: value.label, items, add: cleanAddRow(value.add) }
 }
 
 /** A proposal with at least one chip, or null when it has no groups, no chips or a chip without an index. */

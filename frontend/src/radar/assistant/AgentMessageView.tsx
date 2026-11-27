@@ -1,7 +1,7 @@
 // AgentMessageView: one turn in a page agent's conversation. The reader's turn is a bubble with the
 // files attached to it as pills. The agent's turn is its steps, its words, then its proposal.
 import { IconAttach } from '../ui'
-import type { ApplyResult } from './agentApi'
+import type { ApplyResult, ProposalChoice } from './agentApi'
 import { AnswerMarkdown } from './answerMarkdown'
 import { ProposalCard } from './ProposalCard'
 import { StepList } from './StepList'
@@ -28,7 +28,7 @@ export function AgentMessageView({
   onApply,
 }: {
   message: UiAgentMessage
-  onApply: (messageKey: string, proposalId: number, selected: number[]) => Promise<ApplyResult>
+  onApply: (messageKey: string, proposalId: number, choice: ProposalChoice) => Promise<ApplyResult>
 }) {
   if (message.role === 'user') {
     return (
@@ -63,7 +63,7 @@ export function AgentMessageView({
           key={proposal.id}
           proposal={proposal}
           note={message.appliedNote}
-          onApply={(selected) => onApply(message.key, proposal.id, selected)}
+          onApply={(choice) => onApply(message.key, proposal.id, choice)}
         />
       )}
       {message.status === 'error' && (

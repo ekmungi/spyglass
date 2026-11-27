@@ -12,23 +12,19 @@ to show is dropped. An item that points at a feed, a watched name, a subject or 
 number or key keeps what it pointed at; applying it is refused when the number now points at
 something else. Applying needs the conversation the proposal was made in, with the same token. A
 removal (lowering the retention counts as one) is never pre-selected and sits in a group of its own
-labelled "Remove". The interface only ever receives labels and indexes.
+labelled "Remove". The interface receives labels, indexes and, for the values the reader may change
+before the press, fields written by Spyglass (`edits`); it never receives an action or its inputs
+as such. Applying is in `applying`; its names are kept here for the callers that import them.
 """
 
 import dataclasses
 import logging
-import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
-
-from sqlalchemy import Engine as DbEngine
-from sqlmodel import Session
 
 from spyglass_service.radar.actions.log import short
-from spyglass_service.radar.actions.registry import ActionContext, get_action, run_action
-from spyglass_service.radar.actions.registry import ActionResult, strict_inputs
-from spyglass_service.radar.agents import feed_checks
+from spyglass_service.radar.actions.registry import ActionContext, get_action, strict_inputs
+from spyglass_service.radar.agents import edits, feed_checks
 from spyglass_service.radar.agents.addresses import (
     address_key,
     address_problem,
@@ -45,8 +41,15 @@ from spyglass_service.radar.agents.chips import (
     one_line,
     split_item,
 )
-from spyglass_service.radar.agents.definitions import Agent, actor_for, get_agent
-from spyglass_service.radar.agents.labels import step_for
+from spyglass_service.radar.agents.applying import (  # noqa: F401 -- kept for the callers
+    NOTHING_SELECTED,
+    TARGET_CHANGED,
+    ProposalChoiceError,
+    ProposalNotFound,
+    apply_proposal,
+    stored_items,
+)
+from spyglass_service.radar.agents.definitions import Agent
 from spyglass_service.radar.agents.naming import (
     STORED_NAME_LABELS,
     TARGETED,
@@ -54,26 +57,9 @@ from spyglass_service.radar.agents.naming import (
     target_identity,
 )
 from spyglass_service.radar.agents.protocol import MAX_ITEMS, Proposal, ProposalItem
-from spyglass_service.radar.models import AgentProposal, AssistThread, dumps, loads, utcnow
+from spyglass_service.radar.models import AgentProposal, dumps, loads
 
 logger = logging.getLogger(__name__)
-
-NOTHING_SELECTED = "Nothing was selected, so nothing was changed."
-TARGET_CHANGED = ("What this item pointed at has changed since it was offered, so nothing was done. "
-                  "Ask again for a new proposal.")
-# One lock per proposal: two applies of the same proposal run one after the other, so the second
-# finds the first one's result; applies of different proposals do not wait for each other.
-_LOCKS: dict[int, threading.Lock] = {}
-_LOCKS_GUARD = threading.Lock()
-
-
-class ProposalNotFound(LookupError):
-    """No proposal has that id (or its agent no longer exists)."""
-
-
-class ProposalChoiceError(ValueError):
-    """The chosen indexes do not belong to the proposal; the message is a plain sentence."""
-
 
 # Why an item was dropped, as the model is told.
 DROP_REASONS = {
@@ -144,17 +130,29 @@ def _drop_reason(agent: Agent, item: ProposalItem, allowed: frozenset[str] | Non
     return None
 
 
-def _shown_item(item: ProposalItem, label: str, detail: str | None, target: str | None,
-                removal: bool, extra: dict | None = None) -> dict:
+def _shown_item(ctx: ActionContext | None, item: ProposalItem, label: str, detail: str | None,
+                target: str | None, removal: bool, extra: dict | None = None) -> dict:
     """A kept item as stored: Spyglass's label and detail, the choice, the call and its target.
 
-    `extra` holds what Spyglass adds to a feed chip: its kind tag and the checks that passed.
+    `extra` holds what Spyglass adds to a feed chip: its kind tag and the checks that passed. An
+    item with values the reader may change also holds its fields (`edits.fields_for`), the site a
+    source's address belongs to, and the further values the model offered for a field.
     """
     stored = {"label": label, "detail": detail,
               "selected": bool(item.selected) and not removal,
               "action": item.action, "args": dict(item.args), **(extra or {})}
     if item.action in TARGETED:
         stored["target"] = target
+    if removal:
+        return stored
+    fields = edits.fields_for(ctx, item.action, item.args, item.options)
+    if fields:
+        stored["fields"] = fields
+    if item.options:
+        stored["options"] = dict(item.options)
+    site = edits.site_of(item.action, item.args)
+    if site:
+        stored["site"] = site
     return stored
 
 
@@ -212,7 +210,7 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
     feed chip shows the checks that passed, a feed whose test failed is dropped, and one never
     tested is not chosen in advance (`feed_checks`). Feed chips of one group are ordered by kind.
     Groups left without items are removed, and removals are gathered at the end in a group of their
-    own.
+    own. A group that takes a row of the reader's own holds its template (`edits.add_template`).
     """
     groups: list[dict] = []
     removals: list[dict] = []
@@ -239,10 +237,12 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
             outside = outside or _took_from_outside(item, extra)
             removal = removes(ctx, item.action, item.args)
             (removals if removal else kept).append(
-                _shown_item(item, label, detail, target, removal, extra))
+                _shown_item(ctx, item, label, detail, target, removal, extra))
         if kept:
+            template = edits.add_template(kept)
             groups.append({"label": one_line(group.label, MAX_GROUP_LABEL),
-                           "items": feed_checks.order_by_kind(kept)})
+                           "items": feed_checks.order_by_kind(kept),
+                           **({"add": template} if template else {})})
     if removals:
         groups.append({"label": "Remove", "items": removals})
     return CheckedProposal(one_line(proposal.intro, MAX_INTRO),
@@ -269,13 +269,12 @@ def new_row(thread_id: int, agent: Agent, checked: CheckedProposal) -> AgentProp
                          button=checked.button, groups=dumps(checked.groups))
 
 
-def stored_items(row: AgentProposal) -> list[dict]:
-    """Every stored item of a proposal in index order, across its groups."""
-    return [item for group in loads(row.groups, []) for item in group.get("items", [])]
-
-
 def proposal_view(row: AgentProposal) -> dict:
-    """The proposal as the interface receives it: labels and indexes, never actions or inputs."""
+    """The proposal as the interface receives it: labels, indexes and fields, never a call as such.
+
+    An item the reader may change carries its fields, and a group that takes a row of the reader's
+    own carries that empty row; both are written by Spyglass.
+    """
     groups, index = [], 0
     for group in loads(row.groups, []):
         items = []
@@ -283,107 +282,10 @@ def proposal_view(row: AgentProposal) -> dict:
             shown = {"index": index, "label": item.get("label", ""),
                      "detail": item.get("detail"), "selected": bool(item.get("selected"))}
             # A feed chip also carries its kind tag and its checks, both written by Spyglass.
-            shown.update({k: item[k] for k in ("tag", "checks") if k in item})
+            shown.update({k: item[k] for k in ("tag", "checks", "fields", "site") if k in item})
             items.append(shown)
             index += 1
-        groups.append({"label": group.get("label", ""), "items": items})
+        add = edits.add_view(group.get("add"))
+        groups.append({"label": group.get("label", ""), "items": items, **({"add": add} if add else {})})
     return {"id": row.id, "intro": row.intro, "groups": groups, "button": row.button,
             "applied": bool(row.applied), "applied_steps": loads(row.applied_steps, [])}
-
-
-def _lock_for(proposal_id: int) -> threading.Lock:
-    """The lock of one proposal."""
-    with _LOCKS_GUARD:
-        return _LOCKS.setdefault(proposal_id, threading.Lock())
-
-
-def _applied_result(row: AgentProposal) -> dict:
-    """The stored result of the first apply."""
-    return {"applied": True, "steps": loads(row.applied_steps, []), "message": row.applied_message}
-
-
-def _chosen(selected: list[int], count: int) -> list[int]:
-    """The chosen indexes, once each and in the proposal's order; raises for one that is not in it."""
-    if any(not isinstance(i, int) or isinstance(i, bool) or i < 0 or i >= count for i in selected):
-        raise ProposalChoiceError("That choice is not part of this proposal.")
-    return sorted(set(selected))
-
-
-def _message(steps: list[dict]) -> str:
-    """The sentence that says what an apply did."""
-    if not steps:
-        return NOTHING_SELECTED
-    made = sum(1 for s in steps if s["ok"])
-    failed = len(steps) - made
-    said = f"Made {made} change{'s' if made != 1 else ''}." if made else "Nothing was changed."
-    if failed:
-        said += f" {failed} could not be made; the steps say why."
-    return said
-
-
-def _with_choice(groups: list[dict], chosen: set[int]) -> list[dict]:
-    """The stored groups with each item's `selected` set to the choice that was applied."""
-    out, index = [], 0
-    for group in groups:
-        items = []
-        for item in group.get("items", []):
-            items.append({**item, "selected": index in chosen})
-            index += 1
-        out.append({**group, "items": items})
-    return out
-
-
-def _target_moved(ctx: ActionContext, item: dict) -> bool:
-    """Whether a targeted item's number or key now points at something else than when it was offered."""
-    if item.get("action") not in TARGETED:
-        return False
-    now = target_identity(ctx, item["action"], item.get("args") or {})
-    return now is None or now != item.get("target")
-
-
-def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int,
-                   selected: list[int], *, actor: str | None = None) -> dict:
-    """Run exactly the stored calls of the chosen items, once, in order; return the result.
-
-    Each call goes through `run_action` with the agent's own list as `allowed` and an actor that
-    names the agent. The result is `{"applied": True, "steps": [...], "message": ...}`. A second
-    apply, also one at the same moment, changes nothing and returns the first result. Raises
-    ProposalNotFound for an unknown proposal, or one whose conversation was replaced, and
-    ProposalChoiceError for an index outside it (before anything runs). An item whose number now
-    points at something else than when it was offered is not run; its step says why.
-    """
-    with _lock_for(proposal_id):
-        with Session(db) as session:
-            row = session.get(AgentProposal, proposal_id)
-            if row is None:
-                raise ProposalNotFound(proposal_id)
-            if row.applied:
-                return _applied_result(row)
-            agent = get_agent(row.agent)
-            thread = session.get(AssistThread, row.thread_id)
-            if agent is None or thread is None or thread.agent_token != row.thread_token:
-                raise ProposalNotFound(proposal_id)
-            items = stored_items(row)
-            chosen = _chosen(list(selected), len(items))
-            thread_id, groups = row.thread_id, loads(row.groups, [])
-        ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
-        steps = []
-        for index in chosen:
-            item = items[index]
-            if _target_moved(ctx, item):
-                result = ActionResult(False, None, TARGET_CHANGED)
-            else:
-                result = run_action(ctx, item["action"], item.get("args") or {},
-                                    actor=actor or actor_for(agent), allowed=agent.actions)
-            steps.append(step_for(item["action"], item.get("args"), result))
-        message = _message(steps)
-        with Session(db) as session:
-            row = session.get(AgentProposal, proposal_id)
-            if row is not None:
-                row.applied, row.applied_at = True, utcnow()
-                row.selected = dumps(chosen)
-                row.groups = dumps(_with_choice(groups, set(chosen)))
-                row.applied_steps, row.applied_message = dumps(steps), message
-                session.add(row)
-                session.commit()
-        return {"applied": True, "steps": steps, "message": message}

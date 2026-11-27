@@ -99,3 +99,132 @@ describe('a chip without them', () => {
     expect(item.checks).toEqual(['fine'])
   })
 })
+
+describe('a row the reader can change', () => {
+  const statement = {
+    index: 0,
+    label: 'Write the text about you',
+    detail: 'text: I build batteries.',
+    selected: true,
+    fields: [{ key: 'statement', label: 'About you', kind: 'text', value: 'I build batteries.', limit: 2000 }],
+  }
+  const area = {
+    index: 1,
+    label: 'Add the area Cell chemistry',
+    detail: null,
+    selected: true,
+    fields: [
+      { key: 'label', label: 'Name', kind: 'line', value: 'Cell chemistry', limit: 200 },
+      { key: 'description', label: 'What you want to know', kind: 'note', value: 'New cathodes.', limit: 600 },
+      { key: 'details', label: 'Details', kind: 'chips', value: [{ name: 'Sodium-ion', on: true }, { name: 'Solid state', on: false }], limit: 200 },
+    ],
+  }
+  const withAdd = (items: Array<Record<string, unknown>>, add: Record<string, unknown>): AgentProposal => {
+    const clean = cleanProposal({ id: 2, intro: '', button: 'Add these areas', applied: false, applied_steps: [], groups: [{ label: 'Areas', items, add }] })
+    if (!clean) throw new Error('the test proposal was refused')
+    return clean
+  }
+  const areaRow = {
+    kind: 'area',
+    label: 'Add an area of your own',
+    fields: [
+      { key: 'label', label: 'Name', kind: 'line', value: '', limit: 200 },
+      { key: 'description', label: 'What you want to know', kind: 'note', value: '', limit: 600 },
+    ],
+  }
+  const answer = { applied: true, steps: [], message: '' }
+
+  it('shows the text in a box with its length, and sends only what the reader changed', async () => {
+    const onApply = vi.fn().mockResolvedValue(answer)
+    render(<ProposalCard proposal={proposal([statement])} onApply={onApply} />)
+    const box = screen.getByRole('textbox', { name: 'About you of Write the text about you' })
+    expect(box).toHaveValue('I build batteries.')
+    expect(screen.getByText('18 of 2,000 characters')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Put the draft back' })).toBeNull()
+    fireEvent.change(box, { target: { value: 'I design battery cells.' } })
+    expect(screen.getByText('23 of 2,000 characters')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add the sources (1)' }))
+    await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [0], edits: { '0': { statement: 'I design battery cells.' } }, added: [] }))
+  })
+
+  it('puts the draft back, and then sends no change', async () => {
+    const onApply = vi.fn().mockResolvedValue(answer)
+    render(<ProposalCard proposal={proposal([statement])} onApply={onApply} />)
+    const box = screen.getByRole('textbox', { name: 'About you of Write the text about you' })
+    fireEvent.change(box, { target: { value: 'Something else.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Put the draft back' }))
+    expect(box).toHaveValue('I build batteries.')
+    fireEvent.click(screen.getByRole('button', { name: 'Add the sources (1)' }))
+    await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [0], edits: {}, added: [] }))
+  })
+
+  it('switches a row off with its box, and on again when the reader changes it', () => {
+    render(<ProposalCard proposal={proposal([area])} onApply={vi.fn()} />)
+    const box = screen.getByRole('checkbox', { name: 'Add the area Cell chemistry' })
+    fireEvent.click(box)
+    expect(box).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Add the sources (0)' })).toBeDisabled()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name of Add the area Cell chemistry' }), { target: { value: 'Cell materials' } })
+    expect(box).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Add the sources (1)' })).toBeEnabled()
+  })
+
+  it('sends the details that are switched on, with one the reader typed', async () => {
+    const onApply = vi.fn().mockResolvedValue(answer)
+    render(<ProposalCard proposal={proposal([area])} onApply={onApply} />)
+    const details = screen.getByRole('group', { name: 'Details of Add the area Cell chemistry' })
+    expect(within(details).getByRole('button', { name: 'Sodium-ion' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(details).getByRole('button', { name: 'Solid state' }))
+    fireEvent.click(within(details).getByRole('button', { name: 'Sodium-ion' }))
+    const add = within(details).getByRole('textbox', { name: /Add a detail/ })
+    fireEvent.change(add, { target: { value: 'Dry electrodes' } })
+    fireEvent.keyDown(add, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add the sources (1)' }))
+    await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [1], edits: { '1': { details: ['Solid state', 'Dry electrodes'] } }, added: [] }))
+  })
+
+  it('counts a row of the reader once it has a name, and sends it with its group', async () => {
+    const onApply = vi.fn().mockResolvedValue(answer)
+    render(<ProposalCard proposal={withAdd([area], areaRow)} onApply={onApply} />)
+    expect(screen.getByRole('button', { name: 'Add these areas (1)' })).toBeEnabled()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Add an area of your own' }), { target: { value: 'Battery recycling' } })
+    expect(screen.getByRole('button', { name: 'Add these areas (2)' })).toBeEnabled()
+    // A second empty row appears, so another area can follow.
+    expect(screen.getAllByRole('textbox', { name: 'Add an area of your own' })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Add these areas (2)' }))
+    await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [1], edits: {}, added: [{ group: 0, values: { label: 'Battery recycling' } }] }))
+  })
+
+  it('keeps the sources the agent did not recommend under a folded line', () => {
+    const source = (index: number, name: string, selected: boolean) => ({
+      index,
+      label: 'Add the feed ' + name + '.example/rss',
+      detail: null,
+      selected,
+      site: name + '.example',
+      checks: ['feed found', '12 items'],
+      fields: [{ key: 'name', label: 'Name', kind: 'line', value: name, limit: 200 }],
+    })
+    render(<ProposalCard proposal={proposal([source(0, 'agency', true), source(1, 'journal', false), source(2, 'trade', false)])} onApply={vi.fn()} />)
+    const fold = screen.getByText('More that passed the test (2)').closest('details') as HTMLElement
+    expect(fold).not.toHaveAttribute('open')
+    expect(within(fold).getAllByRole('checkbox', { hidden: true })).toHaveLength(2)
+    expect(screen.getByText('agency.example')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add the sources (1)' })).toBeEnabled()
+  })
+
+  it('drops a field of the wrong form, so the item is shown as a chip', () => {
+    const broken = { ...statement, fields: [{ key: 'statement', label: 'About you', kind: 'text', value: 5 }] }
+    render(<ProposalCard proposal={proposal([broken])} onApply={vi.fn()} />)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Write the text about you' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('locks the rows and hides the empty row once the proposal is applied', () => {
+    const applied = { ...withAdd([area], areaRow), applied: true }
+    render(<ProposalCard proposal={applied} onApply={vi.fn()} />)
+    expect(screen.getByRole('checkbox', { name: 'Add the area Cell chemistry' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Name of Add the area Cell chemistry' })).toBeDisabled()
+    expect(screen.queryByRole('textbox', { name: 'Add an area of your own' })).toBeNull()
+  })
+})
