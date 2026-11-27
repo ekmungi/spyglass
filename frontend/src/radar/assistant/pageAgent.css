@@ -331,6 +331,18 @@ textarea.r-prop__in {
   color: var(--ink-2);
   cursor: pointer;
 }
+/* The sites that could not be read: a plain list, nothing to choose. */
+.r-prop__unread {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.r-prop__unread strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
 .r-prop > .r-btn {
   margin-top: var(--space-3);
 }

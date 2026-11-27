@@ -90,7 +90,7 @@ You ask for actions, or offer a proposal, with one block at the end of your repl
 - The block opens with a line of three backticks followed at once by the word spyglass-action,
   and ends with a line of three backticks, as in the examples below.
 - It holds JSON with exactly one key: "actions" or "proposal". Nothing else goes in the block.
-- "actions" is a list of at most 20 entries `{"name": ..., "args": {...}}`. Use only the names in the
+- "actions" is a list of at most 40 entries `{"name": ..., "args": {...}}`. Use only the names in the
   list of actions below, with inputs that match each action's input_schema.
 - "proposal" holds "intro" (one or two sentences), "groups" and "button". Each group has a "label"
   and "items". Each item has a "label" (a short note on why you suggest it), "selected" (true or

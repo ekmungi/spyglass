@@ -228,3 +228,40 @@ describe('a row the reader can change', () => {
     expect(screen.queryByRole('textbox', { name: 'Add an area of your own' })).toBeNull()
   })
 })
+
+describe('what a proposal says besides its items', () => {
+  const source = { index: 0, label: 'Add the feed agency.example/rss', detail: null, selected: true, site: 'agency.example', fields: [{ key: 'name', label: 'Name', kind: 'line', value: 'Agency', limit: 200 }] }
+  const withUnread = (): AgentProposal => {
+    const clean = cleanProposal({
+      id: 3,
+      intro: '',
+      button: 'Add to my sources',
+      applied: false,
+      applied_steps: [],
+      groups: [
+        { label: 'Battery rules', items: [source] },
+        { label: 'Could not be read', items: [], unread: [{ site: 'broken.example', reason: 'Spyglass found no feed it can read at the address that was tried.' }, { site: 5 }] },
+      ],
+    })
+    if (!clean) throw new Error('the test proposal was refused')
+    return clean
+  }
+
+  it('lists the sites that could not be read, with nothing to choose among them', () => {
+    render(<ProposalCard proposal={withUnread()} onApply={vi.fn()} />)
+    expect(screen.getByText('Could not be read')).toBeInTheDocument()
+    expect(screen.getByText('broken.example')).toBeInTheDocument()
+    expect(screen.getByText('Spyglass found no feed it can read at the address that was tried.')).toBeInTheDocument()
+    // The malformed entry is dropped, and the list adds nothing to the count.
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Add to my sources (1)' })).toBeEnabled()
+  })
+
+  it('shows what follows an applied proposal under its steps, and nothing before it is applied', () => {
+    const after = <button type="button">Find sources for these areas</button>
+    const { rerender } = render(<ProposalCard proposal={withUnread()} after={after} onApply={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Find sources for these areas' })).toBeNull()
+    rerender(<ProposalCard proposal={{ ...withUnread(), applied: true }} after={after} onApply={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Find sources for these areas' })).toBeInTheDocument()
+  })
+})

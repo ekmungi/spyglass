@@ -211,6 +211,8 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
     tested is not chosen in advance (`feed_checks`). Feed chips of one group are ordered by kind.
     Groups left without items are removed, and removals are gathered at the end in a group of their
     own. A group that takes a row of the reader's own holds its template (`edits.add_template`).
+    A proposal of sources ends with the sites Spyglass tested in the conversation and could not
+    read (`feed_checks.unread_sites`), in a group without items.
     """
     groups: list[dict] = []
     removals: list[dict] = []
@@ -245,6 +247,12 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
                            **({"add": template} if template else {})})
     if removals:
         groups.append({"label": "Remove", "items": removals})
+    offered = [item for group in groups for item in group["items"]]
+    unread = (feed_checks.unread_sites(checks or {}, offered)
+              if any(item["action"] == feed_checks.CHECKED for item in offered) else [])
+    if unread:
+        # A group without items: it only tells the reader which sites could not be read.
+        groups.append({"label": feed_checks.UNREAD_LABEL, "items": [], "unread": unread})
     return CheckedProposal(one_line(proposal.intro, MAX_INTRO),
                            one_line(proposal.button, MAX_GROUP_LABEL), groups, dropped, outside)
 
@@ -286,6 +294,7 @@ def proposal_view(row: AgentProposal) -> dict:
             items.append(shown)
             index += 1
         add = edits.add_view(group.get("add"))
-        groups.append({"label": group.get("label", ""), "items": items, **({"add": add} if add else {})})
+        groups.append({"label": group.get("label", ""), "items": items, **({"add": add} if add else {}),
+                       **({"unread": group["unread"]} if group.get("unread") else {})})
     return {"id": row.id, "intro": row.intro, "groups": groups, "button": row.button,
             "applied": bool(row.applied), "applied_steps": loads(row.applied_steps, [])}

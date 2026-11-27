@@ -11,11 +11,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlmodel import Session, select
 
+from spyglass_service.feed_registry import NotAFeedError
 from spyglass_service.models import Feed
 from spyglass_service.radar import netguard
 from spyglass_service.radar.actions import feed_actions
 from spyglass_service.radar.actions.registry import ActionContext, run_action
-from spyglass_service.radar.agents import edits
+from spyglass_service.radar.agents import edits, feed_checks
 from spyglass_service.radar.agents.conversations import thread_view
 from spyglass_service.radar.agents.proposals import ProposalChoiceError, apply_proposal
 from spyglass_service.radar.profile import get_profile
@@ -264,6 +265,36 @@ def test_a_row_for_a_group_that_takes_none_changes_nothing(db, settings):
         with pytest.raises(ProposalChoiceError):
             apply_proposal(db, settings, None, shown["id"], [0], added=added)
     assert profile_of(db).get("statement", "") == ""
+
+
+# --- the sites that could not be read ---
+
+def test_a_proposal_of_sources_ends_with_the_sites_spyglass_could_not_read(db, settings, monkeypatch, area):
+    def read(url):
+        if "broken" in url:
+            raise NotAFeedError(url, "not_a_feed", "That address is not a feed.")
+        return {"title": "A feed", "items": 12, "newest": datetime.now(UTC).isoformat()}
+
+    monkeypatch.setattr(feed_actions, "_read_feed", read)
+    monkeypatch.setattr(netguard, "resolve", lambda host: ["93.184.216.34"])
+    shown = offer(db, settings, [("Battery rules", [item(
+        "sources_add_feed", {"url": GOOD, "name": "Battery agency", "areas": ["rules"]})])],
+        agent="sources", before=[calls(("sources_test_feed", {"url": GOOD}),
+                                       ("sources_test_feed", {"url": "https://broken.example/rss"}),
+                                       ("sources_test_feed", {"url": "https://www.broken.example/feed"}))])
+    last = shown["groups"][-1]
+    assert last["label"] == "Could not be read" and last["items"] == []
+    assert last["unread"] == [{"site": "broken.example", "reason": feed_checks.UNREAD_REASON}]
+    # The group holds nothing to choose, so the indexes of the items are as before.
+    assert [i["index"] for g in shown["groups"] for i in g["items"]] == [0]
+
+
+def test_a_proposal_without_sources_never_lists_unread_sites():
+    failed = {"https://broken.example/rss": {"works": False, "items": 0, "newest": None}}
+    assert feed_checks.unread_sites(failed, []) == [{"site": "broken.example",
+                                                     "reason": feed_checks.UNREAD_REASON}]
+    offered = [{"action": "sources_add_feed", "args": {"url": "https://broken.example/other.xml"}}]
+    assert feed_checks.unread_sites(failed, offered) == []
 
 
 # --- the reading of one change ---

@@ -42,7 +42,10 @@ function cleanGroup(value: unknown): ProposalGroup | null {
       site: isText(entry.site) ? entry.site : null,
     })
   }
-  return { label: value.label, items, add: cleanAddRow(value.add) }
+  const unread = Array.isArray(value.unread)
+    ? value.unread.flatMap((entry) => (isObject(entry) && isText(entry.site) && isText(entry.reason) ? [{ site: entry.site, reason: entry.reason }] : []))
+    : []
+  return { label: value.label, items, add: cleanAddRow(value.add), unread }
 }
 
 /** A proposal with at least one chip, or null when it has no groups, no chips or a chip without an index. */

@@ -18,8 +18,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 # The opening of a block; the block ends at the next three backticks.
 MARKER = "```spyglass-action"
 CLOSE = "```"
-# The most actions one block may ask for, and the most items one proposal may hold.
-MAX_CALLS = 20
+# The most actions one block may ask for, and the most items one proposal may hold. Forty actions let
+# the Following assistant look up a handful of sites for each of several areas in its first reply,
+# the only reply in which it may choose addresses itself.
+MAX_CALLS = 40
 MAX_ITEMS = 60
 # The most further values an item may offer for one input, and the longest of them.
 MAX_OPTIONS = 20
@@ -259,7 +261,7 @@ def _read_block(body: str) -> tuple[list[ActionCall], Proposal | None, str | Non
 def parse_reply(text: str) -> ParsedReply:
     """Read a whole reply: its words without the block, and the calls or the proposal it holds.
 
-    Broken JSON, two blocks, an unclosed block, an unknown key, more than 20 calls or more than 60
+    Broken JSON, two blocks, an unclosed block, an unknown key, more than 40 calls or more than 60
     items give `error` and neither calls nor a proposal.
     """
     words, blocks, unclosed = split_blocks(text or "")

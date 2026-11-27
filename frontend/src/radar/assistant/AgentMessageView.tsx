@@ -1,8 +1,10 @@
 // AgentMessageView: one turn in a page agent's conversation. The reader's turn is a bubble with the
 // files attached to it as pills. The agent's turn is its steps, its words, then its proposal.
-import { IconAttach } from '../ui'
-import type { ApplyResult, ProposalChoice } from './agentApi'
+import { Button, IconAttach } from '../ui'
+import { SOURCES_MESSAGE } from '../today/setupActions'
+import type { AgentProposal, ApplyResult, ProposalChoice } from './agentApi'
 import { AnswerMarkdown } from './answerMarkdown'
+import { openPageAgentWith } from './pageAgentStore'
 import { ProposalCard } from './ProposalCard'
 import { StepList } from './StepList'
 import type { UiAgentMessage } from './useAgentThread'
@@ -19,6 +21,23 @@ export function FilePill({ name, onRemove }: { name: string; onRemove?: () => vo
         </button>
       )}
     </span>
+  )
+}
+
+/** The action that adds an area; an applied proposal that ran it is followed by the search for sources. */
+const ADD_AREA = 'profile_add_section'
+export const FIND_SOURCES_FOR_AREAS = 'Find sources for these areas'
+
+/**
+ * The button under an applied proposal that added at least one area. It starts the search for sources
+ * in a new conversation, because the assistant looks sites up only in the first reply of one.
+ */
+function AfterAreas({ proposal }: { proposal: AgentProposal }) {
+  if (!proposal.applied || !proposal.applied_steps.some((step) => step.ok && step.action === ADD_AREA)) return null
+  return (
+    <Button size="sm" variant="secondary" className="r-prop__next" onClick={() => openPageAgentWith('sources', SOURCES_MESSAGE, { fresh: true })}>
+      {FIND_SOURCES_FOR_AREAS}
+    </Button>
   )
 }
 
@@ -63,6 +82,7 @@ export function AgentMessageView({
           key={proposal.id}
           proposal={proposal}
           note={message.appliedNote}
+          after={<AfterAreas proposal={proposal} />}
           onApply={(choice) => onApply(message.key, proposal.id, choice)}
         />
       )}

@@ -74,10 +74,18 @@ export interface ProposalAddRow {
   fields: ProposalField[]
 }
 
+/** A site the service tested in the conversation and could not read, with its own words about it. */
+export interface UnreadSite {
+  site: string
+  reason: string
+}
+
 export interface ProposalGroup {
   label: string
   items: ProposalItem[]
   add?: ProposalAddRow | null
+  /** The sites that could not be read; a group that holds them has no items. */
+  unread?: UnreadSite[]
 }
 
 /** What one press sends: the chosen indexes, the changed values by item index, and the filled-in rows. */

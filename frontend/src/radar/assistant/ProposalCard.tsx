@@ -3,7 +3,7 @@
 // whose values the reader changes in place, and a group can end with an empty row for something of
 // the reader's own. The button counts what is chosen, and one press writes it as it stands. Once
 // applied, everything is locked and the steps that were carried out are shown, with no button.
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/errors'
 import { Button } from '../ui'
 import type { AgentProposal, ApplyResult, FieldValue, ProposalChoice, ProposalGroup, ProposalItem } from './agentApi'
@@ -35,11 +35,14 @@ function foldedRows(group: ProposalGroup, locked: boolean): ProposalItem[] {
 export function ProposalCard({
   proposal,
   note,
+  after,
   onApply,
 }: {
   proposal: AgentProposal
   /** The sentence the service returned when this proposal was applied just now, if it was. */
   note?: string
+  /** What follows an applied proposal, such as the button that leads on to the next thing to do. */
+  after?: ReactNode
   onApply: (choice: ProposalChoice) => Promise<ApplyResult>
 }) {
   const [chosen, setChosen] = useState<Set<number>>(() => suggested(proposal))
@@ -122,6 +125,15 @@ export function ProposalCard({
                 ))}
               </div>
             )}
+            {(group.unread?.length ?? 0) > 0 && (
+              <ul className="r-prop__unread">
+                {group.unread?.map((entry) => (
+                  <li key={entry.site}>
+                    <strong>{entry.site}</strong> <span>{entry.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {add &&
               firstKey &&
               !locked &&
@@ -135,6 +147,7 @@ export function ProposalCard({
         <>
           <StepList steps={proposal.applied_steps} label="What was put in" />
           {note && <p className="r-prop__note">{note}</p>}
+          {after}
         </>
       ) : (
         <>

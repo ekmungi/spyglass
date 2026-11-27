@@ -17,7 +17,7 @@ from sqlalchemy import Engine as DbEngine
 from sqlmodel import Session
 
 from spyglass_service.radar.agents import ids
-from spyglass_service.radar.agents.addresses import address_key
+from spyglass_service.radar.agents.addresses import address_key, host_of
 from spyglass_service.radar.agents.protocol import ProposalItem
 from spyglass_service.radar.models import AssistThread, dumps, loads
 from spyglass_service.radar.source_ties import KIND_LABELS, SOURCE_KINDS
@@ -28,6 +28,13 @@ TESTED = "sources_test_feed"
 # The most addresses whose checks a conversation keeps; the oldest go first.
 MAX_KEPT = 300
 UNTESTED = "not tested yet"
+# The group Spyglass adds to a proposal of sources for the sites it tested in the conversation and
+# could not read, and what it says about each. The words are Spyglass's own: the reason a site gave
+# is text from outside and is never shown.
+UNREAD_LABEL = "Could not be read"
+UNREAD_REASON = "Spyglass found no feed it can read at the address that was tried."
+# The most such sites one proposal lists.
+MAX_UNREAD = 20
 UNTESTED_DETAIL = "not tested yet; Spyglass tests it when you add it"
 
 
@@ -151,3 +158,19 @@ def order_by_kind(items: list[dict]) -> list[dict]:
     for slot, item in zip(slots, ordered, strict=True):
         out[slot] = item
     return out
+
+
+def unread_sites(checks: dict[str, dict], offered: list[dict]) -> list[dict]:
+    """The sites whose test failed in the conversation and that the proposal offers no source of.
+
+    `checks` are the conversation's feed tests by address, `offered` the kept items of the
+    proposal. Each entry is `{"site": host, "reason": UNREAD_REASON}`; a site appears once.
+    """
+    have = {host_of((item.get("args") or {}).get("url") or "") for item in offered
+            if item.get("action") == CHECKED}
+    sites: list[str] = []
+    for address, entry in checks.items():
+        host = host_of(address)
+        if host and not entry.get("works") and host not in have and host not in sites:
+            sites.append(host)
+    return [{"site": site, "reason": UNREAD_REASON} for site in sites[:MAX_UNREAD]]
