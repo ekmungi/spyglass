@@ -50,20 +50,35 @@ def test_each_example_block_is_one_the_agent_may_send(name):
     assert kinds == {"actions", "proposal"}
 
 
-def test_the_profile_file_holds_the_interview():
+def test_the_profile_file_holds_the_introduction_interview():
     text = load_instructions(AGENTS["profile"])
-    assert "three questions, one at a time" in text
-    for action in ("profile_set_statement", "profile_add_section", "profile_add_topic",
-                   "profile_add_avoid"):
-        assert action in text
-    assert "ONE proposal" in text
+    assert "## Introduce yourself" in text and "three to five questions, one at a time" in text
+    for aim in ("background", "fields", "how expert", "point of view", "never show"):
+        assert aim in text.lower(), aim
+    assert "profile_set_statement" in text and "profile_add_avoid" in text
+    for action in ("profile_add_section", "profile_add_topic", "profile_add_detail", "sources_"):
+        assert action not in text, action
+    assert "ONE proposal with two groups" in text
+    assert "two or three sentences, at most 60 words" in text and "no wishes" in text
 
 
-def test_the_sources_file_holds_its_own_part():
+def test_the_profile_file_sends_areas_and_sources_to_the_following_page():
+    text = load_instructions(AGENTS["profile"])
+    other = text.split("## When a request belongs to another page")[1]
+    assert "Areas of interest, their details, feeds" in other and "the\n  Following page" in other
+
+
+def test_the_following_file_holds_its_two_jobs_and_the_rules_of_a_proposal_of_sources():
     text = load_instructions(AGENTS["sources"])
-    for words in ("Spyglass tests each feed the reader chooses", "profile_read",
-                  "do not add the source", "sources_add_builtin", "watch_add_name"):
-        assert words in text
+    for words in ("## Job 1: the areas of interest", "## Job 2: sources for the areas",
+                  "four to seven areas at most", "never narrower than a\n  field", "profile_read",
+                  "FIRST reply", "Propose only feeds that Spyglass found and that worked",
+                  "still empty", "has no feed, so\n  Spyglass cannot read it yet",
+                  "Never propose a search, a followed subject or a name to watch",
+                  "a new conversation is needed", "sources_set_areas", "sources_set_kind",
+                  "do not add the source", "sources_add_builtin"):
+        assert words in text, words
+    assert "watch_" not in text and "profile_add_topic" not in text
 
 
 def test_the_settings_file_says_a_key_is_never_handled():
