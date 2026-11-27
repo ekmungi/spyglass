@@ -9,10 +9,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [0.70.0] - 2026-11-26
 
-A new Spyglass starts empty. It has no built-in profile, sections, topics, feeds or searches, and it
-collects and judges nothing until you have set up an AI engine, written a profile and added at least
-one source. The assistant helps with all three. Every page now has an assistant button, and on
-Profile, Sources and Settings it opens an assistant that changes that page for you.
+A new Spyglass starts empty. It has no built-in profile, areas of interest, details, feeds or searches,
+and it collects and judges nothing until you have set up an AI engine, introduced yourself, named at
+least one area of interest and added at least one source. The assistant helps with all four. Every page
+now has an assistant button, and on Profile, Following and Settings it opens an assistant that changes
+that page for you.
 
 An existing data folder keeps what it had. The first start after the upgrade writes down what the
 earlier release provided, so what you read does not change.
@@ -24,7 +25,7 @@ this release". Use an assistant only with pages, feeds and files that you trust.
 
 ### Added
 - **An engine menu in the chat of the page assistants.** Under the title of the assistant of
-  Profile, Sources and Settings, a control shows which AI engine and model answer, with the engine's
+  Profile, Following and Settings, a control shows which AI engine and model answer, with the engine's
   mark. Press it to choose another engine, or another model of the engine in use, without leaving
   the chat. The menu changes the same saved setting as **The assistant** in **Settings**, on the
   **AI engines** tab, so the chat and Settings always agree and each shows a change made in the
@@ -33,27 +34,42 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   earlier one. The assistant of Today, the Feed and the reader uses the same menu for its pick, which
   this browser remembers. The Help topics "What the AI does in Spyglass" and "Which AI does what" say
   so. The engine itself is still only yours to choose: no assistant can change it.
-- **An empty start.** Until an AI engine, a profile and a source exist, **Today** shows "Set up
-  Spyglass" with four steps, each saying what it is for and what you do: set up the AI, introduce
-  yourself, choose where your material comes from, and your first brief, which starts by itself.
-  Until then no collector runs for news, Hacker News, community papers, the watch list, feeds,
-  Raindrop or newsletter mail, and nothing is judged and no brief is composed. The polls that pick up
-  links you send in (the Slack channel and the mail label), the live Slack connection, embeddings and
-  backups keep running, and a link you send in by hand is stored. A request that needs a missing
-  step answers with a plain sentence that says which one. When the last step is done, a first
-  collection starts within half a minute.
-- **A profile in parts.** The Profile page can save a statement without sections, or sections
-  without a statement, and says what is still missing. A profile counts as complete when it has a
-  statement and at least one section.
+- **An empty start.** Until an AI engine, a few words about you, an area of interest and a source
+  exist, **Today** shows "Set up Spyglass" with five steps, each saying what it is for and what you
+  do: set up the AI, introduce yourself, your areas of interest, sources for your areas, and your
+  first brief, which starts by itself. Until then no collector runs for news, Hacker News, community
+  papers, the watch list, feeds, Raindrop or newsletter mail, and nothing is judged and no brief is
+  composed. The polls that pick up links you send in (the Slack channel and the mail label), the live
+  Slack connection, embeddings and backups keep running, and a link you send in by hand is stored. A
+  request that needs a missing step answers with a plain sentence that says which one. When the last
+  step is done, a first collection starts within half a minute.
+- **A profile in parts.** The Profile page can save the text about you without an area, and says what is
+  still missing. A profile counts as complete when it has a text about you and at least one area of
+  interest, and the set-up state tells apart the introduction and the areas.
 - **One engine for both jobs where possible.** When you never chose an engine for the daily
   judging, Spyglass uses the first of the four engines that can do it (OpenRouter, Google Gemini,
   Claude Code, Antigravity) that you set up: a key is present, or you switched on the local program
   in Settings. A program that is only installed on the computer is never used, and Spyglass does not
   count as set up because of it. A choice you made is kept. **AI engines** now says for
   each engine whether it can also do the daily judging.
-- **Sources in three tabs.** **From you**, **Feeds** and **Watch**. The Watch page moved into the
-  Watch tab and left the side bar, and an old Watch address opens the tab. The tab is in the address
-  (`#/sources?tab=feeds`), so a reload stays on it.
+- **The Following page: areas of interest and sources.** One page with no tabs, which replaces the
+  Sources page. **Add area** and **Add source** sit under one line of counts. Each area is a box with its
+  description, its details as chips, how many stories of the last 30 days were judged for it, and a menu
+  to edit, move up, move down and remove it. Inside it are its sources, one row each: the name, a small
+  tag for its kind, its state (working, quiet, failing or off) with a sentence, how many stories it
+  brought in 30 days and how many were judged good enough for a brief, a switch, and a menu to change its
+  areas, make it general, set its kind, test it now, rename it and remove it. An area that nothing reads
+  for says so and has a **Find sources** button. Boxes follow for **General outlets**, **Not yet
+  assigned** (only when it holds something), **Sent by you** and, only for a folder that already has
+  watch names or followed subjects, the closed box **Names and searches (the earlier way)**.
+- **Areas of interest and their details.** An area is a broad field you follow: a name and a description
+  of what you want to know. Details are optional short subjects inside an area and are never searched.
+  Removing an area also removes its details and takes it off every source, and the confirmation says
+  how many.
+- **Sources are tied to areas and have a kind.** A source serves one or more areas, serves every area
+  (general), or is not yet assigned. A kind says who is speaking: Authorities, Organisations, Research,
+  News or Voices. A source you add by hand gets a suggested kind that you can change. This changes the
+  page, the counts and the proposals of the assistant; it does not change how a story is judged.
 - **Hacker News and community papers as feed-list entries.** Under **Feeds**, **Add a source** offers
   the two by name. Each is a row you can switch off or remove, like any feed. An entry you add reads
   the Hacker News front page, and an entry can carry its own search text.
@@ -71,27 +87,28 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   which a Spyglass keeps its keys, so two copies on one computer can keep separate keys.
 - **An assistant for every page.** A button at the top right of each page opens the assistant. On
   the Feed, Today and the reader it is the assistant that answers about your material. On Profile,
-  Sources and Settings it is that page's agent, with one conversation of its own. An agent changes
+  Following and Settings it is that page's agent, with one conversation of its own. An agent changes
   only its own page, through a fixed list of built-in actions, and it lists each step it took.
   - It can interview you, or read a link or an attached PDF or text file (up to 20 MB), and it
     proposes what it found as chips that you switch on or off. Spyglass writes only the chips you
     left on, and lists each write.
-  - On Sources, a direct request is carried out at once only when you named the thing in your own
-    message: the site of an address, the name of a feed, a watch name or a subject. A removal always
-    goes through a proposal.
+  - On Following, a direct request is carried out at once only when you named the thing in your own
+    message: the name of a new area, the area or source to change, the site of a feed or the name of
+    a built-in source. A removal always goes through a proposal.
   - After an agent has read a page or a file, every change it wants is offered as a proposal, and it
     may open only addresses on sites you named. The protection lasts for the whole conversation and
     only rises; it does not end with the answer, and a new conversation starts clean. The calls
     inside one reply are judged by the level at the start of that reply.
   - A chip shows everything that choosing it does. Spyglass writes the whole text of a chip itself
-    from the stored action (the name, the search words, a note, an address), and shows the address it
+    from the stored action (the name, what it is for, its kind, an address), and shows the address it
     opens. The agent's own words are never shown on a chip.
-  - The Profile agent can write the statement, the sections, the topics and the leave-out lines.
-    The Sources agent can find, test, add, rename, switch and remove feeds, add or remove Hacker News
-    and community papers, send a link, follow names and subjects, and read the profile and the state of
-    each source. Following a subject through the Sources agent adds no topic to the profile. The
-    Settings agent can change the brief time and time zone, how often Spyglass collects, the reading
-    settings and the other plain settings, and switch a privacy protection on.
+  - The Profile agent can write the text about you and the leave-out lines. The Following agent can
+    add, rename, describe, move and remove areas and their details, find, test, add, rename, switch and
+    remove feeds, add or remove Hacker News and community papers, say what each source is for and its
+    kind, send a link, and read the profile and the state of each source. No agent creates a news
+    search, a followed subject or a watch name. The Settings agent can change the brief time and time
+    zone, how often Spyglass collects, the reading settings and the other plain settings, and switch
+    a privacy protection on.
   - Keys, the fields of the connectors (the Slack channel, the mail address and the two mail
     labels), the choice of the engine that does the daily judging, its fallback list and the
     assistant's default engine, the addresses of engines and servers, the commands that Spyglass
@@ -127,29 +144,50 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   page and the help item about the AI now point to their topics.
 
 ### Changed
-- A followed search is called a **subject** everywhere. "Topic" is a word of the Profile page only.
-  The follow-from-an-article dialog, its message ("Following 2 subjects") and the reader's menu entry
-  ("Follow subjects from this article") use the new word.
-- The news search looks for the subjects you follow and for nothing else. A topic of your profile no
-  longer searches by itself.
+- **Words.** The word "section" is now "area" (or "area of interest") and the word "topic" is now
+  "detail" wherever you read them: the Feed's tabs and filters, the reader, the tooltips, the empty
+  states, the assistants' panels, the Settings pages, the Help and the sample content. A followed search
+  is called a **subject** everywhere, and the follow-from-an-article dialog and the reader's menu entry
+  ("Follow subjects from this article") use that word.
+- **Set-up has five steps** (the AI, introduce yourself, your areas of interest, sources for your areas,
+  and your first brief). A step opens only when the steps before it are done, and the page shows a
+  green check beside each step that is done. The step for areas opens the Following assistant on a new
+  conversation with an invitation to name areas, and the step for sources opens it on another new
+  conversation to find sources for every area that has none.
+- **The Profile page** keeps four parts: About you, Your projects, Leave out and Learned. When the
+  profile was changed elsewhere since you opened the page, saving is refused with the service's
+  sentence and **Reload the profile** offers to read it again; what you typed stays until you choose it.
+- **The Profile assistant** now interviews you in three to five questions, one at a time, to understand
+  who you are, and proposes only the short text about you and lines to leave out. It no longer changes
+  areas or details; it sends such a request to the Following page.
+- **The Following assistant** (the former Sources assistant) names areas, suggests four to seven from your
+  profile, a page or a file, and finds two to five trusted sources for each area, with their kinds. It
+  looks each site up and tests it in its first reply of a conversation, which can take a few minutes,
+  and proposes only feeds that Spyglass found and that work. Each source chip shows its kind and the
+  checks that passed ("feed found", "12 items", "newest 3 hours ago"). It never creates a search, a
+  subject or a watch name.
+- The Help describes areas of interest, sources with a kind, the one Following page, five set-up steps
+  and the earlier way of names and searches; the box for it is described as shown only for a data folder
+  that already has them.
+- The news search looks for the subjects you follow and for nothing else. A detail of an area is never
+  searched.
 - **Not set up** replaces "Not configured" on the From you rows, and each one that is not set up
   links to its form under Plugins and tools.
 - Removing Hacker News or the community papers removes only the source. The items it already
   collected stay.
-- The Feed's section tabs come from your own profile and show none while there is no profile.
+- The Feed's tabs for areas come from your own areas and show none while there is no area, and the brief calls its own parts parts.
 - The help page has a group "Setting up Spyglass" and every task that named a settings file for
   Raindrop, Slack or the mail label now points to Settings, Plugins and tools.
 - Privacy and safety now describes what an agent sends to the AI service. The sample subject in the
   interface's demonstration data no longer names a regulator.
-- **Sections are rows that open.** On Sources (Feeds, Watch, From you), on every part of Profile, and
-  on the Settings tabs General, Plugins and tools, Appearance, Bringing things in, Vault and filing,
-  and Privacy and usage, each section is now one row with its name, a short note and an arrow, so the
-  sections no longer read as one long text. The first row of a page or tab is open on a first visit
-  and the others are closed. Spyglass remembers on this computer which rows you opened. A row that
-  holds an error message, a failing feed or text you typed and did not save stays open, and a link
-  that points into a section, such as the set-up link for Slack, opens it and scrolls to it. On the
-  Watch tab, the Not of interest list is now a row like the others. The AI engines and Danger zone
-  tabs keep their own design.
+- **Parts of the pages are rows that open.** On Following, on every part of Profile, and on the Settings
+  tabs General, Plugins and tools, Appearance, Bringing things in, Vault and filing, and Privacy and
+  usage, each part is now one row with its name, a short note and an arrow, so the parts no longer read
+  as one long text. The first row of a page or tab is open on a first visit and the others are closed;
+  on Following the boxes of the areas, General outlets and Not yet assigned are open. Spyglass remembers
+  on this computer which rows you opened. A row that holds an error message, a failing source or text
+  you typed and did not save stays open, and a link that points into a row, such as the set-up link
+  for Slack, opens it and scrolls to it. The AI engines and Danger zone tabs keep their own design.
 - **The AI engines tab shows the owners' own marks.** Antigravity, Claude (also shown for Claude
   Code, because Anthropic's press kit has no mark of Claude Code on its own), LM Studio, Ollama,
   OpenAI (also shown for Codex CLI, an OpenAI product) and OpenRouter show the picture files that
@@ -175,6 +213,10 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   (an old settings file or environment that names them is still accepted, and they are ignored) and its
   address. Stories it collected earlier stay.
 - The **Searches** tab of Sources, the **Watch** entry of the side bar and the built-in feed seed.
+- The **Sources** page with its three tabs, and the **Sections** and **Topics** tabs of the Profile
+  page. The Following page replaces the first, and areas and their details are changed there. An old
+  address of a Sources tab or of the Watch page opens Following, and an address of the Sections or
+  Topics tab of Profile opens it too.
 
 ### What an existing user sees on upgrade
 The first start runs one upgrade step, only for a data folder that holds items, feeds or a stored
@@ -188,6 +230,14 @@ profile. A folder that was empty gets nothing from it.
 - It copies each topic of the profile into a followed subject, named after the topic and searching
   for the topic's own name, in the topic's section.
 - The FDA search is no longer part of Spyglass. The stories it collected stay in the Feed.
+- The sections of your profile are now your **areas of interest**, and the topics of your profile are
+  now the **details** of those areas. Nothing is renamed in your data; the pages say area and detail.
+- Your feeds appear on the Following page under **Not yet assigned**, and judging them does not change:
+  every story is judged against all your areas. Hacker News and community papers appear under
+  **General outlets**. No feed gets a kind until you set one.
+- The names to watch and the subjects you follow stay and keep being searched. They are in a closed box,
+  **Names and searches (the earlier way)**, on the Following page, shown only because your folder has
+  them.
 - It runs once. If it fails, it is tried again at the next start, and Spyglass logs the reason.
 
 ### Technical

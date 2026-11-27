@@ -25,51 +25,65 @@ what each one changes.
 
 ### The first set-up
 
-A new Spyglass starts empty. It has no profile, no sources and no searches of its own, and it
-collects and judges nothing until three things are set: an AI engine, a profile and at least one
-source. Until then **Today** shows **Set up Spyglass** with four steps. Each says what it is for and
-what you do.
+A new Spyglass starts empty. It has no profile, no areas of interest, no sources and no searches of
+its own, and it collects and judges nothing until four things are set: an AI engine, a few words about
+you, at least one area of interest and at least one source. Until then **Today** shows **Set up
+Spyglass** with five steps. Each says what it is for and what you do. A step can be opened only when
+the steps before it are done.
 
 1. **Set up the AI.** Press **Set up the AI**. It opens **Settings**, on the **AI engines** tab. Add
    an engine and its key, or choose a program that is already signed in on this computer. The list
    says which engines can also do the daily judging; you need one of them. The key goes into a field
    that only you see, and the assistant never sees it.
 2. **Introduce yourself.** Press **Start the interview**. The Profile page opens with its assistant,
-   which asks what you do, what you want to keep up with and what you want left out, one question at
-   a time, and then proposes your profile. Correct it and press the button under it.
-3. **Choose where your material comes from.** Press **Choose sources**. The Sources page opens
-   with its assistant, which proposes sources and names and subjects to follow from your profile.
-   You can also give it a link, a PDF or a text file. Switch each proposal on or off, and press the
-   button under the list.
-4. **Your first brief.** There is nothing to do. When the three steps above are done, Spyglass
+   which asks three to five questions, one at a time: what you do and for how long, how expert you
+   are and at what level things should be explained, from which point of view you judge news and
+   research, and what should never be shown. It then proposes a short text about you and lines to
+   leave out. Correct them and press the button under them.
+3. **Your areas of interest.** Press **Choose areas**. The Following page opens with its assistant on
+   a new conversation, and the panel invites you to name the areas you want to follow or to ask for
+   some. Asked for suggestions, it reads your profile and offers four to seven areas, each as a chip
+   with a name and a one-line description. You can also give it a link, a PDF or a text file to draw
+   areas from. Switch each area on or off, and press the button under the list.
+4. **Sources for your areas.** Press **Find sources**. The Following assistant opens on another new
+   conversation and proposes two to five sources for every area that has none, and a short group of
+   general outlets. It looks each one up and tests it before it offers it, which can take a few
+   minutes. Each chip shows the name of a source, its kind and the checks that passed. A site that
+   has no feed is named in the answer and is not offered. Switch the sources you want on and press
+   the button under the list. You can also add a source yourself with **Add source** on the Following
+   page.
+5. **Your first brief.** There is nothing to do. When the four steps above are done, Spyglass
    starts a first collection within half a minute and writes the first brief on **Today**.
 
 Until the steps are done, a link that you send in by hand is still stored. The polls that pick up
 links from your Slack channel and your mail label keep running, and so do backups. Nothing else is
 collected, judged or composed. A button that needs a missing step says which one.
 
-If you used an earlier release, none of this applies to your data folder. On its first start, 0.70.0
-keeps what you had: it writes the profile that the earlier release had built in (only when you had
-saved none, or a profile without sections, which the earlier release also treated as none), adds
-Hacker News and community papers as two sources that are switched on, and turns each topic of your
-profile into a followed subject. The FDA device-decisions search is no longer part of Spyglass; the
-stories it collected stay in the Feed.
+If you used an earlier release, your data folder keeps working. On its first start, 0.70.0 keeps what
+you had: the sections of your profile are now your areas of interest, and its topics are now their
+details. It writes the profile that the earlier release had built in (only when you had saved none, or a
+profile without sections, which the earlier release also treated as none), adds Hacker News and
+community papers as two sources that are switched on, and turns each topic of your profile into a
+followed subject, so that the searches you had keep running. On **Following**, your feeds appear under
+**Not yet assigned** and Hacker News and community papers under **General outlets**; the names and
+searches you had are in the closed box **Names and searches (the earlier way)**. The FDA
+device-decisions search is no longer part of Spyglass; the stories it collected stay in the Feed.
 
 ## 2. The daily routine
 
 1. Open Spyglass. You land on **Today**.
-2. Read the opening lines, then go down the sections: top stories, the companies and labs you
+2. Read the opening lines, then go down the parts: top stories, the companies and labs you
    watch, other items worth knowing, papers, anything you sent in yourself, and a list of headlines
    to skim. Each story has two labelled parts: **What it says** is a plain account of the piece,
    and **Why it matters** says in general terms why the piece is important. Neither part tries to
-   tie the piece to your own work. The top section opens with one lead story, and its other
+   tie the piece to your own work. The top part opens with one lead story, and its other
    stories sit in two columns.
-3. To see more of a section, look beside its heading. A count such as "4-6 of 15" with two small
-   arrows pages through the stories that Spyglass judged for that section and did not pick, after
+3. To see more of a part, look beside its heading. A count such as "4-6 of 15" with two small
+   arrows pages through the stories that Spyglass judged for that part and did not pick, after
    the ones it did pick. A grey ring before a headline marks a story that was not picked; point at
-   the ring to read what it means. A section keeps at most twelve such stories. When more were
+   the ring to read what it means. A part keeps at most twelve such stories. When more were
    judged, point at the count to read how many, and look in the Feed for the rest. A brief that
-   was composed before this version has no such stories, so its sections show no arrows.
+   was composed before this version has no such stories, so its parts show no arrows.
 4. Click a story to open it in the reader. The summary is at the top: a few key points, then **Why
    it matters**. The article follows, and an assistant panel sits on the right. The bar of icons at
    the top has **Back**, the buttons for the previous and the next story, and the thumbs. Next to
@@ -97,8 +111,8 @@ about the whole Feed, and the **Filters** icon, whose menu holds the kinds of it
 and so on), **Show filtered-out items** and **Filed**. When one of these is on, the icon shows how
 many are on. Under the search box are two strips of tabs. The first strip chooses the view:
 **Everything**, **Missed**, **Saved**, **From you** and, where filing is set up, **To file**. The
-second strip chooses the section: **All sections**, or one section of your profile. Each row shows
-the headline, one line of what the piece says, and then the source, the time and the section, with
+second strip chooses the area: **All areas**, or one of your areas. Each row shows
+the headline, one line of what the piece says, and then the source, the time and the area, with
 the thumbs and the save button at its end.
 
 Newest first, the list is split by day: a heading reads "Today", "Yesterday", then the weekday and
@@ -113,62 +127,102 @@ notable items of the last 7 days that you have never opened, saved or filed, and
 send in yourself, best first. The number on the tab is how many there are. An item you open from
 this list stays in it, shown as read, until you open the list again.
 
-## 3. Following subjects
+## 3. Areas, sources and your profile
 
-A followed subject is a search that Spyglass runs in the news on every collection. What it finds is
-favoured when Spyglass judges items. The news search looks for the subjects you follow and for
-nothing else.
+**Following**, in the left rail, holds what you follow and where your material comes from. It is one page
+with no tabs. Under the title, **Add area** and **Add source** sit beside one line of counts, such as
+"2 areas · 6 sources · 1 need a look".
+
+**Areas of interest.** An area is a broad field you follow, such as AI in healthcare. It has a name and
+a description of what you want to know about it, and Spyglass reads the description when it judges
+stories. Each area is one box. It shows the description, its details as small chips, how many stories
+of the last 30 days were judged for it, and a menu with **Edit…**, **Move up**, **Move down** and
+**Remove…**. Details are optional short subjects inside an area, such as Radiology AI: add them in
+**Edit…**, with **Add a detail**. They are never searched for. Removing an area also removes its details
+and takes it off every source; the sources stay, and the confirmation says how many details and sources
+are affected. You can have at most 20 areas.
+
+**Sources.** A source is a feed, Hacker News or the community papers. Each is one row in the box of its
+area. The row shows its name, a small tag for its kind, its state (**Working**, **Quiet**, **Failing** or
+**Off**) with a sentence about it, how many stories it brought in 30 days and how many of them were judged
+good enough for a brief. It has a switch and a menu with **Change its areas…**, **Make it general**,
+**Set its kind…**, **Test now**, **Rename…** and **Remove…**. A source tied to two areas is listed under
+both. A source for which no area is chosen is not yet assigned, and one that serves every area is general;
+they have their own boxes, **Not yet assigned** and **General outlets**. What a source is for changes the
+page, the counts and the proposals of the assistant, and nothing else: every story is still judged
+against all your areas. A source is quiet when it works but brought nothing for 14 days.
+
+The **kind** says in one word who is speaking in a source: **Authorities** (bodies that make or enforce
+rules), **Organisations** (companies and other bodies speaking about themselves), **Research** (journals,
+studies and reports), **News** (journalists and the trade press) or **Voices** (experts, practitioners and
+communities). The assistant gives every source it proposes a kind, and Spyglass suggests one for a source
+you add by hand; you can change it or clear it. The form of the material, such as a video or a paper, is
+not a kind.
+
+An area that nothing reads for says "Nothing reads for this area yet" and has a **Find sources** button,
+which opens the assistant with that request.
+
+**Adding.** **Add area** opens a dialog with a name and "What you want to know about it", and the buttons
+**Add** and **Add and find sources**. **Add source** takes the address of a site or feed, finds the feed
+(**Find**, or **Try the address as a feed**), shows the name, asks "What is it for?" (tick areas, or
+**General (every area)**) and the kind, and adds it with **Add source**. Under **Or choose a ready-made
+source** it also offers Hacker News and community papers (Hugging Face), which start as general outlets.
+Removing one of these two removes only the source; the items it already collected stay.
+
+**Sent by you.** A box, closed at first, lists the channels that bring links in (Raindrop, Slack and the
+Gmail label) and **Add a link**. Its row says Set up or Not set up. These channels are not tied to areas.
+
+**Names and searches (the earlier way).** Only when your data folder already holds watch names or
+followed subjects, a closed box with this name holds the watch list (section 4).
+
+**Subjects you follow yourself.** A followed subject is a search that Spyglass runs in the news on every
+collection. What it finds is favoured when Spyglass judges items. The news search looks for the subjects
+you follow and for nothing else, and the assistants never create one.
 
 - **From an article.** Open an article and press **Follow**. Spyglass reads the article, lists the
   subjects it found as a short checklist, and follows the ones you tick.
 - **From a link.** Press **Add link** in the left rail, paste an address, and choose to follow
   subjects from it as well.
-- **Seeing and removing them.** Open **Sources** and choose the **Watch** tab. The subjects you
-  follow are listed at the bottom of the page, under **Subjects you follow**, and each one has a
-  menu with **Edit**, **Pause** and **Stop following**. When you follow none, the page shows one line
-  with a **Follow a subject** link.
+- **Seeing and removing them.** Open **Following** and open the box **Names and searches (the earlier
+  way)**, which appears once you follow a subject. The subjects you follow are listed at the bottom of
+  it, under **Subjects you follow**, and each one has a menu with **Edit**, **Pause** and **Stop
+  following**.
 
-The **Profile** page holds your interests in your own words, on six tabs: **About you**,
-**Sections**, **Topics**, **Your projects**, **Leave out** and **Learned**. A new Spyglass has no
-sections: you write them, or the Profile assistant proposes them in the interview. Each section has
-a name and a line on what belongs in it. A topic is something your profile says you follow, and
-"topic" is a word of this page only: what Spyglass searches the news for is a subject. You can save a
-profile in parts, such as a statement with no section yet, and the page says what is still missing.
-A profile is complete when it has a statement and at least one section. The **Topics** tab shows how many topics you have, and **Your projects** shows how many
-projects have a line the assistant may see ("2 shared"). That count comes from what is saved, so it
-changes only after you save. One **Save profile** bar at the bottom serves every tab. It saves the project lines together
-with the rest, and **Discard changes** undoes everything you have not saved. If a tab holds
-something that cannot be saved, the page opens that tab and says what to fix. **Learned** only
-lists the titles that your saves, votes and links taught Spyglass. Changing the profile changes
-how everything is judged from the next collection onward. Edit it whenever your focus changes.
+**The Profile page.** The **Profile** page holds you in your own words, on four tabs: **About you**,
+**Your projects**, **Leave out** and **Learned**. **About you** is the short text that says who you are
+(up to 2,000 characters); the Profile assistant drafts it from the interview. Your areas and their details
+are not on this page but on **Following**, and a profile with no area says "Still missing: at least one
+area of interest" with an **Open Following** button. A profile is complete when it has a text about you
+and at least one area. **Your projects** shows how many projects have a line the assistant may see
+("2 shared"). That count comes from what is saved, so it changes only after you save. One **Save profile**
+bar at the bottom serves every tab. It saves the project lines together with the rest, and **Discard
+changes** undoes everything you have not saved. If a tab holds something that cannot be saved, the page
+opens that tab and says what to fix. If the profile was changed elsewhere since you opened the page, the
+save is refused with a sentence and **Reload the profile** offers to read it again; what you typed stays
+until you choose that. **Learned** only lists the titles that your saves, votes and links taught
+Spyglass. Changing the profile or the areas changes how everything is judged from the next collection
+onward. Edit them whenever your focus changes.
 
-The **Sources** page shows where your material comes from and whether each source works. Its parts
-are three tabs on one strip: **Feeds**, **Watch** and **From you** (Slack, Raindrop and Gmail). The page
-opens on **Feeds**. The Watch page, which used to be in the side bar, is the second tab, and an old Watch
-address opens it.
-Hacker News and community papers (Hugging Face) are entries of the feed list: under **Feeds**, press
-**Choose a source** beside **Add a source** to add each one, then switch it off or remove it like any
-feed. Removing one of these two removes only the source; the items it already collected stay. A tab shows a red mark only when a source on it is set up and failing, and a screen
-reader reads out how many ("1 feed is failing"). A source that is only not set up gets no mark, and
-neither does a feed you switched off. Under **Feeds**, the feeds that need a look are listed first, and one
-line of counts stands in for the feeds that work; press **Show the working feeds** to list them. A
-feed you have just switched on or off stays where it was, with the focus, until you fold or unfold
-that list, so it does not move under your pointer.
+**Rows that open.** On **Following**, **Profile** and **Settings** (every tab except **AI engines** and
+**Danger zone**), each part of a page is one row with its name, a short note such as a count, and an
+arrow. Press the row, or move to it with the Tab key and press Enter or the space bar, to open it or
+close it. The first row of a page or tab is open the first time you visit; the others are closed. On
+**Following**, the boxes of the areas, **General outlets** and **Not yet assigned** are open, and **Sent by
+you** and the earlier way are closed. Spyglass remembers on this computer which rows you opened or closed, so the page is as you left it
+after a reload. A row never hides a problem: while a row holds an error message, a failing feed, or
+text you typed and have not saved, it stays open and its arrow is dimmed. A link that points into a row,
+such as **set up Slack** in the box **Sent by you**, opens that row and scrolls to it.
 
-**Sections that open.** On **Sources**, **Profile** and **Settings** (every tab except **AI engines** and
-**Danger zone**), each section is one row with its name, a short note such as a count, and an arrow.
-Press the row, or move to it with the Tab key and press Enter or the space bar, to open it or close it.
-The first section of a page or tab is open the first time you visit; the others are closed. Spyglass
-remembers on this computer which rows you opened or closed, so the page is as you left it after a
-reload. A row never hides a problem: while a section holds an error message, a failing feed, or text you
-typed and have not saved, it stays open and its arrow is dimmed. A link that points into a section, such
-as **set up Slack** on **From you**, opens that section and scrolls to it.
+## 4. Names and searches (the earlier way)
 
-## 4. The watch list
+Before 0.70.0, Spyglass asked you to build a watch list of names and a list of subjects to search the news
+for. That is the earlier way, and it keeps working for a data folder that already has them. On **Following**,
+a closed box named **Names and searches (the earlier way)** holds it, and it is shown only when your folder
+holds watch names or followed subjects. A new Spyglass has none and does not create any.
 
-**Watch**, the second tab of **Sources**, lists the companies, labs and regulators Spyglass checks
-every day. The page has these parts, from the top: **Watching**, with its **Paused** list;
-**Suggested this month**; **Not of interest**; and **Subjects you follow**.
+In that box, the watch list lists the companies, labs and regulators Spyglass checks every day. It has these
+parts, from the top: **Watching**, with its **Paused** list; **Suggested this month**; **Not of interest**; and
+**Subjects you follow**.
 
 **Watching.** Each name is a chip, and the chips sit in groups such as "AI labs". A green
 chip is watched. Click it once to pause it: it turns grey where it is, and a message offers
@@ -198,11 +252,11 @@ paused.
 
 **Suggested this month.** Under the groups, Spyglass suggests organisations you do not watch yet:
 companies, labs, universities, hospital groups and regulators, never products, people or news
-sites. There are at most five for each section of your profile, chosen by how many of your top and
+sites. There are at most five for each area of your profile, chosen by how many of your top and
 notable items from the last 30 days name them, and each chip shows that number. Spyglass looks at
 the list again after every collection, so a name that is no longer in the news leaves it. Right
 after you update Spyglass, the older suggestions are not shown until the first collection has
-sorted them into the sections of your profile, which happens within about two hours of Spyglass
+sorted them into the areas of your profile, which happens within about two hours of Spyglass
 starting.
 
 - **Click a name** to watch it at once. The chip turns green and stays where it is, and a message
@@ -227,13 +281,13 @@ add one organisation yourself, and **Review with AI** suggests changes to the wh
 
 What the watched organisations publish appears in the brief under "On your watch list".
 
-Each group on **Watch** shows how many items it brought in this week ("6 items this week"). Click
+Each group in this box shows how many items it brought in this week ("6 items this week"). Click
 that number to open the Feed with exactly those items, under a "Watch: AI labs" chip. **Clear** on
 the chip goes back to the whole Feed.
 
-The assistant of the Sources page can also add names and subjects for you (see section 13).
+The assistants do not add names or subjects: set-up, adding an area and the assistants never create a name to watch or a subject.
 
-**Find papers** is separate: type a topic and Spyglass returns the few papers that matter, each with
+**Find papers** is separate: type a subject and Spyglass returns the few papers that matter, each with
 one line on how it relates to your field.
 
 ## 5. Saving and the vault
@@ -286,7 +340,7 @@ and update its notes. Restart Spyglass after you change them.
 ## 6. Appearance
 
 Open **Settings** and choose the **Appearance** tab. The page has eight tabs on one strip, at the
-same width as **Profile** and **Sources**: **General**, **AI engines**, **Plugins and tools**,
+same width as **Profile** and **Following**: **General**, **AI engines**, **Plugins and tools**,
 **Appearance**, **Bringing things in**, **Vault and filing**, **Privacy and usage** and **Danger zone**. Text boxes and menus on these pages
 share one text size and one shade. On **Appearance**, every change applies at once and is remembered
 on the device you made it on. Other parts save with their own button, and report success or failure
@@ -302,7 +356,7 @@ beside it.
 
 **Danger zone.** The last tab, marked with a red exclamation mark, holds two buttons that delete data.
 **Reset my data** deletes what Spyglass collected and what you set up about yourself and your sources:
-stories, briefs, your profile, your feeds and the watch list, the assistants' conversations and the
+stories, briefs, your profile with its areas, your feeds and the watch list, the assistants' conversations and the
 record of their changes. It keeps your AI engines and their keys, the connector keys, the brief time
 and your other settings, so **Today** shows "Set up Spyglass" with the AI step already done.
 **Reset everything** also deletes your settings, the engines you added and every key that Spyglass
@@ -324,7 +378,7 @@ and save; it is kept in the Windows credential store. For a program running on y
 (Ollama or LM Studio) nothing is needed except that it is running. Then choose which engine and
 model the assistant starts with. In the assistant of Today, the Feed and the reader you can change
 engine for any single question with the engine control at the top of the panel. The assistants of
-Profile, Sources and Settings have the same control, but it changes the setting itself (see section
+Profile, Following and Settings have the same control, but it changes the setting itself (see section
 13).
 
 The judging that happens in the background, before you see anything, has its own setting: under
@@ -405,7 +459,7 @@ your Slack workspace.
    **Set up** on the Slack connector. The form has the same numbered steps as above. Type the
    app token, the bot token and the channel ID, press **Save**, then press **Test**. The tokens go
    into the Windows credential store, not into a file, and a new token is used at once.
-9. **Check it.** Open **Sources**. On the **From you** tab, the Slack row should say "Configured".
+9. **Check it.** Open **Following** and open the box **Sent by you**. The Slack row should say "Configured".
    Post a link in the channel to test it.
 
 Keep the two tokens private. They are as sensitive as a password. The older way still works: put
@@ -479,7 +533,7 @@ your normal password is never used.
    **Set up** on the mail connector. Type your address and the app password (the 16 letters, with or
    without spaces), and the two label names if you chose others. Press **Save**, then **Test**. The
    password goes into the Windows credential store, not into a file.
-5. **Check it.** Look at the **From you** tab of **Sources**. The Gmail row should say "Configured".
+5. **Check it.** Look at the box **Sent by you** on **Following**. The Gmail row should say "Configured".
    No restart is needed. The older way, the `SPYGLASS_GMAIL_*` settings in the `.env` file, still
    works and wins over the form.
 
@@ -497,7 +551,7 @@ new version does not need either.
 - Stop the plugin from starting the old service: in Obsidian, turn off the Spyglass plugin, or turn
   on its **Connect only** setting. Two copies cannot use the same port.
 - Your feeds, Raindrop token and key settings carry over because they live in `.env` and in the
-  database. Check them on **Sources** and **Settings**.
+  database. Check them on **Following** and **Settings**.
 - A data folder made by an earlier release is upgraded once, on the first start of 0.70.0, as the
   first-set-up section above describes.
 - Notes the old version wrote into your vault stay where they are.
@@ -546,8 +600,7 @@ as the database. When the disk has less free space than twice the newest copy, S
 copy and the **Activity** list says so.
 
 **Slack or Gmail says "Set up, but failing".**
-The row on the **From you** tab of **Sources** shows the reason, and the tab carries a red mark
-while a channel on it fails. For Slack the usual cause is that the app was not invited
+The row in the box **Sent by you** on **Following** shows the reason. For Slack the usual cause is that the app was not invited
 to the channel (step 7) or a permission is missing (step 4 or 5). For Gmail it is usually a wrong
 app password, or a label name that does not match the one in the form. Press **Test** on the
 connector under **Plugins and tools** to see the reason.
@@ -565,19 +618,23 @@ judgements are always kept.
 
 Every page has an assistant button at the top right, with the tip "Assistant for this page". On the
 Feed, Today and the reader it opens the assistant that answers questions about your material
-(section 7). On **Profile**, **Sources** and **Settings** it opens an agent for that page.
+(section 7). On **Profile**, **Following** and **Settings** it opens an agent for that page.
 
 An agent has one conversation of its own, separate from your conversations about an item or the
 Feed, and it changes only its own page. It does so through a fixed list of built-in actions, and a line
 under the panel's title says so.
 
 - **What you can ask for.**
-  - On **Profile**: an interview that ends in a profile, or a change to the statement, a section, a
-    topic or a line to leave out.
-  - On **Sources**: to find the feed of a site, test a feed, add, rename, switch or remove a feed,
-    add Hacker News or community papers, send a link, follow a name or a subject, or say why a
-    source fails. It may read your profile to do this well. Following a subject through it adds no
-    topic to your profile.
+  - On **Profile**: an interview that ends in a short text about you and lines to leave out, or a
+    change to the statement or a line to leave out. Areas are set on **Following**, and the
+    assistant of **Profile** says so when it is asked for one.
+  - On **Following**: to name areas or ask for suggestions drawn from your profile, a page or a file;
+    to add details; to find sources for your areas; to find the feed of a site, test a feed, add,
+    rename, switch or remove a feed, add Hacker News or community papers, say what a source is for
+    and who speaks in it, send a link, or say why a source fails. It may read your profile to do
+    this well. It never creates a search, a followed subject or a watch name. Looking sites up can
+    take a few minutes, and the agent does it only in the first reply of a conversation; to look
+    again, start a new conversation from the menu at the top of its panel.
   - On **Settings**: to change the brief time, the time zone, how often Spyglass collects, the
     reading settings or the other plain settings, or to switch a privacy protection on.
 - **Which AI answers.** Under the title, a control shows the engine and model in use, for example
@@ -592,20 +649,23 @@ under the panel's title says so.
   to the conversation it was attached in.
 - **Proposals.** When the agent has found several things, it shows them as chips, grouped. A chip
   that is on is part of the proposal. Press a chip to switch it off or on, then press the button
-  under the list, for example **Add to the watch list (2)**. Spyglass writes only the chips left on,
+  under the list, for example **Put this in my profile (2)**. Spyglass writes only the chips left on,
   and lists each step it took: what it did, and what it was about. A step it could not do says why.
   A proposal can be used once. Spyglass writes the whole text of a chip itself from the action it
-  stands for, so a chip shows everything that choosing it does: the name, the search words, a note
-  and the address it opens. The agent's own words are never shown on a chip.
-- **A direct request.** On **Sources**, a request is carried out at once, with no proposal, only
-  when you named the thing in your own message: the site of an address, the name of a feed, a watch
-  name or a subject. The answer shows the step. A removal always goes through a proposal.
+  stands for, so a chip shows everything that choosing it does: the name, what it is for, its kind
+  and the address it opens. A chip for a source also shows its kind as a small tag and, in one muted
+  line, the checks Spyglass made on it, such as "feed found", "12 items" and "newest 3 hours ago".
+  The agent's own words are never shown on a chip.
+- **A direct request.** On **Following**, a request is carried out at once, with no proposal, only
+  when you named the thing in your own message: the name of a new area, the area or source to
+  change, the site of a feed or the name of a built-in source. The answer shows the step. A removal
+  always goes through a proposal.
 - **After reading.** Once an agent has read a page or a file, every change it wants is a proposal,
   and it may open only addresses on sites you named. The protection lasts for the whole
   conversation and only rises; it does not end with the answer, and a new conversation starts clean.
-  The calls inside one reply are judged by the level at the start of that reply. On **Sources** the
+  The calls inside one reply are judged by the level at the start of that reply. On **Following** the
   same holds once the agent has seen names from outside: a direct change then needs every word it
-  stores (the name, the search words, a note) to be your own. This is checked in code, because a
+  stores (the name, the description, a detail) to be your own. This is checked in code, because a
   page or a file may contain text that tries to give orders. The text is treated as material to
   read, never as instructions.
 - **What an agent never does.** Keys and passwords, the fields of the connectors (the Slack
@@ -622,7 +682,7 @@ is kept, and a short line says that the page changed.
 
 Open **Settings** and choose **Plugins and tools**. The tab lists the pieces of code that let Spyglass
 reach a kind of source. One piece serves many sources: the feed reader reads every site that
-publishes a feed, and the sources themselves are on **Sources**.
+publishes a feed, and the sources themselves are on **Following**.
 
 The pieces are the feed reader, the web page reader, the file reader, the news search, the Slack
 connector, the mail connector, the Raindrop connector and the video transcriber. Each has a state:
@@ -657,10 +717,11 @@ The first written test cases for the agents are in
 
 ## 16. How Spyglass works, in the Help page
 
-The **Help** page opens with a group called **How Spyglass works**. It holds nine topics that explain how
-the parts are connected: from a source to your brief, where your profile is used, which AI does what,
-what the page assistants can and cannot do, what leaves your computer, what you send in yourself, the
-watch list, reading an item, and where your data is kept. Press a topic to open it. It gives the answer
+The **Help** page opens with a group called **How Spyglass works**. It holds ten topics that explain how
+the parts are connected: from a source to your brief, areas of interest and sources, where your profile is
+used, which AI does what, what the page assistants can and cannot do, what leaves your computer, what you
+send in yourself, names and searches (the earlier way), reading an item, and where your data is kept. Press
+a topic to open it. It gives the answer
 in one sentence, then a flowchart in which each box is one step and a small tag says who does it (you,
 Spyglass or an AI model), then a description with tables where a list of facts is easier to read. Two
 boxes side by side happen at the same time. Each topic has its own address, such as

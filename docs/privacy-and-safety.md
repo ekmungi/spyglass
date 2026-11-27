@@ -28,7 +28,7 @@ example titles it is sent, and which services are switched on.
   file path.
 - **It never lets an AI model browse, run a program, write a file or send anything.** What the
   judging model and the answering assistants write is text that you read. A page agent (Profile,
-  Sources or Settings) may ask Spyglass for one of a fixed list of built-in actions on its own
+  Following or Settings) may ask Spyglass for one of a fixed list of built-in actions on its own
   page, and Spyglass decides whether to run it. An agent never handles a key or a password, never
   changes the address of an engine or a server, a command that Spyglass runs, the vault folder or the
   filing settings, and never switches a privacy protection off. The few places where a model's
@@ -43,9 +43,9 @@ example titles it is sent, and which services are switched on.
 | News sites and other web pages | When an item is read or judged | The page address and a generic browser identification | No |
 | Feeds you follow | On every collection | The feed address and a generic browser identification | No |
 | Article images | When you open an article | Fetched by Spyglass, not by your browser (see the switches) | No |
-| AI provider (OpenRouter, Claude Code, Google Gemini, or another engine you configure) | Judging items, writing summaries, answering assistant questions, choosing the watch suggestions at each collection, and talking to a page agent | Your profile (statement, sections, topics, avoid list, example titles), item titles, snippets and article text, your assistant questions, and for the watch suggestions the names in your watch register, your group names and organisation names found in news items. A page agent adds your conversation with it, what its page holds now, the profile when the Sources agent reads it, and the text of a page or file it reads (see "What a page agent sends") | Yes, its own key |
-| Google News | Daily searches | Search text built from the names on your watch list and the subjects you follow | No |
-| arXiv | Find papers | The topic you type | No |
+| AI provider (OpenRouter, Claude Code, Google Gemini, or another engine you configure) | Judging items, writing summaries, answering assistant questions, choosing the watch suggestions at each collection, and talking to a page agent | Your profile (statement, sections, topics, avoid list, example titles), item titles, snippets and article text, your assistant questions, and for the watch suggestions the names in your watch register, your group names and organisation names found in news items. A page agent adds your conversation with it, what its page holds now, the profile when the Following agent reads it, and the text of a page or file it reads (see "What a page agent sends") | Yes, its own key |
+| Google News | Daily searches, only if you set them up earlier | Search text built from the names on your watch list and the subjects you follow | No |
+| arXiv | Find papers | The subject you type | No |
 | Hacker News, Hugging Face daily papers | Daily collection, only while the entry is in your feed list | A date filter and a point threshold (and the entry's search text, if it has one), or a request for the day's list | No |
 | GitHub | When an item links to a repository | The repository name | No |
 | YouTube | When an item is a video | The video address. The player in the reader uses YouTube's privacy-enhanced address | No |
@@ -90,11 +90,11 @@ The rules are written into the code in a few central places, and tests check eac
   - Suggested watch-list names and subjects to follow become search text for Google News. That
     text must be one line of at most 200 characters with no web address in it, and it is only ever
     sent as the search text.
-  - The paper finder searches arXiv with your own topic. The model only ranks the results it is
+  - The paper finder searches arXiv with your own subject. The model only ranks the results it is
     shown.
   - The publisher address found for a Google News link must be a public web address before it is
     stored.
-- **Page agents.** The Profile, Sources and Settings pages each have an agent. Each one runs only
+- **Page agents.** The Profile, Following and Settings pages each have an agent. Each one runs only
   the actions on its own list, and the check is in code, so a request for another name is refused
   whatever the model says. The list has no action for a key, a field of a connector, the choice of
   the engine that does the daily judging, its fallback list or the assistant's default engine (these
@@ -109,9 +109,12 @@ The rules are written into the code in a few central places, and tests check eac
   it wants is a proposal, and it may open only addresses on sites you named. This protection lasts
   for the whole conversation and only rises; it does not end with the answer, and a new conversation
   starts clean. The calls inside one reply are judged by the level at the start of that reply. On
-  Sources, a request is carried out at once only when you named the thing in your own message, a
+  Following, a request is carried out at once only when you named the thing in your own message, a
   removal always goes through a proposal, and once the agent has seen names from outside, a direct
-  change needs every word it stores to be your own. The Sources agent never changes your profile.
+  change needs every word it stores to be your own. The Following agent changes only your areas of
+  interest, their details and your sources, never the text about you or the lines to leave out; the
+  Profile agent changes only those two. No agent creates a news search, a followed subject or a
+  watch name.
   Every page an action fetches goes through the guarded connection, so a private or local address
   is refused. The Settings agent has no tool for reading a page or a file.
 - **The tool server.** The same actions are offered to the outside AI programs that you connect to
@@ -142,14 +145,14 @@ The rules are written into the code in a few central places, and tests check eac
 
 ## What a page agent sends
 
-When you talk to the Profile, Sources or Settings agent, a message goes to the AI service you chose
+When you talk to the Profile, Following or Settings agent, a message goes to the AI service you chose
 for the assistant. It holds the following.
 
 - The agent's instructions and the list of actions it may ask for.
-- What its page holds now. For Profile, the profile. For Sources, the feeds with their state and
-  the watch list. For Settings, the values of the settings it may change, without any key.
+- What its page holds now. For Profile, the profile. For Following, your areas of interest with
+  their details, and the sources with their kind, the areas they are for and their state. For Settings, the values of the settings it may change, without any key.
 - Your conversation with that agent so far, and what each action returned.
-- When the Sources agent reads your profile, the profile text.
+- When the Following agent reads your profile, the profile text.
 - When the agent reads a web page, the text of that page, at most 20,000 characters. When it reads a
   file that you attached, the text of that file, at most 20,000 characters.
 
@@ -178,12 +181,14 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
   profile, the example titles (unless you switch them off), the text of the items it judges, and
   your assistant questions with the item you ask about. That is how the service works, so choose a
   provider you trust with it. Claude Code sends the same material to Anthropic.
-- **The AI provider sees your watch list.** At each collection, Spyglass sends the names in your
+- **The AI provider sees your watch list, if you have one.** A data folder that holds names to watch (the
+  earlier way) has this: at each collection, Spyglass sends the names in your
   watch register (watched, paused and not of interest), your group names and the organisation names
   found in news items to the configured AI provider, which chooses and groups the suggestions. This
   happens without a click from you. The names are marked as material to analyse, not instructions.
-- **Search services see your search topics.** Google News sees the search text built from your
-  watch list and followed subjects, and arXiv sees the topics you type into Find papers.
+- **Search services see your search text.** Where you set up names or subjects earlier, Google News sees the
+  search text built from your watch list and followed subjects, and arXiv sees the subjects you type into
+  Find papers. A new Spyglass runs no news search.
 - **The AI provider sees what an agent reads.** A page or a file that you give an agent is sent to
   the provider as text, so do not give an agent a file that you would not give the provider. An agent
   reads the page itself, through the guarded connection, so the site sees your network address (unless you
@@ -230,7 +235,7 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
 
 ## Known limits of the page agents in this release
 
-The Profile, Sources and Settings agents are new in this release. Their protection was attacked in
+The Profile, Following and Settings agents are new in this release. Their protection was attacked in
 four independent reviews, and each review found a way through. Every plain defect that was found is
 fixed and is now a permanent test. The limits below remain, and they are stated here so that you can
 decide how to use the agents.

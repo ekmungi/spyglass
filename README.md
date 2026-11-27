@@ -2,17 +2,18 @@
 
 **Spyglass is a personal research radar that runs on your own computer.**
 
-You tell Spyglass which sources to read and describe your interests in a short written profile.
-Spyglass collects new items from those sources every few hours, asks an AI model to judge each one
-against your profile, and shows you what passed in a daily brief you can finish in a few minutes.
-Each item opens in a clean reader with a summary and an assistant that answers questions about it.
+You tell Spyglass which areas of interest you follow, which sources to read for them, and who you are in a
+short written profile. Spyglass collects new items from those sources every few hours, asks an AI model to
+judge each one against your profile and areas, and shows you what passed in a daily brief you can finish in a
+few minutes. Each item opens in a clean reader with a summary and an assistant that answers questions about
+it.
 Spyglass is for one person who follows a fast-moving field, such as AI, medical technology or a
 group of companies, and who wants a short, finite reading list instead of an endless stream.
 
-A new Spyglass starts empty. It has no profile, no sources and no searches of its own, and it
-collects and judges nothing until you have set up an AI engine, written your profile and added at
-least one source. An assistant on each page helps with all three. See
-[Set up Spyglass in the app](#set-up-spyglass-in-the-app).
+A new Spyglass starts empty. It has no profile, no areas of interest, no sources and no searches of its
+own, and it collects and judges nothing until you have set up an AI engine, introduced yourself, named
+at least one area of interest and added at least one source. An assistant on each page helps with all
+four. See [Set up Spyglass in the app](#set-up-spyglass-in-the-app).
 
 Spyglass is a background service with a web interface. It needs no account and has no server of
 its own. Your data stays in a database on your computer, and Spyglass sends out only the requests
@@ -22,9 +23,10 @@ listed in [Privacy and safety](#privacy-and-safety).
 
 ### The core loop
 
-1. **You choose the sources.** RSS and Atom feeds, news searches on the subjects you follow, Hacker
-   News and the daily list of new papers on Hugging Face (both are entries of the feed list that you
-   add yourself), arXiv keyword searches, and the links you send in. Nothing is chosen for you.
+1. **You choose the sources.** RSS and Atom feeds, Hacker News and the daily list of new papers on
+   Hugging Face (both are entries of the feed list that you add yourself), arXiv keyword searches, and
+   the links you send in, each tied to the areas of interest it serves. Nothing is chosen for you, and no
+   news search runs unless you set one up.
 2. **Spyglass collects on a schedule.** It collects every two hours while it runs.
 3. **An AI model judges each item in two passes.** A low-cost first pass reads the title and the
    snippet. Items that score high enough get a second pass, which reads the full text and writes a
@@ -33,13 +35,13 @@ listed in [Privacy and safety](#privacy-and-safety).
 4. **You read the result.** **Today** is a daily brief composed each morning: top stories, news
    about the organisations you watch, other items worth knowing, papers, everything you sent in,
    and a list of headlines to skim. It ends with "You are caught up". Each story has two labelled
-   parts, "What it says" and "Why it matters". The top section opens with one lead story and sets
-   the others in two columns. Under each section, a slider with small arrows beside its count pages
-   through the stories that were judged for that section and not picked; a grey ring marks each of
+   parts, "What it says" and "Why it matters". The top part opens with one lead story and sets
+   the others in two columns. Under each part, a slider with small arrows beside its count pages
+   through the stories that were judged for that part and not picked; a grey ring marks each of
    them. A thumbs-up and a thumbs-down on every row tell Spyglass what you want more or less of. A
    story you vote down is left out of the next briefs, while an item you sent in yourself stays. The
    **Feed** lists every collected item. It has one search box, two strips of tabs (the views and
-   the sections), one **Filters** icon and a date heading for each day.
+   the areas), one **Filters** icon and a date heading for each day.
 5. **You open an item in the reader.** The reader shows a clean copy of the page with its headings,
    images and tables, and the summary on top. A bar of icons at the top holds Back, the buttons for
    the previous and the next story with the position in the list you came from (for example "3 of
@@ -52,17 +54,17 @@ listed in [Privacy and safety](#privacy-and-safety).
 
 ### Around the core
 
-- **Sources, in three tabs.** **Feeds** lists your feeds, with Hacker News and community papers among
-  them once you add them, and is the tab the page opens on. **Watch** holds the watch list and the
-  subjects you follow. **From you** shows the Slack channel, the Raindrop bookmarks and the Gmail label.
-- **Watch.** A list of companies, labs and regulators, searched every day. Each name is a chip in
-  its group: one click pauses it, and one more click watches it again. Paused names wait in a
-  collapsed Paused list. The sections of the Watch tab are rows that open. Below the groups, Spyglass suggests at most five organisations for each
-  section of your profile; a click watches a suggestion and a cross says it is not of interest,
-  which keeps it from being suggested again. You set the order of the groups, and an AI review of
-  the list suggests changes. The names on this list are searched once a day; the news search that runs
-  every cycle looks for the subjects you follow and for nothing else.
-- **Find papers.** You type a topic, and Spyglass returns the few papers that matter, each with one
+- **Following.** One page with a box for each area of interest, holding its description, its details and
+  the sources that read for it. A source has a kind that says who speaks in it (Authorities,
+  Organisations, Research, News or Voices), a state (working, quiet, failing or off) and counts of its
+  stories. A source is tied to areas, general (it serves every area) or not yet assigned; this does not
+  change how a story is judged, because every story is judged against all your areas. Hacker News and
+  community papers are general outlets. A box, **Sent by you**, shows the Slack channel, the Raindrop
+  bookmarks and the Gmail label.
+- **Names and searches, the earlier way.** A closed box on the Following page, shown only for a data
+  folder that already has watch names or followed subjects, holds the watch list and the subjects
+  you follow, as before. New data folders have none, and set-up and the assistants never create any.
+- **Find papers.** You type a subject, and Spyglass returns the few papers that matter, each with one
   line on how it relates to your field.
 - **Ask about the whole Feed.** The assistant also answers questions across the Feed, with numbered
   citations that link to the items it used.
@@ -70,17 +72,16 @@ listed in [Privacy and safety](#privacy-and-safety).
   you have not opened, saved or filed. In the reader, **More** has **Show related in the Feed**,
   which lists the items close in meaning to the one you are reading.
 - **An assistant on every page.** A button at the top right of each page opens an assistant. On
-  Profile, Sources and Settings it is an agent for that page: it interviews you, or reads a link or
+  Profile, Following and Settings it is an agent for that page: it interviews you, or reads a link or
   an attached PDF or text file, and proposes what it found as chips that you switch on or off. See
   [The page assistants](#the-page-assistants).
 - **Plugins and tools.** A tab of **Settings** lists the pieces that let Spyglass reach a kind of
   source, each with a state, and sets up the Slack, mail and Raindrop connectors in a form.
-- **Settings, Profile and Sources** each keep their parts on one strip of tabs, at one page width.
-  Inside a tab, each section is a row that opens: its name, a short note and an arrow, with the
-  first row open and the others closed on a first visit. Spyglass remembers which rows you opened,
-  and a row that holds an error or text you have not saved stays open. The Profile has one **Save
-  profile** bar for all its tabs. A tab of Sources carries a red mark
-  only when a source on it is set up and failing.
+- **Settings, Profile and Following** each keep their parts on one page width, in rows that open: a name, a
+  short note and an arrow, with the first row open and the others closed on a first visit. Spyglass
+  remembers which rows you opened, and a row that holds an error or text you have not saved stays open.
+  The Profile has one **Save profile** bar for all its tabs, and it says so, with a way to reload,
+  when the profile was changed elsewhere.
 - **A browser extension** sends the page you are reading to Spyglass. See
   [Sending things in](#sending-things-in).
 - **Capture** from Raindrop bookmarks, a Slack channel and a Gmail label, set up under **Plugins and
@@ -96,7 +97,7 @@ The [user guide](docs/user-guide.md) describes the daily routine in plain langua
 
 - A Python service ([FastAPI](https://fastapi.tiangolo.com/)) runs in the background on your
   computer and listens only on `127.0.0.1`, port 7777.
-- A built-in scheduler collects, judges, composes the brief, searches the watch list and makes a
+- A built-in scheduler collects, judges, composes the brief, runs any searches you set up earlier and makes a
   nightly backup.
 - Everything is stored in one SQLite database in a data folder: the one chosen when the installed
   app first starts (by default `%LOCALAPPDATA%\Spyglass\data`), or `.spyglass` in your home folder
@@ -248,18 +249,25 @@ powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1
 
 ### Set up Spyglass in the app
 
-A new Spyglass opens on **Today**, which shows "Set up Spyglass" with four steps.
+A new Spyglass opens on **Today**, which shows "Set up Spyglass" with five steps. A step can be opened
+only when the steps before it are done.
 
 1. **Set up the AI.** Open **Settings**, choose the **AI engines** tab and add an AI engine (the
    next section explains the choices). The list says which engines can also do the daily judging;
    one of them is needed.
-2. **Introduce yourself.** Press **Start the interview**. The assistant of the Profile page asks a
-   few questions, one at a time, and proposes your profile: a statement, sections, topics and things
-   to leave out. The profile is what every item is judged against. You can also write it by hand.
-3. **Choose where your material comes from.** Press **Choose sources**. The assistant of the
-   Sources page proposes feeds, names to watch and subjects to follow from your profile, or from a
-   link or a file you give it. You can also add a source yourself, on any of the three tabs.
-4. **Your first brief.** Nothing to do. When the first three steps are done, a first collection
+2. **Introduce yourself.** Press **Start the interview**. The assistant of the Profile page asks three
+   to five questions, one at a time, about who you are, the fields you work in, how expert you are and
+   from which point of view you judge news and research, and proposes a short text about you and
+   things to leave out. That text is what every item is judged with. You can also write it by hand.
+3. **Your areas of interest.** Press **Choose areas**. The assistant of the Following page opens on a
+   new conversation. Name the areas you want to follow, or ask it to suggest some from your profile,
+   or from a link or a file you give it. An area is a broad field with a description; details of an
+   area are optional.
+4. **Sources for your areas.** Press **Find sources**. The assistant proposes two to five trusted
+   sources for every area that has none, looks each one up and tests it, which can take a few
+   minutes, and offers only the feeds that work, each with its kind. You can also add a source
+   yourself with **Add source** on the Following page.
+5. **Your first brief.** Nothing to do. When the first four steps are done, a first collection
    starts within half a minute, and the first brief appears on **Today**. After that, Spyglass
    collects every two hours and composes the brief at 06:30 by default.
 
@@ -270,37 +278,42 @@ still stored, and the polls for your Slack channel and mail label keep running.
 writes the profile that the earlier release had built in (only when the folder had no profile, or a
 profile without sections, which the earlier release also treated as none), adds Hacker News and
 community papers as two sources that are switched on, and copies each profile topic into a followed
-subject. The FDA device-decisions search is no longer part of Spyglass; the stories it collected
-stay. See the [changelog](CHANGELOG.md).
+subject. The sections of your profile are now your areas of interest and its topics are their
+details. On the Following page your feeds appear as not yet assigned, Hacker News and community papers
+as general outlets, and the names and searches you had in a closed box, the earlier way. The FDA
+device-decisions search is no longer part of Spyglass; the stories it collected stay. See the
+[changelog](CHANGELOG.md).
 
 ## The page assistants
 
-Every page has an assistant button at the top right. On **Profile**, **Sources** and **Settings** it
+Every page has an assistant button at the top right. On **Profile**, **Following** and **Settings** it
 opens an agent for that page. An agent has one conversation of its own and changes only its own page,
 through a fixed list of built-in actions. Nothing outside that list can be changed.
 
-- **What each one does.** The Profile agent writes the statement, the sections, the topics and the
-  lines to leave out. The Sources agent finds, tests, adds, renames, switches and removes feeds, adds
-  or removes Hacker News and community papers, sends a link, follows names and subjects, and reads
-  your profile and the state of each source to make a good proposal; following a subject through it
-  adds no topic to your profile. The Settings agent changes the brief time, the time zone, the
+- **What each one does.** The Profile agent writes the short text about you and the lines to leave out.
+  The Following agent adds, renames, describes, moves and removes your areas of interest and their
+  details, finds, tests, adds, renames, switches and removes feeds, adds or removes Hacker News and
+  community papers, says what each source is for and who speaks in it, sends a link, and reads your
+  profile and the state of each source to make a good proposal. No agent creates a news search, a
+  followed subject or a watch name. The Settings agent changes the brief time, the time zone, the
   collection interval, the reading settings and the other plain settings, and can switch a privacy
   protection on.
 - **How it works.** It either asks you questions, or reads a link or an attached PDF or text file.
   It then proposes what it found as chips. You switch each chip on or off and press the button under
   the list, and Spyglass writes only the chips you left on, listing each step. Spyglass writes the
   text of each chip itself from the action it stands for, so a chip shows everything that choosing it
-  does, including the address it opens. The agent's own words are never shown on a chip. On Sources,
-  a request is carried out at once only when you named the thing in your own message (the site of an
-  address, the name of a feed, a watch name or a subject), and a removal always goes through a
-  proposal.
+  does, including the address it opens. A chip for a source also shows its kind and the checks that
+  Spyglass made on it. The agent's own words are never shown on a chip. On Following, a request is
+  carried out at once only when you named the thing in your own message (the name of a new area, the
+  area or source to change, the site of a feed or the name of a built-in source), and a removal
+  always goes through a proposal.
 - **After reading.** Once an agent has read a page or a file, every change it wants is a proposal,
   and it may open only addresses on sites you named. The protection lasts for the whole conversation
   and only rises; it does not end with the answer, and a new conversation starts clean. Calls inside
   one reply are judged by the level at the start of that reply. This is checked in code, because the
-  text of a page or a file may contain instructions. On Sources the same holds once the agent has
-  seen names from outside: a direct change then needs every word it stores (the name, the search
-  words, a note) to be your own.
+  text of a page or a file may contain instructions. On Following the same holds once the agent has
+  seen names from outside: a direct change then needs every word it stores (the name, the
+  description, a detail) to be your own.
 - **Never by an agent.** Keys and passwords, the fields of the connectors (the Slack channel, the
   mail address and the two mail labels), the choice of the engine that does the daily judging, its
   fallback list and the assistant's default engine, the addresses of engines and servers, the
@@ -432,9 +445,9 @@ These integrations are off or hidden until you set them up. Spyglass works fully
   items it judges and your assistant questions. A page agent also sends the conversation, what its
   page holds now and the text of any page or file it reads. That is how judging works, so choose a
   provider you trust with that material.
-- **Known limits.** Search services see your topics, sites see your network address, and marking
+- **Known limits.** Search services see the search text of any searches you set up earlier, sites see your network address, and marking
   web text reduces but does not remove the risk of hidden instructions in a page.
-- **Known limits of the page assistants.** The assistants on Profile, Sources and Settings are new.
+- **Known limits of the page assistants.** The assistants on Profile, Following and Settings are new.
   Four independent reviews each found a way past their protection; the plain defects are fixed, and
   the limits that remain are listed in the privacy document. Use an assistant only with pages, feeds
   and files that you trust.
