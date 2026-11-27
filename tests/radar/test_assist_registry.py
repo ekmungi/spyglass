@@ -120,7 +120,7 @@ def test_codex_switches_on_like_the_other_programs(tmp_path, monkeypatch, memory
         assert rows_by_id(settings, session)["codex_cli"]["available"] is False
         row = configure(settings, session, "codex_cli", enabled=True)
         assert (row["enabled"], row["available"], row["reason"]) == (True, True, None)
-        assert row["program"] == {"path": "codex", "given": False,
+        assert row["program"] == {"path": "codex", "given": False, "stored": None,
                                   "file": program_path.file_name("codex_cli")}
         assert row["can_judge"] is False
 
@@ -135,7 +135,8 @@ def test_a_program_path_is_checked_stored_and_used(tmp_path, monkeypatch, memory
     program.write_bytes(b"")
     with Session(db) as session:
         missing = rows_by_id(settings, session)["antigravity"]
-        assert missing["program"] == {"path": None, "given": False, "file": program_path.file_name("antigravity")}
+        assert missing["program"] == {"path": None, "given": False, "stored": None,
+                                      "file": program_path.file_name("antigravity")}
         for bad, words in ((str(tmp_path / "tools" / "other.exe"), "must be named"),
                            (str(tmp_path / "nowhere" / "agy.exe"), "No file was found"),
                            ("agy.exe", "full path")):
@@ -144,12 +145,20 @@ def test_a_program_path_is_checked_stored_and_used(tmp_path, monkeypatch, memory
         assert settings.agy_command is None
         row = configure(settings, session, "antigravity", program_path=f'  "{program}" ')
         assert row["program"]["path"] == str(program) and row["program"]["given"] is True
+        assert row["program"]["stored"] == str(program)
         assert settings.agy_command == str(program)
         # Stored beside the other settings, so it is still there after a restart.
         assert json.loads(settings.overlay_path.read_text(encoding="utf-8"))["agy_command"] == str(program)
         # With the program known, switching on is no longer refused for a missing command.
         monkeypatch.setattr(antigravity, "check_settings", lambda *a, **k: (True, None))
         assert configure(settings, session, "antigravity", enabled=True)["available"] is True
+        # The chosen file goes away: the row still shows which path is stored, so the reader can
+        # see it and empty the box.
+        program.unlink()
+        gone = rows_by_id(settings, session)["antigravity"]
+        assert gone["program"]["path"] is None and gone["program"]["stored"] == str(program)
+        assert gone["program"]["given"] is True and gone["available"] is False
+        program.write_bytes(b"")
         # An empty box returns to the automatic search.
         cleared = configure(settings, session, "antigravity", program_path="")
         assert cleared["program"]["given"] is False and settings.agy_command is None
@@ -167,8 +176,16 @@ def test_the_claude_code_path_goes_to_the_setting_every_claude_run_reads(tmp_pat
     program.write_bytes(b"")
     with Session(db) as session:
         row = configure(settings, session, "claude_code", program_path=str(program))
-        assert row["program"] == {"path": str(program), "given": True,
+        assert row["program"] == {"path": str(program), "given": True, "stored": str(program),
                                   "file": program_path.file_name("claude_code")}
+        # A stored path whose file is gone is not found, as for the other two programs: the row
+        # does not call it available, and switching on is refused.
+        program.unlink()
+        gone = rows_by_id(settings, session)["claude_code"]
+        assert gone["program"]["path"] is None and gone["program"]["stored"] == str(program)
+        with pytest.raises(registry.ConfigError, match="not found on this computer"):
+            configure(settings, session, "claude_code", enabled=True)
+        program.write_bytes(b"")
     assert settings.claude_command == str(program)
     client = app_for(db, settings)
     wrong = client.put("/api/radar/engines/claude_code", json={"program_path": str(tmp_path / "x.exe")})

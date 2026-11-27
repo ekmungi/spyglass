@@ -74,7 +74,8 @@ export function EngineControl({ engine, save, onChange }: EngineControlProps) {
     const missing = programMissing(engine) && engine.enabled !== true
     return (
       <span className="rst-inline-field rst-inline-field--end">
-        <ProgramPath engine={engine} save={save} onChange={onChange} />
+        {/* A new key when the service names another path, so the box never keeps an older text. */}
+        <ProgramPath key={`${engine.program?.stored ?? ''}|${engine.program?.path ?? ''}`} engine={engine} save={save} onChange={onChange} />
         <Switch label={`Use ${engine.label}`} checked={engine.enabled === true} disabled={busy || missing} onChange={(next) => void toggle(next)} />
       </span>
     )

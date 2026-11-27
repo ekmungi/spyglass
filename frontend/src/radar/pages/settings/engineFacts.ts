@@ -143,6 +143,10 @@ export function hintOf(engine: EngineRow, use: EngineUse): { text: string; bad: 
     if (use.assistant) return { bad: true, text: `The assistant is set to use it, but it does not work now: ${reason}` }
     // A program that was not found: most readers simply do not have it, so it is said quietly until they switch it on.
     if (programMissing(engine)) {
+      // A path the reader gave whose file is gone: say so, and how to get the automatic search back.
+      if (engine.program?.given) {
+        return { bad: engine.enabled === true, text: `No file was found at the path you entered for ${engine.program.file}. Choose it again with Browse, or empty the box and press Save so that Spyglass searches by itself.` }
+      }
       return { bad: engine.enabled === true, text: `${splitLabel(engine.label).name} was not found on this computer. Enter the path to ${engine.program?.file}, then switch it on.` }
     }
     if (failsAfterSetUp(engine)) return { bad: controlOf(engine) !== 'address', text: engine.reason ?? 'It does not work now.' }

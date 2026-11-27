@@ -77,11 +77,14 @@ def store(settings: Settings, engine_id: str, path: str | None) -> None:
 
 
 def describe(settings: Settings, engine_id: str, found: str | None) -> dict | None:
-    """What the engine's row shows: the path in use, whether the reader gave it, and the file name.
+    """What the engine's row shows: the path in use, the path the reader gave, and the file name.
 
-    `found` is the program the engine would run now. None for an engine that takes no path.
+    `found` is the program the engine would run now; it is None when a path the reader gave no
+    longer holds a file, and `stored` then still says which path that was, so the row can show
+    it and the reader can empty it. None for an engine that takes no path.
     """
     if not takes_path(engine_id):
         return None
-    given = bool(getattr(settings, PROGRAMS[engine_id].setting, None))
-    return {"path": found, "given": given, "file": file_name(engine_id)}
+    stored = getattr(settings, PROGRAMS[engine_id].setting, None)
+    return {"path": found, "given": bool(stored), "stored": str(stored) if stored else None,
+            "file": file_name(engine_id)}

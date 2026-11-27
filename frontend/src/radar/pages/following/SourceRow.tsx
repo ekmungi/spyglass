@@ -31,13 +31,25 @@ const STATE_CLASS = { working: 'rs-ok', failing: 'rs-problem', quiet: 'r-meta', 
 /** One row of a list of sources. A failing source carries a red alert mark before its name. */
 export function SourceRow({ source, areas, busy, note, onToggle, onAction, onChanged }: SourceRowProps) {
   const editorId = useId()
+  const arrowId = useId()
   const [open, setOpen] = useState(false)
+  // What the last save could not store; kept here so it outlives the fields, which start again
+  // from the source whenever the source changes.
+  const [problem, setProblem] = useState<string | null>(null)
   // A new number for each opening, so the fields start from the source as it is now.
   const [opening, setOpening] = useState(0)
   const failing = source.state === 'failing'
   const toggleOpen = () => {
-    if (!open) setOpening((count) => count + 1)
+    if (!open) {
+      setOpening((count) => count + 1)
+      setProblem(null)
+    }
     setOpen(!open)
+  }
+  /** Close the opened part and hand the keyboard back to the arrow that opened it. */
+  const close = () => {
+    document.getElementById(arrowId)?.focus()
+    setOpen(false)
   }
   return (
     <li className={open ? 'rs-row rf-row rf-row--open' : 'rs-row rf-row'} aria-busy={busy || undefined}>
@@ -77,6 +89,7 @@ export function SourceRow({ source, areas, busy, note, onToggle, onAction, onCha
           )}
           <Switch label={`${source.name} on or off`} checked={source.enabled} onChange={(next) => onToggle(source, next)} />
           <IconButton
+            id={arrowId}
             label={`Details of ${source.name}`}
             icon={<IconExpand size={16} className="rf-row__arrow" />}
             size="sm"
@@ -88,16 +101,21 @@ export function SourceRow({ source, areas, busy, note, onToggle, onAction, onCha
       </div>
       {open && (
         <SourceEditor
-          key={opening}
+          // New fields for each opening, and whenever the source itself changed: a second open row
+          // of the same source, or a half-stored save, must not keep values that are no longer true.
+          key={`${opening}|${source.name}|${source.kind}|${source.general}|${source.areas.join(',')}`}
           id={editorId}
+          problem={problem}
+          onProblem={setProblem}
+          onPartlySaved={onChanged}
           source={source}
           areas={areas}
           note={note}
           onTest={() => onAction('test', source)}
           onRemove={() => onAction('remove', source)}
-          onCancel={() => setOpen(false)}
+          onCancel={close}
           onSaved={() => {
-            setOpen(false)
+            close()
             onChanged()
           }}
         />

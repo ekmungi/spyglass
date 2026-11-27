@@ -36,7 +36,7 @@ export function VoteButtons({ itemId, vote, always = false, tipBelow = false }: 
   }
   const classes = ['r-votes', always ? 'r-votes--always' : '', shown ? 'is-voted' : ''].filter(Boolean).join(' ')
   /** What makes the thumb that was not chosen keep its place without being seen, reached or pressed. */
-  const gone = (choice: 'more' | 'less') => (shown !== null && shown !== choice ? { className: 'r-votes__gone', tabIndex: -1, 'aria-hidden': true as const } : {})
+  const gone = (choice: 'more' | 'less') => (shown !== null && shown !== choice ? { className: 'r-votes__gone', tabIndex: -1, 'aria-hidden': true as const, tooltip: false } : {})
   return (
     <span className={classes}>
       <IconButton

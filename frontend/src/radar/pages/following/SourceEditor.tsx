@@ -25,6 +25,11 @@ export interface SourceEditorProps {
   onCancel: () => void
   /** Called once the changes are stored; the page loads again. */
   onSaved: () => void
+  /** What the last save could not store, in the service's words; kept by the row. */
+  problem: string | null
+  onProblem: (problem: string | null) => void
+  /** Called when one part was stored and a later part failed, so the page shows what is true now. */
+  onPartlySaved: () => void
 }
 
 /** Whether the choice of areas is the one the source already has. */
@@ -34,7 +39,7 @@ function sameChoice(value: AreaChoiceValue, source: FollowingSource): boolean {
 }
 
 /** The opened part of a source row. */
-export function SourceEditor({ id, source, areas, note, onTest, onRemove, onCancel, onSaved }: SourceEditorProps) {
+export function SourceEditor({ id, source, areas, note, onTest, onRemove, onCancel, onSaved, problem, onProblem, onPartlySaved }: SourceEditorProps) {
   const nameId = useId()
   const kindId = useId()
   const link = webLink(source.address)
@@ -42,7 +47,6 @@ export function SourceEditor({ id, source, areas, note, onTest, onRemove, onCanc
   const [kind, setKind] = useState<SourceKind | null>(source.kind)
   const [choice, setChoice] = useState<AreaChoiceValue>({ areas: source.areas, general: source.general })
   const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
   // A ready-made source has a fixed name.
   const renamable = source.builtin === null
   const trimmed = name.trim()
@@ -53,13 +57,19 @@ export function SourceEditor({ id, source, areas, note, onTest, onRemove, onCanc
 
   const save = async () => {
     setBusy(true)
-    setProblem(null)
+    onProblem(null)
+    let storedSome = false
     try {
-      if (patched) await patchSource(source.id, patch)
+      if (patched) {
+        await patchSource(source.id, patch)
+        storedSome = true
+      }
       if (renamed) await renameSource(source.id, trimmed)
       onSaved()
     } catch (cause) {
-      setProblem(errorMessage(cause))
+      onProblem(errorMessage(cause))
+      // The kind and the areas are stored although the name is not: show the row as it now is.
+      if (storedSome) onPartlySaved()
     } finally {
       setBusy(false)
     }
@@ -125,7 +135,7 @@ export function SourceEditor({ id, source, areas, note, onTest, onRemove, onCanc
         <Button variant="primary" size="sm" disabled={busy || !changed || (renamable && !trimmed)} onClick={() => void save()}>
           Save
         </Button>
-        <Button variant="quiet" size="sm" onClick={onCancel}>
+        <Button variant="quiet" size="sm" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
         <span className="rf-editor__gap" />

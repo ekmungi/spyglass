@@ -1,5 +1,5 @@
 // useFollowingChanges: the small changes the page makes without a dialog (switch a source, move an area,
-// make a source general, test one now). Each asks the service, loads the page again when it worked, and
+// test a source now). Each asks the service, loads the page again when it worked, and
 // tells the reader in a toast when it did not. The page never shows a change the service did not make.
 // Every source has its own busy marker, so two quick changes cannot cross; a move is sent one at a time
 // and uses the area's key and the place it holds now.

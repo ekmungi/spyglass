@@ -19,7 +19,8 @@ export interface ProgramPathProps {
 export function ProgramPath({ engine, save, onChange }: ProgramPathProps) {
   const boxId = useId()
   const program = engine.program ?? null
-  const stored = program?.path ?? ''
+  // The path the reader gave is shown even when its file is gone, so they can see it and empty it.
+  const stored = program?.stored ?? program?.path ?? ''
   const [text, setText] = useState(stored)
   if (!program) return null
   const typed = text.trim()
@@ -30,7 +31,7 @@ export function ProgramPath({ engine, save, onChange }: ProgramPathProps) {
   const store = async (path: string, done: string) => {
     const updated = await configureEngine(engine.id, { program_path: path })
     onChange(updated)
-    setText(updated.program?.path ?? '')
+    setText(updated.program?.stored ?? updated.program?.path ?? '')
     return done
   }
 
@@ -61,7 +62,11 @@ export function ProgramPath({ engine, save, onChange }: ProgramPathProps) {
         placeholder={`Path to ${program.file}`}
         spellCheck={false}
         autoComplete="off"
+        // While a change is on its way (the window to choose a file may be open) the box waits:
+        // typing then would be overwritten by the answer, and would hide that a save is running.
+        readOnly={busy}
         onChange={(event) => {
+          if (busy) return
           setText(event.target.value)
           save.reset()
         }}

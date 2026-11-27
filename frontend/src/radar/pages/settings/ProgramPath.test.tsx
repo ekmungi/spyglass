@@ -59,6 +59,29 @@ describe('the path box of a program', () => {
     expect(toggle()).toHaveAttribute('aria-checked', 'true')
   })
 
+  it('shows the path the reader gave when its file is gone, so they can empty it and get the search back', async () => {
+    api.configureEngine.mockResolvedValue(engine())
+    show(engine({ program: { path: null, given: true, stored: GIVEN, file: 'agy.exe' } }))
+    expect(box().value).toBe(GIVEN)
+    expect(toggle()).toBeDisabled()
+    fireEvent.change(box(), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save the path to agy.exe' }))
+    await waitFor(() => expect(api.configureEngine).toHaveBeenCalledWith('antigravity', { program_path: '' }))
+  })
+
+  it('keeps the box as it is while the window to choose a file is open', async () => {
+    let choose: (answer: { path: string | null }) => void = () => undefined
+    api.pickProgram.mockReturnValue(new Promise((resolve) => (choose = resolve)))
+    show(engine())
+    fireEvent.click(screen.getByRole('button', { name: 'Browse for agy.exe' }))
+    await waitFor(() => expect(api.pickProgram).toHaveBeenCalled())
+    fireEvent.change(box(), { target: { value: 'typed meanwhile' } })
+    expect(box().value).toBe('')
+    expect(toggle()).toBeDisabled()
+    choose({ path: null })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Browse for agy.exe' })).toBeEnabled())
+  })
+
   it('turns the button into Save while a path is typed, and stores it', async () => {
     const stored = engine({ program: { path: GIVEN, given: true, file: 'agy.exe' } })
     api.configureEngine.mockResolvedValue(stored)

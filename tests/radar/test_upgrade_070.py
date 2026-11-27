@@ -81,6 +81,7 @@ def test_a_folder_with_items_and_no_profile_gets_the_old_profile_the_sources_and
         "ran": True, "profile_written": True,
         "sources_added": ["hacker_news", "community_papers"],
         "subjects_added": result["subjects_added"], "subjects_skipped": [],
+        "codex_switched_off": False,
     }
     with Session(engine) as session:
         profile = load_profile(session)
@@ -181,7 +182,7 @@ def test_an_entry_or_a_followed_subject_that_is_already_there_is_not_doubled(eng
 def test_an_empty_folder_gets_nothing_and_never_runs_the_step_later(engine) -> None:
     assert run_upgrade_070(engine, make_settings()) == {
         "ran": False, "profile_written": False, "sources_added": [], "subjects_added": [],
-        "subjects_skipped": []}
+        "subjects_skipped": [], "codex_switched_off": False}
     with Session(engine) as session:
         assert load_profile(session) is None and session.exec(select(Feed)).all() == []
     assert tracks.list_tracks(engine) == []
@@ -198,7 +199,7 @@ def test_a_second_run_changes_nothing(engine) -> None:
     after_first = snapshot(engine)
     assert run_upgrade_070(engine, make_settings()) == {
         "ran": False, "profile_written": False, "sources_added": [], "subjects_added": [],
-        "subjects_skipped": []}
+        "subjects_skipped": [], "codex_switched_off": False}
     assert snapshot(engine) == after_first
 
 
@@ -216,6 +217,40 @@ def test_a_failure_inside_the_step_rolls_everything_back(engine, monkeypatch) ->
     # The marker was not stored either, so the next start tries again and succeeds.
     monkeypatch.undo()
     assert run_upgrade_070(engine, make_settings())["ran"] is True
+
+
+def test_a_codex_switch_stored_by_the_earlier_release_is_taken_back_once(engine, tmp_path) -> None:
+    """The earlier release stored the switch but never ran Codex; it must not start by itself now."""
+    from spyglass_service.radar.assist import registry
+
+    assert upgrade_070.ENGINES_KEY == registry.DOC_KEY
+    add_item(engine)
+    stored = {"version": 1, "engines": {"codex_cli": {"enabled": True, "default_model": "default"},
+                                        "claude_code": {"enabled": True}}}
+    with Session(engine) as session:
+        session.add(RadarDoc(key=registry.DOC_KEY, body=dumps(stored)))
+        session.commit()
+    settings = Settings(_env_file=None, data_dir=tmp_path, assist_codex_cli_enabled=True)
+    assert run_upgrade_070(engine, settings)["codex_switched_off"] is True
+    with Session(engine) as session:
+        engines = loads(session.get(RadarDoc, registry.DOC_KEY).body, {})["engines"]
+        assert engines["codex_cli"] == {"enabled": False, "default_model": "default"}
+        assert engines["claude_code"] == {"enabled": True}
+        # The reader switches it on again, knowingly: a later start leaves that alone.
+        row = session.get(RadarDoc, registry.DOC_KEY)
+        row.body = dumps(stored)
+        session.add(row)
+        session.commit()
+    assert settings.assist_codex_cli_enabled is False
+    assert json.loads(settings.overlay_path.read_text(encoding="utf-8"))["assist_codex_cli_enabled"] is False
+    assert run_upgrade_070(engine, settings)["codex_switched_off"] is False
+    with Session(engine) as session:
+        assert loads(session.get(RadarDoc, registry.DOC_KEY).body, {})["engines"]["codex_cli"]["enabled"] is True
+
+
+def test_a_folder_without_a_codex_switch_reports_none_taken_back(engine) -> None:
+    add_item(engine)
+    assert run_upgrade_070(engine, make_settings())["codex_switched_off"] is False
 
 
 def test_the_marker_records_what_the_step_did(engine) -> None:

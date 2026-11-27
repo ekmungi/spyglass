@@ -72,7 +72,7 @@ export const SOURCES_GROUP: HelpGroup = {
       steps: [
         'Open {{Following}}. Find the source in the box of its area, or in General outlets or Not yet assigned. A source tied to two areas is listed under both.',
         'To pause it, switch off the toggle named "[source name] on or off". Switch it on again later to resume.',
-        'To remove it, open the menu named "Actions for [source name]", choose {{Remove…}} and press {{Remove source}}.',
+        'To remove it, press the down arrow at the end of its row, press {{Remove source…}} and confirm with {{Remove source}}.',
       ],
       next: 'A paused source is skipped at collection but keeps its items. Removing a feed deletes the feed and every item it collected, and cannot be undone. Removing Hacker News or the community papers removes only the source; the items it already collected stay.',
       target: { name: 'following' },
@@ -100,7 +100,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Open {{Following}} and press {{Add source}}.',
         'Under {{Or choose a ready-made source}}, press {{Hacker News}} or {{Community papers (Hugging Face)}}. A source that is already in the list is not offered.',
       ],
-      next: 'The source starts as a general outlet, which serves every area. Switch it off with its toggle, change what it is for, or remove it from the menu named "Actions for [source name]". Spyglass reads it at every collection.',
+      next: 'The source starts as a general outlet, which serves every area. Switch it off with its toggle. To change what it is for, or to remove it, press the down arrow at the end of its row. Spyglass reads it at every collection.',
       target: { name: 'following' },
       keywords: ['hn', 'hacker', 'papers', 'hugging face', 'built-in', 'front page', 'general'],
     },

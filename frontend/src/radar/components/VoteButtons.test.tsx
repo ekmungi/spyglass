@@ -35,6 +35,8 @@ describe('VoteButtons', () => {
     const gone = container.querySelector('.r-votes__gone')
     expect(gone).toHaveAttribute('aria-hidden', 'true')
     expect(gone).toHaveAttribute('tabindex', '-1')
+    // No tooltip either: nothing may appear over the empty place.
+    expect(gone?.closest('.r-tip')).toBeNull()
     rerender(<VoteButtons itemId={7} vote={null} />)
     expect(container.querySelector('.r-votes__gone')).toBeNull()
     expect(down()).toHaveAttribute('aria-pressed', 'false')

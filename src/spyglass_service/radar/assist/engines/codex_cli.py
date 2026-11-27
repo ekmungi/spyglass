@@ -45,8 +45,9 @@ NOT_FOUND = ("The codex command was not found on this computer. Enter its path o
 # Codex has no switch that removes its tools, and its read-only mode still lets it read files.
 # So a run is stopped at the first step that is not text, as for Antigravity.
 TOOL_REFUSED = "Codex tried to use a tool and was refused. The answer was discarded."
-# The only kinds of step a run may take: the answer itself and the model's own reasoning.
-TEXT_ITEMS = ("agent_message", "reasoning")
+# The only kinds of step a run may take: the answer, the model's own reasoning, a plan it writes
+# down and a notice it prints. None of them reads a file or runs anything.
+TEXT_ITEMS = ("agent_message", "reasoning", "todo_list", "error")
 # Names of environment variables that hold a secret. Codex signs in by itself and needs none of
 # them, and a program that can run commands could read them.
 _SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.I)

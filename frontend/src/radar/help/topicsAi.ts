@@ -44,7 +44,7 @@ export const PROFILE_USE: HelpTopic = {
     },
     {
       kind: 'text',
-      text: 'The text about you can stay short because the matching is done by the areas, their details and the leave-out lines. The Profile assistant writes it as two or three sentences, at most about sixty words, about who you are and not about what you want. Everything you want to follow belongs in areas and details, and everything you do not want in the leave-out lines. A long text is sent with every batch of stories, so a short one also keeps the judging cheaper.',
+      text: 'The text about you says who you are: your background, your fields, how expert you are in each, the point of view from which you judge things, and how you like to take things in. The Profile assistant writes it as one paragraph that is as long as it is useful, up to about 250 words. It is not a list of what to collect: the matching is done by the areas, their details and the leave-out lines, so everything you want to follow belongs in areas and details, and everything you do not want in the leave-out lines. The text is sent with every batch of stories, so a text without padding also keeps the judging cheaper.',
     },
     {
       kind: 'text',

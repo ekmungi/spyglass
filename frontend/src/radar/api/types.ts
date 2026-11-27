@@ -307,8 +307,11 @@ export interface Engine {
 }
 
 export interface EngineProgram {
+  /** The program a run would start now; null when none is found. */
   path: string | null
   given: boolean
+  /** The path the reader gave, also when its file is no longer there; null when they gave none. */
+  stored?: string | null
   file: string
 }
 

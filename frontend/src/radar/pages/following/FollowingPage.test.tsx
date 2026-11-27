@@ -370,6 +370,45 @@ describe('a source row that opens in place', () => {
     expect(within(details('Hacker News')).queryByLabelText('Name')).toBeNull()
   })
 
+  it('hands the keyboard back to the arrow when the opened row is closed or saved', async () => {
+    api.patchSource.mockResolvedValue({})
+    await renderPage()
+    const arrow = screen.getByRole('button', { name: 'Details of Clinical AI Review' })
+    fireEvent.click(within(details('Clinical AI Review')).getByRole('button', { name: 'Cancel' }))
+    expect(arrow).toHaveFocus()
+    arrow.blur()
+    const opened = details('Clinical AI Review')
+    fireEvent.click(within(opened).getByRole('button', { name: 'General (every area)' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.patchSource).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Details of Clinical AI Review' })).toHaveFocus())
+  })
+
+  it('loads the page again and says what failed when the kind is stored and the name is not', async () => {
+    api.patchSource.mockResolvedValue({})
+    api.renameSource.mockRejectedValue(new ApiError('That name is already in use.', { status: 409, kind: 'http', path: '/x' }))
+    await renderPage()
+    const opened = details('Clinical AI Review')
+    fireEvent.change(within(opened).getByLabelText('Name'), { target: { value: 'CAIR' } })
+    fireEvent.click(within(opened).getByRole('button', { name: 'Voices' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.loadFollowing).toHaveBeenCalledTimes(2))
+    const still = screen.getByRole('group', { name: 'Details of Clinical AI Review' })
+    expect(await within(still).findByRole('alert')).toHaveTextContent('That name is already in use.')
+  })
+
+  it('keeps Cancel from closing the row while a save is on its way', async () => {
+    let finish: (value: unknown) => void = () => undefined
+    api.patchSource.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    await renderPage()
+    const opened = details('Clinical AI Review')
+    fireEvent.click(within(opened).getByRole('button', { name: 'General (every area)' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(opened).getByRole('button', { name: 'Cancel' })).toBeDisabled())
+    finish({})
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Details of Clinical AI Review' })).toBeNull())
+  })
+
   it('removes a source after a confirmation that says what happens to its stories', async () => {
     api.removeSource.mockResolvedValue({})
     await renderPage()

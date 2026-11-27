@@ -191,6 +191,9 @@ def test_codex_is_stopped_at_its_first_step_that_is_not_text() -> None:
             events = codex_cli.parse_line(line, state)
             assert [(e.kind, e.text) for e in events] == [("error", codex_cli.TOOL_REFUSED)]
             assert state["finished"] is True
+    # A plan Codex writes down and a notice it prints are text, not tools: they do not end the run.
+    for step in ("todo_list", "error"):
+        assert codex_cli.parse_line(json.dumps({"type": "item.completed", "item": {"type": step}}), {}) == []
     # The answer and the model's own reasoning are the only steps that pass.
     assert codex_cli.parse_line(json.dumps({"type": "item.started", "item": {"type": "agent_message"}}), {}) == []
     assert codex_cli.parse_line(json.dumps({"type": "item.completed", "item": {"type": "reasoning"}}), {}) == []

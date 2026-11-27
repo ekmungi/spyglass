@@ -373,12 +373,20 @@ reset is refused while a collection is running, and no assistant can start one.
 
 ## 7. Choosing the AI
 
-Open **Settings** and choose the **AI engines** tab. It lists the AI engines. Each one says whether
-it is ready, and the engines that are not set up are folded away behind one row named "Not set up", with an arrow
-and a count; press the row to list them. For an
+Open **Settings** and choose the **AI engines** tab. It lists the AI engines in three groups, one
+row each, and each row says whether the engine is ready. For an
 engine that needs a key (OpenRouter, Anthropic, OpenAI, Google Gemini), paste the key into its box
-and save; it is kept in the Windows credential store. For a program running on your own computer
-(Ollama or LM Studio) nothing is needed except that it is running. Then choose which engine and
+and save; it is kept in the Windows credential store. For a server running on your own computer
+(Ollama or LM Studio) nothing is needed except that it is running.
+
+Three engines use a program that is already on your computer, with its own sign-in: Claude Code,
+Antigravity and Codex CLI. Each of their rows has a box that shows where the program is, a
+**Browse** button and a switch. A program that Spyglass found by itself is shown in grey. When none
+is found, the badge reads **Not found** and the switch cannot be used: enter the path to the
+program, or choose the file with **Browse**, and then switch it on. While you type, the button
+reads **Save**. A path you entered is used first; empty the box and press **Save** to let Spyglass
+search by itself again. Codex CLI can read files on your computer while it runs; read
+[privacy-and-safety.md](privacy-and-safety.md) before you switch it on. Then choose which engine and
 model the assistant starts with. In the assistant of Today, the Feed and the reader you can change
 engine for any single question with the engine control at the top of the panel. The assistants of
 Profile, Following and Settings have the same control, but it changes the setting itself (see section

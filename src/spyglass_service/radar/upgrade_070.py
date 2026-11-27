@@ -14,6 +14,10 @@ start and writes into the folder what used to be implied:
   topic that cannot be a subject (a control character in its name, no name, not a topic at all)
   is skipped with a log line and named in the result; it never stops the step.
 
+It also takes one thing back. Earlier releases stored the switch of the Codex engine but never ran
+Codex. This release does run it, and Codex can read files on the computer, so a switch stored
+before the reader could know that is set to off, once. The reader switches it on again knowingly.
+
 A folder that holds no item, no feed and no stored profile is a new one and gets nothing. Either
 way a marker is stored, so the step never runs twice, and a new folder never receives the old
 profile later. The whole step is one transaction: a failure leaves the folder as it was.
@@ -28,7 +32,8 @@ from sqlmodel import Session, select
 
 from spyglass_service.feed_registry import add_builtin_source
 from spyglass_service.models import Feed, Item
-from spyglass_service.radar.models import RadarDoc, dumps, utcnow
+from spyglass_service.config import save_overlay
+from spyglass_service.radar.models import RadarDoc, dumps, loads, utcnow
 from spyglass_service.radar.profile_defaults import PROFILE_KEY, load_profile
 from spyglass_service.radar.sources.news_search import query_from_name
 from spyglass_service.radar.tracks import MAX_LABEL, MAX_QUERY, TrackError, add_subjects, clean_text
@@ -37,6 +42,10 @@ logger = logging.getLogger(__name__)
 
 # The RadarDoc that records the step has run (or was not needed).
 UPGRADE_KEY = "upgrade_070"
+# The RadarDoc that holds the engines' switches (the registry's own key; a test keeps them equal).
+ENGINES_KEY = "engines"
+# The setting that switches Codex on from outside the page.
+CODEX_SETTING = "assist_codex_cli_enabled"
 
 # The search Hacker News ran besides the front page, which the new entry keeps for an old reader.
 OLD_HN_SEARCH = "AI OR LLM OR GPT OR Claude OR agents OR OpenAI OR Anthropic OR model"
@@ -89,7 +98,7 @@ _OLD_PROFILE: dict = {
 def _nothing() -> dict:
     """The result of a run that changed nothing."""
     return {"ran": False, "profile_written": False, "sources_added": [], "subjects_added": [],
-            "subjects_skipped": []}
+            "subjects_skipped": [], "codex_switched_off": False}
 
 
 def _is_new_folder(session: Session) -> bool:
@@ -160,9 +169,23 @@ def _missing_kinds(session: Session) -> list[str]:
     return [kind for kind in ("hacker_news", "community_papers") if kind not in present]
 
 
+def _switch_codex_off(session: Session) -> bool:
+    """Set a stored Codex switch to off without committing; True when one was on."""
+    row = session.get(RadarDoc, ENGINES_KEY)
+    doc = loads(row.body if row else None, None)
+    engines = doc.get("engines") if isinstance(doc, dict) else None
+    conf = engines.get("codex_cli") if isinstance(engines, dict) else None
+    if not isinstance(conf, dict) or conf.get("enabled") is not True:
+        return False
+    _write_doc(session, ENGINES_KEY,
+               {**doc, "engines": {**engines, "codex_cli": {**conf, "enabled": False}}})
+    return True
+
+
 def _upgrade(session: Session) -> dict:
     """The work of the step inside the caller's transaction; the caller commits."""
     result = {**_nothing(), "ran": True}
+    result["codex_switched_off"] = _switch_codex_off(session)
     profile = load_profile(session)
     # Release 0.43.0 used its built-in profile whenever the stored one had no sections.
     if profile is None or not profile.get("sections"):
@@ -186,11 +209,12 @@ def run_upgrade_070(engine: Engine, settings: object) -> dict:
 
     Args:
         engine: Database engine of the data folder.
-        settings: The runtime settings (not read; the step takes no input from outside the folder).
+        settings: The runtime settings. Only the Codex switch is read, and set to off with the
+            stored one; nothing else comes from outside the folder.
 
     Returns:
         {"ran": bool, "profile_written": bool, "sources_added": [kind], "subjects_added": [label],
-        "subjects_skipped": [topic name]}.
+        "subjects_skipped": [topic name], "codex_switched_off": bool}.
         `ran` is False when the step already ran and for a new folder.
 
     Raises:
@@ -209,6 +233,15 @@ def run_upgrade_070(engine: Engine, settings: object) -> dict:
         except Exception:
             session.rollback()
             raise
+    # The same switch can also be on as a setting; it goes off with the stored one. This is done
+    # after the folder's own changes are safe, and only where the settings can be stored.
+    if getattr(settings, CODEX_SETTING, False) is True and hasattr(settings, "overlay_path"):
+        save_overlay(settings, {CODEX_SETTING: False})
+        setattr(settings, CODEX_SETTING, False)
+        result["codex_switched_off"] = True
+    if result["codex_switched_off"]:
+        logger.info("The Codex switch stored by an earlier release was set to off: Codex was "
+                    "never run before, and it can read files. Switch it on again in Settings.")
     logger.info(
         "Upgraded the data folder: profile written %s, sources added %s, %d subjects followed, "
         "%d topics skipped.",

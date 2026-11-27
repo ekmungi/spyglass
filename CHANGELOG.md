@@ -267,6 +267,9 @@ profile. A folder that was empty gets nothing from it.
 - The names to watch and the subjects you follow stay and keep being searched. They are in a closed box,
   **Names and searches (the earlier way)**, on the Following page, shown only because your folder has
   them.
+- If you had switched on Codex CLI in an earlier release, it is switched off once. Earlier releases
+  stored that switch but never ran Codex; this release does, and Codex can read files on your
+  computer. Switch it on again in **Settings** if you want it.
 - It runs once. If it fails, it is tried again at the next start, and Spyglass logs the reason.
 
 ### Technical

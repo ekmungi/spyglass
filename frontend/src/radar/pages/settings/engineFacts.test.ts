@@ -114,6 +114,12 @@ describe('the second line of a card', () => {
     expect(hintOf({ ...missing, enabled: true }, NOT_USED)).toEqual({ bad: true, text })
   })
 
+  it('says that the file at an entered path is gone, and how to get the automatic search back', () => {
+    const gone = engine({ id: 'antigravity', label: 'Antigravity (your Google plan)', kind: 'cli', needs_key: false, enabled: false, available: false, reason: 'Switched off', program: { path: null, given: true, stored: 'D:\\Tools\\agy.exe', file: 'agy.exe' } })
+    expect(hintOf(gone, NOT_USED)).toEqual({ bad: false, text: 'No file was found at the path you entered for agy.exe. Choose it again with Browse, or empty the box and press Save so that Spyglass searches by itself.' })
+    expect(badgeOf(gone)).toBe('Not found')
+  })
+
   it('says that a key set outside Spyglass cannot be changed here', () => {
     expect(hintOf(engine({ id: 'anthropic', label: 'Claude API', has_key: true, key_source: 'env' }), NOT_USED)).toEqual({
       bad: false,

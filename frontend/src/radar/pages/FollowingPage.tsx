@@ -86,6 +86,12 @@ export default function FollowingPage() {
     else void changes.move(area.key, action === 'up' ? -1 : 1)
   }
 
+  /** A source row stored a change: the page loads again, and if the row moved to another box, focus goes to the heading. */
+  const sourceChanged = () => {
+    checkFocus.current = true
+    following.reload()
+  }
+
   const onSourceAction = (action: SourceAction, source: FollowingSource) => {
     if (action === 'test') void changes.test(source)
     // Removing asks first, in a window that hands focus back to the button it was opened from.
@@ -159,7 +165,7 @@ export default function FollowingPage() {
               onToggle={(source, enabled) => void changes.toggle(source, enabled)}
               onSourceAction={onSourceAction}
               areaChoices={areaChoices}
-              onSourceChanged={following.reload}
+              onSourceChanged={sourceChanged}
             />
           ))}
           <SourceGroup
@@ -173,7 +179,7 @@ export default function FollowingPage() {
             onToggle={(source, enabled) => void changes.toggle(source, enabled)}
             onAction={onSourceAction}
             areaChoices={areaChoices}
-            onSourceChanged={following.reload}
+            onSourceChanged={sourceChanged}
           />
           <SourceGroup
             id="following-unassigned"
@@ -185,7 +191,7 @@ export default function FollowingPage() {
             onToggle={(source, enabled) => void changes.toggle(source, enabled)}
             onAction={onSourceAction}
             areaChoices={areaChoices}
-            onSourceChanged={following.reload}
+            onSourceChanged={sourceChanged}
           />
           {collectors.data && <FromYou collectors={collectors.data.collectors} note={view.sent_by_you ? 'Set up' : 'Not set up'} />}
           {earlier && (

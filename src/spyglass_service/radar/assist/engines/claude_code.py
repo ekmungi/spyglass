@@ -157,7 +157,14 @@ class ClaudeCodeEngine:
         return None if self.program() is not None else NOT_FOUND
 
     def program(self) -> str | None:
-        """The claude program a run would start now: the reader's path or the one found; else None."""
+        """The claude program a run would start now: the reader's path or the one found; else None.
+
+        A full path the reader gave that no longer holds a file counts as absent, as for the
+        other programs, so the row never calls a missing program available.
+        """
+        given = self._settings.claude_command
+        if given and Path(given).is_absolute() and not Path(given).is_file():
+            return None
         return find_claude(self._settings)
 
     def command(self, claude: str, model: str, session: str | None,
