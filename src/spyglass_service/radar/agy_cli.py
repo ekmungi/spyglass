@@ -48,7 +48,8 @@ TOOL_REFUSED = "Antigravity tried to use a tool and was refused. The answer was 
 NOT_SIGNED_IN = "Antigravity is not signed in. Open a terminal, run agy once and sign in."
 USAGE_LIMIT = "Your Google plan's Antigravity usage limit was reached. Try again later."
 UNKNOWN_MODEL = "Antigravity does not know that model. Pick another one in the settings."
-NOT_FOUND = "The agy command was not found on this computer."
+NOT_FOUND = ("The agy command was not found on this computer. Enter its path on Settings, "
+             "AI engines, then switch it on.")
 
 # Settings values that keep Antigravity asking before it uses a tool. Anything else widens it.
 _SAFE_AGENT_MODES = frozenset({"", "default"})

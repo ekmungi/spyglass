@@ -69,14 +69,13 @@ export function EngineControl({ engine, save, onChange }: EngineControlProps) {
   }
 
   if (control === 'switch') {
-    // A program this version holds back keeps its switch, off and unusable, so the row reads like its neighbours.
-    const held = engine.supported === false
-    // A program that was not found cannot be switched on: the reader gives its path first.
-    const missing = programMissing(engine)
+    // A program that was not found cannot be switched on: the reader gives its path first. One that is
+    // already on can always be switched off.
+    const missing = programMissing(engine) && engine.enabled !== true
     return (
       <span className="rst-inline-field rst-inline-field--end">
         <ProgramPath engine={engine} save={save} onChange={onChange} />
-        <Switch label={`Use ${engine.label}`} checked={!held && engine.enabled === true} disabled={busy || held || missing} onChange={(next) => void toggle(next)} />
+        <Switch label={`Use ${engine.label}`} checked={engine.enabled === true} disabled={busy || missing} onChange={(next) => void toggle(next)} />
       </span>
     )
   }

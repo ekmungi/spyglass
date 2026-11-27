@@ -111,10 +111,9 @@ export function aboutText(engine: EngineRow, reasonShown: boolean): string {
   return parts.join(' ')
 }
 
-/** The word on an engine's badge: it works, this version holds it back, or the reader has not set it up. */
-export function badgeOf(engine: Pick<EngineRow, 'available' | 'supported' | 'program'>): string {
+/** The word on an engine's badge: it works, its program was not found, or the reader has not set it up. */
+export function badgeOf(engine: Pick<EngineRow, 'available' | 'program'>): string {
   if (engine.available) return 'Available'
-  if (engine.supported === false) return 'Not available yet'
   return programMissing(engine) ? 'Not found' : 'Not configured'
 }
 
@@ -142,11 +141,9 @@ export function hintOf(engine: EngineRow, use: EngineUse): { text: string; bad: 
     if (use.judgingFirst) return { bad: true, text: `The daily judging uses it first, but it does not work now: ${reason}` }
     if (use.judgingLater) return { bad: true, text: `The daily judging tries it when the first fails, but it does not work now: ${reason}` }
     if (use.assistant) return { bad: true, text: `The assistant is set to use it, but it does not work now: ${reason}` }
-    // Held back in this version: nothing the reader did is wrong, so the reason is said quietly.
-    if (engine.supported === false) return { bad: false, text: engine.reason ?? 'Not available in this version of Spyglass.' }
     // A program that was not found: most readers simply do not have it, so it is said quietly until they switch it on.
     if (programMissing(engine)) {
-      return { bad: engine.enabled === true, text: `${splitLabel(engine.label).name} was not found on this computer. Give the path to ${engine.program?.file}, or install it.` }
+      return { bad: engine.enabled === true, text: `${splitLabel(engine.label).name} was not found on this computer. Enter the path to ${engine.program?.file}, then switch it on.` }
     }
     if (failsAfterSetUp(engine)) return { bad: controlOf(engine) !== 'address', text: engine.reason ?? 'It does not work now.' }
   }

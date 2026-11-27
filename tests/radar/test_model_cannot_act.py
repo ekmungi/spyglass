@@ -161,19 +161,36 @@ def test_the_tool_check_itself_catches_a_tool_enabling_flag() -> None:
         _assert_tool_free([a for a in good if a != "--strict-mcp-config"])
 
 
-def test_codex_is_unavailable_whatever_its_switch_says(tmp_path, monkeypatch) -> None:
-    """Codex cannot run without file access, so it reports itself unavailable and never starts."""
-    monkeypatch.setattr(codex_cli, "find_codex", lambda: "codex")
+def test_codex_never_starts_while_switched_off_or_missing(tmp_path, monkeypatch) -> None:
+    """Codex starts only when the reader switched it on and its program is known."""
 
     def refuse(*args, **kwargs):
-        raise AssertionError("the codex process must never start")
+        raise AssertionError("the codex process must not start")
 
     monkeypatch.setattr(codex_cli, "ChildProcess", refuse)
-    settings = Settings(_env_file=None, data_dir=tmp_path, assist_codex_cli_enabled=True)
-    reason = ("Not available in this version of Spyglass. Codex can read files on this computer, "
-              "and Spyglass cannot switch that off yet.")
-    for engine in (CodexCliEngine(settings), CodexCliEngine(settings, enabled=True)):
-        assert engine.available() == (False, reason)
+    settings = Settings(_env_file=None, data_dir=tmp_path)
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: "codex")
+    off = CodexCliEngine(settings)
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: None)
+    missing = CodexCliEngine(settings, enabled=True)
+    assert missing.available() == (False, codex_cli.NOT_FOUND)
+    for engine in (off, missing):
         events = list(engine.stream(system="s", messages=[{"role": "user", "content": "q"}],
                                     model="default"))
-        assert [(e.kind, e.text) for e in events] == [("error", reason)]
+        assert [e.kind for e in events] == ["error"]
+
+
+def test_codex_is_stopped_at_its_first_step_that_is_not_text() -> None:
+    """Codex keeps its tools, so a run ends at the first command, file or other tool step."""
+    import json
+
+    for kind in ("item.started", "item.completed"):
+        for step in ("command_execution", "file_change", "mcp_tool_call", "web_search", "new_kind", None):
+            state: dict = {}
+            line = json.dumps({"type": kind, "item": {"type": step, "text": "x"}})
+            events = codex_cli.parse_line(line, state)
+            assert [(e.kind, e.text) for e in events] == [("error", codex_cli.TOOL_REFUSED)]
+            assert state["finished"] is True
+    # The answer and the model's own reasoning are the only steps that pass.
+    assert codex_cli.parse_line(json.dumps({"type": "item.started", "item": {"type": "agent_message"}}), {}) == []
+    assert codex_cli.parse_line(json.dumps({"type": "item.completed", "item": {"type": "reasoning"}}), {}) == []

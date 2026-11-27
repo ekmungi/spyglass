@@ -48,7 +48,8 @@ logger = logging.getLogger(__name__)
 # A whole answer must finish within this; a stuck command is killed.
 TIMEOUT_S = 300.0
 # What the reader sees when the claude command is in none of the places Spyglass looks.
-NOT_FOUND = "The claude command was not found on this computer."
+NOT_FOUND = ("The claude command was not found on this computer. Enter its path on Settings, "
+             "AI engines, then switch it on.")
 MODELS: list[dict] = [
     {"id": "sonnet", "label": "Claude Sonnet (latest)"},
     {"id": "opus", "label": "Claude Opus (latest)"},

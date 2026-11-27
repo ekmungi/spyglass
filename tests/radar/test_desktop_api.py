@@ -188,8 +188,8 @@ def test_pick_program_opens_the_file_window_and_hands_back_the_path(desktop, mon
     assert "Antigravity" in asked[0][0] and "agy.exe" in asked[0][1]
     monkeypatch.setattr(desktop_api, "pick_file", lambda title, names: None)
     assert client.post(f"{BASE}/pick-program", json={"engine": "claude_code"}).json() == {"path": None}
-    # Only the two programs that take a path; a held-back program and a key engine do not.
-    for engine in ("codex_cli", "openrouter", "nope"):
+    # Only the three programs take a path; a key engine and an unknown one do not.
+    for engine in ("openrouter", "nope"):
         assert client.post(f"{BASE}/pick-program", json={"engine": engine}).status_code == 404
 
     def none(title, names):

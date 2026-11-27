@@ -365,7 +365,8 @@ You can type a key into **Settings**, where Spyglass stores it in the operating 
 credential store, or set it as an environment variable or in a `.env` file. Two copies of Spyglass
 on one computer share that store unless each has its own entry name (`SPYGLASS_KEYRING_SERVICE`). A key is only ever
 sent to its own provider's address. Support for the Codex command is also included, but it has not
-been tested against a real installation.
+been tested against a real installation, and Codex can read files on your computer while it runs
+(see [docs/privacy-and-safety.md](docs/privacy-and-safety.md)).
 
 **Judging settings.** `SPYGLASS_RADAR_LLM_PROVIDER` selects the judging engine: `openrouter`,
 `claude_code`, `gemini` or `antigravity`. When you never chose one, Spyglass uses the first of these

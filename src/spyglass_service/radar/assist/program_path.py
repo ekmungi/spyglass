@@ -1,6 +1,6 @@
 """Where the program of a subscription engine is: the path the reader gave, or the one found.
 
-Claude Code and Antigravity run a program that is already on the reader's computer. Spyglass
+Claude Code, Antigravity and Codex run a program that is already on the reader's computer. Spyglass
 looks for it by itself; when that fails, the reader gives the path on the Settings page. The path
 is a program Spyglass will run, so it is only ever set by the reader there (no assistant has an
 action for these settings), it must be a full path to a file that exists, and the file must carry
@@ -24,10 +24,11 @@ class Program:
     files: tuple[str, ...]
 
 
-# The file names a path may end in, the Windows ones first. Codex is not here: it is held back.
+# The file names a path may end in, the Windows ones first.
 PROGRAMS: dict[str, Program] = {
     "claude_code": Program("claude_command", "Claude Code", ("claude.exe", "claude.cmd", "claude")),
     "antigravity": Program("agy_command", "Antigravity", ("agy.exe", "agy.cmd", "agy")),
+    "codex_cli": Program("codex_command", "Codex CLI", ("codex.exe", "codex.cmd", "codex")),
 }
 
 

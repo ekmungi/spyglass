@@ -302,8 +302,6 @@ export interface Engine {
   custom?: boolean
   /** True when the engine can also do the daily judging, not only serve the assistant. A missing value means false. */
   can_judge?: boolean
-  /** False for a program this version of Spyglass holds back: its switch cannot be used. A missing value means true. */
-  supported?: boolean
   /** For a program whose path the reader may give: the path in use (null when not found), whether the reader gave it, and the file name asked for. Null or missing for every other engine. */
   program?: EngineProgram | null
 }

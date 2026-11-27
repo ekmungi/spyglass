@@ -100,24 +100,16 @@ describe('the second line of a card', () => {
     expect(hintOf(engine({ id: 'lmstudio', label: 'LM Studio', kind: 'local', needs_key: false, available: false, reason: 'No local server is running.' }), NOT_USED)).toEqual({ bad: false, text: 'No local server is running.' })
   })
 
-  it('says quietly why a program this version holds back has no working switch', () => {
-    const held = engine({ id: 'codex_cli', label: 'Codex CLI', kind: 'cli', needs_key: false, enabled: false, available: false, supported: false, reason: 'Not available in this version of Spyglass.' })
-    expect(hintOf(held, NOT_USED)).toEqual({ bad: false, text: 'Not available in this version of Spyglass.' })
-    // A job that still relies on it is the louder news, so that line wins.
-    expect(hintOf(held, { ...NOT_USED, assistant: true })?.bad).toBe(true)
-  })
-
-  it('words the badge by whether the engine works, is held back, was not found, or is not set up', () => {
+  it('words the badge by whether the engine works, was not found, or is not set up', () => {
     expect(badgeOf({ available: true })).toBe('Available')
     expect(badgeOf({ available: false })).toBe('Not configured')
-    expect(badgeOf({ available: false, supported: false })).toBe('Not available yet')
     expect(badgeOf({ available: false, program: { path: null, given: false, file: 'agy.exe' } })).toBe('Not found')
     expect(badgeOf({ available: false, program: { path: 'C:\\agy.exe', given: true, file: 'agy.exe' } })).toBe('Not configured')
   })
 
   it('says what to do about a program that was not found: quietly, and in red once it is switched on', () => {
     const missing = engine({ id: 'antigravity', label: 'Antigravity (your Google plan)', kind: 'cli', needs_key: false, enabled: false, available: false, reason: 'Switched off', program: { path: null, given: false, file: 'agy.exe' } })
-    const text = 'Antigravity was not found on this computer. Give the path to agy.exe, or install it.'
+    const text = 'Antigravity was not found on this computer. Enter the path to agy.exe, then switch it on.'
     expect(hintOf(missing, NOT_USED)).toEqual({ bad: false, text })
     expect(hintOf({ ...missing, enabled: true }, NOT_USED)).toEqual({ bad: true, text })
   })

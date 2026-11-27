@@ -30,9 +30,9 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   **Save**; **Cancel** closes the row unchanged. **Test now** writes what came back beside its
   button, **Remove source…** asks first, and a failing source has **Test again** on its row. The
   four separate small windows for areas, kind and name are gone.
-- **A box for the path to Claude Code and Antigravity.** On **Settings**, **AI engines**, the row of
-  each of these two programs has a box that shows where the program is, a **Browse** button and the
-  switch. A program Spyglass found by itself is shown in grey. When it is not found, the badge reads
+- **A box for the path to Claude Code, Antigravity and Codex CLI.** On **Settings**, **AI engines**,
+  the row of each of these three programs has a box that shows where the program is, a **Browse**
+  button and the switch. A program Spyglass found by itself is shown in grey. When it is not found, the badge reads
   "Not found", the switch cannot be used, and you give the path by typing it (the button then reads
   **Save**) or by choosing the file with **Browse**, which opens the ordinary Windows window. The
   file must exist and must be named after the program; emptying the box returns to the automatic
@@ -40,10 +40,13 @@ this release". Use an assistant only with pages, feeds and files that you trust.
 - **A proposal shows what each item would write.** An arrow beside a chip of an assistant's proposal
   unfolds the words that item would put in, such as the text about you, so you can read them in
   the chat before you choose. Long chip names wrap.
-- **A program that is missing or held back cannot be switched on.** Switching on Claude Code or
-  Antigravity is refused with the reason when the program is not found. Codex CLI is held back in
-  this version, because it can read files on the computer; its row says so and its switch cannot
-  be used.
+- **A program that is missing cannot be switched on.** Switching on Claude Code, Antigravity or
+  Codex CLI is refused when the program is not found; the row then asks you to enter its path and
+  switch it on. A path you entered is used first, and with none Spyglass searches by itself.
+- **Codex CLI can be switched on.** It works like the other two programs. Codex has no switch that
+  removes its tools, so a run is ended at its first step that is not text. This has not been tried
+  with a real Codex installation; see the known limits in
+  [docs/privacy-and-safety.md](docs/privacy-and-safety.md).
 - **An engine menu in the chat of the page assistants.** Under the title of the assistant of
   Profile, Following and Settings, a control shows which AI engine and model answer, with the engine's
   mark. Press it to choose another engine, or another model of the engine in use, without leaving

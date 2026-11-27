@@ -13,7 +13,7 @@ const FOUND = 'C:\\Users\\you\\.local\\bin\\claude.exe'
 const GIVEN = 'D:\\Tools\\agy\\bin\\agy.exe'
 
 function engine(over: Partial<EngineRow> = {}): EngineRow {
-  return { id: 'antigravity', label: 'Antigravity (your Google plan)', kind: 'cli', available: false, reason: 'Switched off', models: [], default_model: null, enabled: false, needs_key: false, supported: true, program: { path: null, given: false, file: 'agy.exe' }, ...over }
+  return { id: 'antigravity', label: 'Antigravity (your Google plan)', kind: 'cli', available: false, reason: 'Switched off', models: [], default_model: null, enabled: false, needs_key: false, program: { path: null, given: false, file: 'agy.exe' }, ...over }
 }
 
 function Row({ start, onChange }: { start: EngineRow; onChange: (next: EngineRow) => void }) {
@@ -51,6 +51,12 @@ describe('the path box of a program', () => {
     expect(box().value).toBe('')
     expect(box()).toHaveAttribute('placeholder', 'Path to agy.exe')
     expect(toggle()).toBeDisabled()
+  })
+
+  it('lets a program that is switched on but no longer found still be switched off', () => {
+    show(engine({ enabled: true }))
+    expect(toggle()).toBeEnabled()
+    expect(toggle()).toHaveAttribute('aria-checked', 'true')
   })
 
   it('turns the button into Save while a path is typed, and stores it', async () => {
@@ -108,9 +114,9 @@ describe('the path box of a program', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('has no box for a program this version holds back', () => {
-    show(engine({ id: 'codex_cli', label: 'Codex CLI (your ChatGPT plan)', supported: false, program: null }))
+  it('has no box for an engine that runs no program of the reader\'s', () => {
+    show(engine({ id: 'plugin_x', label: 'Antigravity (your Google plan)', kind: 'plugin', program: null }))
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.getByRole('switch', { name: 'Use Codex CLI (your ChatGPT plan)' })).toBeDisabled()
+    expect(toggle()).toBeEnabled()
   })
 })

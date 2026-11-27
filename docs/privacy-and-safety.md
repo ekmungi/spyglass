@@ -125,8 +125,10 @@ The rules are written into the code in a few central places, and tests check eac
   only programs that you trust.
 - **AI programs on your computer.** Claude Code runs with every tool, setting, plugin, server and
   command switched off, so it can only answer in text. A test fails if any of those switches is
-  ever removed. Codex is not offered for now, because it cannot yet be run without access to your
-  files.
+  ever removed. Codex has no such switch. Spyglass starts it in its read-only mode, in which it can
+  still read files on your computer, and ends a run at its first step that is not text. This rule
+  has not been tried with a real Codex installation, so switch Codex on only if you accept that
+  it may read your files while it reads text from the web.
 - **Filing into your vault.** Spyglass never writes into your notes vault. **File in vault** only
   adds an item to a queue inside Spyglass. **File now** opens one Claude Code session of your own
   in the vault, with a short fixed request that holds a count and no article text or titles. The
@@ -262,8 +264,9 @@ decide how to use the agents.
   happens only when you set up vault filing by hand. It is the one place where an AI program has
   such rights, so set it up only for a notes folder you are willing to let it read.
 - **Programs you pay for by subscription are used under their makers' terms.** Spyglass can use
-  Claude Code, Codex CLI and Antigravity as engines by starting the program on your computer with
-  its own tools switched off. Google's published answers say that using its program inside another
+  Claude Code, Codex CLI and Antigravity as engines by starting the program on your computer.
+  Claude Code runs with its own tools switched off; Antigravity and Codex are stopped when they
+  reach for a tool. Google's published answers say that using its program inside another
   application is not supported on consumer plans, and Anthropic's page does not address this case.
   Read the terms of a program before you switch it on here. An engine with a key avoids the question.
 

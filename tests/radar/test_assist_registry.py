@@ -98,13 +98,14 @@ def test_a_program_that_is_not_found_cannot_be_switched_on(tmp_path, monkeypatch
                                                            db):
     monkeypatch.setattr(claude_code, "find_claude", lambda s: None)
     monkeypatch.setattr(antigravity, "find_agy", lambda *_: None)
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: None)
     settings = make_settings(tmp_path)
     with Session(db) as session:
-        for engine_id in ("claude_code", "antigravity"):
+        for engine_id in ("claude_code", "antigravity", "codex_cli"):
             with pytest.raises(registry.ConfigError, match="not found on this computer"):
                 configure(settings, session, engine_id, enabled=True)
             row = rows_by_id(settings, session)[engine_id]
-            assert row["enabled"] is False and row["supported"] is True
+            assert row["enabled"] is False and row["program"]["path"] is None
             # Switching off is never refused, whatever is installed.
             assert configure(settings, session, engine_id, enabled=False)["enabled"] is False
     client = app_for(db, settings)
@@ -112,23 +113,16 @@ def test_a_program_that_is_not_found_cannot_be_switched_on(tmp_path, monkeypatch
     assert refused.status_code == 400 and "not found on this computer" in refused.json()["detail"]
 
 
-def test_codex_cannot_be_switched_on_and_never_reads_as_switched_on(tmp_path, monkeypatch,
-                                                                    memory_keyring, db):
-    # Installed or not makes no difference: the engine is held back in this version.
-    monkeypatch.setattr(codex_cli, "find_codex", lambda: "codex")
+def test_codex_switches_on_like_the_other_programs(tmp_path, monkeypatch, memory_keyring, db):
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: "codex")
     settings = make_settings(tmp_path)
     with Session(db) as session:
-        with pytest.raises(registry.ConfigError) as refused:
-            configure(settings, session, "codex_cli", enabled=True)
-        assert str(refused.value) == codex_cli.UNSUPPORTED
-        assert codex_cli.UNSUPPORTED.startswith("Not available in this version")
-        # A switch that an earlier build stored as on still reads as off.
-        registry._save_doc(session, {"version": 1, "engines": {"codex_cli": {"enabled": True}}})
-        row = rows_by_id(settings, session)["codex_cli"]
-        assert (row["enabled"], row["supported"], row["available"]) == (False, False, False)
-        assert row["reason"] == codex_cli.UNSUPPORTED
-    by_setting = rows_by_id(make_settings(tmp_path, assist_codex_cli_enabled=True))["codex_cli"]
-    assert by_setting["enabled"] is False and by_setting["supported"] is False
+        assert rows_by_id(settings, session)["codex_cli"]["available"] is False
+        row = configure(settings, session, "codex_cli", enabled=True)
+        assert (row["enabled"], row["available"], row["reason"]) == (True, True, None)
+        assert row["program"] == {"path": "codex", "given": False,
+                                  "file": program_path.file_name("codex_cli")}
+        assert row["can_judge"] is False
 
 
 def test_a_program_path_is_checked_stored_and_used(tmp_path, monkeypatch, memory_keyring, db):
@@ -159,8 +153,8 @@ def test_a_program_path_is_checked_stored_and_used(tmp_path, monkeypatch, memory
         # An empty box returns to the automatic search.
         cleared = configure(settings, session, "antigravity", program_path="")
         assert cleared["program"]["given"] is False and settings.agy_command is None
-        # A program this version holds back, and an engine with a key, take no path.
-        for engine_id in ("codex_cli", "openrouter"):
+        # An engine with a key, and a server on this computer, take no path.
+        for engine_id in ("openrouter", "ollama"):
             assert rows_by_id(settings, session)[engine_id]["program"] is None
             with pytest.raises(registry.ForbiddenSetting):
                 configure(settings, session, engine_id, program_path=str(program))

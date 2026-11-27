@@ -118,7 +118,8 @@ def test_claude_code_availability(tmp_path, monkeypatch):
     assert off.available()[0] is False and "off" in off.available()[1].lower()
     monkeypatch.setattr(claude_code, "find_claude", lambda s: None)
     missing = claude_code.ClaudeCodeEngine(make_settings(tmp_path), enabled=True)
-    assert missing.available() == (False, "The claude command was not found on this computer.")
+    assert missing.available() == (False, claude_code.NOT_FOUND)
+    assert "Enter its path" in claude_code.NOT_FOUND and "then switch it on" in claude_code.NOT_FOUND
     assert [m["id"] for m in cc_engine(tmp_path, monkeypatch).models()][:3] == [
         "sonnet", "opus", "haiku"]
 
@@ -201,28 +202,32 @@ def test_codex_command_and_availability(tmp_path, monkeypatch):
     assert args[args.index("--model") + 1] == "gpt-x"
     assert args[args.index("resume") + 1] == "T1"
     assert "--model" not in engine.command("codex", "default", None)
-    monkeypatch.setattr(codex_cli, "find_codex", lambda: None)
-    assert engine.available()[0] is False
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: "codex")
+    assert engine.available() == (True, None)
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: None)
+    assert engine.available() == (False, codex_cli.NOT_FOUND)
     off = codex_cli.CodexCliEngine(make_settings(tmp_path), enabled=False)
     assert off.available()[0] is False
 
 
 def test_codex_stream_with_fake_process(tmp_path, monkeypatch, fake_child):
-    monkeypatch.setattr(codex_cli, "find_codex", lambda: "codex")
+    monkeypatch.setattr(codex_cli, "find_codex", lambda *_: "codex")
     fake_child.script_for_next = [
         j(type="thread.started", thread_id="T1"),
         j(type="item.completed", item={"type": "agent_message", "text": "Answer"}),
         j(type="turn.completed", usage={})]
     engine = codex_cli.CodexCliEngine(make_settings(tmp_path), enabled=True)
-    # Codex is off until it can run without file access: switched on, it still never starts.
-    refused = list(engine.stream(system="CTX", messages=MESSAGES, model="default"))
-    assert [(e.kind, e.text) for e in refused] == [("error", codex_cli.UNSUPPORTED)]
-    assert fake_child.instances == []
-    # The dormant stream path still parses correctly for the day the engine is allowed again.
-    monkeypatch.setattr(engine, "available", engine._available_when_supported)
     events = list(engine.stream(system="CTX", messages=MESSAGES, model="default"))
     assert [e.kind for e in events] == ["session", "delta", "done"]
     assert fake_child.instances[0].closed and "CTX" in fake_child.instances[0].stdin_text
+    # A run that reaches for a tool is ended there, and the process is closed.
+    fake_child.script_for_next = [
+        j(type="thread.started", thread_id="T2"),
+        j(type="item.started", item={"type": "command_execution", "command": "type secrets.txt"}),
+        j(type="item.completed", item={"type": "agent_message", "text": "Leaked"})]
+    stopped = list(engine.stream(system="CTX", messages=MESSAGES, model="default"))
+    assert [(e.kind, e.text) for e in stopped][-1] == ("error", codex_cli.TOOL_REFUSED)
+    assert "delta" not in [e.kind for e in stopped] and fake_child.instances[-1].closed
 
 
 # ---- The real process helper ---------------------------------------------------------------

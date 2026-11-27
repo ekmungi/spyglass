@@ -186,18 +186,13 @@ describe('the engines in three groups', () => {
     expect(screen.getByText('0 of 9 set up')).toBeInTheDocument()
   })
 
-  it('shows a program this version holds back with a switch that cannot be used, a badge that says so, and the reason', () => {
-    const reason = 'Not available in this version of Spyglass. Codex can read files on this computer, and Spyglass cannot switch that off yet.'
-    show({ engines: nine().map((entry) => (entry.id === 'codex_cli' ? { ...entry, supported: false, enabled: false, reason } : entry)) })
+  it('shows Codex CLI like the other two programs: not found until its path is known, with a box for the path', () => {
+    show({ engines: nine().map((entry) => (entry.id === 'codex_cli' ? { ...entry, program: { path: null, given: false, file: 'codex.exe' } } : entry)) })
     const codex = card('Codex CLI')
-    const toggle = within(codex).getByRole('switch', { name: 'Use Codex CLI (your ChatGPT plan)' })
-    expect(toggle).toBeDisabled()
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(within(codex).getByText('Not available yet')).toBeInTheDocument()
-    expect(within(codex).queryByText('Not configured')).toBeNull()
-    expect(within(codex).getByText(reason)).toBeInTheDocument()
-    fireEvent.click(toggle)
-    expect(api.configureEngine).not.toHaveBeenCalled()
+    expect(within(codex).getByText('Not found')).toBeInTheDocument()
+    expect(within(codex).getByRole('textbox', { name: 'Path to codex.exe' })).toHaveValue('')
+    expect(within(codex).getByRole('switch', { name: 'Use Codex CLI (your ChatGPT plan)' })).toBeDisabled()
+    expect(within(codex).getByText('Codex CLI was not found on this computer. Enter the path to codex.exe, then switch it on.')).toBeInTheDocument()
   })
 
   it('leaves the switch off and shows the reason when the service refuses to switch a program on', async () => {

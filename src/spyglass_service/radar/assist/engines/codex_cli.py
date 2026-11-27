@@ -10,6 +10,9 @@ on. It follows OpenAI's public non-interactive-mode documentation, which describ
 Events seen with --json: thread.started (thread_id), turn.started, item.started and
 item.completed (item.type "agent_message" carries the text; others are reasoning, command
 execution and so on), turn.completed (usage), turn.failed and error.
+Codex has no documented switch that removes its tools, and `--sandbox read-only` still lets it
+read files. A run is therefore stopped at the first step that is neither the answer nor
+reasoning (`TEXT_ITEMS`), and the reader is told. This rule is untested against real Codex too.
 Not confirmed by that page: the `--model` spelling, the `error` / `turn.failed` fields (read
 defensively here), and whether `resume` accepts the same flags after it (they are placed before
 it). Codex emits whole messages, not token deltas, so the answer arrives in one piece.
@@ -20,6 +23,7 @@ import logging
 import os
 import shutil
 from collections.abc import Iterator
+from pathlib import Path
 
 from spyglass_service.config import Settings
 from spyglass_service.radar.assist.engines.base import StreamEvent
@@ -32,13 +36,25 @@ TIMEOUT_S = 300.0
 # "default" means: do not pass --model, let Codex use the model of the reader's plan.
 DEFAULT_MODEL = "default"
 MODELS: list[dict] = [{"id": DEFAULT_MODEL, "label": "Codex default model"}]
-# Why the engine is off: its agent can read files on this computer while reading web text.
-UNSUPPORTED = ("Not available in this version of Spyglass. Codex can read files on this computer, "
-               "and Spyglass cannot switch that off yet.")
+# What the reader sees when no codex program is known: the path they gave comes first, then PATH.
+NOT_FOUND = ("The codex command was not found on this computer. Enter its path on Settings, "
+             "AI engines, then switch it on.")
+# Codex has no switch that removes its tools, and its read-only mode still lets it read files.
+# So a run is stopped at the first step that is not text, as for Antigravity.
+TOOL_REFUSED = "Codex tried to use a tool and was refused. The answer was discarded."
+# The only kinds of step a run may take: the answer itself and the model's own reasoning.
+TEXT_ITEMS = ("agent_message", "reasoning")
 
 
-def find_codex() -> str | None:
-    """The codex command on PATH, or None."""
+def find_codex(settings=None) -> str | None:
+    """The codex command: the path the reader gave, else PATH; None when it is absent.
+
+    A given path that no longer holds a file counts as absent: the reader chose that program,
+    so Spyglass does not quietly run another one in its place.
+    """
+    given = getattr(settings, "codex_command", None)
+    if given:
+        return str(given) if Path(given).is_file() else None
     return shutil.which("codex")
 
 
@@ -53,8 +69,14 @@ def parse_line(line: str, state: dict) -> list[StreamEvent]:
     kind = obj.get("type")
     if kind == "thread.started" and obj.get("thread_id"):
         return [StreamEvent.session(str(obj["thread_id"]))]
-    if kind == "item.completed":
+    if kind in ("item.started", "item.completed"):
         item = obj.get("item") or {}
+        if item.get("type") not in TEXT_ITEMS:
+            # A command, a file or any other tool: stop here, whatever it was about to do.
+            state["finished"] = True
+            return [StreamEvent.error(TOOL_REFUSED)]
+        if kind == "item.started":
+            return []
         if item.get("type") == "agent_message" and item.get("text"):
             state["text"] = True
             return [StreamEvent.delta(str(item["text"]))]
@@ -77,8 +99,6 @@ class CodexCliEngine:
     id = "codex_cli"
     label = "Codex CLI (your ChatGPT plan)"
     kind = "cli"
-    # Read by the registry: while this is False the engine's row has no working switch.
-    supported = False
 
     def __init__(self, settings: Settings, *, enabled: bool | None = None,
                  models: list[dict] | None = None) -> None:
@@ -92,25 +112,19 @@ class CodexCliEngine:
         return list(self._models)
 
     def available(self) -> tuple[bool, str | None]:
-        """Never usable for now, whatever the switch says (see `UNSUPPORTED`).
-
-        Codex runs an agent that can read local files (`--sandbox read-only` still allows
-        reading), and the assistant hands it untrusted article text. Until a mode with no tools
-        and no file access is confirmed, the engine reports itself unavailable and never starts.
-        """
-        return False, UNSUPPORTED
-
-    def blocked(self) -> str | None:
-        """Why switching the engine on cannot work now: always `UNSUPPORTED`, installed or not."""
-        return UNSUPPORTED
-
-    def _available_when_supported(self) -> tuple[bool, str | None]:
-        """The availability rule to restore once a tool-free mode exists."""
+        """Usable when the reader has switched it on and the command can be found."""
         if not self.enabled:
             return False, "Switched off. Turn it on to use your Codex installation."
-        if find_codex() is None:
-            return False, "The codex command was not found on this computer."
-        return True, None
+        missing = self.blocked()
+        return (False, missing) if missing else (True, None)
+
+    def blocked(self) -> str | None:
+        """Why switching the engine on cannot work: the command is missing. None when it is found."""
+        return None if self.program() is not None else NOT_FOUND
+
+    def program(self) -> str | None:
+        """The codex program a run would start now: the reader's path or the one found; else None."""
+        return find_codex(self._settings)
 
     def command(self, codex: str, model: str, session: str | None) -> list[str]:
         """The argument list for one turn; the prompt is read from standard input ("-").
@@ -162,7 +176,7 @@ class CodexCliEngine:
                 f"<instructions_and_context>\n{system}\n</instructions_and_context>",
                 f"<earlier_conversation>\n{history}\n</earlier_conversation>" if history else "",
                 latest) if p)
-        child = ChildProcess(self.command(find_codex() or "codex", model, session), cwd=cwd,
+        child = ChildProcess(self.command(self.program() or "codex", model, session), cwd=cwd,
                              env=dict(os.environ), stdin_text=prompt)
         state: dict = {}
         try:
