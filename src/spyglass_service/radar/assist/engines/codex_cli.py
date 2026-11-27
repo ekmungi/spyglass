@@ -23,7 +23,6 @@ it). Codex emits whole messages, not token deltas, so the answer arrives in one 
 import json
 import logging
 import os
-import re
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -61,8 +60,8 @@ _ENV_ALLOWED = frozenset({
     "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
 })
 # A proxy address is needed behind some networks, but only without a name and password in it.
+# A login is written before an "@", with or without "http://" in front, so any "@" rules it out.
 _PROXY_NAMES = frozenset({"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"})
-_URL_WITH_LOGIN = re.compile(r"//[^/@\s]*@")
 
 
 def codex_env() -> dict[str, str]:
@@ -70,7 +69,7 @@ def codex_env() -> dict[str, str]:
     kept: dict[str, str] = {}
     for name, value in os.environ.items():
         upper = name.upper()
-        if upper in _ENV_ALLOWED or (upper in _PROXY_NAMES and not _URL_WITH_LOGIN.search(value)):
+        if upper in _ENV_ALLOWED or (upper in _PROXY_NAMES and "@" not in value):
             kept[name] = value
     return kept
 

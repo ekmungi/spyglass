@@ -214,12 +214,14 @@ def test_codex_gets_no_secret_of_another_service_in_its_environment(monkeypatch)
                  "NOTION_AUTH", "SESSION_COOKIE", "SPYGLASS_PLAIN"):
         monkeypatch.setenv(name, "leak-me")
     monkeypatch.setenv("HTTPS_PROXY", "http://user:leak-me@proxy.example:8080")
+    # A login in a proxy address written without "http://" is still a login.
+    monkeypatch.setenv("ALL_PROXY", "user:leak-me@proxy.example:8080")
     monkeypatch.setenv("HTTP_PROXY", "http://proxy.example:8080")
     env = codex_cli.codex_env()
     assert not any("leak-me" in value for value in env.values())
     upper = {name.upper(): value for name, value in env.items()}
     assert "PATH" in upper and upper["HTTP_PROXY"] == "http://proxy.example:8080"
-    assert "HTTPS_PROXY" not in upper and "SPYGLASS_PLAIN" not in upper
+    assert "HTTPS_PROXY" not in upper and "ALL_PROXY" not in upper and "SPYGLASS_PLAIN" not in upper
 
 
 def test_codex_is_stopped_before_the_refusal_is_handed_on(tmp_path, monkeypatch) -> None:
