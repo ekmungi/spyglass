@@ -25,7 +25,7 @@ from typing import Any
 from sqlalchemy import Engine as DbEngine
 from sqlmodel import Session
 
-from spyglass_service.radar.actions.registry import ActionContext, run_action
+from spyglass_service.radar.actions.registry import ActionContext, get_action, run_action, strict_inputs
 from spyglass_service.radar.agents import feed_checks, prompt
 from spyglass_service.radar.agents.addresses import addresses_written, hosts_named
 from spyglass_service.radar.agents.conversations import (
@@ -57,6 +57,7 @@ from spyglass_service.radar.agents.rules import (  # noqa: F401 -- the sentences
     AFTER_READING,
     OUTSIDE,
     PROFILE_DIRECT,
+    WRONG_TYPES,
     Caution,
 )
 from spyglass_service.radar.assist import threads
@@ -149,9 +150,18 @@ class _Turn:
             self.saved_level = self.caution.level
 
     def _checked(self, call: ActionCall) -> tuple[ActionCall, str | None]:
-        """The call as it may run (in the reader's spelling) and the sentence that refuses it, if any."""
+        """The call as it may run (in the reader's spelling) and the sentence that refuses it, if any.
+
+        Its inputs are checked in strict mode first, and from then on every rule, the action and the
+        record of writes work from those validated values; a call whose inputs would need converting
+        is refused before any rule looks at it.
+        """
         if call.name not in self.agent.actions:
             return call, None  # run_action refuses it with its own sentence
+        valid = strict_inputs(get_action(call.name), call.args)
+        if valid is None:
+            return call, WRONG_TYPES
+        call = dataclasses.replace(call, args=valid)
         refusal = self.caution.refusal(call)
         if refusal:
             return call, refusal
@@ -237,6 +247,11 @@ class _Turn:
             if parsed.proposal is not None:
                 checked = check_proposal(self.agent, parsed.proposal,
                                          self.caution.proposal_limit(), self.ctx, self.checks)
+                if checked.item_count and checked.outside:
+                    # Spyglass took a name or a check from outside to write a chip: the conversation
+                    # has now seen outside text, as if the model had read it itself.
+                    self.caution.raise_to(OUTSIDE)
+                    self.save_level()
                 if checked.item_count:
                     if checked.dropped:
                         yield from self.tell_drops(system, messages, raw, checked,

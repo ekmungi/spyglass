@@ -16,7 +16,10 @@ address it started from or be an allowed address itself.
 At level A a direct write runs only when it is not a removal (lowering the retention counts as one),
 the reader named the thing it acts on, and every free-text input appears whole in one of the
 reader's messages; what the reader wrote is then stored in their own spelling. Anything else goes
-through a proposal. At level B every direct write is refused. For the Following agent a removal is
+through a proposal. At level B every direct write is refused. At every level an area's name,
+description and detail go in directly only when each is the reader's own words, stored in their
+spelling (`naming.AREA_TEXTS`). Every call's inputs were checked in strict mode before these rules
+see them (`loop._Turn._checked`). For the Following agent a removal is
 a proposal at every level, because its page text names the numbers and keys from the start; taking
 an area or general away from a source, and clearing its kind, are removals too (`naming.removes`).
 
@@ -38,6 +41,8 @@ from spyglass_service.radar.agents.addresses import (
 )
 from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, outside_for
 from spyglass_service.radar.agents.naming import (
+    AREA_TEXTS,
+    area_text_named,
     free_text_named,
     profile_text_named,
     removes,
@@ -58,6 +63,11 @@ PROFILE_DIRECT = ("Only words you wrote yourself go into your profile directly; 
                   "offered as a proposal.")
 # The sentence that refuses a direct removal by an agent whose removals are always proposals.
 REMOVE_BY_PROPOSAL = "A removal is always offered as a proposal, so you confirm it with a chip."
+# The sentence that refuses an area text that is not the reader's own words.
+AREA_DIRECT = ("Only words you wrote yourself go into an area directly; anything else is offered as "
+               "a proposal.")
+# The sentence that refuses a call whose inputs do not have the types its action lists.
+WRONG_TYPES = "Give each input in the type the action lists."
 # The levels as numbers (stored on the conversation) and as words (in the conversation's answer).
 ZERO, OUTSIDE, MATERIAL = 0, 1, 2
 LEVEL_NAMES = {ZERO: "zero", OUTSIDE: "outside names seen", MATERIAL: "material read"}
@@ -150,6 +160,8 @@ class Caution:
         if writes and self.agent.name == "profile" and not profile_text_named(
                 self.ctx, call, self.said):
             return PROFILE_DIRECT
+        if writes and not area_text_named(call, self.said):
+            return AREA_DIRECT
         if self.judged < OUTSIDE or not writes:
             if writes and self.agent.removals_by_proposal and removes(self.ctx, name, call.args):
                 return REMOVE_BY_PROPOSAL  # at level A and B a removal is refused below as before
@@ -166,7 +178,8 @@ class Caution:
         and every write at level A). None when the reader's spelling cannot be found again, which
         refuses the call.
         """
-        if not _writes(call.name) or not (self.agent.name == "profile" or self.judged >= OUTSIDE):
+        checked = self.agent.name == "profile" or self.judged >= OUTSIDE or call.name in AREA_TEXTS
+        if not _writes(call.name) or not checked:
             return call
         args = spelled_args(call.args, self.messages)
         return None if args is None else replace(call, args=args)

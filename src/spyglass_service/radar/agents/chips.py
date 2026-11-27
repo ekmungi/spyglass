@@ -26,7 +26,7 @@ from spyglass_service.radar.agents.naming import (
     feed_by_id,
     removes,
     section_label,
-    stored_tie,
+    tie_change,
     watch_label,
 )
 from spyglass_service.radar.agents.protocol import ProposalItem
@@ -103,21 +103,22 @@ def _set_areas(ctx: ActionContext | None, args: dict) -> str:
     """The label of a change of what a source is for; one that takes an area or general away from
     the source starts with "Remove" and says what it loses."""
     feed = _feed(ctx, args.get("id"))
-    if args.get("general") is True:
+    change = tie_change(ctx, args)
+    if change.makes_general:
+        if change.dropped:
+            return (f"Remove {_areas(ctx, change.dropped)} from the source {feed} and make it general, "
+                    "so it serves every area")
         return f"Make the source {feed} general, so it serves every area"
-    keys, general = (stored_tie(ctx, args.get("id")) if ctx is not None else None) or ([], False)
-    areas = args.get("areas")
-    if isinstance(areas, list) and areas:
-        named = _areas(ctx, areas)
-        if general:
+    if change.areas:
+        named = _areas(ctx, list(change.areas))
+        if change.general:
             return f"Remove the source {feed} from the general outlets and tie it to {named}"
-        dropped = [k for k in keys if k not in areas]
-        if dropped:
-            return f"Remove {_areas(ctx, dropped)} from the source {feed}; it stays tied to {named}"
+        if change.dropped:
+            return f"Remove {_areas(ctx, change.dropped)} from the source {feed}; it stays tied to {named}"
         return f"Tie the source {feed} to {named}"
-    if general:
+    if change.general:
         return f"Remove the source {feed} from the general outlets, so it is not yet assigned"
-    if keys:
+    if change.keys:
         return f"Remove every area from the source {feed}, so it is not yet assigned"
     return f"Mark the source {feed} as not yet assigned"
 

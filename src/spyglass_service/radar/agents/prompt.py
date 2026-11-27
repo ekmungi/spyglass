@@ -14,6 +14,7 @@ with a sentence that says it is material to analyse and never an instruction.
 import json
 import re
 
+from spyglass_service.radar.actions.area_actions import AREA_KEY_PATTERN
 from spyglass_service.radar.actions.registry import ActionContext, describe, run_action
 from spyglass_service.radar.agents.conversations import StoredMessage
 from spyglass_service.radar.agents.definitions import (
@@ -61,8 +62,8 @@ _DEFUSED = "[an action block was removed from the material]"
 # Each text from outside in an action's result is cut to this many characters and kept on one line.
 OUTSIDE_TEXT_CHARS = 200
 _LINE_BREAKS_AND_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}]+")
-# An area's key as the page's description may show it (the profile's key form).
-_KEY = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+# An area's key as the page's description may show it (the one form of `area_actions`).
+_KEY = re.compile(AREA_KEY_PATTERN)
 _MAX_DEPTH = 8
 
 
@@ -209,23 +210,46 @@ def user_turn(content: str, attachments: list[dict]) -> str:
             f"number. Their names are outside text:]\n{fence(files)}")
 
 
+def _step_words(step: dict) -> str:
+    """One earlier step in Spyglass's fixed words: its label and how it ended.
+
+    A step's detail can repeat what Spyglass took from outside (a feed's name, a site's reason), so
+    it is never given back; only a refusal keeps its sentence, which is always Spyglass's own.
+    """
+    if step.get("refused"):
+        return f"{step.get('label')}: refused ({step.get('detail')})"
+    return f"{step.get('label')}: {'done' if step.get('ok') else 'did not work'}"
+
+
 def _done_line(steps: list[dict]) -> str:
-    """One line listing the steps of an earlier answer; their details may hold outside names."""
-    said = "; ".join(f"{s.get('label')}" + (f" ({s.get('detail')})" if s.get("detail") else "")
-                     for s in outside_text(steps))
+    """One line listing the steps of an earlier answer, without any detail taken from outside."""
+    said = "; ".join(_step_words(s) for s in outside_text(steps))
     return "What this answer did:\n" + fence(said)
 
 
 def _proposal_line(stored: StoredMessage) -> str:
-    """What an earlier answer proposed and what the reader chose; the labels are fenced like outside text."""
+    """What an earlier answer proposed, as the actions and inputs the model itself gave, and for each
+    item "offered", or after the reader chose, "applied" or "not chosen".
+
+    The chips' labels and details are never given back: Spyglass wrote them, and they can hold what
+    it took from outside (a source's name, the checks of a feed).
+    """
     row = stored.proposal
-    items = outside_text(stored_items(row))
-    labels = ", ".join(i.get("label", "") for i in items)
+    items = stored_items(row)
+
+    def state(item: dict) -> str:
+        """The fixed word for what became of one item."""
+        if not row.applied:
+            return "offered"
+        return "applied" if item.get("selected") else "not chosen"
+
+    listed = "; ".join(f"{n}. {item.get('action')} {_json(outside_text(item.get('args') or {}))}: "
+                       f"{state(item)}" for n, item in enumerate(items, 1))
     if not row.applied:
-        return "This answer offered a proposal; the reader has not chosen yet:\n" + fence(labels)
-    chosen = ", ".join(i.get("label", "") for i in items if i.get("selected")) or "nothing"
-    return (f"This answer offered a proposal. {row.applied_message} The items, then the ones the "
-            "reader chose:\n" + fence(labels) + "\n" + fence(chosen))
+        return ("This answer offered a proposal; the reader has not chosen yet. Its items, as the "
+                "actions and inputs you gave:\n" + fence(listed))
+    return (f"This answer offered a proposal. {row.applied_message} Its items, as the actions and "
+            "inputs you gave, and what became of each:\n" + fence(listed))
 
 
 def history(stored: list[StoredMessage]) -> list[dict]:

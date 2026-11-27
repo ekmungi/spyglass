@@ -254,6 +254,7 @@ def test_removing_an_area_or_a_feed_is_never_direct(db, settings, level):
     ('["rules"]', {"general": False}),
     ('["*"]', {"areas": ["rules"]}),
     ('["*"]', {"general": False}),
+    ('["rules"]', {"general": True}),
 ])
 def test_taking_an_area_or_general_away_from_a_source_is_never_direct(db, settings, stored, args):
     add_area(db, settings, "Battery rules", "rules")
@@ -266,8 +267,9 @@ def test_taking_an_area_or_general_away_from_a_source_is_never_direct(db, settin
 
 
 @pytest.mark.parametrize("stored,args", [
-    (None, {"areas": ["rules"]}), ('["rules"]', {"areas": ["rules", "cells"]}), ('["rules"]', {"general": True})])
-def test_adding_areas_or_making_a_source_general_runs_directly(db, settings, stored, args):
+    (None, {"areas": ["rules"]}), ('["rules"]', {"areas": ["rules", "cells"]}), (None, {"general": True}),
+    ("[]", {"general": True}), ('["*"]', {"general": True})])
+def test_adding_areas_or_making_a_source_without_areas_general_runs_directly(db, settings, stored, args):
     add_area(db, settings, "Battery rules", "rules")
     add_area(db, settings, "Cell chemistry", "cells")
     feed_id = add_feed_row(db, "Recycling Today", areas=stored)

@@ -13,6 +13,7 @@ is stored (`spelled_args`).
 
 import re
 import unicodedata
+from dataclasses import dataclass
 
 from sqlmodel import Session
 
@@ -52,26 +53,55 @@ def stored_tie(ctx: ActionContext, feed_id: object) -> tuple[list[str], bool] | 
     return read_areas(feed.areas, builtin=feed.kind in BUILTIN_SOURCES)
 
 
+@dataclass(frozen=True)
+class TieChange:
+    """What a change of what a source is for does: the tie it has now and what it loses.
+
+    `known` is False when the source's present tie could not be read (no context, or no such
+    source); such a change counts as taking something away, so it fails closed.
+    """
+
+    known: bool
+    keys: tuple[str, ...]
+    general: bool
+    makes_general: bool
+    areas: tuple[str, ...] | None
+
+    @property
+    def dropped(self) -> list[str]:
+        """The areas the source loses."""
+        if self.makes_general:
+            return list(self.keys)
+        return [k for k in self.keys if self.areas is None or k not in self.areas]
+
+    @property
+    def untying(self) -> bool:
+        """Whether the change takes an area or general away from the source (a removal)."""
+        if not self.known:
+            return True
+        if self.makes_general:
+            return bool(self.keys)  # the reader's ties to specific areas would be replaced
+        return self.general or bool(self.dropped)
+
+
+def tie_change(ctx: ActionContext | None, args: dict) -> TieChange:
+    """What a `sources_set_areas` call does to the source: the one definition the rules, the
+    proposals and the chips use."""
+    now = stored_tie(ctx, args.get("id")) if ctx is not None else None
+    keys, general = now if now is not None else ([], False)
+    areas = args.get("areas")
+    return TieChange(known=now is not None, keys=tuple(keys), general=general,
+                     makes_general=args.get("general") is True,
+                     areas=tuple(areas) if isinstance(areas, list) else None)
+
+
 def untying(ctx: ActionContext | None, args: dict) -> bool:
     """Whether a change of what a source is for takes an area, or general, away from it.
 
-    Making a source general, or adding areas to it, takes nothing away. Without a context nothing
-    can be compared, so anything but making it general counts as taking away.
+    Adding areas to a source takes nothing away, and neither does making a source general that has
+    no area; making a source with areas general replaces them, so it takes them away.
     """
-    if args.get("general") is True:
-        return False
-    if ctx is None:
-        return True
-    now = stored_tie(ctx, args.get("id"))
-    if now is None:
-        return False  # it points at nothing; the proposal check drops it
-    keys, general = now
-    areas = args.get("areas")
-    if general:
-        return True
-    if not isinstance(areas, list):
-        return bool(keys)  # general switched off alone leaves the source with no area
-    return any(key not in areas for key in keys)
+    return tie_change(ctx, args).untying
 
 
 def removes(ctx: ActionContext | None, name: str, args: dict) -> bool:
@@ -247,6 +277,22 @@ AREA_KEYED = frozenset({"profile_update_section", "profile_move_section", "profi
                         "profile_add_detail", "profile_remove_detail"})
 
 
+# The texts each area write stores. They are written directly only when each is the reader's own
+# words as a whole value in one message, at every level (the rule the Profile assistant applied to
+# sections and topics before they moved to the Following page); anything drafted is a proposal.
+AREA_TEXTS: dict[str, tuple[str, ...]] = {"profile_add_section": ("label", "description"),
+                                          "profile_update_section": ("label", "description"),
+                                          "profile_add_detail": ("name",)}
+
+
+def area_text_named(call: ActionCall, said: tuple[str, ...]) -> bool:
+    """Whether every text an area write stores is the reader's own words (True for other actions)."""
+    fields = AREA_TEXTS.get(call.name)
+    if fields is None:
+        return True
+    return all(said_has(said, call.args.get(f)) for f in fields if call.args.get(f))
+
+
 def free_text_named(call: ActionCall, said: tuple[str, ...]) -> bool:
     """Whether every free-text input of a write is absent or appears whole in a reader's message."""
     for key, value in call.args.items():
@@ -277,6 +323,11 @@ TARGETED = frozenset({"sources_set_feed_enabled", "sources_rename_feed", "source
                       *AREA_KEYED})
 _FEED_TARGETED = ("sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed",
                   "sources_set_areas", "sources_set_kind")
+# The chips whose label Spyglass writes from a stored name that can come from outside (a feed's
+# title, a watched name): writing one brings outside text into the conversation, so it raises the
+# conversation's level as if the model had read the name itself.
+STORED_NAME_LABELS = frozenset({*_FEED_TARGETED, "watch_set_paused", "watch_move", "watch_remove",
+                                "watch_unfollow_subject"})
 
 
 def area_impact(ctx: ActionContext, key: object) -> dict | None:

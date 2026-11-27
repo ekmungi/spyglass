@@ -9,7 +9,9 @@ one the page's own addresses call, so an area has one way to change. A result ho
 the reader.
 """
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlmodel import Session
 
 from spyglass_service.radar import areas
@@ -19,8 +21,10 @@ from spyglass_service.radar.following_errors import FollowingError
 from spyglass_service.radar.profile import get_profile
 
 PAGE = "sources"
-# A key names an existing area, or a new one in the profile's key form.
-KEY_PATTERN = r"^[a-z][a-z0-9_-]{0,31}$"
+# The form of an area's key (the profile's key form). This is the one definition the actions, the
+# assistants' rules and their page text use; every input that names an area takes `AreaKey`.
+AREA_KEY_PATTERN = r"^[a-z][a-z0-9_-]{0,31}$"
+AreaKey = Annotated[str, StringConstraints(pattern=AREA_KEY_PATTERN)]
 
 
 class _Input(BaseModel):
@@ -34,13 +38,13 @@ class AddAreaInput(_Input):
 
     label: str = Field(min_length=1, max_length=areas.MAX_NAME)
     description: str = Field(default="", max_length=areas.MAX_DESCRIPTION)
-    key: str | None = Field(default=None, pattern=KEY_PATTERN)
+    key: AreaKey | None = None
 
 
 class UpdateAreaInput(_Input):
     """A new name, a new description or both for one area, found by its key."""
 
-    key: str = Field(min_length=1, max_length=32)
+    key: AreaKey
     label: str | None = Field(default=None, min_length=1, max_length=areas.MAX_NAME)
     description: str | None = Field(default=None, max_length=areas.MAX_DESCRIPTION)
 
@@ -55,20 +59,20 @@ class UpdateAreaInput(_Input):
 class MoveAreaInput(_Input):
     """An area and its new place in the list (0 is the top)."""
 
-    key: str = Field(min_length=1, max_length=32)
+    key: AreaKey
     position: int = Field(ge=0, le=areas.MAX_AREAS - 1)
 
 
 class AreaKeyInput(_Input):
     """An area, by its key."""
 
-    key: str = Field(min_length=1, max_length=32)
+    key: AreaKey
 
 
 class DetailInput(_Input):
     """A detail of one area: the area's key and the detail's name."""
 
-    key: str = Field(min_length=1, max_length=32)
+    key: AreaKey
     name: str = Field(min_length=1, max_length=areas.MAX_NAME)
 
 

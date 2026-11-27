@@ -22,13 +22,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import ValidationError
 from sqlalchemy import Engine as DbEngine
 from sqlmodel import Session
 
 from spyglass_service.radar.actions.log import short
 from spyglass_service.radar.actions.registry import ActionContext, get_action, run_action
-from spyglass_service.radar.actions.registry import ActionResult
+from spyglass_service.radar.actions.registry import ActionResult, strict_inputs
 from spyglass_service.radar.agents import feed_checks
 from spyglass_service.radar.agents.addresses import (
     address_key,
@@ -48,7 +47,12 @@ from spyglass_service.radar.agents.chips import (
 )
 from spyglass_service.radar.agents.definitions import Agent, actor_for, get_agent
 from spyglass_service.radar.agents.labels import step_for
-from spyglass_service.radar.agents.naming import TARGETED, removes, target_identity
+from spyglass_service.radar.agents.naming import (
+    STORED_NAME_LABELS,
+    TARGETED,
+    removes,
+    target_identity,
+)
 from spyglass_service.radar.agents.protocol import MAX_ITEMS, Proposal, ProposalItem
 from spyglass_service.radar.models import AgentProposal, AssistThread, dumps, loads, utcnow
 
@@ -96,6 +100,9 @@ class CheckedProposal:
     button: str
     groups: list[dict]
     dropped: list[str]
+    # Whether Spyglass took something from outside to write a kept chip (a stored source's name, a
+    # feed's checks); the loop then raises the conversation's level before the reply ends.
+    outside: bool = False
 
     @property
     def item_count(self) -> int:
@@ -106,16 +113,10 @@ class CheckedProposal:
 def _strict_args(action, args: dict) -> dict | None:
     """The inputs as the action reads them, or None when they need converting or are unknown.
 
-    Checked in strict mode (a text is not taken where a switch or a number is expected), so the
-    chip, which is written from these values, and the call, which runs them, read the same thing.
+    The one strict check of `registry.strict_inputs`, which the loop also applies to a direct call,
+    so the chip, which is written from these values, and the call, which runs them, read the same.
     """
-    if set(args) - set(action.input_model.model_fields):
-        return None
-    try:
-        parsed = action.input_model.model_validate(args, strict=True)
-    except ValidationError:
-        return None
-    return parsed.model_dump(mode="json", exclude_unset=True)
+    return strict_inputs(action, args)
 
 
 def _drop_reason(agent: Agent, item: ProposalItem, allowed: frozenset[str] | None) -> str | None:
@@ -217,6 +218,7 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
     removals: list[dict] = []
     dropped: list[str] = []
     count = 0
+    outside = False
     for group in proposal.groups:
         kept = []
         for item in (part for whole in group.items for part in split_item(whole)):
@@ -234,6 +236,7 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
                 _drop(agent, dropped, item, reason)
                 continue
             count += 1
+            outside = outside or _took_from_outside(item, extra)
             removal = removes(ctx, item.action, item.args)
             (removals if removal else kept).append(
                 _shown_item(item, label, detail, target, removal, extra))
@@ -243,7 +246,13 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
     if removals:
         groups.append({"label": "Remove", "items": removals})
     return CheckedProposal(one_line(proposal.intro, MAX_INTRO),
-                           one_line(proposal.button, MAX_GROUP_LABEL), groups, dropped)
+                           one_line(proposal.button, MAX_GROUP_LABEL), groups, dropped, outside)
+
+
+def _took_from_outside(item: ProposalItem, extra: dict) -> bool:
+    """Whether Spyglass wrote this chip from something outside: a stored name, or a feed's checks."""
+    checks = extra.get("checks")
+    return item.action in STORED_NAME_LABELS or bool(checks and checks != [feed_checks.UNTESTED])
 
 
 def drop_summary(dropped: list[str]) -> str:

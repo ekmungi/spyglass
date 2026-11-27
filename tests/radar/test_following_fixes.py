@@ -17,7 +17,7 @@ from spyglass_service.app import create_app
 from spyglass_service.config import Settings
 from spyglass_service.models import Feed, Item, RunLog
 from spyglass_service.radar import areas, tracks
-from spyglass_service.radar.actions import profile_actions
+from spyglass_service.radar.actions import area_actions
 from spyglass_service.radar.following import following_view, source_view
 from spyglass_service.radar.models import Assessment, RadarDoc
 from spyglass_service.radar.profile import get_profile, save_profile
@@ -159,10 +159,10 @@ def test_a_later_area_with_the_same_key_does_not_inherit_the_old_sources(db) -> 
     assert len(view["unassigned"]) == 1
 
 
-def test_a_section_removed_by_the_profile_assistants_action_leaves_no_stale_key(db) -> None:
+def test_an_area_removed_by_the_following_assistants_action_leaves_no_stale_key(db) -> None:
     _tie(db, '["direction"]')
     ctx = SimpleNamespace(session=lambda: Session(db))
-    profile_actions._remove_section(ctx, profile_actions.SectionKeyInput(key="direction"))
+    area_actions._remove(ctx, area_actions.AreaKeyInput(key="direction"))
     assert _stored(db, "https://a.test/1").areas == "[]"
 
 

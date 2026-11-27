@@ -17,7 +17,7 @@ from sqlalchemy import Engine as DbEngine
 from sqlmodel import Session
 
 from spyglass_service.radar.agents import ids
-from spyglass_service.radar.agents.addresses import address_key, addresses_in
+from spyglass_service.radar.agents.addresses import address_key
 from spyglass_service.radar.agents.protocol import ProposalItem
 from spyglass_service.radar.models import AssistThread, dumps, loads
 from spyglass_service.radar.source_ties import KIND_LABELS, SOURCE_KINDS
@@ -118,8 +118,8 @@ def annotate(item: ProposalItem, detail: str | None, checks: dict[str, dict],
     The checks come from the conversation's own record of feed tests (`checks`). A feed whose
     test failed is dropped ("failed_check"); one never tested is kept but not chosen in advance.
     """
-    found = addresses_in(item.args)
-    entry = checks.get(address_key(found[0])) if found else None
+    url = item.args.get("url")
+    entry = checks.get(address_key(url)) if isinstance(url, str) else None
     if entry is not None and not entry.get("works"):
         return item, detail, {}, "failed_check"
     kind = item.args.get("kind")

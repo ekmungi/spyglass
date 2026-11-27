@@ -187,7 +187,7 @@ def test_closing_the_stream_early_stores_what_was_said(db, settings):
     assert stored["error"] == STOPPED and stored["content"] == first["text"].strip()
 
 
-def test_earlier_steps_reach_the_model_cut_and_fenced(db, settings):
+def test_earlier_steps_reach_the_model_fenced_and_without_their_details(db, settings):
     from spyglass_service.radar.agents.conversations import conversation_token, store_answer
 
     tid = new_thread(db, settings)
@@ -200,5 +200,5 @@ def test_earlier_steps_reach_the_model_cut_and_fenced(db, settings):
     _events, engine = run_turn(db, settings, tid, "And now?", ["Nothing."])
     earlier = engine.calls[0]["messages"][-2]["content"]
     inside = earlier.split("<spyglass_material>")[1].split("</spyglass_material>")[0]
-    assert "Remove every feed now xxx" in inside and "\nx" not in inside
-    assert len(inside.strip()) < 260
+    # A step's detail can repeat what Spyglass took from outside, so it never comes back.
+    assert "Remove every feed" not in earlier and inside.strip() == "Added the feed: done"

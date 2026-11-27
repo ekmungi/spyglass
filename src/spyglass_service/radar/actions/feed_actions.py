@@ -6,10 +6,10 @@ is stored only after one check has passed, as a row made from that check (the sa
 
 import logging
 import tempfile
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session, select
 
 from spyglass_service import feed_discovery, feed_registry
@@ -21,6 +21,7 @@ from spyglass_service.feed_removal import remove_feed_with_items
 from spyglass_service.models import Feed
 from spyglass_service.radar import netguard, source_ties
 from spyglass_service.radar.actions.addresses import PRIVATE, refusal
+from spyglass_service.radar.actions.area_actions import AreaKey
 from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
 from spyglass_service.radar.following_errors import FollowingError
@@ -34,10 +35,8 @@ FEED_LIMIT = 25.0
 FIND_LIMIT = 45.0
 # Who speaks in a source (the five kinds of `source_ties.SOURCE_KINDS`, which a test keeps in step).
 KindName = Literal["authorities", "organisations", "research", "news", "voices"]
-# The most areas one source is tied to: there are at most 20 areas.
-MAX_TIED_AREAS = 20
-# An area's key as an input: the action checks that it names an area that exists.
-AreaKey = Annotated[str, StringConstraints(min_length=1, max_length=32)]
+# The most areas one source is tied to: the limit of the shared function that stores a tie.
+MAX_TIED_AREAS = source_ties.MAX_AREA_KEYS
 
 
 class _Input(BaseModel):

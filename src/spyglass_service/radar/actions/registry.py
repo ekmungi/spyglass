@@ -107,6 +107,23 @@ def describe(actions: list[Action]) -> list[dict]:
              "input_schema": a.input_model.model_json_schema()} for a in actions]
 
 
+def strict_inputs(action: Action, args: object) -> dict | None:
+    """The inputs as the action reads them, checked in strict mode; None when they do not fit.
+
+    Strict means no conversion: a text is not taken where a number or a switch is expected, a
+    fraction is not taken for a whole number, and an unknown input is refused. The answer holds only
+    the inputs that were given, with the values the action will run with, so a rule that looks at
+    them and the action that runs them read the same thing.
+    """
+    if not isinstance(args, dict) or set(args) - set(action.input_model.model_fields):
+        return None
+    try:
+        parsed = action.input_model.model_validate(args, strict=True)
+    except ValidationError:
+        return None
+    return parsed.model_dump(mode="json", exclude_unset=True)
+
+
 def _plain_validation(exc: ValidationError) -> str:
     """One plain sentence naming the first input that failed its check."""
     first = exc.errors()[0]

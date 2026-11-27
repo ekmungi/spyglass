@@ -215,19 +215,6 @@ def _remove_avoid(ctx: ActionContext, args: AvoidInput) -> dict:
         return _store(session, doc)
 
 
-class SectionKeyInput(_Input):
-    """An area, by its key: the input the area removal took when it was a Profile action."""
-
-    key: str = Field(min_length=1, max_length=32)
-
-
-def _remove_section(ctx: ActionContext, args: SectionKeyInput) -> dict:
-    """Remove an area through the Following page's action; kept so that older callers keep working."""
-    from spyglass_service.radar.actions.area_actions import _remove  # noqa: PLC0415 -- avoids an import cycle
-
-    return _remove(ctx, args)
-
-
 for _name, _page, _summary, _model, _writes, _run in (
     ("profile_read", PAGE, "Read the profile: who the reader is, the areas of interest with their "
      "details, the things to leave out, and whether anything is still missing.", NoInput, False, _read),

@@ -18,7 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from spyglass_service import feed_registry
 from spyglass_service.models import Feed
 from spyglass_service.radar import source_ties
-from spyglass_service.radar.actions.feed_actions import MAX_TIED_AREAS, AreaKey, KindName
+from spyglass_service.radar.actions.area_actions import AreaKey
+from spyglass_service.radar.actions.feed_actions import MAX_TIED_AREAS, KindName
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
 from spyglass_service.radar.following import following_view
 from spyglass_service.radar.following_errors import FollowingError
