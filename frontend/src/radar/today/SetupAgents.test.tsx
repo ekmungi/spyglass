@@ -1,6 +1,6 @@
-// Tests that the set-up page's buttons open the page assistants: "Start the interview" on Profile with the
-// interview, "Choose areas" on Following with its invitation to name areas, and "Find sources" on Following
-// on a new conversation with the request to propose sources for the areas that have none.
+// Tests that the set-up page's buttons open the page assistants: "Introduce yourself" on Profile with the
+// interview, "Choose areas" on Following on a new conversation with the request to suggest areas, and "Find
+// sources" on Following on a new conversation with the request to propose sources for the areas that have none.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
@@ -8,6 +8,7 @@ import { aThread, serveAgents } from '../assistant/agentTestKit'
 import { PageAgentPanel } from '../assistant/PageAgentPanel'
 import { getPageAgentState, peekQueuedMessage, resetPageAgentState } from '../assistant/pageAgentStore'
 import { SetupPage } from './SetupPage'
+import { AREAS_MESSAGE } from './setupActions'
 import type { SetupState } from './setupApi'
 
 const ENGINE_DONE: SetupState = {
@@ -37,7 +38,7 @@ describe('SetupPage opens the assistants', () => {
   it('opens Profile with its panel open and sends the request to be interviewed', async () => {
     const service = serveAgents({ thread: aThread('profile') })
     render(<SetupPage state={ENGINE_DONE} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Start the interview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Introduce yourself' }))
     expect(window.location.hash).toBe('#/profile')
     expect(getPageAgentState().open.profile).toBe(true)
     cleanup()
@@ -46,18 +47,17 @@ describe('SetupPage opens the assistants', () => {
     expect(getPageAgentState().queued).toBeNull()
   })
 
-  it('opens Following on a new conversation, sends nothing, and shows the invitation to name areas', async () => {
+  it('opens Following on a new conversation with the request to suggest areas while no area exists', async () => {
     const service = serveAgents({ thread: aThread('sources') })
     render(<SetupPage state={INTRODUCED} />)
     fireEvent.click(screen.getByRole('button', { name: 'Choose areas' }))
     expect(window.location.hash).toBe('#/following')
     expect(getPageAgentState().open.sources).toBe(true)
-    // An empty first message that asks for a new conversation: the panel starts one and sends nothing.
-    expect(peekQueuedMessage('sources')).toEqual({ content: '', fresh: true })
+    expect(AREAS_MESSAGE).toBe('Suggest my areas of interest.')
+    expect(peekQueuedMessage('sources')).toEqual({ content: 'Suggest my areas of interest.', fresh: true })
     cleanup()
     render(<PageAgentPanel page="sources" />)
-    expect(await screen.findByText('Name the areas you want to follow, or ask me to suggest some.')).toBeInTheDocument()
-    expect(service.lastMessage()).toBeNull()
+    await waitFor(() => expect(service.lastMessage()).toEqual({ content: 'Suggest my areas of interest.', attachment_ids: [] }))
     expect(getPageAgentState().queued).toBeNull()
   })
 
@@ -78,7 +78,7 @@ describe('SetupPage opens the assistants', () => {
   it('does not hand a message queued for Profile to the Following panel', async () => {
     const service = serveAgents({ thread: aThread('sources') })
     render(<SetupPage state={ENGINE_DONE} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Start the interview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Introduce yourself' }))
     cleanup()
     render(<PageAgentPanel page="sources" />)
     await screen.findByLabelText('Message the assistant')

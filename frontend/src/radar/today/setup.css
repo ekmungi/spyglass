@@ -1,4 +1,4 @@
-/* Set-up page: the four numbered steps a new Spyglass shows on Today, and the collecting notice. */
+/* Set-up page: the three numbered steps a new Spyglass shows on Today, and the collecting notice. */
 
 .r-setup {
   list-style: none;
@@ -62,6 +62,20 @@
   border-radius: 50%;
   background: var(--ok-fill);
   color: var(--on-ok-fill);
+}
+/* The two parts inside step 3: a small list, each with the check circle (when done) and its state. */
+.r-setup__parts {
+  margin-top: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}
+.r-setup__part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.r-setup__part-state {
+  color: var(--muted);
 }
 
 @media (max-width: 720px) {

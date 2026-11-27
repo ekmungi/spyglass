@@ -1,5 +1,5 @@
 // The set-up state of Spyglass: what the service says is done (the AI engine, the introduction, the
-// areas of interest, the sources), and the state of each of the five steps of the set-up page that
+// areas of interest, the sources), and the state of each of the three steps of the set-up page that
 // follows from it.
 import { request } from '../api/client'
 import { isMissing } from '../api/errors'
@@ -29,8 +29,8 @@ export interface SetupState {
  */
 export type StepState = 'done' | 'current' | 'open' | 'waiting'
 
-/** How many steps the page shows: four that the reader does, and the first brief, which starts by itself. */
-export const STEP_COUNT = 5
+/** How many steps the page shows: the AI, the introduction, and what the reader follows (areas, then sources). */
+export const STEP_COUNT = 3
 
 /**
  * Read the set-up state. Resolves to null when this copy of the service does not offer it (404), so
@@ -53,36 +53,33 @@ export function isPartDone(state: SetupState, part: SetupPart): boolean {
 }
 
 /**
- * The state of the five steps (the AI, the introduction, the areas, the sources, the first brief), in
- * page order. Step 1 is done only when both engines are there. Steps 2 to 4 need only the assistant's
- * engine: such a step is done when its own part is done, and otherwise it is open once the assistant
- * works and the steps from step 2 up to it are done; it is the current one only when step 1 is done too.
- * Everything else waits. The last step has no part of its own: it is the current one once the other four
- * are done, and never done while the page shows.
+ * The state of the three steps (the AI, the introduction, what the reader follows), in page order. Step 1
+ * is done only when both engines are there. Steps 2 and 3 need only the assistant's engine: step 2 is done
+ * when the reader is introduced, step 3 when both the areas and the sources exist. A step that is not done
+ * is open once the assistant works and the steps from step 2 up to it are done; it is the current one only
+ * when step 1 is done too. Everything else waits.
  */
 export function setupStepStates(state: SetupState): StepState[] {
   const engineDone = isPartDone(state, 'engine')
   const states: StepState[] = [engineDone ? 'done' : 'current']
   let reached = state.assistant_engine
-  for (const part of ['introduction', 'areas', 'sources'] as const) {
-    if (isPartDone(state, part)) {
+  for (const done of [state.introduced, state.areas && state.sources]) {
+    if (done) {
       states.push('done')
       continue
     }
     states.push(reached ? (engineDone ? 'current' : 'open') : 'waiting')
     reached = false
   }
-  return [...states, states.every((step) => step === 'done') ? 'current' : 'waiting']
+  return states
 }
 
 /**
- * Whether a step's button is switched off. The first step is always open. Steps 2 to 4 are open when the
- * assistant has an engine and every step from step 2 up to the one before it is done: the judging engine
- * never blocks them. The last step has no button.
+ * Whether a step's button is switched off. The first step is always open. Step 2 is open when the
+ * assistant has an engine, and step 3 also needs the introduction: the judging engine never blocks them.
  */
 export function isStepDisabled(index: number, state: SetupState): boolean {
   if (index === 0) return false
   if (!state.assistant_engine) return true
-  const parts = ['introduction', 'areas', 'sources'] as const
-  return parts.slice(0, index - 1).some((part) => !isPartDone(state, part))
+  return index === 2 && !state.introduced
 }

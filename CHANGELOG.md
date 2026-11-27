@@ -68,9 +68,10 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   this browser remembers. The Help topics "What the AI does in Spyglass" and "Which AI does what" say
   so. The engine itself is still only yours to choose: no assistant can change it.
 - **An empty start.** Until an AI engine, a few words about you, an area of interest and a source
-  exist, **Today** shows "Set up Spyglass" with five steps, each saying what it is for and what you
-  do: set up the AI, introduce yourself, your areas of interest, sources for your areas, and your
-  first brief, which starts by itself. Until then no collector runs for news, Hacker News, community
+  for it exist, **Today** shows "Set up Spyglass" with three steps, each saying what it is for and
+  what you do: set up the AI, introduce yourself, and choose what you follow (areas, then sources).
+  The first brief starts by itself afterwards. A source counts only when it serves one of your areas
+  (an installation that already wrote a brief keeps the wider rule). Until then no collector runs for news, Hacker News, community
   papers, the watch list, feeds, Raindrop or newsletter mail, and nothing is judged and no brief is
   composed. The polls that pick up links you send in (the Slack channel and the mail label), the live
   Slack connection, embeddings and backups keep running, and a link you send in by hand is stored. A
@@ -182,11 +183,12 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   states, the assistants' panels, the Settings pages, the Help and the sample content. A followed search
   is called a **subject** everywhere, and the follow-from-an-article dialog and the reader's menu entry
   ("Follow subjects from this article") use that word.
-- **Set-up has five steps** (the AI, introduce yourself, your areas of interest, sources for your areas,
-  and your first brief). Steps 2 to 4 open as soon as the assistant has an engine and the steps before them are done, and the page shows a
-  green check beside each step that is done. The step for areas opens the Following assistant on a new
-  conversation with an invitation to name areas, and the step for sources opens it on another new
-  conversation to find sources for every area that has none.
+- **Set-up has three steps** (the AI, introduce yourself, and choose what you follow). Steps 2 and 3
+  open as soon as the assistant has an engine and the step before them is done, and the page shows a
+  green check beside each step that is done. The third step lists its two parts, your areas and the
+  sources for them. Its button opens the Following assistant on a new conversation and asks it to
+  suggest areas; once an area exists it opens another new conversation to find sources for every area
+  that has none. The first brief is made by itself afterwards.
 - **The Profile page** keeps four parts: About you, Your projects, Leave out and Learned. When the
   profile was changed elsewhere since you opened the page (by an assistant, or by a save the service
   refused), the page takes the stored profile in and keeps what you typed on top of it, and Save then
@@ -200,7 +202,7 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   and proposes only feeds that Spyglass found and that work. Each source chip shows its kind and the
   checks that passed ("feed found", "12 items", "newest 3 hours ago"). It never creates a search, a
   subject or a watch name.
-- The Help describes areas of interest, sources with a kind, the one Following page, five set-up steps
+- The Help describes areas of interest, sources with a kind, the one Following page, three set-up steps
   and the earlier way of names and searches; the box for it is described as shown only for a data folder
   that already has them.
 - The news search looks for the subjects you follow and for nothing else. A detail of an area is not searched by

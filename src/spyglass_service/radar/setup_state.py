@@ -1,21 +1,29 @@
-"""Whether Spyglass is set up: an AI engine, an introduction, an area of interest and a source.
+"""Whether Spyglass is set up: an AI engine, an introduction, an area of interest and a source for one.
 
 Until all of them exist nothing is collected, judged or composed, so a fresh install does nothing in
-the background and says what is missing. `setup_state` answers for the interface (`GET
-/api/radar/setup`), for the scheduler (which waits until `ready`) and for the addresses that start
-work by hand (`require_ready` answers 409 and names the missing steps).
+the background and says what is missing. A source counts only when it serves an area: an enabled
+feed (a built-in entry included) that is general or tied to an area that exists. A watched name, a
+followed subject or a from-you channel does not count on its own. An installation that already wrote
+a brief keeps the older, wider rule, so it never falls back into set-up.
+
+`setup_state` answers for the interface (`GET /api/radar/setup`), for the scheduler (which waits
+until `ready`) and for the addresses that start work by hand (`require_ready` answers 409 and
+names the missing steps).
 """
 
 from fastapi import HTTPException
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
+from spyglass_service.feed_registry import BUILTIN_SOURCES
 from spyglass_service.models import Feed
 from spyglass_service.radar import llm_chain
 from spyglass_service.radar.assist import registry
 from spyglass_service.radar.connector_secrets import connector_secret
-from spyglass_service.radar.models import RadarDoc, WatchEntity, loads
+from spyglass_service.radar.models import RadarBrief, RadarDoc, WatchEntity, loads
+from spyglass_service.radar.profile import section_keys
 from spyglass_service.radar.profile_defaults import load_profile
+from spyglass_service.radar.source_ties import read_areas
 from spyglass_service.radar.tracks import TRACKS_KEY
 
 # What every AI-backed address answers (409) when no engine can answer.
@@ -25,7 +33,7 @@ _STEP_WORDS = {
     "engine": "an AI engine (Settings, AI engines)",
     "introduction": "introduce yourself on the Profile page",
     "areas": "at least one area of interest on the Following page",
-    "sources": "at least one source (the Following page)",
+    "sources": "at least one source for one of your areas (the Following page)",
 }
 
 
@@ -43,8 +51,21 @@ def _from_you_channel(settings) -> bool:
     return slack or gmail or bool(connector_secret(settings, "raindrop_token")[0])
 
 
+def _serves_an_area(session: Session, profile: dict | None) -> bool:
+    """True when an enabled feed (a built-in entry included) is general or tied to an existing area."""
+    keys = set(section_keys(profile or {}))
+    for feed in session.exec(select(Feed).where(Feed.enabled == True)).all():  # noqa: E712 -- SQL
+        tied, general = read_areas(feed.areas, builtin=feed.kind in BUILTIN_SOURCES)
+        if general or keys.intersection(tied):
+            return True
+    return False
+
+
 def _has_feed_or_subject(session: Session) -> bool:
-    """True when an enabled feed, an active watch entry or an active followed subject exists."""
+    """True when an enabled feed, an active watch entry or an active followed subject exists.
+
+    This is the older, wider rule; it applies only to an installation that already wrote a brief.
+    """
     if session.exec(select(Feed.id).where(Feed.enabled == True).limit(1)).first() is not None:  # noqa: E712 -- SQL
         return True
     if session.exec(select(WatchEntity.id).where(WatchEntity.status == "active").limit(1)).first() is not None:
@@ -73,7 +94,9 @@ def setup_state(engine: Engine, settings) -> dict:
     Returns:
         {"assistant_engine", "judging_engine", "introduced", "areas", "profile", "sources",
         "ready", "missing"}. `introduced` means the text about the reader is not empty; `areas`
-        means at least one area (profile section) exists; `profile` is true only when both hold.
+        means at least one area (profile section) exists; `profile` is true only when both hold;
+        `sources` means an enabled feed serves an area that exists or is general (see the module
+        text), or, once a brief exists, any enabled feed, followed name or subject, or channel.
         An engine counts only when the reader set it up (a key, a switch in Settings or their own
         choice); an installed command alone never does. `ready` needs both engines, both parts
         of the profile and a source; `missing` lists "engine" (when either engine is absent),
@@ -82,7 +105,10 @@ def setup_state(engine: Engine, settings) -> dict:
     with Session(engine) as session:
         assistant = _assistant_engine(settings, session)
         stored = load_profile(session)
-        sources = _has_feed_or_subject(session) or _from_you_channel(settings)
+        sources = _serves_an_area(session, stored)
+        if not sources and session.exec(select(RadarBrief.id).limit(1)).first() is not None:
+            # An installation that already wrote a brief is never sent back into set-up by the stricter rule.
+            sources = _has_feed_or_subject(session) or _from_you_channel(settings)
     introduced, has_areas = _introduced(stored), _has_areas(stored)
     judging = llm_chain.any_configured(settings)  # a paused engine is still set up
     # Both jobs need an engine the reader set up: the assistant answers and the judging reads stories.

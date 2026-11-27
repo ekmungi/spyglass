@@ -111,7 +111,7 @@ def test_the_first_collection_starts_by_itself_once_the_last_step_is_done(tmp_pa
     assert calls == []
     with Session(db) as session:
         session.add(Feed(feed_url="https://example.test/f.xml", name="F", kind="rss",
-                         added_via="manual"))
+                         added_via="manual", areas='["*"]'))
         session.commit()
     assert scheduler.check_setup() is True
     for _ in range(100):
@@ -129,7 +129,7 @@ def test_a_set_up_start_leaves_the_normal_rhythm_alone(tmp_path, db) -> None:
     store_sample_profile(db)
     with Session(db) as session:
         session.add(Feed(feed_url="https://example.test/f.xml", name="F", kind="rss",
-                         added_via="manual"))
+                         added_via="manual", areas='["*"]'))
         session.commit()
     scheduler = _scheduler(db, with_secrets(make_settings(tmp_path), openrouter_api_key="sk-or-test"), calls)
     assert scheduler.check_setup() is False and calls == []
@@ -276,7 +276,7 @@ def test_the_first_collection_waits_for_a_running_cycle_instead_of_being_lost(tm
     assert scheduler.check_setup() is False  # not ready: no source yet
     with Session(db) as session:
         session.add(Feed(feed_url="https://example.test/g.xml", name="G", kind="rss",
-                         added_via="manual"))
+                         added_via="manual", areas='["*"]'))
         session.commit()
     assert scheduler._cycle_lock.acquire(blocking=False)
     try:

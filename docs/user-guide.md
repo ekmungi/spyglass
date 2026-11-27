@@ -28,32 +28,32 @@ what each one changes.
 A new Spyglass starts empty. It has no profile, no areas of interest, no sources and no searches of
 its own, and it collects and judges nothing until four things are set: an AI engine, a few words about
 you, at least one area of interest and at least one source. Until then **Today** shows **Set up
-Spyglass** with five steps. Each says what it is for and what you do. Steps 2 to 4 open as soon as the assistant has an
-engine and the steps before them are done.
+Spyglass** with three steps. Each says what it is for and what you do. Steps 2 and 3 open as soon as the assistant has an
+engine and the step before them is done. A source counts only when it serves one of your areas.
 
 1. **Set up the AI.** Press **Set up the AI**. It opens **Settings**, on the **AI engines** tab. Add
    an engine and its key, or choose a program that is already signed in on this computer. The list
    says which engines can also do the daily judging; you need one of them. The key goes into a field
    that only you see, and the assistant never sees it.
-2. **Introduce yourself.** Press **Start the interview**. The Profile page opens with its assistant,
-   which asks three to five questions, one at a time: what you do and for how long, how expert you
-   are and at what level things should be explained, from which point of view you judge news and
-   research, and what should never be shown. It then proposes a short text about you and lines to
-   leave out. Correct them and press the button under them.
-3. **Your areas of interest.** Press **Choose areas**. The Following page opens with its assistant on
-   a new conversation, and the panel invites you to name the areas you want to follow or to ask for
-   some. Asked for suggestions, it reads your profile and offers four to seven areas, each as a chip
-   with a name and a one-line description. You can also give it a link, a PDF or a text file to draw
-   areas from. Switch each area on or off, and press the button under the list.
-4. **Sources for your areas.** Press **Find sources**. The Following assistant opens on another new
-   conversation and proposes two to five sources for every area that has none, and a short group of
-   general outlets. It looks each one up and tests it before it offers it, which can take a few
-   minutes. Each chip shows the name of a source, its kind and the checks that passed. A site that
-   has no feed is named in the answer and is not offered. Switch the sources you want on and press
-   the button under the list. You can also add a source yourself with **Add source** on the Following
-   page.
-5. **Your first brief.** There is nothing to do. When the four steps above are done, Spyglass
-   starts a first collection within a minute and writes the first brief on **Today**.
+2. **Introduce yourself.** Press **Introduce yourself**. The Profile page opens with its assistant,
+   which asks you once who you are: what you do, which fields you work in and how well you know
+   them. It then drafts a short text about you and lines to leave out. Correct them and press the
+   button under them.
+3. **Choose what you follow.** Press **Choose areas**. The Following page opens with its assistant on
+   a new conversation, which suggests areas of interest. It reads your profile and offers four to
+   seven areas, each as a chip with a name and a one-line description; you can also name areas
+   yourself, or give it a link, a PDF or a text file to draw areas from. Switch each area on or off,
+   and press the button under the list. Once an area exists, the button reads **Find sources**. The
+   assistant opens on another new conversation and proposes two to five sources for every area that
+   has none, and a short group of general outlets. It looks each one up and tests it before it offers
+   it, which can take a few minutes. Each chip shows the name of a source, its kind and the checks
+   that passed. A site that has no feed is named in the answer and is not offered. Switch the sources
+   you want on and press the button under the list. You can also add a source yourself with **Add
+   source** on the Following page. The step lists its two parts, your areas and the sources for them,
+   and is done when both are.
+
+Spyglass makes your first brief by itself when the three steps are done: it starts a first
+collection within a minute and writes the first brief on **Today**.
 
 Until the steps are done, a link that you send in by hand is still stored. The polls that pick up
 links from your Slack channel and your mail label keep running, and so do backups. Nothing else is

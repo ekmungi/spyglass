@@ -251,27 +251,27 @@ powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1
 
 ### Set up Spyglass in the app
 
-A new Spyglass opens on **Today**, which shows "Set up Spyglass" with five steps. Steps 2 to 4 open as soon as
-the assistant has an engine and the steps before them are done.
+A new Spyglass opens on **Today**, which shows "Set up Spyglass" with three steps. Steps 2 and 3 open as soon as
+the assistant has an engine and the step before them is done.
 
 1. **Set up the AI.** Open **Settings**, choose the **AI engines** tab and add an AI engine (the
    next section explains the choices). The list says which engines can also do the daily judging;
    one of them is needed.
-2. **Introduce yourself.** Press **Start the interview**. The assistant of the Profile page asks three
-   to five questions, one at a time, about who you are, the fields you work in, how expert you are and
-   from which point of view you judge news and research, and proposes a short text about you and
-   things to leave out. That text is what every item is judged with. You can also write it by hand.
-3. **Your areas of interest.** Press **Choose areas**. The assistant of the Following page opens on a
-   new conversation. Name the areas you want to follow, or ask it to suggest some from your profile,
-   or from a link or a file you give it. An area is a broad field with a description; details of an
-   area are optional.
-4. **Sources for your areas.** Press **Find sources**. The assistant proposes two to five trusted
-   sources for every area that has none, looks each one up and tests it, which can take a few
-   minutes, and offers only the feeds that work, each with its kind. You can also add a source
-   yourself with **Add source** on the Following page.
-5. **Your first brief.** Nothing to do. When the first four steps are done, a first collection
-   starts within a minute, and the first brief appears on **Today**. After that, Spyglass
-   collects every two hours and composes the brief at 06:30 by default.
+2. **Introduce yourself.** Press **Introduce yourself**. The assistant of the Profile page asks you
+   once who you are: what you do, which fields you work in and how well you know them. From your
+   answer it drafts a short text about you, which you can change before it is saved. That text is what
+   every item is judged with. You can also write it by hand.
+3. **Choose what you follow.** Press **Choose areas**. The assistant of the Following page opens on a
+   new conversation and suggests areas of interest, or you name them. An area is a broad field with a
+   description; details of an area are optional. Once an area exists, the button reads **Find
+   sources**: the assistant proposes two to five trusted sources for every area that has none, looks
+   each one up and tests it, which can take a few minutes, and offers only the feeds that work, each
+   with its kind. You can also add a source yourself with **Add source** on the Following page. The
+   step lists its two parts, your areas and the sources for them, and is done when both are.
+
+Spyglass makes your first brief by itself when the three steps are done: a first collection
+starts within a minute, and the first brief appears on **Today**. After that, Spyglass
+collects every two hours and composes the brief at 06:30 by default.
 
 Until the steps are done, Spyglass collects nothing and judges nothing. A link you send in by hand is
 still stored, and the polls for your Slack channel and mail label keep running.

@@ -34,8 +34,8 @@ describe('task data', () => {
   it('opens with the set-up group, which names the buttons of the empty start and the Plugins and tools tab', () => {
     expect(HELP_GROUPS[0].id).toBe('setup')
     const setup = JSON.stringify(findTask('set-up-a-new-spyglass')?.steps)
-    for (const label of ['Set up the AI', 'Start the interview', 'Choose areas', 'Find sources']) expect(setup).toContain(`{{${label}}}`)
-    expect(setup).toContain('five steps')
+    for (const label of ['Set up the AI', 'Introduce yourself', 'Choose areas', 'Find sources']) expect(setup).toContain(`{{${label}}}`)
+    expect(setup).toContain('three steps')
     expect(setup).not.toContain('Choose sources')
     expect(findTask('set-up-a-new-spyglass')?.readMore).toEqual(['how-areas-and-sources-fit'])
     expect(findTask('see-the-plugins-and-tools')?.target).toEqual({ name: 'settings', section: 'plugins' })
@@ -172,8 +172,8 @@ describe('steps on the rebuilt pages', () => {
     expect(steps('set-up-raindrop-slack-mail')).toContain('{{Sent by you}}')
   })
 
-  it('say that steps 2 to 4 of the set-up open when the assistant has an engine, that a kind is suggested only when the site is recognised, and when a source is quiet', () => {
-    expect(steps('set-up-a-new-spyglass')).toContain('Steps 2 to 4 open as soon as the assistant has an engine')
+  it('say that steps 2 and 3 of the set-up open when the assistant has an engine, that a kind is suggested only when the site is recognised, and when a source is quiet', () => {
+    expect(steps('set-up-a-new-spyglass')).toContain('Steps 2 and 3 open as soon as the assistant has an engine')
     expect(steps('add-a-feed')).toContain('when it recognises the site')
     expect(findTask('check-a-feed-delivers')?.next).toContain('at least 14 days')
   })
