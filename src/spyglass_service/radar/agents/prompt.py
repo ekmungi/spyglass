@@ -262,8 +262,11 @@ def _proposal_line(stored: StoredMessage) -> str:
     if not row.applied:
         return ("This answer offered a proposal; the reader has not chosen yet. Its items, as the "
                 "actions and inputs you gave:\n" + fence(listed))
+    # After the reader chose, an item holds what was written: the reader may have changed a value in
+    # its row or added a row of their own, and the model must not take those words for its own.
     return (f"This answer offered a proposal. {row.applied_message} Its items, as the actions and "
-            "inputs you gave, and what became of each:\n" + fence(listed))
+            "their inputs after the reader's choice (the reader may have changed a value or added an "
+            "item of their own), and what became of each:\n" + fence(listed))
 
 
 def history(stored: list[StoredMessage]) -> list[dict]:
