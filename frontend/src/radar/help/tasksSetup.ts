@@ -15,7 +15,7 @@ export const SETUP_GROUP: HelpGroup = {
       title: 'Set up a Spyglass that is empty',
       purpose: 'Give a new Spyglass the four things it needs before it collects and judges anything: an AI engine, a few words about you, an area of interest and a source.',
       steps: [
-        'Open {{Today}}. While Spyglass is empty, the page is called {{Set up Spyglass}} and lists five steps. A step can be opened only when the steps before it are done.',
+        'Open {{Today}}. While Spyglass is empty, the page is called {{Set up Spyglass}} and lists five steps. Steps 2 to 4 open as soon as the assistant has an engine and the steps before them are done.',
         'Step 1: press {{Set up the AI}}, add an AI engine on the {{AI engines}} tab and save its key. The list says which engines can also do the daily judging; one of them is needed.',
         'Step 2: press {{Start the interview}}. The assistant of the Profile page asks you three to five questions, one at a time, and then proposes a short text about you and lines to leave out.',
         'Step 3: press {{Choose areas}}. The assistant of the Following page opens. Name the areas you want to follow, or ask it to suggest some from your profile. Switch each suggested area on or off and press the button under them.',

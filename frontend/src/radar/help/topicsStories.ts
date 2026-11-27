@@ -12,7 +12,7 @@ export const STORY_TO_BRIEF: HelpTopic = {
     {
       name: 'Sources supply stories',
       by: 'spyglass',
-      text: 'About every two hours it reads your sources. Searches you set up earlier run too, the watch names once a day.',
+      text: 'About every two hours by default it reads your sources. Searches you set up earlier run too, the watch names once a day.',
       alongside: { name: 'You send things in', by: 'you', text: 'A link or file you add yourself is stored at once and judged straight away.' },
     },
     { name: 'New stories are stored', by: 'spyglass', text: 'Each new story is stored once. Stories from a feed you switched off are dropped.' },
@@ -30,7 +30,7 @@ export const STORY_TO_BRIEF: HelpTopic = {
   description: [
     {
       kind: 'text',
-      text: 'Stories come from three places. Your feeds are read about every two hours while Spyglass runs, and so are Hacker News and the community papers when you have added them. Links, files and pages that you send in arrive when you send them. If your data folder already has followed subjects or watch names, they are searched in the news too: the subjects at the same rate as the feeds, the names about once a day.',
+      text: 'Stories come from three places. Your feeds are read about every two hours by default while Spyglass runs, and so are Hacker News and the community papers when you have added them. Links, files and pages that you send in arrive when you send them. If your data folder already has followed subjects or watch names, they are searched in the news too: the subjects at the same rate as the feeds, the names about once a day.',
     },
     {
       kind: 'text',
@@ -90,7 +90,7 @@ export const SEND_IN: HelpTopic = {
         ['Browser extension', 'The extension reads the page in your own browser, even behind a paywall or a bot check, and hands the text to Spyglass.'],
         ['Slack, where set up', 'You post a link, a picture or a file in one channel. Spyglass reads each new message once, within seconds with a live connection and otherwise on a timer of one minute by default.'],
         ['Mail, where set up', 'You mail a link to yourself under the label named in Settings. The mailbox is opened read-only and checked on the same timer.'],
-        ['Raindrop, where set up', 'Every bookmark is collected and marked as from you at the next collection, about every two hours.'],
+        ['Raindrop, where set up', 'Every bookmark is collected and marked as from you at the next collection, about every two hours by default.'],
       ],
     },
     {
@@ -120,11 +120,11 @@ export const WATCH_LIST: HelpTopic = {
     {
       name: 'Subjects are searched',
       by: 'spyglass',
-      text: 'About every two hours, Google News is searched for each subject you follow.',
+      text: 'About every two hours by default, Google News is searched for each subject you follow.',
       alongside: { name: 'Names are searched', by: 'spyglass', text: 'About once a day, Google News is searched for each name that is not paused.' },
     },
     { name: 'New stories are stored', by: 'spyglass', text: 'What the searches find is stored like any other story and judged against your profile.' },
-    { name: 'Finds appear in three places', by: 'spyglass', text: 'The Watch page counts the week, the Feed can show one group, and companies and regulators fill a part of the brief.' },
+    { name: 'Finds appear in three places', by: 'spyglass', text: 'The box of the earlier way counts the week, the Feed can show one group, and companies and regulators fill a part of the brief.' },
     { name: 'Suggestions are offered', by: 'ai', text: 'Spyglass suggests organisations that keep appearing in your news. You accept or dismiss each one.' },
   ],
   description: [
@@ -134,7 +134,7 @@ export const WATCH_LIST: HelpTopic = {
     },
     {
       kind: 'text',
-      text: 'A name is searched by its own name. A subject has search text of its own and belongs to one area. The details of your areas are never searched. Only the subjects you follow and the names you added are.',
+      text: 'A name is searched by its own name. A subject has search text of its own and belongs to one area. The details of your areas are not searched by themselves: only the subjects you follow and the names you added are. A data folder upgraded from an earlier release holds one followed subject for each detail it had, and those are searched.',
     },
     {
       kind: 'text',

@@ -20,7 +20,7 @@ export const AREAS_AND_SOURCES: HelpTopic = {
       alongside: { name: 'You add your own', by: 'you', text: 'You can add a source by hand and say which areas it is for.' },
     },
     { name: 'You choose', by: 'you', text: 'You switch chips off or on and press the button. Spyglass adds only the sources you left on.' },
-    { name: 'Sources are read', by: 'spyglass', text: 'About every two hours Spyglass reads each source and stores what is new, whichever area the source is for.' },
+    { name: 'Sources are read', by: 'spyglass', text: 'About every two hours by default, Spyglass reads each source and stores what is new, whichever area the source is for.' },
     { name: 'Every story is judged', by: 'ai', text: 'Each story is judged against all your areas, not only the areas of the source it came from.' },
     {
       name: 'The page shows the result',
@@ -55,11 +55,11 @@ export const AREAS_AND_SOURCES: HelpTopic = {
     },
     {
       kind: 'text',
-      text: 'Details of an area are optional short subjects, such as Radiology AI. They are shown as chips inside the area and go to the judging with it. They are never searched for. No search runs unless you set one up yourself.',
+      text: 'Details of an area are optional short subjects, such as Radiology AI. They are shown as chips inside the area and go to the judging with it. A new set-up never searches for them and runs no news search; a data folder upgraded from an earlier release still searches the news for each of its details, as a followed subject, until you stop it in the box Names and searches (the earlier way).',
     },
     {
       kind: 'text',
-      text: 'A data folder made by an earlier release keeps working. The areas and details you had are still there, your feeds appear under Not yet assigned, and Hacker News and the community papers appear under General outlets.',
+      text: 'A data folder made by an earlier release keeps working. The areas and details you had are still there, your feeds appear under Not yet assigned, and Hacker News and the community papers appear under General outlets. Each of its details is also a followed subject, and those still search the news.',
     },
   ],
   links: [

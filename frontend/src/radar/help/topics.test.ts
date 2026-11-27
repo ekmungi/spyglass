@@ -118,6 +118,20 @@ describe('the words of the topics', () => {
     expect(fit).toMatch(/every story is judged against all your areas/i)
   })
 
+  it('never says that nothing is searched without saying, in the same topic, what an upgraded data folder still searches', () => {
+    for (const topic of HELP_TOPICS) {
+      const text = textOf(topic)
+      if (/never search|not searched|runs no news search|no news search/i.test(text)) expect(text, topic.id).toMatch(/earlier release|upgraded/i)
+    }
+  })
+
+  it('says that a default is a default, and names no Watch page that no longer exists', () => {
+    for (const topic of HELP_TOPICS) {
+      expect(textOf(topic), topic.id).not.toMatch(/every two hours(?! by default)/i)
+      expect(textOf(topic), topic.id).not.toMatch(/Watch page/)
+    }
+  })
+
   it('says that the earlier way is shown only for a data folder that already has names or searches', () => {
     const earlier = findTopic('how-the-watch-list-works')
     expect(earlier?.title).toBe('Names and searches (the earlier way)')

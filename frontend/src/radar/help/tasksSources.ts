@@ -44,7 +44,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Open {{Following}} in the left rail and press {{Add source}}.',
         'Paste the address of the feed, or of a page that has one, into {{Address of a site or feed}} and press {{Find}}. The address must start with http:// or https://.',
         'If the address was a web page with several feeds, choose the one you want from the list. If Spyglass found no feed, press {{Try the address as a feed}}.',
-        'Check the name, answer {{What is it for?}} by ticking the areas it serves or {{General (every area)}}, and choose its {{Kind}}. Spyglass suggests a kind that you can change, or leave it {{Not set}}.',
+        'Check the name, answer {{What is it for?}} by ticking the areas it serves or {{General (every area)}}, and choose its {{Kind}}. Spyglass suggests a kind when it recognises the site, and you can change it; otherwise the kind is {{Not set}}.',
         'Press {{Add source}}.',
       ],
       next: 'Spyglass checks the new source at every collection and puts what is new into your Feed. A source with no area is listed under Not yet assigned, and its stories are judged against all your areas like any other.',
@@ -87,7 +87,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Read the counts: how many stories it brought in 30 days, and how many of them were judged good enough for a brief.',
         'To check one source now, open the menu named "Actions for [source name]" and choose {{Test now}}.',
       ],
-      next: 'Spyglass records the result of every fetch for each source, and the row shows the newest result. A source is quiet when it works but brought nothing for 14 days.',
+      next: 'Spyglass records the result of every fetch for each source, and the row shows the newest result. A source is quiet when it works, has been in the list for at least 14 days and brought nothing in the last 14 days.',
       target: { name: 'following' },
       keywords: ['working', 'failing', 'quiet', 'broken', 'status', 'last fetched', 'feed', 'test'],
     },
@@ -145,6 +145,7 @@ export const WATCH_GROUP: HelpGroup = {
       steps: [
         'Open {{Following}}, open the box {{Names and searches (the earlier way)}} (shown only when your data folder already has names or searches), and press {{Add}}.',
         'Choose {{Follow a subject}}.',
+        'If the box is not shown because your data folder has no names or searches yet, follow a first subject from an article instead: open the article, open {{More}}, choose {{Follow subjects from this article}} and tick the subject. The box then appears.',
         'Fill in {{Name}}, optionally a {{Search phrase}} (left empty, it searches for the name) and an {{Area}}.',
         'Press {{Follow}}. The subject appears in the row {{Subjects you follow}}; press the row to open it, and the menu of the subject has {{Edit}} and {{Stop following}}.',
       ],
@@ -245,6 +246,7 @@ export const PAPERS_GROUP: HelpGroup = {
       steps: [
         'Open {{Following}}, open the box {{Names and searches (the earlier way)}} (shown only when your data folder already has names or searches), and press {{Add}}, then choose {{Follow a subject}}.',
         'Give the subject a {{Name}}, choose an {{Area}}, and press {{Follow}}.',
+        'If the box is not shown because your data folder has no names or searches yet, follow a first subject from an article instead: open the article, open {{More}}, choose {{Follow subjects from this article}} and tick the subject. The box then appears.',
       ],
       next: 'The subject is searched on every collection, and new papers join the Feed. The Find papers page has no Follow button of its own, so this is how a paper search is repeated.',
       target: { name: 'following' },

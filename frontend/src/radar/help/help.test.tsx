@@ -169,6 +169,18 @@ describe('steps on the rebuilt pages', () => {
     expect(steps('set-up-raindrop-slack-mail')).toContain('{{Sent by you}}')
   })
 
+  it('say that steps 2 to 4 of the set-up open when the assistant has an engine, that a kind is suggested only when the site is recognised, and when a source is quiet', () => {
+    expect(steps('set-up-a-new-spyglass')).toContain('Steps 2 to 4 open as soon as the assistant has an engine')
+    expect(steps('add-a-feed')).toContain('when it recognises the site')
+    expect(findTask('check-a-feed-delivers')?.next).toContain('at least 14 days')
+  })
+
+  it('give a way to follow a first subject when the box of the earlier way is not shown yet', () => {
+    for (const id of ['follow-a-topic', 'follow-a-paper-search']) {
+      expect(steps(id), id).toContain('{{Follow subjects from this article}}')
+    }
+  })
+
   it('open the box of the earlier way before using the watch list, and say when it is shown', () => {
     for (const task of HELP_GROUPS.find((group) => group.id === 'watch')?.tasks ?? []) {
       expect(task.steps[0], task.id).toContain('{{Names and searches (the earlier way)}}')

@@ -14,7 +14,7 @@ export const LEAVES_COMPUTER: HelpTopic = {
     {
       name: 'Searches go out',
       by: 'spyglass',
-      text: 'No news search runs unless you set one up. A paper search sends the words you typed to arXiv.',
+      text: 'A new set-up runs no news search, an upgraded one still runs its subjects. A paper search sends the words you typed to arXiv.',
       alongside: { name: 'Connectors only read', by: 'spyglass', text: 'Spyglass reads your Slack channel and your mail label. It never posts a message and never sends mail.' },
     },
     { name: 'Your keys stay local', by: 'spyglass', text: 'A key you type in is kept in this computer\'s key store and goes only to the service it belongs to.' },

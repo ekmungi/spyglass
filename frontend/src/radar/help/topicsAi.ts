@@ -33,7 +33,7 @@ export const PROFILE_USE: HelpTopic = {
       rows: [
         ['Text about you', 'Gives the point of view: who you are, in a few sentences.', 'The daily judging, the assistants on Today, the Feed and the reader, and Find papers.'],
         ['Areas and their descriptions', 'Decide where a story belongs. The judging first picks an area: a story that clearly fits one starts high, and one that fits none starts low.', 'The daily judging in full; the area names also in the watch-list review and in Follow more like this.'],
-        ['Details of an area', 'Name more exactly what you follow, so that stories squarely on a detail score higher. They are never searched.', 'The daily judging, the assistants, Find papers and the watch-list review.'],
+        ['Details of an area', 'Name more exactly what you follow, so that stories squarely on a detail score higher. A new set-up never searches them; an upgraded data folder still searches each of its details as a followed subject.', 'The daily judging, the assistants, Find papers and the watch-list review.'],
         ['Leave-out lines', 'Tell the judging that a story on one of them must score very low.', 'The daily judging only.'],
         ['Titles you liked or disliked', 'Show your taste: up to 25 of each, newest first. Only titles of stories placed in one of your areas count.', 'The daily judging only, and only while the switch for example titles is on.'],
       ],
