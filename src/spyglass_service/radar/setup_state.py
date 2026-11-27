@@ -1,6 +1,6 @@
-"""Whether Spyglass is set up: an AI engine, a profile and at least one source.
+"""Whether Spyglass is set up: an AI engine, an introduction, an area of interest and a source.
 
-Until all three exist nothing is collected, judged or composed, so a fresh install does nothing in
+Until all of them exist nothing is collected, judged or composed, so a fresh install does nothing in
 the background and says what is missing. `setup_state` answers for the interface (`GET
 /api/radar/setup`), for the scheduler (which waits until `ready`) and for the addresses that start
 work by hand (`require_ready` answers 409 and names the missing steps).
@@ -15,7 +15,7 @@ from spyglass_service.radar import llm_chain
 from spyglass_service.radar.assist import registry
 from spyglass_service.radar.connector_secrets import connector_secret
 from spyglass_service.radar.models import RadarDoc, WatchEntity, loads
-from spyglass_service.radar.profile_defaults import load_profile, profile_complete
+from spyglass_service.radar.profile_defaults import load_profile
 from spyglass_service.radar.tracks import TRACKS_KEY
 
 # What every AI-backed address answers (409) when no engine can answer.
@@ -23,8 +23,9 @@ NO_ENGINE_DETAIL = "No AI engine is set up yet. Add one in Settings, AI engines.
 # The wording of each missing step, in the order `missing` lists them.
 _STEP_WORDS = {
     "engine": "an AI engine (Settings, AI engines)",
-    "profile": "a profile (the Profile page)",
-    "sources": "at least one source (the Sources page)",
+    "introduction": "introduce yourself on the Profile page",
+    "areas": "at least one area of interest on the Following page",
+    "sources": "at least one source (the Following page)",
 }
 
 
@@ -54,27 +55,42 @@ def _has_feed_or_subject(session: Session) -> bool:
     return any(isinstance(t, dict) and t.get("active", True) for t in tracks or [])
 
 
+def _introduced(profile: dict | None) -> bool:
+    """True when the text about the reader is not empty."""
+    statement = (profile or {}).get("statement")
+    return isinstance(statement, str) and bool(statement.strip())
+
+
+def _has_areas(profile: dict | None) -> bool:
+    """True when at least one area of interest (a profile section with a key) exists."""
+    sections = (profile or {}).get("sections")
+    return isinstance(sections, list) and any(isinstance(s, dict) and s.get("key") for s in sections)
+
+
 def setup_state(engine: Engine, settings) -> dict:
     """What is set up now.
 
     Returns:
-        {"assistant_engine", "judging_engine", "profile", "sources", "ready", "missing"}. The
-        profile counts only when complete (a statement and a section). An engine counts only
-        when the reader set it up (a key, a switch in Settings or their own choice); an installed
-        command alone never does. `ready` needs both engines, a complete profile and a source;
-        `missing` lists "engine" (when either engine is absent), "profile" and "sources", in
-        that order.
+        {"assistant_engine", "judging_engine", "introduced", "areas", "profile", "sources",
+        "ready", "missing"}. `introduced` means the text about the reader is not empty; `areas`
+        means at least one area (profile section) exists; `profile` is true only when both hold.
+        An engine counts only when the reader set it up (a key, a switch in Settings or their own
+        choice); an installed command alone never does. `ready` needs both engines, both parts
+        of the profile and a source; `missing` lists "engine" (when either engine is absent),
+        "introduction", "areas" and "sources", in that order.
     """
     with Session(engine) as session:
         assistant = _assistant_engine(settings, session)
-        profile = profile_complete(load_profile(session))
+        stored = load_profile(session)
         sources = _has_feed_or_subject(session) or _from_you_channel(settings)
+    introduced, has_areas = _introduced(stored), _has_areas(stored)
     judging = llm_chain.any_configured(settings)  # a paused engine is still set up
     # Both jobs need an engine the reader set up: the assistant answers and the judging reads stories.
-    missing = [name for name, ok in (("engine", assistant and judging), ("profile", profile),
-                                     ("sources", sources)) if not ok]
-    return {"assistant_engine": assistant, "judging_engine": judging, "profile": profile,
-            "sources": sources, "ready": not missing, "missing": missing}
+    missing = [name for name, ok in (("engine", assistant and judging), ("introduction", introduced),
+                                     ("areas", has_areas), ("sources", sources)) if not ok]
+    return {"assistant_engine": assistant, "judging_engine": judging, "introduced": introduced,
+            "areas": has_areas, "profile": introduced and has_areas, "sources": sources,
+            "ready": not missing, "missing": missing}
 
 
 def missing_sentence(missing: list[str]) -> str:

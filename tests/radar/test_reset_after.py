@@ -40,13 +40,14 @@ def test_set_up_is_real_before_the_reset(rig) -> None:
     assert state(rig)["ready"] is True
 
 
-def test_after_reset_my_data_the_engine_step_is_done_and_the_profile_and_source_are_missing(rig) -> None:
+def test_after_reset_my_data_the_engine_step_is_done_and_the_introduction_areas_and_source_are_missing(rig) -> None:
     set_up(rig)
     assert reset(rig, "data").status_code == 200
     after = state(rig)
     assert (after["assistant_engine"], after["judging_engine"]) == (True, True)
     assert (after["profile"], after["sources"], after["ready"]) == (False, False, False)
-    assert after["missing"] == ["profile", "sources"]
+    assert (after["introduced"], after["areas"]) == (False, False)
+    assert after["missing"] == ["introduction", "areas", "sources"]
 
 
 def test_after_reset_everything_nothing_is_set_up_and_the_engine_is_missing_too(rig) -> None:
@@ -55,7 +56,7 @@ def test_after_reset_everything_nothing_is_set_up_and_the_engine_is_missing_too(
     after = state(rig)
     assert (after["assistant_engine"], after["judging_engine"]) == (False, False)
     assert (after["profile"], after["sources"], after["ready"]) == (False, False, False)
-    assert after["missing"] == ["engine", "profile", "sources"]
+    assert after["missing"] == ["engine", "introduction", "areas", "sources"]
 
 
 def test_the_scheduler_forgets_that_it_was_ready_and_its_last_results(rig) -> None:

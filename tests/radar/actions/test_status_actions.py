@@ -30,7 +30,7 @@ def _status(ctx: ActionContext) -> dict:
 def test_an_empty_spyglass_reports_what_is_missing_and_no_collection(ctx) -> None:
     status = _status(ctx)
     assert status["setup"]["ready"] is False
-    assert status["setup"]["missing"] == ["engine", "profile", "sources"]
+    assert status["setup"]["missing"] == ["engine", "introduction", "areas", "sources"]
     assert status["last_collection"] is None and status["failing"] == []
 
 

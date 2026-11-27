@@ -143,7 +143,8 @@ def test_collect_and_compose_answer_409_naming_the_missing_steps(tmp_path, db) -
     for response in (collect, brief):
         assert response.status_code == 409
         detail = response.json()["detail"]
-        assert "AI engine" in detail and "profile" in detail and "source" in detail
+        assert "AI engine" in detail and "introduce yourself" in detail
+        assert "area of interest" in detail and "source" in detail
 
 
 def test_a_link_sent_in_is_still_stored_when_nothing_is_set_up(tmp_path, db, monkeypatch) -> None:

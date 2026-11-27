@@ -50,8 +50,8 @@ def _set_up_by_default(request: pytest.FixtureRequest, monkeypatch: pytest.Monke
     """
     if getattr(request.module, "REAL_SETUP_STATE", False):
         return
-    ready = {"assistant_engine": True, "judging_engine": True, "profile": True, "sources": True,
-             "ready": True, "missing": []}
+    ready = {"assistant_engine": True, "judging_engine": True, "introduced": True, "areas": True,
+             "profile": True, "sources": True, "ready": True, "missing": []}
     monkeypatch.setattr("spyglass_service.radar.scheduler.setup_state", lambda engine, settings: ready)
     for target in ("sources.require_ready", "briefs.require_ready",
                    "watch.require_judging_engine", "watch_manage.require_judging_engine",

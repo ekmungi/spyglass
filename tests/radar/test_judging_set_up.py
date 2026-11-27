@@ -54,7 +54,7 @@ def test_no_judging_call_reaches_an_installed_command_nobody_switched_on(tmp_pat
 def test_the_switch_in_settings_makes_an_installed_command_an_engine(tmp_path, db, installed) -> None:
     state = setup_state(db, make_settings(tmp_path, assist_claude_code_enabled=True))
     assert state["judging_engine"] is True and state["assistant_engine"] is True
-    assert state["missing"] == ["profile", "sources"]
+    assert state["missing"] == ["introduction", "areas", "sources"]
 
 
 def test_the_switch_on_the_engines_page_counts_too(tmp_path, db, installed) -> None:
