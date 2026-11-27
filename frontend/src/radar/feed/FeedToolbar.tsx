@@ -40,7 +40,7 @@ export const FeedToolbar = forwardRef<HTMLDivElement, FeedToolbarProps>(function
     { key: 'from_you', label: 'From you' },
     ...(filingOn ? [{ key: 'to_file', label: 'To file', count: filingCount || undefined }] : []),
   ]
-  const sectionTabs: TabItem[] = [{ key: ALL_SECTIONS, label: 'All sections' }, ...sections.map(({ key, label, description }) => ({ key, label, title: description || label }))]
+  const sectionTabs: TabItem[] = [{ key: ALL_SECTIONS, label: 'All areas' }, ...sections.map(({ key, label, description }) => ({ key, label, title: description || label }))]
   return (
     <div className="r-feed-filters" ref={ref}>
       <div className="r-feed-filters__top">
@@ -86,7 +86,7 @@ export const FeedToolbar = forwardRef<HTMLDivElement, FeedToolbarProps>(function
       <Tabs label="Views" tabs={views} value={view} onChange={(key) => onView(key as FeedView)} />
       {sections.length > 0 && (
         <Tabs
-          label="Sections"
+          label="Areas"
           quiet
           tabs={sectionTabs}
           value={section ?? ALL_SECTIONS}

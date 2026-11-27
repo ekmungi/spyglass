@@ -74,10 +74,10 @@ export async function tracksRoute(method: string, parts: string[], body: Record<
     const fields = body as unknown as TrackCreateBody
     const label = String(fields.label ?? '').trim()
     const query = String(fields.query ?? '').trim()
-    if (!label || !query) return json({ detail: 'A topic needs a name and a search query.' }, 422)
+    if (!label || !query) return json({ detail: 'A followed subject needs a name and a search query.' }, 422)
     if (current.tracks.some((track) => track.query.toLowerCase() === query.toLowerCase())) return json({ detail: `You already follow "${label}".` }, 409)
     // A label containing "fail" lets sample mode show a per-topic failure.
-    if (/\bfail\b/i.test(label)) return json({ detail: 'The first search for this topic could not be run (sample error).' }, 422)
+    if (/\bfail\b/i.test(label)) return json({ detail: 'The first search for this subject could not be run (sample error).' }, 422)
     await wait(CREATE_MS, signal)
     const found = recentFor(query, current.items)
     const created: Track = {

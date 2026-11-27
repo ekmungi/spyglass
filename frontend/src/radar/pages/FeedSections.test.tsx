@@ -43,9 +43,9 @@ afterEach(() => {
   setFetchForTesting(null)
 })
 
-/** The names of the section tabs (everything after "All sections"). */
+/** The names of the section tabs (everything after "All areas"). */
 function chipNames(): string[] {
-  const strip = screen.getByRole('tablist', { name: 'Sections' })
+  const strip = screen.getByRole('tablist', { name: 'Areas' })
   return within(strip)
     .getAllByRole('tab')
     .map((tab) => tab.textContent ?? '')
@@ -56,7 +56,7 @@ describe('Feed sections strip', () => {
   it('show no section tabs before the profile has loaded', () => {
     setFetchForTesting(() => new Promise<Response>(() => undefined))
     render(<FeedPage params={{}} />)
-    expect(screen.queryByRole('tablist', { name: 'Sections' })).toBeNull()
+    expect(screen.queryByRole('tablist', { name: 'Areas' })).toBeNull()
   })
 
   it('show no section tabs when no profile is stored', async () => {
@@ -69,14 +69,14 @@ describe('Feed sections strip', () => {
     render(<FeedPage params={{}} />)
     await screen.findByPlaceholderText(/Search titles/)
     await waitFor(() => expect(peekResource('profile')).toBeDefined())
-    expect(screen.queryByRole('tablist', { name: 'Sections' })).toBeNull()
+    expect(screen.queryByRole('tablist', { name: 'Areas' })).toBeNull()
   })
 
   it('show exactly the profile labels, in full, with the description as the tooltip, once it has loaded', async () => {
     setFetchForTesting(withProfile)
     render(<FeedPage params={{}} />)
     await waitFor(() => expect(chipNames()).toEqual(PROFILE_SECTIONS.map((section) => section.label)))
-    const tab = within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name: 'Healthcare AI & medtech' })
+    const tab = within(screen.getByRole('tablist', { name: 'Areas' })).getByRole('tab', { name: 'Healthcare AI & medtech' })
     expect(tab).toHaveAttribute('title', 'Clinical AI and devices.')
   })
 
@@ -85,7 +85,7 @@ describe('Feed sections strip', () => {
     render(<FeedPage params={{}} />)
     await screen.findByPlaceholderText(/Search titles/)
     // The description reaches the tab only once the sample profile has loaded, so this wait is the signal that it did.
-    await waitFor(() => expect(within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name: 'Where AI is heading' })).toHaveAttribute('title', expect.stringContaining('Sample description')))
+    await waitFor(() => expect(within(screen.getByRole('tablist', { name: 'Areas' })).getByRole('tab', { name: 'Where AI is heading' })).toHaveAttribute('title', expect.stringContaining('Sample description')))
     expect(chipNames()).toEqual(SAMPLE_SECTION_LABELS)
   })
 })

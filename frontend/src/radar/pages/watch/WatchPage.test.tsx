@@ -449,14 +449,14 @@ describe('the Add dialog', () => {
   it('follows a subject: creates a track with the name, search phrase and section', async () => {
     renderPage()
     const dialog = await openAdd(/Follow a subject/)
-    await within(dialog).findByLabelText('Section') // the profile's sections have arrived, so Follow is on
+    await within(dialog).findByLabelText('Area') // the profile's sections have arrived, so Follow is on
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
     expect(await within(dialog).findByText('Give the subject a name first.')).toBeInTheDocument()
     expect(api.createTrack).not.toHaveBeenCalled()
 
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'AI in drug discovery' } })
     fireEvent.change(within(dialog).getByLabelText('Search phrase'), { target: { value: '"drug discovery" AI' } })
-    fireEvent.change(await within(dialog).findByLabelText('Section'), { target: { value: 'industry' } })
+    fireEvent.change(await within(dialog).findByLabelText('Area'), { target: { value: 'industry' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
     await waitFor(() =>
       expect(api.createTrack).toHaveBeenCalledWith({ label: 'AI in drug discovery', query: '"drug discovery" AI', section: 'industry', kind: 'topic' }),
@@ -470,7 +470,7 @@ describe('the Add dialog', () => {
     api.createTrack.mockRejectedValue(new ApiError('You already follow a track with this name.', { status: 409, kind: 'http', path: '/tracks' }))
     renderPage()
     const dialog = await openAdd(/Follow a subject/)
-    await within(dialog).findByLabelText('Section')
+    await within(dialog).findByLabelText('Area')
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Capsule endoscopy' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Follow' }))
     await waitFor(() => expect(api.createTrack).toHaveBeenCalledWith(expect.objectContaining({ query: 'Capsule endoscopy' })))

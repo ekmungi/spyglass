@@ -67,7 +67,7 @@ describe('Suggested', () => {
     renderPage()
     const section = await suggestedSection()
     // The note sits on the row's heading line, outside the region that holds the names.
-    expect(screen.getByRole('button', { name: 'Suggested this month' })).toHaveTextContent('up to 5 per section of your profile')
+    expect(screen.getByRole('button', { name: 'Suggested this month' })).toHaveTextContent('up to 5 per area')
     const labels = within(section)
       .getAllByRole('group')
       .map((node) => within(node).getByRole('heading', { level: 3 }).textContent)

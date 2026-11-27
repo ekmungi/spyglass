@@ -41,7 +41,7 @@ export function HelpPage({ task }: { task?: string }) {
       <label className="rh-search">
         <IconSearch size={16} />
         <span className="r-sr-only">Search the tasks</span>
-        <input type="search" value={query} placeholder="Search, for example feed, topic or file" onChange={(event) => setQuery(event.target.value)} />
+        <input type="search" value={query} placeholder="Search, for example feed, area or file" onChange={(event) => setQuery(event.target.value)} />
       </label>
       {missing && (
         <p className="r-meta" role="status">

@@ -153,7 +153,7 @@ describe('Settings and Find papers in sample mode', () => {
 
   it('offers example chips from the profile topics', async () => {
     render(<PapersPage />)
-    expect(await screen.findByRole('group', { name: 'Topics from your profile' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Details of your areas' }, { timeout: 4000 })).toBeInTheDocument()
   })
 })
 

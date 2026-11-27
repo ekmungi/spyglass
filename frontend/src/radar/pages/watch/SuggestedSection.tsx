@@ -48,7 +48,7 @@ export function SuggestedSection({ rows, busyIds, change, changeMany }: Suggeste
   const names = shown.flatMap((row) => row.entities)
   const undecided = names.filter((entity) => entity.status === 'suggested' && !busyIds.has(entity.id))
   return (
-    <SectionRow id="watch-suggested" title="Suggested this month" note="up to 5 per section of your profile">
+    <SectionRow id="watch-suggested" title="Suggested this month" note="up to 5 per area">
       <p className="rw-lead">
         Organisations named most often in your top and notable items over the last 30 days. Click a name to watch it, or the cross if it is not
         of interest.

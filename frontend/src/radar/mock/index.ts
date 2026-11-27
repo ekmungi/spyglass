@@ -290,7 +290,7 @@ async function route(method: string, path: string, params: URLSearchParams, body
   if (parts[0] === 'agents') return agentsRoute(method, parts, body, form)
   if (method === 'GET' && path === '/privacy/outbound') {
     const topics = profile.topics.map((topic) => `- ${topic.name}`).join('\n')
-    return privacyRoute(`${profile.statement}\n\nTopics:\n${topics}\n\nLeave out: ${profile.avoid.join(', ')}`, EXAMPLES.liked, EXAMPLES.disliked)
+    return privacyRoute(`${profile.statement}\n\nDetails of your areas:\n${topics}\n\nLeave out: ${profile.avoid.join(', ')}`, EXAMPLES.liked, EXAMPLES.disliked)
   }
   if (parts[0] === 'usage') return usageRoute(method, parts, params)
   if (parts[0] === 'watch') return watchRoute(method, parts, body, signal)

@@ -73,7 +73,7 @@ export function FollowPane({ onFollow, onBack }: FollowPaneProps) {
         />
       </div>
       <div className="r-field">
-        {choices.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={choices} /> : <SectionChoiceNote status={loaded.status} error={loaded.error} />}
+        {choices.length > 0 ? <Select label="Area" value={section} onChange={setSection} options={choices} /> : <SectionChoiceNote status={loaded.status} error={loaded.error} />}
       </div>
       {problem && (
         <p className="r-error-text" role="alert">

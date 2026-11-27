@@ -99,7 +99,7 @@ export function privacyRoute(profileBlock: string, liked: string[], disliked: st
     destinations: [
       { name: 'OpenRouter', host: 'openrouter.ai', purpose: 'Judges items and answers your questions', what_is_sent: 'Your profile text and the text of the item being judged', carries_secret: true, enabled: true },
       { name: 'News sites and feeds', host: 'the sites you follow', purpose: 'Reads articles and feeds', what_is_sent: 'A plain page request with no cookies and no sign-in', carries_secret: false, enabled: true },
-      { name: 'arXiv', host: 'export.arxiv.org', purpose: 'Finds papers on your topics', what_is_sent: 'Your topic words', carries_secret: false, enabled: true },
+      { name: 'arXiv', host: 'export.arxiv.org', purpose: 'Finds papers on the subject you type or pick', what_is_sent: 'The words you search for', carries_secret: false, enabled: true },
       { name: 'Outside rendering service', host: 'r.jina.ai', purpose: 'Reads pages that block Spyglass', what_is_sent: 'The address of the page you read', carries_secret: true, enabled: on('jina_enabled') },
     ],
     switches: {

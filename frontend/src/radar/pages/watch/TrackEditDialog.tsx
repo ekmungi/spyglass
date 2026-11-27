@@ -80,7 +80,7 @@ export function TrackEditDialog({ track, onClose, onSave }: TrackEditDialogProps
           <span className="r-meta">What Spyglass searches the news for each day.</span>
         </div>
         <div className="r-field">
-          {sections.length > 0 ? <Select label="Section" value={section} onChange={setSection} options={sections} /> : <SectionChoiceNote status={loaded.status} error={loaded.error} onLeave={onClose} />}
+          {sections.length > 0 ? <Select label="Area" value={section} onChange={setSection} options={sections} /> : <SectionChoiceNote status={loaded.status} error={loaded.error} onLeave={onClose} />}
         </div>
         {problem && (
           <p className="r-error-text" role="alert">

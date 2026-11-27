@@ -12,7 +12,7 @@ import { useElapsed } from './sources/useElapsed'
 import { PageTitle } from '../assistant/PageAssistantButton'
 import { useLoad } from './sources/useLoad'
 
-/** How many example chips to offer from the profile topics. */
+/** How many example chips to offer from the details of your areas. */
 const MAX_CHIPS = 4
 
 /** The Find papers page (no props). */
@@ -82,7 +82,7 @@ export default function PapersPage() {
           </Button>
         </div>
         {chips.length > 0 && (
-          <div className="rpp-chips" role="group" aria-label="Topics from your profile">
+          <div className="rpp-chips" role="group" aria-label="Details of your areas">
             {chips.map((name) => (
               <Chip key={name} selected={memory.topic === name && memory.status !== 'idle'} disabled={loading} onClick={() => search(name)}>
                 {name}

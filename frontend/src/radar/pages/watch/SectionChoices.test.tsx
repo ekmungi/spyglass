@@ -9,7 +9,7 @@ import { FollowPane } from './FollowPane'
 import { serveProfile, TEST_SECTIONS } from './testFixtures'
 import { TrackEditDialog } from './TrackEditDialog'
 
-const NO_SECTIONS_SENTENCE = /A section is added on the Profile page/
+const NO_SECTIONS_SENTENCE = /An area is added on the Following page/
 
 afterEach(() => {
   cleanup()
@@ -22,7 +22,7 @@ describe('FollowPane section choices', () => {
   it('offers exactly the sections stored in the profile and follows into the chosen one', async () => {
     const onFollow = vi.fn().mockResolvedValue(undefined)
     render(<FollowPane onFollow={onFollow} onBack={() => {}} />)
-    const select = await screen.findByLabelText('Section')
+    const select = await screen.findByLabelText('Area')
     const labels = Array.from((select as HTMLSelectElement).options).map((option) => option.textContent)
     expect(labels).toEqual(TEST_SECTIONS.map((section) => section.label))
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Battery passports' } })
@@ -34,7 +34,7 @@ describe('FollowPane section choices', () => {
   it('starts on the first stored section', async () => {
     const onFollow = vi.fn().mockResolvedValue(undefined)
     render(<FollowPane onFollow={onFollow} onBack={() => {}} />)
-    await screen.findByLabelText('Section')
+    await screen.findByLabelText('Area')
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Recycling' } })
     fireEvent.click(screen.getByRole('button', { name: 'Follow' }))
     await waitFor(() => expect(onFollow).toHaveBeenCalledWith(expect.objectContaining({ section: 'models' })))
@@ -44,12 +44,12 @@ describe('FollowPane section choices', () => {
 describe('FollowPane with no section stored', () => {
   beforeEach(() => serveProfile([]))
 
-  it('says a section is added on the Profile page, links to it, and cannot follow', async () => {
+  it('says an area is added on the Following page, links to it, and cannot follow', async () => {
     const onFollow = vi.fn()
     render(<FollowPane onFollow={onFollow} onBack={() => {}} />)
     expect(await screen.findByText(NO_SECTIONS_SENTENCE)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open the Profile page' })).toHaveAttribute('href', '#/profile')
-    expect(screen.queryByLabelText('Section')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Open the Following page' })).toHaveAttribute('href', '#/following')
+    expect(screen.queryByLabelText('Area')).toBeNull()
     expect(screen.getByRole('button', { name: 'Follow' })).toBeDisabled()
     expect(onFollow).not.toHaveBeenCalled()
   })
@@ -74,7 +74,7 @@ describe('TrackEditDialog section choices', () => {
   it('offers exactly the stored sections', async () => {
     serveProfile()
     render(<TrackEditDialog track={track} onClose={() => {}} onSave={async () => {}} />)
-    const select = await screen.findByLabelText('Section')
+    const select = await screen.findByLabelText('Area')
     expect(Array.from((select as HTMLSelectElement).options).map((option) => option.value)).toEqual(['models', 'health', 'industry'])
   })
 
@@ -82,7 +82,7 @@ describe('TrackEditDialog section choices', () => {
     serveProfile([TEST_SECTIONS[0]])
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<TrackEditDialog track={track} onClose={() => {}} onSave={onSave} />)
-    const select = await screen.findByLabelText('Section')
+    const select = await screen.findByLabelText('Area')
     expect(Array.from((select as HTMLSelectElement).options).map((option) => option.value)).toEqual(['health', 'models'])
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ label: 'Polyp detection', query: 'polyp detection AI', section: 'health' }))
@@ -93,8 +93,8 @@ describe('TrackEditDialog section choices', () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<TrackEditDialog track={{ ...track, section: '' }} onClose={() => {}} onSave={onSave} />)
     expect(await screen.findByText(NO_SECTIONS_SENTENCE)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open the Profile page' })).toHaveAttribute('href', '#/profile')
-    expect(screen.queryByLabelText('Section')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Open the Following page' })).toHaveAttribute('href', '#/following')
+    expect(screen.queryByLabelText('Area')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ label: 'Polyp detection', query: 'polyp detection AI', section: '' }))
   })
@@ -116,7 +116,7 @@ describe('Section choices while the profile loads or fails to load', () => {
   it('FollowPane shows nothing in place of the section choice while the profile loads', () => {
     serveProfileNeverAnswering()
     render(<FollowPane onFollow={vi.fn()} onBack={() => {}} />)
-    expect(screen.queryByLabelText('Section')).toBeNull()
+    expect(screen.queryByLabelText('Area')).toBeNull()
     expect(screen.queryByText(NO_SECTIONS_SENTENCE)).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('button', { name: 'Follow' })).toBeDisabled()
@@ -133,7 +133,7 @@ describe('Section choices while the profile loads or fails to load', () => {
   it('TrackEditDialog shows nothing in place of the section choice while the profile loads', () => {
     serveProfileNeverAnswering()
     render(<TrackEditDialog track={{ ...track, section: '' }} onClose={() => {}} onSave={async () => {}} />)
-    expect(screen.queryByLabelText('Section')).toBeNull()
+    expect(screen.queryByLabelText('Area')).toBeNull()
     expect(screen.queryByText(NO_SECTIONS_SENTENCE)).toBeNull()
   })
 

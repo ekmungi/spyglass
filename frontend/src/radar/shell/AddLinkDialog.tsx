@@ -81,7 +81,7 @@ export function AddLinkDialog({ open, onClose }: { open: boolean; onClose: () =>
             </>
           }
         >
-          <p className="r-meta">It is in today&rsquo;s From you section. Spyglass can also suggest topics from it to keep following.</p>
+          <p className="r-meta">It is in today&rsquo;s From you section. Spyglass can also suggest subjects from it to keep following.</p>
         </Dialog>
         <FollowDialog open={open && following} source={{ kind: 'url', url: added.url }} onClose={close} />
       </>

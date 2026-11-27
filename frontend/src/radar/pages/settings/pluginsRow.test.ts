@@ -7,7 +7,7 @@ describe('normalRow', () => {
     const row = normalRow({ id: 'slack', state: 'needs_key', summary: 'From the service.' })
     expect(row.summary).toBe('From the service.')
     expect(row.name).toBe('Slack connector')
-    expect(row.used_by).toBe('Sources, From you')
+    expect(row.used_by).toBe('Following, From you')
   })
 
   it('joins a list of users and keeps an unknown id as its own name', () => {

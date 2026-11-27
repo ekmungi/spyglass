@@ -42,7 +42,7 @@ beforeEach(() => {
 describe('PapersPage', () => {
   it('offers at most four example chips taken from the profile topics', async () => {
     render(<PapersPage />)
-    const group = await screen.findByRole('group', { name: 'Topics from your profile' })
+    const group = await screen.findByRole('group', { name: 'Details of your areas' })
     expect(within(group).getAllByRole('button').map((node) => node.textContent)).toEqual(['Agents', 'Imaging AI', 'Regulation', 'Evaluation'])
   })
 
@@ -157,7 +157,7 @@ describe('PapersPage', () => {
     api.loadProfileTopics.mockRejectedValue(new Error('offline'))
     api.searchPapers.mockResolvedValue({ papers: [paper()] })
     render(<PapersPage />)
-    expect(screen.queryByRole('group', { name: 'Topics from your profile' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Details of your areas' })).not.toBeInTheDocument()
     fireEvent.change(searchBox(), { target: { value: 'polyps' } })
     fireEvent.click(screen.getByRole('button', { name: 'Find papers' }))
     expect(await screen.findByText('Scaling laws for endoscopic polyp detection')).toBeInTheDocument()

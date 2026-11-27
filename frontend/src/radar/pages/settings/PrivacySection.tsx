@@ -126,7 +126,7 @@ export function PrivacySection() {
     <SectionRow id="settings-privacy" title="Privacy" defaultOpen>
       <p className="rst-privacy-lede">
         Spyglass never signs in anywhere, never sends cookies and never posts anything. Only program code fetches pages, and it only reads. The AI that
-        judges and answers has no tools: it cannot browse, open files or run commands. The assistant of the Profile, Sources or Settings page can only ask for the fixed
+        judges and answers has no tools: it cannot browse, open files or run commands. The assistant of the Profile, Following or Settings page can only ask for the fixed
         actions of its own page, and never for a key, an engine address, a command or a protection switched off.
       </p>
       {body}

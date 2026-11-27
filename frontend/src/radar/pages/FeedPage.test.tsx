@@ -149,15 +149,15 @@ describe('FeedPage toolbar', () => {
     expect(await screen.findByRole('tab', { name: /^Missed/ })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('has a sections strip that sets the section parameter, and clears it on All sections', async () => {
+  it('has a sections strip that sets the section parameter, and clears it on All areas', async () => {
     render(<FeedPage params={{}} />)
-    const sections = await screen.findByRole('tablist', { name: 'Sections' })
-    expect(within(sections).getByRole('tab', { name: 'All sections' })).toHaveAttribute('aria-selected', 'true')
+    const sections = await screen.findByRole('tablist', { name: 'Areas' })
+    expect(within(sections).getByRole('tab', { name: 'All areas' })).toHaveAttribute('aria-selected', 'true')
     const tabs = within(sections).getAllByRole('tab')
     expect(tabs.length).toBeGreaterThan(1)
     fireEvent.click(tabs[1])
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/feed\?section=/))
-    fireEvent.click(within(sections).getByRole('tab', { name: 'All sections' }))
+    fireEvent.click(within(sections).getByRole('tab', { name: 'All areas' }))
     await waitFor(() => expect(window.location.hash).toBe('#/feed'))
   })
 
