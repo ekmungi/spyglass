@@ -59,7 +59,10 @@ def test_the_profile_file_holds_the_introduction_interview():
     for action in ("profile_add_section", "profile_add_topic", "profile_add_detail", "sources_"):
         assert action not in text, action
     assert "ONE proposal with two groups" in text
-    assert "two or three sentences, at most 60 words" in text and "no wishes" in text
+    # The text about the reader is as long as it is useful, keeps how they take things in, and
+    # holds no orders; the old limit of 60 words dropped most of what a reader said.
+    assert "as long as it is useful and at most about 250 words" in text and "no orders" in text
+    assert "60 words" not in text and "how they like to take things in" in text
 
 
 def test_the_profile_file_sends_areas_and_sources_to_the_following_page():

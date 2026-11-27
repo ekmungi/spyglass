@@ -265,6 +265,10 @@ class _Turn:
                                         else UNREADABLE)
                     return
                 self.bad_replies += 1
+                # The reason only (a parse error or the counted drop reasons), never the reply:
+                # without it a second try is invisible to whoever looks for its cause.
+                logger.warning("agent %s: reply sent back once: %s", self.agent.name,
+                               sent_back[:300])
                 note = (sent_back if parsed.proposal is not None
                         else prompt.reply_error_message(sent_back))
                 messages = [*messages, {"role": "assistant", "content": raw},
