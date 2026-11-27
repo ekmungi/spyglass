@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, IconButton, IconClosePanel, IconMore, Menu, Skeleton } from '../ui'
 import { MAX_AGENT_CHARS, MESSAGE_TOO_LONG } from '../api/limits'
+import { useResource } from '../hooks/useResource'
+import { getSetup } from '../today/setupApi'
 import type { AgentAttachment } from './agentApi'
 import { AgentMessageView, FilePill } from './AgentMessageView'
 import { ResizeHandle } from './AssistantPanel'
@@ -14,6 +16,7 @@ import { AttachButton } from './AttachButton'
 import { Composer } from './Composer'
 import { EngineMenu } from './EngineMenu'
 import { agentOf, openAiEngines, PAGE_NAMES, peekQueuedMessage, setPageAgentOpen, takeQueuedMessage, usePageAgentState, type PanelPage } from './pageAgentStore'
+import { panelOpening } from './panelOpening'
 import { useAgentThread } from './useAgentThread'
 import { useAssistantEngine } from './useAssistantEngine'
 import './assistant.css'
@@ -21,18 +24,6 @@ import './pageAgent.css'
 
 /** The message the panel shows on a page that has no agent. */
 export const NO_AGENT_TEXT = 'This page has no assistant yet.'
-
-const STARTERS: Record<string, string[]> = {
-  profile: ['Help me introduce myself.'],
-  sources: ['Suggest areas of interest from my profile.', 'Find sources for my areas.'],
-  settings: ['What can you change on this page?'],
-}
-
-/** What an empty panel says first. The Following assistant invites the reader to name areas of interest. */
-const INTRO_TEXT = 'Ask for a change to this page, or start with this.'
-const INTRO_TEXTS: Record<string, string> = {
-  sources: 'Name the areas you want to follow, or ask me to suggest some.',
-}
 
 /** What the Following assistant's panel says while it works: it looks sites up one after another. */
 export const LOOKUP_SLOW_TEXT = 'Looking the sources up can take a few minutes.'
@@ -106,6 +97,15 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
   const ui = usePageAgentState()
   const { width } = useAssistState()
   const conversation = useAgentThread(agent)
+  // What the page already holds decides how an empty panel opens. It is read again each time the
+  // conversation becomes empty, so the opening follows a change the reader made a moment ago.
+  const setup = useResource(agent ? 'setup' : null, getSetup, { revalidateOnFocus: true })
+  const empty = conversation.messages.length === 0
+  const reloadSetup = setup.reload
+  useEffect(() => {
+    if (empty) reloadSetup()
+  }, [empty, reloadSetup])
+  const opening = agent ? panelOpening(agent, setup.data ?? null) : null
   const threadRef = useRef<HTMLDivElement>(null)
   const [files, setFiles] = useState<AgentAttachment[]>([])
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -200,9 +200,9 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
   } else if (conversation.messages.length === 0) {
     body = (
       <div className="r-assist__intro">
-        <p className="r-assist__intro-text">{INTRO_TEXTS[agent] ?? INTRO_TEXT}</p>
+        <p className="r-assist__intro-text">{opening?.text}</p>
         <ul className="r-assist__starters">
-          {(STARTERS[agent] ?? []).map((text) => (
+          {(opening?.starters ?? []).map((text) => (
             <li key={text}>
               <button type="button" onClick={() => send(text)}>
                 {text}

@@ -56,6 +56,10 @@ def outside_for(agent: "Agent", name: str) -> bool:
 # The package folder that holds the instruction files; they ship with the application.
 INSTRUCTIONS_PACKAGE = "spyglass_service.radar.agents"
 INSTRUCTIONS_FOLDER = "instructions"
+# The rules of conversation every page assistant shares, and the line in a page's file that they
+# replace. They are kept in one file so that the three assistants cannot drift apart.
+CONVERSATION_FILE = "conversation.md"
+CONVERSATION_PLACE = "{{HOW YOU TALK WITH THE READER}}"
 
 
 @dataclass(frozen=True)
@@ -133,5 +137,7 @@ def instruction_text(file_name: str) -> str:
 
 
 def load_instructions(agent: Agent) -> str:
-    """The instruction file of an agent, as the model receives it."""
-    return instruction_text(agent.instruction_file)
+    """The instruction file of an agent, as the model receives it: its own file with the shared
+    rules of conversation in the place the file marks for them."""
+    return instruction_text(agent.instruction_file).replace(
+        CONVERSATION_PLACE, instruction_text(CONVERSATION_FILE).strip())

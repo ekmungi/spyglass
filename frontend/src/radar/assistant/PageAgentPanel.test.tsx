@@ -28,6 +28,19 @@ function say(text: string) {
   fireEvent.keyDown(box(), { key: 'Enter' })
 }
 
+/** The set-up state of a reader who has introduced themselves and chosen areas, but no sources yet. */
+const WITH_AREAS = { assistant_engine: true, judging_engine: true, introduced: true, areas: true, profile: true, sources: false, ready: false, missing: ['sources'] }
+
+describe('the opening of an empty panel', () => {
+  it('offers a review, and never the introduction, on a profile that already has a text', async () => {
+    serveAgents({ thread: aThread('profile'), setup: () => WITH_AREAS })
+    window.history.replaceState(null, '', '/#/profile')
+    render(<PageAgentPanel page="profile" />)
+    expect(await screen.findByRole('button', { name: 'How would you improve my profile?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Help me introduce myself.' })).toBeNull()
+  })
+})
+
 describe('PageAgentPanel header', () => {
   it.each([
     ['profile', 'Profile', false],
@@ -176,7 +189,7 @@ describe('PageAgentPanel conversation', () => {
   it('says in one sentence that looking sources up can take a few minutes, once the Following assistant has been answering for a while', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      serveAgents({ thread: aThread('sources'), messages: () => openStream() })
+      serveAgents({ thread: aThread('sources'), messages: () => openStream(), setup: () => WITH_AREAS })
       window.history.replaceState(null, '', '/#/following')
       render(<PageAgentPanel page="sources" />)
       expect(screen.queryByText('Looking the sources up can take a few minutes.')).toBeNull()

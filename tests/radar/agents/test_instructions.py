@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from spyglass_service.radar.agents.definitions import AGENTS, load_instructions
+from spyglass_service.radar.agents.definitions import AGENTS, CONVERSATION_PLACE, load_instructions
 from spyglass_service.radar.agents.proposals import check_proposal
 from spyglass_service.radar.agents.protocol import CLOSE, MARKER, parse_reply, split_blocks
 
@@ -50,11 +50,40 @@ def test_each_example_block_is_one_the_agent_may_send(name):
     assert kinds == {"actions", "proposal"}
 
 
-def test_the_profile_file_holds_the_introduction_interview():
+@pytest.mark.parametrize("name", sorted(AGENTS))
+def test_each_file_holds_the_shared_rules_of_conversation_once(name):
+    text = load_instructions(AGENTS[name])
+    assert CONVERSATION_PLACE not in text
+    assert text.count("## How you talk with the reader") == 1
+    assert text.index("## How you work") < text.index("## How you talk with the reader") < text.index("## The block")
+    flat = " ".join(text.split())
+    for rule in ("Ask once, or not at all", "Never ask a second round of questions",
+                 "Never offer to build from nothing what the page already holds",
+                 "Put everything into one proposal", "never tell the reader to ask again for more",
+                 "at most three reasons"):
+        assert rule in flat, rule
+
+
+def test_the_profile_file_asks_once_and_never_interviews():
     text = load_instructions(AGENTS["profile"])
-    assert "## Introduce yourself" in text and "three to five questions, one at a time" in text
-    for aim in ("background", "fields", "how expert", "point of view", "never show"):
-        assert aim in text.lower(), aim
+    flat = " ".join(text.split())
+    assert "## Introduce yourself" in text and "do not interview" in flat
+    assert "Send ONE message, with no block" in flat
+    assert "one at a time" not in flat and "three to five questions" not in flat
+    for aim in ("background", "fields", "how well you know them", "do not want to see"):
+        assert aim in flat.lower(), aim
+    assert "what you could not learn" in flat and "Never ask for it in a further message" in flat
+
+
+def test_the_profile_file_reviews_a_profile_that_exists():
+    flat = " ".join(load_instructions(AGENTS["profile"]).split())
+    assert "## When the profile already has a text" in flat
+    assert "Never offer the introduction again" in flat and "at most three reasons" in flat
+    assert "the whole revised text as one item" in flat
+
+
+def test_the_profile_file_keeps_the_rules_of_the_text_about_the_reader():
+    text = load_instructions(AGENTS["profile"])
     assert "profile_set_statement" in text and "profile_add_avoid" in text
     for action in ("profile_add_section", "profile_add_topic", "profile_add_detail", "sources_"):
         assert action not in text, action
@@ -110,7 +139,7 @@ def test_the_installer_ships_the_instruction_files():
     harvest = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(harvest)
     files = {p.name for p in harvest.collect(ROOT).get("src/spyglass_service/radar/agents/instructions", [])}
-    assert {"profile.md", "sources.md", "settings.md"} <= files
+    assert {"profile.md", "sources.md", "settings.md", "conversation.md"} <= files
 
 
 def test_the_wheel_takes_the_whole_package_folder():

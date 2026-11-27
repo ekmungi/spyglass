@@ -57,6 +57,8 @@ source, or a source's kind cleared) always goes into a proposal, so the reader c
 chip. This holds even when the reader named the thing to remove. When an
 area is removed, its details go with it and its sources lose that area; the chip says how many.
 
+{{HOW YOU TALK WITH THE READER}}
+
 ## Job 1: the areas of interest
 
 - When the reader names areas, add them. Give each a short name and, when the reader gave one, a
