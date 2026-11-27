@@ -20,7 +20,7 @@ from spyglass_service.models import Feed
 from spyglass_service.radar import source_ties
 from spyglass_service.radar.actions.area_actions import AreaKey
 from spyglass_service.radar.actions.feed_actions import MAX_TIED_AREAS, KindName
-from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
+from spyglass_service.radar.actions.registry import MAX_ID, Action, ActionContext, ActionError, register
 from spyglass_service.radar.following import following_view
 from spyglass_service.radar.following_errors import FollowingError
 from spyglass_service.radar.profile_defaults import profile_sections
@@ -41,7 +41,7 @@ class NoInput(_Input):
 class SetAreasInput(_Input):
     """A source and what it is for: `areas` (keys; an empty list means not yet assigned) or `general`."""
 
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_ID)
     areas: list[AreaKey] | None = Field(default=None, max_length=MAX_TIED_AREAS)
     general: bool | None = None
 
@@ -56,7 +56,7 @@ class SetAreasInput(_Input):
 class SetKindInput(_Input):
     """A source and its kind; null clears the kind."""
 
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_ID)
     kind: KindName | None
 
 

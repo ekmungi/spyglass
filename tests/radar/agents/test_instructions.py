@@ -86,6 +86,17 @@ def test_the_following_file_holds_its_two_jobs_and_the_rules_of_a_proposal_of_so
         assert words in flat, words
 
 
+def test_every_feed_the_following_example_proposes_was_tested_in_the_first_example():
+    import json
+
+    _words, blocks, _unclosed = split_blocks(load_instructions(AGENTS["sources"]))
+    first, second = (json.loads(b) for b in blocks if b.strip().startswith("{"))
+    tested = {c["args"]["url"] for c in first["actions"] if c["name"] == "sources_test_feed"}
+    proposed = {i["args"]["url"] for g in second["proposal"]["groups"] for i in g["items"]
+                if i["action"] == "sources_add_feed"}
+    assert proposed <= tested, proposed - tested
+
+
 def test_the_settings_file_says_a_key_is_never_handled():
     text = load_instructions(AGENTS["settings"])
     assert "You never handle a key" in text and "no tool that reads web pages" in text

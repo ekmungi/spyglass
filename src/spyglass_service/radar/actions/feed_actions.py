@@ -23,7 +23,7 @@ from spyglass_service.radar import netguard, source_ties
 from spyglass_service.radar.actions.addresses import PRIVATE, refusal
 from spyglass_service.radar.actions.area_actions import AreaKey
 from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
-from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
+from spyglass_service.radar.actions.registry import MAX_ID, Action, ActionContext, ActionError, register
 from spyglass_service.radar.following_errors import FollowingError
 from spyglass_service.radar.profile import PROFILE_WRITE_LOCK, load_profile, section_keys
 
@@ -73,7 +73,7 @@ class AddInput(UrlInput):
 class FeedIdInput(_Input):
     """A feed, by its number."""
 
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_ID)
 
 
 class EnabledInput(FeedIdInput):

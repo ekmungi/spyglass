@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlmodel import select
 
 from spyglass_service.radar import tracks
-from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
+from spyglass_service.radar.actions.registry import MAX_ID, Action, ActionContext, ActionError, register
 from spyglass_service.radar.models import WatchEntity
 from spyglass_service.radar.setup_state import require_judging_engine
 from spyglass_service.radar.tracks import TrackError, TrackNotFound, run_track_now
@@ -72,7 +72,7 @@ class PauseInput(_Input):
     """A name or a subject, by number, and whether it is paused."""
 
     target: Target = "name"
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_ID)
     paused: bool
 
 
@@ -80,14 +80,14 @@ class MoveInput(_Input):
     """A name to move to another group, or a subject to move to another profile section."""
 
     target: Target = "name"
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_ID)
     to: str = Field(min_length=1, max_length=groups.MAX_CATEGORY)
 
 
 class IdInput(_Input):
     """A name or a subject, by number."""
 
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_ID)
 
 
 class TopicInput(_Input):

@@ -194,7 +194,10 @@ def _profile_label(ctx: ActionContext | None, action: str, args: dict) -> str | 
     labels = {
         "profile_set_statement": lambda: "Write the text about you",
         "profile_add_section": lambda: f"Add the area {plain(args.get('label'))}",
-        "profile_update_section": lambda: f"Change the area {area()}",
+        "profile_update_section": lambda: (
+            f"Remove the description of the area {area()}"
+            if isinstance(args.get("description"), str) and not args["description"].strip()
+            else f"Change the area {area()}"),
         "profile_move_section": lambda: (
             f"Move the area {area()} to place {_position(args.get('position'))}"),
         "profile_remove_section": lambda: _remove_area(ctx, args),

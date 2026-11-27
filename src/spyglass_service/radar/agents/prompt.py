@@ -29,6 +29,7 @@ from spyglass_service.radar.agents.definitions import (
 from spyglass_service.feed_registry import BUILTIN_SOURCES
 from spyglass_service.radar.agents.proposals import stored_items
 from spyglass_service.radar.agents.protocol import MARKER, ActionCall
+from spyglass_service.radar.models import loads
 from spyglass_service.radar.privacy import fence
 from spyglass_service.radar.source_ties import SOURCE_KINDS
 
@@ -229,22 +230,30 @@ def _done_line(steps: list[dict]) -> str:
 
 def _proposal_line(stored: StoredMessage) -> str:
     """What an earlier answer proposed, as the actions and inputs the model itself gave, and for each
-    item "offered", or after the reader chose, "applied" or "not chosen".
+    item "offered", or after the reader chose, "applied", "failed" or "not chosen".
 
     The chips' labels and details are never given back: Spyglass wrote them, and they can hold what
     it took from outside (a source's name, the checks of a feed).
     """
     row = stored.proposal
     items = stored_items(row)
+    # The steps of the apply follow the chosen indexes in order; a chosen item whose step did not
+    # work (it failed or was refused) is "failed", never "applied".
+    chosen = loads(row.selected, []) if row.applied else []
+    steps = loads(row.applied_steps, []) if row.applied else []
+    worked = {index: bool(step.get("ok")) for index, step in zip(chosen, steps, strict=False)
+              if isinstance(step, dict)}
 
-    def state(item: dict) -> str:
-        """The fixed word for what became of one item."""
+    def state(index: int) -> str:
+        """The fixed word for what became of the item at `index`."""
         if not row.applied:
             return "offered"
-        return "applied" if item.get("selected") else "not chosen"
+        if index not in worked:
+            return "not chosen"
+        return "applied" if worked[index] else "failed"
 
     listed = "; ".join(f"{n}. {item.get('action')} {_json(outside_text(item.get('args') or {}))}: "
-                       f"{state(item)}" for n, item in enumerate(items, 1))
+                       f"{state(n - 1)}" for n, item in enumerate(items, 1))
     if not row.applied:
         return ("This answer offered a proposal; the reader has not chosen yet. Its items, as the "
                 "actions and inputs you gave:\n" + fence(listed))

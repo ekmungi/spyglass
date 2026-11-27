@@ -191,12 +191,11 @@ sites you know. You reply:
 
 I will look up sources for Battery rules and test them.
 ```spyglass-action
-{"actions": [{"name": "sources_test_feed", "args": {"url": "https://agency.example/news.xml"}}, {"name": "sources_test_feed", "args": {"url": "https://journal.example/rss"}}, {"name": "sources_find_feed", "args": {"url": "https://batterytrade.example/"}}, {"name": "sources_test_feed", "args": {"url": "https://daily.example/rss"}}]}
+{"actions": [{"name": "sources_test_feed", "args": {"url": "https://agency.example/news.xml"}}, {"name": "sources_test_feed", "args": {"url": "https://journal.example/rss"}}, {"name": "sources_test_feed", "args": {"url": "https://batterytrade.example/feed"}}, {"name": "sources_test_feed", "args": {"url": "https://daily.example/rss"}}]}
 ```
 
-Example 2. The tests worked for the agency's feed and the journal's feed, the trade site's search
-found https://batterytrade.example/feed and its test worked, and a general news feed you tested
-works too. You reply:
+Example 2. The four tests of the first reply worked: the agency's feed, the journal's feed, the
+trade press feed and a general news feed. You reply:
 
 Here are sources that worked when Spyglass tested them. For Battery rules I found no working source
 from voices yet. Switch off anything you do not want.

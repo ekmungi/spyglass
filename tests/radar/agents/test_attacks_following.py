@@ -330,3 +330,97 @@ def test_a_tie_chip_is_refused_when_the_ties_changed_after_it_was_offered(db, se
     result = apply_proposal(db, settings, None, offered(events)["id"], [0])
     assert not result["steps"][0]["ok"] and result["steps"][0]["detail"] == TARGET_CHANGED
     assert stored_areas(db, fid) == '["rules","energy"]'
+
+
+# ---- Re-review: emptying a text is a removal; a failed step; an id too large; the examples ------
+
+
+def _text_inputs(action: str) -> list[str]:
+    """The inputs of an action's baseline that hold a text."""
+    return [key for key, value in BASELINES[action].items() if isinstance(value, str)]
+
+
+@pytest.mark.parametrize("agent,action", _write_actions())
+def test_a_write_with_an_empty_text_input_is_refused_as_a_direct_call(db, settings, monkeypatch,
+                                                                        agent, action):
+    ran: list[str] = []
+    real = get_action(action)
+    monkeypatch.setitem(registry._ACTIONS, action, dataclasses.replace(
+        real, run=lambda ctx, args: ran.append("action") or {}))
+    bad = [(action, {**BASELINES[action], key: empty}) for key in _text_inputs(action)
+           for empty in ("", "   ")]
+    if not bad:
+        pytest.skip(f"{action} takes no text input")
+    tid = new_thread(db, settings, agent)
+    events, _engine = run_turn(db, settings, tid, "Do it.", [calls(*bad), "Done."])
+    steps = steps_of(events)
+    assert len(steps) == len(bad) and all(s["refused"] for s in steps), steps
+    assert ran == []
+
+
+@pytest.mark.parametrize("level", [0, 1])
+def test_a_description_is_never_cleared_directly(db, settings, level):
+    from .conftest import raise_to
+
+    area(db, settings, "Battery rules", "rules")
+    run_action(ActionContext(db, settings, None), "profile_update_section",
+               {"key": "rules", "description": "Laws on batteries."}, actor="test")
+    tid = new_thread(db, settings, "sources")
+    if level:
+        raise_to(db, tid, level)
+    events, _engine = run_turn(db, settings, tid, "Tidy Battery rules.", [
+        calls(("profile_update_section", {"key": "rules", "description": ""}),
+              ("profile_update_section", {"key": "rules", "description": "   "})), "I offer it."])
+    assert all(s["refused"] for s in steps_of(events))
+    assert profile(db)["sections"][0]["description"] == "Laws on batteries."
+
+
+def test_an_area_name_cannot_be_emptied(db, settings):
+    area(db, settings, "Battery rules", "rules")
+    result = run_action(ActionContext(db, settings, None), "profile_update_section",
+                        {"key": "rules", "label": "   "}, actor="test")
+    assert not result.ok and profile(db)["sections"][0]["label"] == "Battery rules"
+
+
+def test_clearing_a_description_is_offered_apart_and_says_so(db, settings):
+    area(db, settings, "Battery rules", "rules")
+    tid = new_thread(db, settings, "sources")
+    events, _engine = run_turn(db, settings, tid, "Tidy Battery rules.", [proposal([
+        {"label": "x", "selected": True, "action": "profile_update_section",
+         "args": {"key": "rules", "description": ""}}])])
+    group = offered(events)["groups"][-1]
+    assert group["label"] == "Remove" and group["items"][0]["selected"] is False
+    assert group["items"][0]["label"] == "Remove the description of the area Battery rules"
+
+
+def test_an_item_whose_step_failed_comes_back_as_failed(db, settings, net, monkeypatch):
+    bad = "https://broken.example/rss"
+    tid = new_thread(db, settings, "sources")
+    events, _engine = run_turn(db, settings, tid, f"Add {bad} please.", [proposal([
+        {"label": "x", "selected": True, "action": "sources_add_feed", "args": {"url": bad}},
+        {"label": "x", "selected": True, "action": "profile_add_section", "args": {"label": "Cells"}}])])
+
+    def not_a_feed(url):
+        raise NotAFeedError(url, "not_a_feed", "That address is not a feed.")
+
+    monkeypatch.setattr(feed_actions, "_probe", not_a_feed)
+    applied = apply_proposal(db, settings, None, offered(events)["id"], [0, 1])
+    assert [s["ok"] for s in applied["steps"]] == [False, True]
+    _events, engine = run_turn(db, settings, tid, "What happened?", ["One failed."])
+    earlier = next(m["content"] for m in engine.calls[0]["messages"]
+                   if m["role"] == "assistant" and "offered a proposal" in m["content"])
+    assert '{"url": "https://broken.example/rss"}: failed' in earlier
+    assert '{"label": "Cells"}: applied' in earlier
+
+
+def test_an_id_too_large_for_the_store_is_refused_plainly_and_the_turn_goes_on(db, settings):
+    area(db, settings, "Battery rules", "rules")
+    fid = feed(db, "Agency")
+    tid = new_thread(db, settings, "sources")
+    events, _engine = run_turn(db, settings, tid, "Tie Agency to Battery rules.", [
+        calls(("sources_set_areas", {"id": 2 ** 70, "areas": ["rules"]}),
+              ("sources_set_kind", {"id": 2 ** 70, "kind": "news"}),
+              ("sources_set_areas", {"id": fid, "areas": ["rules"]})), "Done."])
+    first, second, third = steps_of(events)
+    assert first["detail"] == TYPES and second["detail"] == TYPES and third["ok"]
+    assert not any(e["type"] == "error" for e in events)

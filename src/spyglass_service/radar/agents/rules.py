@@ -68,6 +68,10 @@ AREA_DIRECT = ("Only words you wrote yourself go into an area directly; anything
                "a proposal.")
 # The sentence that refuses a call whose inputs do not have the types its action lists.
 WRONG_TYPES = "Give each input in the type the action lists."
+# The sentence that refuses a direct write with an empty text: emptying a stored text is a removal,
+# and an empty text that would only be left empty is the same as leaving the input out.
+EMPTY_TEXT = ("An empty text is never written directly. Leave the input out, or offer the change as "
+              "a proposal.")
 # The levels as numbers (stored on the conversation) and as words (in the conversation's answer).
 ZERO, OUTSIDE, MATERIAL = 0, 1, 2
 LEVEL_NAMES = {ZERO: "zero", OUTSIDE: "outside names seen", MATERIAL: "material read"}
@@ -150,6 +154,8 @@ class Caution:
         found = addresses_in(call.args)
         if any(has_userinfo(a) for a in found):
             return USERINFO  # at every level: a user name or password could carry data out
+        if writes and any(isinstance(v, str) and not v.strip() for v in call.args.values()):
+            return EMPTY_TEXT  # at every level: an emptied text is a removal (`naming.CLEARABLE`)
         limited = self._limited(self.judged)
         if limited and not all(self.address_allowed(a) for a in found):
             return ADDRESS_NOT_GIVEN

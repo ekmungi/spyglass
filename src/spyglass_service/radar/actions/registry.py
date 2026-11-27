@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 # What a caller is told when an action fails in a way it should not see the detail of.
 _GENERIC_FAILURE = "That did not work, and nothing was changed."
+# The largest number the database stores; an id input above it is refused by the input check.
+MAX_ID = 2**63 - 1
 
 
 class ActionRefused(Exception):

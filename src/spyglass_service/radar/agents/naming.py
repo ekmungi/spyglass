@@ -104,11 +104,26 @@ def untying(ctx: ActionContext | None, args: dict) -> bool:
     return tie_change(ctx, args).untying
 
 
+# The writes that replace a text the reader stored, with the inputs that hold it: setting one of
+# them to empty erases the reader's text, so it is a removal.
+CLEARABLE: dict[str, tuple[str, ...]] = {"profile_update_section": ("label", "description"),
+                                         "profile_set_statement": ("statement",),
+                                         "sources_rename_feed": ("name",)}
+
+
+def clears_text(name: str, args: dict) -> bool:
+    """Whether a call sets a text the reader stored to empty."""
+    return any(isinstance(args.get(f), str) and not args[f].strip() for f in CLEARABLE.get(name, ()))
+
+
 def removes(ctx: ActionContext | None, name: str, args: dict) -> bool:
-    """Whether a call deletes something: a removal by name; taking an area or general away from a
-    source, or clearing its kind; or a settings change that lowers the retention so that stored text
-    is deleted sooner (without a context, any retention counts)."""
+    """Whether a call deletes something: a removal by name; emptying a text the reader stored;
+    taking an area or general away from a source, or clearing its kind; or a settings change that
+    lowers the retention so that stored text is deleted sooner (without a context, any retention
+    counts)."""
     if is_removal(name):
+        return True
+    if isinstance(args, dict) and clears_text(name, args):
         return True
     if name == "sources_set_areas" and isinstance(args, dict):
         return untying(ctx, args)

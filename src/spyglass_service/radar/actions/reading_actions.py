@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from spyglass_service.radar import netguard
 from spyglass_service.radar.actions.addresses import INVALID, PRIVATE, refusal
 from spyglass_service.radar.actions.limits import run_within
-from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
+from spyglass_service.radar.actions.registry import MAX_ID, Action, ActionContext, ActionError, register
 from spyglass_service.radar.attachments import AttachmentError, read_attachment_text
 from spyglass_service.radar.capture import CaptureError, validate_capture_url
 
@@ -58,7 +58,7 @@ class PageInput(_Input):
 class AttachmentInput(_Input):
     """An attached file, by its number. The conversation is the one the agent works in; it is not an input."""
 
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_ID)
 
 
 def _skip_markup(text: str, at: int) -> int:
