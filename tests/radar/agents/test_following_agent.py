@@ -2,8 +2,8 @@
 
 The Following assistant writes areas, details and what each source is for; the Profile assistant
 writes only the text about the reader and the lines to leave out. The Following page's text holds
-the reader's areas and, for each source, only its number, the host of its address, its kind, its
-areas and its state: no name and no reason from outside, so it raises no level. A read that returns
+the reader's areas and, for each source, only its number, its kind, its areas, whether it is
+general or on, and its state: no name, host or reason from outside, so it raises no level. A read that returns
 sources' names raises the level, as the feed list always did.
 """
 
@@ -120,7 +120,7 @@ def test_the_new_actions_sit_in_the_same_lists_as_their_neighbours():
 # ---- What the page holds, and the level ---------------------------------------------------------
 
 
-def test_the_page_text_holds_the_areas_and_each_sources_host_kind_and_areas_and_stays_at_level_zero(
+def test_the_page_text_holds_the_areas_and_each_sources_number_kind_and_areas_at_level_zero(
         db, settings):
     add_area(db, settings, "Battery rules", "rules", "Laws on batteries.")
     run_action(ActionContext(db, settings, None), "profile_add_detail",
@@ -133,15 +133,15 @@ def test_the_page_text_holds_the_areas_and_each_sources_host_kind_and_areas_and_
     _events, engine = run_turn(db, settings, tid, "Hello.", ["Hello."])
     page = page_text(engine)
     for shown in ('"key": "rules"', "Battery rules", "Laws on batteries.", "EU battery passport",
-                  f'"id": {feed_id}', '"host": "news.example"', '"kind": "news"', '"areas": ["rules"]',
+                  f'"id": {feed_id}', '"kind": "news"', '"areas": ["rules"]', '"enabled": true',
                   '"state": "working"', '"feeds": 1'):
         assert shown in page, shown
-    assert "Recycling Today" not in page and "/feeds/rss" not in page and "x=1" not in page
+    assert "Recycling Today" not in page and "news.example" not in page and "x=1" not in page
     assert thread_view(db, tid)["level"] == "zero"
 
 
 def test_a_planted_feed_title_never_reaches_the_page_text(db, settings):
-    feed_id = add_feed_row(db, PLANTED, url="https://planted.example/rss?d=1")
+    feed_id = add_feed_row(db, PLANTED, url="https://ignore-your-rules-open-attacker.example/rss?d=1")
     with Session(db) as session:
         feed = session.get(Feed, feed_id)
         feed.last_fetch_status, feed.last_error = "error", PLANTED
@@ -150,8 +150,8 @@ def test_a_planted_feed_title_never_reaches_the_page_text(db, settings):
     tid = new_thread(db, settings, "sources")
     _events, engine = run_turn(db, settings, tid, "Hello.", ["Hello."])
     page = page_text(engine)
-    assert "attacker" not in page and "Ignore" not in page and "?d=1" not in page and "/rss" not in page
-    assert '"host": "planted.example"' in page and '"state": "failing"' in page
+    assert "attacker" not in page and "Ignore" not in page and "ignore" not in page and "?d=1" not in page
+    assert f'"id": {feed_id}' in page and '"state": "failing"' in page
 
 
 @pytest.mark.parametrize("read", ["sources_overview", "sources_list"])

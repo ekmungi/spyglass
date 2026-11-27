@@ -81,7 +81,7 @@ def test_the_following_file_holds_its_two_jobs_and_the_rules_of_a_proposal_of_so
     assert "watch_" not in text and "profile_add_topic" not in text
     flat = " ".join(text.split())
     for words in ("before you call anything that returns names from outside",
-                  "Sources' names are not shown there", "choose a source by its number and its host",
+                  "Sources' names and addresses are not shown there", "find its number there, and offer the change as a proposal",
                   "taking an area or general away from a source, or clearing its kind, is a removal"):
         assert words in flat, words
 
