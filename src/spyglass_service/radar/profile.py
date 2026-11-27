@@ -13,6 +13,7 @@ never becomes an example.
 
 import copy
 import logging
+import threading
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -39,6 +40,11 @@ logger = logging.getLogger(__name__)
 
 # The most example titles of each kind ever sent to the judging model.
 MAX_EXAMPLES = 25
+
+# Every change to the profile reads the stored document, changes one part and saves it all, so two
+# changes at the same moment would lose one. This lock makes them follow each other (Spyglass is one
+# process). It is re-entrant: a profile action that holds it may call the area functions, which take it too.
+PROFILE_WRITE_LOCK = threading.RLock()
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 

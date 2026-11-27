@@ -5,8 +5,6 @@ through `save_profile`, the function the page's own address uses, so the same li
 profile may be stored incomplete; the answer of every write says what is still missing.
 """
 
-import re
-import threading
 from collections.abc import Callable
 from functools import wraps
 
@@ -14,7 +12,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlmodel import Session
 
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
-from spyglass_service.radar.profile import ProfileError, get_profile, profile_complete, save_profile
+from spyglass_service.radar.areas import make_area_key
+from spyglass_service.radar.profile import (
+    PROFILE_WRITE_LOCK,
+    ProfileError,
+    get_profile,
+    profile_complete,
+    save_profile,
+)
 
 PAGE = "profile"
 # The same limits as the profile document (radar/profile.py); named here to say them in plain words.
@@ -25,8 +30,9 @@ _NEED_SECTION = "at least one section for your brief"
 
 
 # Every write reads the stored profile, changes one part and saves it all, so two writes at the
-# same moment would lose one change. One lock makes them follow each other (Spyglass is one process).
-_WRITE_LOCK = threading.Lock()
+# same moment would lose one change. One lock makes them follow each other (Spyglass is one process);
+# the area functions of the Following page take the same lock.
+_WRITE_LOCK = PROFILE_WRITE_LOCK
 
 
 def _serial(run: Callable[[ActionContext, BaseModel], dict]) -> Callable[[ActionContext, BaseModel], dict]:
@@ -154,18 +160,6 @@ def _check_section(doc: dict, key: str) -> None:
         raise ActionError(f"There is no section with the key {key}. The sections are: {known}.")
 
 
-def _make_key(label: str, taken: list[str]) -> str:
-    """A section key made from a label: lower case letters, digits and dashes, not yet in use."""
-    base = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:28] or "section"
-    if not base[0].isalpha():
-        base = "s-" + base
-    key, count = base, 2
-    while key in taken:
-        key = f"{base[:28]}-{count}"
-        count += 1
-    return key
-
-
 def _read(ctx: ActionContext, args: NoInput) -> dict:
     """The stored profile, whether it is complete and what is missing."""
     with ctx.session() as session:
@@ -189,7 +183,7 @@ def _add_section(ctx: ActionContext, args: AddSectionInput) -> dict:
             raise ActionError(f"A profile holds at most {MAX_SECTIONS} sections.")
         if args.key and args.key in keys:
             raise ActionError(f"A section with the key {args.key} already exists.")
-        key = args.key or _make_key(args.label, keys)
+        key = args.key or make_area_key(args.label, keys)
         doc["sections"].append({"key": key, "label": args.label, "description": args.description})
         return _store(session, doc)
 
