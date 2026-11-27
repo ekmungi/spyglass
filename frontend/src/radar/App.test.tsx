@@ -125,9 +125,9 @@ describe('arriving at a page', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/papers'))
     expect(layer.scrollTop).toBe(0)
 
-    // Forward again to Sources by a click: always the top, even though 780 was remembered.
-    fireEvent.click(rail.getByRole('link', { name: 'Sources' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/sources'))
+    // Forward again to Following by a click: always the top, even though 780 was remembered.
+    fireEvent.click(rail.getByRole('link', { name: 'Following' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/following'))
     expect(layer.scrollTop).toBe(0)
 
     // Browser Back to Find papers restores that page's own place.

@@ -33,7 +33,7 @@ const MAIN: NavEntry[] = [
 ]
 
 const LOWER: NavEntry[] = [
-  { name: 'sources', label: 'Sources', icon: <IconSources size={18} />, route: { name: 'sources' } },
+  { name: 'following', label: 'Following', icon: <IconSources size={18} />, route: { name: 'following' } },
   { name: 'profile', label: 'Profile', icon: <IconProfile size={18} />, route: { name: 'profile' } },
   { name: 'settings', label: 'Settings', icon: <IconSettings size={18} />, route: { name: 'settings' } },
   { name: 'help', label: 'Help', icon: <IconHelp size={18} />, route: { name: 'help' } },

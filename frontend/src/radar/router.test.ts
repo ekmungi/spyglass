@@ -15,21 +15,27 @@ describe('parseHash', () => {
     expect(parseHash('#/item/42')).toEqual({ name: 'item', id: 42 })
     expect(parseHash('#/feed?section=health&tier=all')).toEqual({ name: 'feed', params: { section: 'health', tier: 'all' } })
     expect(parseHash('#/papers')).toEqual({ name: 'papers' })
-    expect(parseHash('#/sources')).toEqual({ name: 'sources' })
+    expect(parseHash('#/following')).toEqual({ name: 'following' })
     expect(parseHash('#/profile')).toEqual({ name: 'profile' })
     expect(parseHash('#/settings')).toEqual({ name: 'settings' })
   })
 
-  it('opens a Sources tab named in the address, and the old Watch address opens the Watch tab', () => {
-    expect(parseHash('#/sources?tab=feeds')).toEqual({ name: 'sources', tab: 'feeds' })
-    expect(parseHash('#/sources?tab=watch')).toEqual({ name: 'sources', tab: 'watch' })
-    expect(parseHash('#/sources?tab=from-you')).toEqual({ name: 'sources', tab: 'from-you' })
-    // A tab that does not exist is ignored: Sources opens on its default tab, Feeds.
-    expect(parseHash('#/sources?tab=searches')).toEqual({ name: 'sources' })
-    expect(parseHash('#/watch')).toEqual({ name: 'sources', tab: 'watch' })
-    // The old address keeps its parameters; a tab named there does not override the Watch tab.
-    expect(parseHash('#/watch?add=follow&tab=feeds')).toEqual({ name: 'sources', tab: 'watch', params: { add: 'follow' } })
-    expect(parseHash('#/sources?tab=feeds&focus=3&mock=1')).toEqual({ name: 'sources', tab: 'feeds', params: { focus: '3' } })
+  it('opens the Following page for the old Sources and Watch addresses, with or without a tab', () => {
+    expect(parseHash('#/sources')).toEqual({ name: 'following' })
+    expect(parseHash('#/sources?tab=feeds')).toEqual({ name: 'following' })
+    expect(parseHash('#/sources?tab=watch')).toEqual({ name: 'following' })
+    expect(parseHash('#/sources?tab=from-you&mock=1')).toEqual({ name: 'following' })
+    expect(parseHash('#/sources?tab=searches')).toEqual({ name: 'following' })
+    expect(parseHash('#/watch')).toEqual({ name: 'following' })
+    expect(parseHash('#/watch?add=follow&tab=feeds')).toEqual({ name: 'following' })
+  })
+
+  it('opens the Following page for an address that pointed at the Sections or Topics tab of Profile', () => {
+    expect(parseHash('#/profile?tab=sections')).toEqual({ name: 'following' })
+    expect(parseHash('#/profile?tab=topics')).toEqual({ name: 'following' })
+    // The tabs that remain, and an address with no tab, still open Profile.
+    expect(parseHash('#/profile?tab=avoid')).toEqual({ name: 'profile' })
+    expect(parseHash('#/profile')).toEqual({ name: 'profile' })
   })
 
   it('shows Today for an empty hash or an in-page anchor, and "not found" for an address that names no page', () => {
@@ -56,19 +62,13 @@ describe('buildHash', () => {
       { name: 'feed', params: {} },
       { name: 'feed', params: { kind: 'paper', q: 'surgical video' } },
       { name: 'settings' },
-      { name: 'sources' },
-      { name: 'sources', tab: 'from-you' },
-      { name: 'sources', tab: 'watch' },
-      { name: 'sources', tab: 'watch', params: { add: 'follow' } },
+      { name: 'following' },
     ]
     for (const route of routes) expect(parseHash(buildHash(route))).toEqual(route)
   })
 
-  it('puts the chosen Sources tab in the address, and leaves the default tab, Feeds, out', () => {
-    expect(buildHash({ name: 'sources' })).toBe('#/sources')
-    expect(buildHash({ name: 'sources', tab: 'feeds' })).toBe('#/sources')
-    expect(buildHash({ name: 'sources', tab: 'from-you' })).toBe('#/sources?tab=from-you')
-    expect(buildHash({ name: 'sources', tab: 'watch', params: { add: 'follow' } })).toBe('#/sources?tab=watch&add=follow')
+  it('builds the one address of the Following page', () => {
+    expect(buildHash({ name: 'following' })).toBe('#/following')
   })
 
   it('omits empty feed parameters', () => {
@@ -135,7 +135,7 @@ describe('how a page was reached', () => {
     expect(arrivedByHistoryStep()).toBe(false)
     window.dispatchEvent(new PopStateEvent('popstate', { state: { radarIndex: 1 } }))
     expect(arrivedByHistoryStep()).toBe(true)
-    navigate({ name: 'sources' })
+    navigate({ name: 'following' })
     expect(arrivedByHistoryStep()).toBe(false)
     // A plain #fragment click fires popstate without the state this router stores.
     window.dispatchEvent(new PopStateEvent('popstate', { state: null }))

@@ -17,7 +17,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'If the address was a web page, Spyglass lists the feeds it found. Press {{Follow}} beside the one you want.',
       ],
       next: 'Spyglass checks the new feed at every collection and puts what is new into your Feed.',
-      target: { name: 'sources' },
+      target: { name: 'following' },
       keywords: ['rss', 'subscribe', 'blog', 'newsletter', 'journal', 'source'],
     },
     {
@@ -30,7 +30,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'To remove it, open the menu named "Actions for [feed name]", choose {{Remove…}} and press {{Remove feed}}.',
       ],
       next: 'A paused feed is skipped at collection but keeps its items. Removing a feed deletes the feed and every item it collected, and cannot be undone. Removing Hacker News or the community papers removes only the source; the items it already collected stay.',
-      target: { name: 'sources' },
+      target: { name: 'following' },
       keywords: ['stop', 'delete', 'unsubscribe', 'mute'],
     },
     {
@@ -44,7 +44,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Read the line below it: when it was last fetched and how many items it has brought.',
       ],
       next: 'Spyglass records the result of every fetch for each feed, and the row shows the newest result.',
-      target: { name: 'sources' },
+      target: { name: 'following' },
       keywords: ['working', 'failing', 'broken', 'status', 'last fetched'],
     },
     {
@@ -57,7 +57,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Choose {{Hacker News}} or {{Community papers (Hugging Face)}}. A source that is already in the list is not offered.',
       ],
       next: 'The source is a row of the feeds list from then on: switch it off with its toggle, or remove it from the menu named "Actions for [source name]". Spyglass reads it at every collection.',
-      target: { name: 'sources' },
+      target: { name: 'following' },
       keywords: ['hn', 'hacker', 'papers', 'hugging face', 'built-in', 'front page'],
     },
     {
@@ -71,7 +71,7 @@ export const SOURCES_GROUP: HelpGroup = {
         'Reopen {{Sources}} and its {{From you}} tab. The row should say Configured. No restart is needed.',
       ],
       next: 'A configured channel is read on each collection, and every link it finds becomes an item marked as sent by you.',
-      target: { name: 'sources', tab: 'from-you' },
+      target: { name: 'following' },
       keywords: ['bookmark', 'gmail', 'email', 'token', 'channel', 'integration'],
     },
   ],
@@ -92,7 +92,7 @@ export const WATCH_GROUP: HelpGroup = {
         'Press the row {{Suggested this month}} to open it, click each name you want to watch, and press the cross on a name that is not of interest.',
       ],
       next: 'Spyglass asks the AI to propose organisations for the subject. A name you click joins the watch list; the others stay suggested for 30 days.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['company', 'lab', 'regulator', 'discover', 'who matters'],
     },
     {
@@ -106,7 +106,7 @@ export const WATCH_GROUP: HelpGroup = {
         'Press {{Follow}}. The subject appears in the row {{Subjects you follow}}; press the row to open it, and the menu of the subject has {{Edit}} and {{Stop following}}.',
       ],
       next: 'On every collection Spyglass searches the news for the subject and puts what it finds in your Feed.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['topic', 'search', 'news', 'stop following', 'subject'],
     },
     {
@@ -115,7 +115,7 @@ export const WATCH_GROUP: HelpGroup = {
       purpose: 'Put a company, lab or regulator you already know on the watch list.',
       steps: ['Open {{Sources}}, then the {{Watch}} tab, and press {{Add}}.', 'Choose {{Add one organisation}}.', 'Fill in the form and press {{Add}}.'],
       next: 'Spyglass checks that name every day and shows what it publishes in the brief.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['company', 'name', 'regulator'],
     },
     {
@@ -124,7 +124,7 @@ export const WATCH_GROUP: HelpGroup = {
       purpose: 'Decide whether a name Spyglass found belongs on your watch list.',
       steps: ['Open {{Sources}}, then the {{Watch}} tab, and press the row {{Suggested this month}} to open it.', 'Click a name to watch it, or press the cross beside it if it is not of interest.', 'To change your mind about a crossed-out name, press the row {{Not of interest}} below to open it, and press {{Take back}}.'],
       next: 'A name you click joins the watch list in the group the page names. A crossed-out name moves to Not of interest and is not suggested again.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['suggested', 'proposal'],
     },
     {
@@ -138,7 +138,7 @@ export const WATCH_GROUP: HelpGroup = {
         'For a single name, click its chip to pause it or watch it again. The menu named "More actions for [name]" beside the chip has {{Details}}, where you edit it, {{Move to another group…}}, {{See its items in the Feed}} and {{Remove…}}.',
       ],
       next: 'A paused group is skipped at collection but keeps its names. Removing a name stops the checks and forgets which items mention it; the items stay in your Feed.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['rename', 'delete', 'mute', 'category'],
     },
     {
@@ -147,7 +147,7 @@ export const WATCH_GROUP: HelpGroup = {
       purpose: 'Get suggested clean-ups of the whole list in one pass.',
       steps: ['Open {{Sources}}, then the {{Watch}} tab, and press {{Review with AI}}.', 'Tick the changes you agree with.', 'Press {{Apply selected}}, or {{Cancel}} to change nothing.'],
       next: 'The AI reads the list and proposes changes; only the changes you tick are applied.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['clean up', 'tidy', 'merge', 'duplicates'],
     },
     {
@@ -160,7 +160,7 @@ export const WATCH_GROUP: HelpGroup = {
         'The Feed opens with a chip "Watch: [group]". Press {{Clear}} on the chip to return to the whole Feed.',
       ],
       next: 'The Feed is filtered to the items about the names in that group from the last seven days.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['group', 'week', 'chip'],
     },
   ],
@@ -192,7 +192,7 @@ export const PAPERS_GROUP: HelpGroup = {
         'Give the subject a {{Name}}, choose a {{Section}}, and press {{Follow}}.',
       ],
       next: 'The subject is searched on every collection, and new papers join the Feed. The Find papers page has no Follow button of its own, so this is how a paper search is repeated.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['alert', 'subscribe', 'keep', 'arxiv'],
     },
   ],

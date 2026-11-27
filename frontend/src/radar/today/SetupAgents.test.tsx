@@ -38,7 +38,7 @@ describe('SetupPage opens the assistants', () => {
     const service = serveAgents({ thread: aThread('sources') })
     render(<SetupPage state={ENGINE_DONE} />)
     fireEvent.click(screen.getByRole('button', { name: 'Choose sources' }))
-    expect(window.location.hash).toBe('#/sources')
+    expect(window.location.hash).toBe('#/following')
     expect(getPageAgentState().open.sources).toBe(true)
     cleanup()
     render(<PageAgentPanel page="sources" />)

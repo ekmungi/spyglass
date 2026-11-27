@@ -2,24 +2,13 @@
 // scroll position of each route so Back returns to the same place. No dependency.
 import { useSyncExternalStore } from 'react'
 
-/** The tabs of the Sources page, in the order they are shown. */
-export type SourcesTab = 'feeds' | 'watch' | 'from-you'
-
-export const SOURCES_TABS: readonly SourcesTab[] = ['feeds', 'watch', 'from-you']
-
-/** The tab Sources opens on when the address names none; it is also left out of the address. */
-export const DEFAULT_SOURCES_TAB: SourcesTab = 'feeds'
-
 export type Route =
   | { name: 'today'; day?: string }
   | { name: 'feed'; params: Record<string, string> }
   | { name: 'item'; id: number }
   | { name: 'papers' }
-  /**
-   * Sources: `tab` is the tab shown (Feeds when absent) and stays in the address, so a reload
-   * stays on the same tab; `params` are any other query values the address carried.
-   */
-  | { name: 'sources'; tab?: SourcesTab; params?: Record<string, string> }
+  /** Following: the areas of interest with their sources, on one page with no tabs. */
+  | { name: 'following' }
   | { name: 'profile' }
   /** `section` scrolls Settings to one group, e.g. "bring-in" for the Send to Spyglass button. */
   | { name: 'settings'; section?: string }
@@ -35,7 +24,9 @@ export type Route =
 
 export type RouteName = Route['name']
 
-const SIMPLE: readonly RouteName[] = ['papers', 'profile']
+const SIMPLE: readonly RouteName[] = ['papers']
+// The Profile tabs whose content now lives on the Following page.
+const MOVED_PROFILE_TABS: readonly string[] = ['sections', 'topics']
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 // A staged page's token: 128 random bits as 32 hex characters, exactly as the service makes it.
 const TOKEN_PATTERN = /^[0-9a-f]{32}$/
@@ -51,25 +42,6 @@ function importRoute(query: URLSearchParams): Route {
   if (TOKEN_PATTERN.test(token)) return { name: 'import', token }
   if (WORD_PATTERN.test(error)) return { name: 'import', error }
   return { name: 'import' }
-}
-
-/**
- * The Sources route for an address's query: the tab it names (`forced` wins, for the old Watch
- * address) and every other value except the sample-mode flag, which stays out of routes.
- */
-function sourcesRoute(queryPart: string, forced?: SourcesTab): Route {
-  const params: Record<string, string> = {}
-  let tab: SourcesTab | undefined = forced
-  new URLSearchParams(queryPart).forEach((value, key) => {
-    if (key === 'tab') {
-      if (forced === undefined && (SOURCES_TABS as readonly string[]).includes(value)) tab = value as SourcesTab
-    } else if (key !== 'mock' && value) params[key] = value
-  })
-  return {
-    name: 'sources',
-    ...(tab ? { tab } : {}),
-    ...(Object.keys(params).length > 0 ? { params } : {}),
-  }
 }
 
 /**
@@ -101,10 +73,12 @@ export function parseHash(hash: string): Route {
     const section = new URLSearchParams(queryPart).get('section') ?? ''
     return WORD_PATTERN.test(section) ? { name: 'settings', section } : { name: 'settings' }
   }
-  if (head === 'sources') return sourcesRoute(queryPart)
-  // The Watch page lives in the Sources page now; its old address opens that tab and keeps its parameters.
-  if (head === 'watch') return sourcesRoute(queryPart, 'watch')
-  if (head && (SIMPLE as readonly string[]).includes(head)) return { name: head as 'papers' | 'profile' }
+  // Sources and Watch were pages of their own before Following; their old addresses (with or without a
+  // tab) open it, so a saved link or a help link keeps working.
+  if (head === 'following' || head === 'sources' || head === 'watch') return { name: 'following' }
+  // The Sections and Topics tabs of Profile moved into the areas on Following.
+  if (head === 'profile') return MOVED_PROFILE_TABS.includes(new URLSearchParams(queryPart).get('tab') ?? '') ? { name: 'following' } : { name: 'profile' }
+  if (head && (SIMPLE as readonly string[]).includes(head)) return { name: head as 'papers' }
   return { name: 'notfound' }
 }
 
@@ -118,14 +92,6 @@ export function buildHash(route: Route): string {
     case 'feed': {
       const query = new URLSearchParams(Object.entries(route.params).filter(([, value]) => value !== '')).toString()
       return query ? `#/feed?${query}` : '#/feed'
-    }
-    case 'sources': {
-      // The default tab needs no mention in the address.
-      const query = new URLSearchParams({
-        ...(route.tab && route.tab !== DEFAULT_SOURCES_TAB ? { tab: route.tab } : {}),
-        ...route.params,
-      }).toString()
-      return query ? `#/sources?${query}` : '#/sources'
     }
     case 'settings':
       return route.section ? `#/settings?section=${route.section}` : '#/settings'

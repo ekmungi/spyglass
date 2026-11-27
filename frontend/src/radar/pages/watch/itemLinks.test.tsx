@@ -37,7 +37,7 @@ describe('Watch item links', () => {
     )
     fireEvent.click(screen.getByRole('link', { name: 'Acme story' }))
     expect(window.location.hash).toBe('#/item/40')
-    expect(readerOrigin()).toEqual({ name: 'sources', tab: 'watch' })
+    expect(readerOrigin()).toEqual({ name: 'following' })
   })
 
   it('a followed subject\'s latest item opens the reader with Watch as its origin', () => {
@@ -48,6 +48,6 @@ describe('Watch item links', () => {
     )
     fireEvent.click(screen.getByRole('link', { name: 'A subject story' }))
     expect(window.location.hash).toBe('#/item/41')
-    expect(readerOrigin()).toEqual({ name: 'sources', tab: 'watch' })
+    expect(readerOrigin()).toEqual({ name: 'following' })
   })
 })

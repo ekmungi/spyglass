@@ -75,7 +75,7 @@ function FollowSession({ source, onClose }: { source: FollowSource; onClose: () 
   const announce = useCallback(() => {
     if (toasted.current || stats.current.followed === 0) return
     toasted.current = true
-    toast(followSummary(stats.current.followed, stats.current.found), { action: { label: 'See subjects', onClick: () => navigate({ name: 'sources', tab: 'watch' }) } })
+    toast(followSummary(stats.current.followed, stats.current.found), { action: { label: 'See subjects', onClick: () => navigate({ name: 'following' }) } })
   }, [])
 
   const close = useCallback(() => {

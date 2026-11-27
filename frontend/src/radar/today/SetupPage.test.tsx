@@ -181,7 +181,7 @@ describe('SetupPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start the interview' }))
     expect(window.location.hash).toBe('#/profile')
     fireEvent.click(screen.getByRole('button', { name: 'Choose sources' }))
-    expect(window.location.hash).toBe('#/sources')
+    expect(window.location.hash).toBe('#/following')
   })
 })
 

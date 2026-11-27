@@ -167,7 +167,7 @@ export const PAGE_ASSISTANTS: HelpTopic = {
   ],
   links: [
     { label: 'Open Profile', target: { name: 'profile' } },
-    { label: 'Open Sources', target: { name: 'sources' } },
+    { label: 'Open Sources', target: { name: 'following' } },
   ],
   related: ['which-ai-does-what', 'what-leaves-your-computer'],
   keywords: ['assistant', 'agent', 'chips', 'proposal', 'injection', 'trust', 'by hand', 'actions', 'safety'],

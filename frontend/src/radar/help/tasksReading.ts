@@ -78,7 +78,7 @@ export const TUNING_GROUP: HelpGroup = {
       purpose: 'Turn an article into subjects Spyglass keeps searching for.',
       steps: ['Open the article, open {{More}} and choose {{Follow subjects from this article}}.', 'Tick the subjects in {{Follow more like this}} and confirm.'],
       next: 'Spyglass reads the article, lists the subjects it found, and searches the news for each one you keep.',
-      target: { name: 'sources', tab: 'watch' },
+      target: { name: 'following' },
       keywords: ['subjects', 'topics', 'follow'],
     },
     {

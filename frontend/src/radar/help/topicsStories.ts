@@ -60,7 +60,7 @@ export const STORY_TO_BRIEF: HelpTopic = {
   ],
   links: [
     { label: 'Open Today', target: { name: 'today' } },
-    { label: 'Open Sources', target: { name: 'sources' } },
+    { label: 'Open Sources', target: { name: 'following' } },
   ],
   related: ['where-your-profile-is-used', 'which-ai-does-what'],
   keywords: ['collect', 'judge', 'score', 'brief', 'feed', 'tier', 'sources', 'flow'],
@@ -151,7 +151,7 @@ export const WATCH_LIST: HelpTopic = {
       text: 'An AI model helps Spyglass tell organisations from products and people when it chooses suggestions. A suggested name is never added to the watch list until you accept it.',
     },
   ],
-  links: [{ label: 'Open the Watch tab', target: { name: 'sources', tab: 'watch' } }],
+  links: [{ label: 'Open the Watch tab', target: { name: 'following' } }],
   related: ['how-a-story-reaches-your-brief', 'what-the-page-assistants-can-do'],
   keywords: ['watch', 'names', 'subjects', 'follow', 'organisations', 'companies', 'regulator', 'search', 'news'],
 }

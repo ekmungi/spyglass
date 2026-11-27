@@ -27,7 +27,7 @@ describe('task data', () => {
     for (const id of ['find-organisations-for-a-topic', 'follow-a-topic', 'follow-a-paper-search', 'follow-from-an-article']) {
       const task = findTask(id)
       expect(JSON.stringify([task?.title, task?.purpose, task?.steps, task?.next]), id).not.toMatch(/topic/i)
-      expect(task?.target, id).toEqual({ name: 'sources', tab: 'watch' })
+      expect(task?.target, id).toEqual({ name: 'following' })
     }
   })
 
@@ -153,7 +153,7 @@ describe('steps on the rebuilt pages', () => {
     expect(steps('check-a-feed-delivers')).toContain('{{Show the working feeds}}')
     expect(steps('add-hacker-news-or-community-papers')).toContain('{{Feeds}} tab')
     expect(steps('set-up-raindrop-slack-mail')).toContain('{{From you}} tab')
-    expect(findTask('set-up-raindrop-slack-mail')?.target).toEqual({ name: 'sources', tab: 'from-you' })
+    expect(findTask('set-up-raindrop-slack-mail')?.target).toEqual({ name: 'following' })
   })
 })
 
@@ -221,7 +221,7 @@ describe('HelpPage', () => {
     render(<HelpPage />)
     fireEvent.click(screen.getByRole('button', { name: /Follow a paper search/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Take me there' }))
-    expect(currentRoute()).toEqual({ name: 'sources', tab: 'watch' })
+    expect(currentRoute()).toEqual({ name: 'following' })
   })
 
   it('takes the Saved task to the Feed with the Saved filter on', () => {
