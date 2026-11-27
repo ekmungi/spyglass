@@ -19,6 +19,7 @@ import dataclasses
 import logging
 import threading
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -28,6 +29,7 @@ from sqlmodel import Session
 from spyglass_service.radar.actions.log import short
 from spyglass_service.radar.actions.registry import ActionContext, get_action, run_action
 from spyglass_service.radar.actions.registry import ActionResult
+from spyglass_service.radar.agents import feed_checks
 from spyglass_service.radar.agents.addresses import (
     address_key,
     address_problem,
@@ -81,6 +83,7 @@ DROP_REASONS = {
                   "returned can be offered"),
     "too_long": "it is too long to show",
     "no_target": "it points at nothing that exists",
+    "failed_check": "Spyglass tested that address in this conversation and it did not work as a feed",
     "too_many": f"a proposal shows at most {MAX_ITEMS} items",
 }
 
@@ -141,11 +144,14 @@ def _drop_reason(agent: Agent, item: ProposalItem, allowed: frozenset[str] | Non
 
 
 def _shown_item(item: ProposalItem, label: str, detail: str | None, target: str | None,
-                removal: bool) -> dict:
-    """A kept item as stored: Spyglass's label and detail, the choice, the call and its target."""
+                removal: bool, extra: dict | None = None) -> dict:
+    """A kept item as stored: Spyglass's label and detail, the choice, the call and its target.
+
+    `extra` holds what Spyglass adds to a feed chip: its kind tag and the checks that passed.
+    """
     stored = {"label": label, "detail": detail,
               "selected": bool(item.selected) and not removal,
-              "action": item.action, "args": dict(item.args)}
+              "action": item.action, "args": dict(item.args), **(extra or {})}
     if item.action in TARGETED:
         stored["target"] = target
     return stored
@@ -180,16 +186,32 @@ def _drop(agent: Agent, dropped: list[str], item: ProposalItem, reason: str) -> 
                    agent.name, short(item.action), reason)
 
 
+def _with_checks(item: ProposalItem, detail: str | None, checks: dict[str, dict] | None,
+                 now: datetime | None) -> tuple[ProposalItem, str | None, dict, str | None]:
+    """A feed chip with the checks of Spyglass's own tests in the conversation; others unchanged."""
+    if item.action != feed_checks.CHECKED:
+        return item, detail, {}, None
+    item, detail, extra, reason = feed_checks.annotate(item, detail, checks or {},
+                                                       now or datetime.now(UTC))
+    if not reason and len(detail or "") > MAX_TEXT:
+        reason = "too_long"
+    return item, detail, extra, reason
+
+
 def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | None = None,
-                   ctx: ActionContext | None = None) -> CheckedProposal:
+                   ctx: ActionContext | None = None, checks: dict[str, dict] | None = None,
+                   now: datetime | None = None) -> CheckedProposal:
     """Keep the items `agent` may offer; `allowed` (the addresses an item may hold) is given once
     the address rule applies.
 
     A settings change with several values becomes one item per value. An item whose label or detail,
     written by Spyglass, would be longer than the limit is dropped, never shortened. `ctx` lets the
     labels name a feed or a watched name by its id and records what an id points at (an item that
-    points at nothing is dropped). Groups left without items are removed, and removals are gathered
-    at the end in a group of their own.
+    points at nothing is dropped). `checks` are Spyglass's own feed tests of the conversation: a
+    feed chip shows the checks that passed, a feed whose test failed is dropped, and one never
+    tested is not chosen in advance (`feed_checks`). Feed chips of one group are ordered by kind.
+    Groups left without items are removed, and removals are gathered at the end in a group of their
+    own.
     """
     groups: list[dict] = []
     removals: list[dict] = []
@@ -201,8 +223,11 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
             item = _with_strict_args(item)
             reason = _drop_reason(agent, item, allowed)
             label = detail = target = None
+            extra: dict = {}
             if not reason:
                 label, detail, target, reason = _text_and_target(ctx, item)
+            if not reason:
+                item, detail, extra, reason = _with_checks(item, detail, checks, now)
             if not reason and count >= MAX_ITEMS:
                 reason = "too_many"
             if reason:
@@ -210,9 +235,11 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
                 continue
             count += 1
             removal = removes(ctx, item.action, item.args)
-            (removals if removal else kept).append(_shown_item(item, label, detail, target, removal))
+            (removals if removal else kept).append(
+                _shown_item(item, label, detail, target, removal, extra))
         if kept:
-            groups.append({"label": one_line(group.label, MAX_GROUP_LABEL), "items": kept})
+            groups.append({"label": one_line(group.label, MAX_GROUP_LABEL),
+                           "items": feed_checks.order_by_kind(kept)})
     if removals:
         groups.append({"label": "Remove", "items": removals})
     return CheckedProposal(one_line(proposal.intro, MAX_INTRO),
@@ -244,8 +271,11 @@ def proposal_view(row: AgentProposal) -> dict:
     for group in loads(row.groups, []):
         items = []
         for item in group.get("items", []):
-            items.append({"index": index, "label": item.get("label", ""),
-                          "detail": item.get("detail"), "selected": bool(item.get("selected"))})
+            shown = {"index": index, "label": item.get("label", ""),
+                     "detail": item.get("detail"), "selected": bool(item.get("selected"))}
+            # A feed chip also carries its kind tag and its checks, both written by Spyglass.
+            shown.update({k: item[k] for k in ("tag", "checks") if k in item})
+            items.append(shown)
             index += 1
         groups.append({"label": group.get("label", ""), "items": items})
     return {"id": row.id, "intro": row.intro, "groups": groups, "button": row.button,

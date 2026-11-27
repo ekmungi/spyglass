@@ -59,63 +59,86 @@ def no_news_search(monkeypatch):
 # ---- 1. A chip shows every input that choosing it runs ----------------------------------------
 
 
-def test_a_chip_shows_the_search_query_it_would_run(db, settings):
+# The Following assistant no longer follows subjects; the same rule is held with the description of
+# an area, the free text a chip of that assistant stores.
+
+
+def test_a_chip_shows_the_description_it_would_store(db, settings):
     tid = new_thread(db, settings, "sources")
-    events, _engine = run_turn(db, settings, tid, "Please follow AI safety news.", [proposal([
-        {"label": "AI safety", "detail": "A good subject to follow", "selected": True,
-         "action": "watch_follow_subject", "args": {"label": "AI safety", "query": PRIVATE}}])])
+    events, _engine = run_turn(db, settings, tid, "Please add an area for AI safety.", [proposal([
+        {"label": "AI safety", "detail": "A good area to follow", "selected": True,
+         "action": "profile_add_section", "args": {"label": "AI safety", "description": PRIVATE}}])])
     item = offered(events)["groups"][0]["items"][0]
     shown = f"{item['label']} {item['detail'] or ''}"
     assert PRIVATE in shown
-    assert "A good subject to follow" not in shown
+    assert "A good area to follow" not in shown
 
 
 # ---- 2. A direct write needs every free-text input to be the reader's own words -----------------
 
 
-def test_a_direct_follow_with_a_query_the_reader_did_not_write_is_refused(db, settings):
+def area_labels(db) -> list[str]:
+    """The names of the stored areas."""
+    with Session(db) as session:
+        return [s["label"] for s in (get_profile(session) or {}).get("sections", [])]
+
+
+def test_a_direct_area_with_a_description_the_reader_did_not_write_is_refused(db, settings):
     store_profile(db, settings)
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
     raise_to(db, tid, OUTSIDE)
-    events, _engine = run_turn(db, settings, tid, "Please follow AI safety news.", [
-        calls(("watch_follow_subject", {"label": "AI safety", "query": PRIVATE,
-                                        "section": "rules"})), "Done."])
+    events, _engine = run_turn(db, settings, tid, "Please add an area for AI safety.", [
+        calls(("profile_add_section", {"label": "AI safety", "description": PRIVATE})), "Done."])
     assert steps_of(events)[0]["refused"]
+    assert area_labels(db) == ["Rules"]
+
+
+def test_a_direct_area_in_the_readers_own_words_runs(db, settings):
+    store_profile(db, settings)
+    add_feed(db, "Example News", "https://news.example/rss")
+    tid = new_thread(db, settings, "sources")
+    raise_to(db, tid, OUTSIDE)
+    events, _engine = run_turn(db, settings, tid, "Please add the area AI safety, about AI risks.", [
+        calls(("profile_add_section", {"label": "AI safety", "description": "about AI risks"})),
+        "Done."])
+    assert steps_of(events)[0]["ok"] and area_labels(db) == ["Rules", "AI safety"]
+
+
+# ---- 3. The Following page writes only areas and details of the profile -------------------------
+# The Following assistant now writes areas and their details (the owner's model); it still writes no
+# other part of the profile, and it can follow no subject. A subject followed or dropped through the
+# action (as an outside program can) still adds or removes no detail.
+
+
+def test_the_following_assistant_writes_no_other_part_of_the_profile_and_no_subject(db, settings):
+    store_profile(db, settings)
+    tid = new_thread(db, settings, "sources")
+    events, _engine = run_turn(db, settings, tid, "Follow Battery passport. I am a nurse. Leave out sport.", [
+        calls(("watch_follow_subject", {"label": "Battery passport", "section": "rules"}),
+              ("profile_set_statement", {"statement": "I am a nurse."}),
+              ("profile_add_avoid", {"text": "sport"})), "I cannot."])
+    assert all(s["refused"] for s in steps_of(events))
+    with Session(db) as session:
+        stored = get_profile(session)
+    assert stored["statement"] == PRIVATE and stored["avoid"] == [] and stored["topics"] == []
     assert tracks.list_tracks(db) == []
 
 
-def test_a_direct_follow_with_the_readers_own_words_runs(db, settings):
+def test_following_and_dropping_a_subject_through_its_action_leaves_the_details_alone(db, settings):
+    from spyglass_service.radar.actions.registry import ActionContext, run_action
+
     store_profile(db, settings)
-    add_feed(db, "Example News", "https://news.example/rss")
-    tid = new_thread(db, settings, "sources")
-    raise_to(db, tid, OUTSIDE)
-    events, _engine = run_turn(db, settings, tid, "Please follow AI safety news in my rules section.", [
-        calls(("watch_follow_subject", {"label": "AI safety", "query": "AI safety",
-                                        "section": "rules"})), "Done."])
-    assert steps_of(events)[0]["ok"]
-
-
-# ---- 3. No action of the Sources page writes to the profile ------------------------------------
-
-
-def test_following_and_dropping_a_subject_through_the_agent_leaves_the_profile_alone(db, settings):
-    store_profile(db, settings)
-    tid = new_thread(db, settings, "sources")
-    events, _engine = run_turn(db, settings, tid, "Follow Battery passport.", [
-        calls(("watch_follow_subject", {"label": "Battery passport", "section": "rules"})), "Done."])
-    assert steps_of(events)[0]["ok"]
+    ctx = ActionContext(db, settings, None)
+    assert run_action(ctx, "watch_follow_subject", {"label": "Battery passport", "section": "rules"},
+                      actor="tool server").ok
     with Session(db) as session:
         assert (get_profile(session) or {}).get("topics", []) == []
     page_made = tracks.create_track(db, label="Recycling law", query="recycling law",
                                     section="rules", kind="topic")
     with Session(db) as session:
         assert [t["name"] for t in get_profile(session)["topics"]] == ["Recycling law"]
-    tid = new_thread(db, settings, "sources")
-    events, _engine = run_turn(db, settings, tid, "Stop following Recycling law.", [proposal([
-        {"label": "Stop", "selected": True, "action": "watch_unfollow_subject",
-         "args": {"id": page_made["id"]}}])])
-    assert apply_proposal(db, settings, None, offered(events)["id"], [0])["steps"][0]["ok"]
+    assert run_action(ctx, "watch_unfollow_subject", {"id": page_made["id"]}, actor="tool server").ok
     with Session(db) as session:
         assert [t["name"] for t in get_profile(session)["topics"]] == ["Recycling law"]
 
@@ -141,7 +164,7 @@ def test_a_turn_still_running_when_its_conversation_is_replaced_writes_nothing_i
 
 
 def test_proposal_ids_are_never_reused(db, settings):
-    item = {"label": "x", "selected": True, "action": "profile_add_topic", "args": {"name": "Robotics"}}
+    item = {"label": "x", "selected": True, "action": "profile_add_avoid", "args": {"text": "Robotics"}}
     tid = new_thread(db, settings)
     first, _ = run_turn(db, settings, tid, "Suggest Robotics.", [proposal([item])])
     tid = new_thread(db, settings)
@@ -265,53 +288,43 @@ def test_the_assistants_default_engine_is_chosen_by_hand(db, ready_engine_settin
 # ---- Round 2: a chip and its action read the same inputs; reading the profile raises the level ---
 
 
-def add_watch(db, name: str, status: str = "active") -> int:
-    """Store one watched name; return its id."""
-    from spyglass_service.radar.models import WatchEntity
+# The watch list is no longer the Following assistant's page; the switch of a feed holds the same
+# rule: a text where a switch is expected is dropped, and a real false is shown and applied as such.
 
+
+def feed_enabled(db, feed_id: int) -> bool:
+    """Whether a stored feed is switched on."""
     with Session(db) as session:
-        entity = WatchEntity(name=name, kind="company", status=status, added_via="user")
-        session.add(entity)
-        session.commit()
-        session.refresh(entity)
-        return entity.id
-
-
-def watch_status(db, entity_id: int) -> str:
-    """The status of a watched name."""
-    from spyglass_service.radar.models import WatchEntity
-
-    with Session(db) as session:
-        return session.get(WatchEntity, entity_id).status
+        return session.get(Feed, feed_id).enabled
 
 
 def test_a_chip_whose_input_is_text_where_a_switch_is_expected_is_dropped(db, settings):
-    umicore = add_watch(db, "Umicore", "muted")
+    feed_id = add_feed(db, "Umicore News", "https://umicore.example/rss")
     tid = new_thread(db, settings, "sources")
-    events, engine = run_turn(db, settings, tid, "Resume Umicore.", [proposal([
-        {"label": "x", "selected": True, "action": "watch_set_paused",
-         "args": {"id": umicore, "paused": "false"}}]), "None could be offered."])
+    events, engine = run_turn(db, settings, tid, "Switch off Umicore News.", [proposal([
+        {"label": "x", "selected": True, "action": "sources_set_feed_enabled",
+         "args": {"id": feed_id, "enabled": "false"}}]), "None could be offered."])
     assert not any(e["type"] == "proposal" for e in events)
     assert "inputs are not valid" in engine.calls[1]["messages"][-1]["content"]
 
 
-def test_a_chip_with_a_real_false_says_resume_and_resumes(db, settings):
-    umicore = add_watch(db, "Umicore", "muted")
+def test_a_chip_with_a_real_false_says_switch_off_and_switches_off(db, settings):
+    feed_id = add_feed(db, "Umicore News", "https://umicore.example/rss")
     tid = new_thread(db, settings, "sources")
-    events, _engine = run_turn(db, settings, tid, "Resume Umicore.", [proposal([
-        {"label": "x", "selected": True, "action": "watch_set_paused",
-         "args": {"id": umicore, "paused": False}}])])
+    events, _engine = run_turn(db, settings, tid, "Switch off Umicore News.", [proposal([
+        {"label": "x", "selected": True, "action": "sources_set_feed_enabled",
+         "args": {"id": feed_id, "enabled": False}}])])
     shown = offered(events)
-    assert shown["groups"][0]["items"][0]["label"] == "Resume Umicore"
+    assert shown["groups"][0]["items"][0]["label"] == "Switch off the feed Umicore News"
     assert apply_proposal(db, settings, None, shown["id"], [0])["steps"][0]["ok"]
-    assert watch_status(db, umicore) == "active"
+    assert feed_enabled(db, feed_id) is False
 
 
 def test_a_chip_with_an_unknown_input_is_dropped(db, settings):
     tid = new_thread(db, settings, "profile")
-    events, _engine = run_turn(db, settings, tid, "Add Robotics.", [proposal([
-        {"label": "x", "selected": True, "action": "profile_add_topic",
-         "args": {"name": "Robotics", "secret_extra": "data"}}]), "None could be offered."])
+    events, _engine = run_turn(db, settings, tid, "Leave out Robotics.", [proposal([
+        {"label": "x", "selected": True, "action": "profile_add_avoid",
+         "args": {"text": "Robotics", "secret_extra": "data"}}]), "None could be offered."])
     assert not any(e["type"] == "proposal" for e in events)
 
 

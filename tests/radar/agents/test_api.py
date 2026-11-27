@@ -71,19 +71,19 @@ def test_an_unknown_agent_or_conversation_is_not_found(db, settings):
 
 def test_a_message_streams_and_reloading_shows_the_same_answer(db, settings):
     client = make_client(db, settings, [
-        "Adding it.\n" + calls(("profile_add_topic", {"name": "Robotics"})),
+        "Adding it.\n" + calls(("profile_add_avoid", {"text": "Robotics"})),
         "Here is more.\n" + proposal([{"label": "Imaging", "selected": True,
-                                       "action": "profile_add_topic", "args": {"name": "Imaging"}}])])
+                                       "action": "profile_add_avoid", "args": {"text": "Imaging"}}])])
     tid = open_conversation(client)["id"]
     response = client.post(f"{PREFIX}/agents/threads/{tid}/messages",
-                           json={"content": "Add Robotics.", "attachment_ids": []})
+                           json={"content": "Leave out Robotics.", "attachment_ids": []})
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     events = frames(response)
     assert [e["type"] for e in events if e["type"] != "delta"] == ["step", "proposal", "done"]
     thread = client.get(f"{PREFIX}/agents/threads/{tid}").json()
     user, answer = thread["messages"]
-    assert user["role"] == "user" and user["content"] == "Add Robotics." and user["attachments"] == []
+    assert user["role"] == "user" and user["content"] == "Leave out Robotics." and user["attachments"] == []
     assert answer["id"] == events[-1]["message_id"]
     assert answer["content"] == "".join(e["text"] for e in events if e["type"] == "delta").strip()
     assert answer["steps"] == [e["step"] for e in events if e["type"] == "step"]
@@ -160,8 +160,8 @@ def test_replacing_a_conversation_removes_its_files(db, settings):
 
 def test_apply_writes_once_and_a_second_call_returns_the_first_result(db, settings):
     client = make_client(db, settings, [proposal([
-        {"label": "Robotics", "selected": True, "action": "profile_add_topic",
-         "args": {"name": "Robotics"}}])])
+        {"label": "Robotics", "selected": True, "action": "profile_add_avoid",
+         "args": {"text": "Robotics"}}])])
     tid = open_conversation(client)["id"]
     events = frames(client.post(f"{PREFIX}/agents/threads/{tid}/messages",
                                 json={"content": "Suggest.", "attachment_ids": []}))
@@ -178,8 +178,8 @@ def test_apply_writes_once_and_a_second_call_returns_the_first_result(db, settin
 
 def test_apply_of_an_unknown_proposal_or_index_is_refused(db, settings):
     client = make_client(db, settings, [proposal([
-        {"label": "Robotics", "selected": True, "action": "profile_add_topic",
-         "args": {"name": "Robotics"}}])])
+        {"label": "Robotics", "selected": True, "action": "profile_add_avoid",
+         "args": {"text": "Robotics"}}])])
     assert client.post(f"{PREFIX}/agents/proposals/999/apply",
                        json={"selected": []}).status_code == 404
     tid = open_conversation(client)["id"]

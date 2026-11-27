@@ -24,10 +24,10 @@ from spyglass_service.radar.profile import get_profile
 from .conftest import new_thread, proposal, run_turn, write_log
 
 
-def topic(name: str, selected: bool = True) -> dict:
-    """A proposal item that adds a topic."""
-    return {"label": name, "selected": selected, "action": "profile_add_topic",
-            "args": {"name": name}}
+def avoid_item(name: str, selected: bool = True) -> dict:
+    """A proposal item that adds a line to leave out (a write of the Profile page)."""
+    return {"label": name, "selected": selected, "action": "profile_add_avoid",
+            "args": {"text": name}}
 
 
 def offer(db, settings, items: list[dict], agent: str = "profile") -> dict:
@@ -38,16 +38,16 @@ def offer(db, settings, items: list[dict], agent: str = "profile") -> dict:
     return next(e["proposal"] for e in events if e["type"] == "proposal")
 
 
-def topic_names(db) -> list[str]:
-    """The profile's topic names, in order."""
+def avoid_lines(db) -> list[str]:
+    """The profile's lines to leave out, in order."""
     with Session(db) as session:
-        return [t["name"] for t in ((get_profile(session) or {}).get("topics") or [])]
+        return list((get_profile(session) or {}).get("avoid") or [])
 
 
 def test_a_proposal_is_stored_with_its_items_and_shown_without_calls(db, settings):
     tid = new_thread(db, settings)
     two = {"proposal": {"intro": "Choose.", "button": "Put this in my profile", "groups": [
-        {"label": "Topics", "items": [topic("Robotics"), topic("Imaging", False)]},
+        {"label": "Topics", "items": [avoid_item("Robotics"), avoid_item("Imaging", False)]},
         {"label": "Leave out", "items": [{"label": "Celebrity news", "selected": True,
                                           "action": "profile_add_avoid",
                                           "args": {"text": "Celebrity news"}}]}]}}
@@ -59,7 +59,7 @@ def test_a_proposal_is_stored_with_its_items_and_shown_without_calls(db, setting
     assert not shown["applied"] and shown["applied_steps"] == []
     flat = [i for g in shown["groups"] for i in g["items"]]
     assert [(i["index"], i["label"], i["selected"]) for i in flat] == [
-        (0, "Add the topic Robotics", True), (1, "Add the topic Imaging", False),
+        (0, "Leave out Robotics", True), (1, "Leave out Imaging", False),
         (2, "Leave out Celebrity news", True)]
     assert all(i["detail"] is None for i in flat)
     assert all(set(i) == {"index", "label", "detail", "selected"} for i in flat)
@@ -67,39 +67,39 @@ def test_a_proposal_is_stored_with_its_items_and_shown_without_calls(db, setting
     with Session(db) as session:
         row = session.get(AgentProposal, shown["id"])
         stored = [i for g in loads(row.groups) for i in g["items"]]
-    assert stored[0]["action"] == "profile_add_topic" and stored[0]["args"] == {"name": "Robotics"}
+    assert stored[0]["action"] == "profile_add_avoid" and stored[0]["args"] == {"text": "Robotics"}
     assert thread_view(db, tid)["messages"][-1]["proposal"] == shown
-    assert topic_names(db) == []
+    assert avoid_lines(db) == []
 
 
 def test_items_that_may_not_be_offered_are_dropped_and_logged(caplog):
     caplog.set_level(logging.WARNING, logger="spyglass_service.radar.agents.proposals")
     parsed = parse_reply(proposal([
-        topic("Robotics"),
+        avoid_item("Robotics"),
         {"label": "Brief at five", "selected": True, "action": "settings_set",
          "args": {"group": "brief", "values": {"radar_brief_time": "05:00"}}},
         {"label": "Read", "selected": True, "action": "profile_read", "args": {}},
-        {"label": "Bad", "selected": True, "action": "profile_add_topic", "args": {"nam": "x"}},
+        {"label": "Bad", "selected": True, "action": "profile_add_avoid", "args": {"tex": "x"}},
         {"label": "Ghost", "selected": True, "action": "no_such_action", "args": {}}]))
     checked = check_proposal(AGENTS["profile"], parsed.proposal)
     assert checked.item_count == 1
-    assert checked.groups[0]["items"][0]["label"] == "Add the topic Robotics"
+    assert checked.groups[0]["items"][0]["label"] == "Leave out Robotics"
     assert sorted(checked.dropped) == ["bad_inputs", "not_allowed", "not_write", "unknown"]
     assert caplog.text.count("Dropped an item of a proposal") == 4
 
 
 def test_an_agent_may_not_offer_a_write_of_another_page(db, settings):
-    parsed = parse_reply(proposal([topic("Robotics")]))
+    parsed = parse_reply(proposal([avoid_item("Robotics")]))
     assert check_proposal(AGENTS["sources"], parsed.proposal).item_count == 0
 
 
 def test_apply_runs_exactly_the_chosen_calls_once_in_order(db, settings):
-    shown = offer(db, settings, [topic("A"), topic("B"), topic("C"), topic("D")])
+    shown = offer(db, settings, [avoid_item("A"), avoid_item("B"), avoid_item("C"), avoid_item("D")])
     result = apply_proposal(db, settings, None, shown["id"], [2, 0, 2])
     assert result["applied"] is True
-    assert [s["action"] for s in result["steps"]] == ["profile_add_topic"] * 2
+    assert [s["action"] for s in result["steps"]] == ["profile_add_avoid"] * 2
     assert all(s["ok"] and s["writes"] for s in result["steps"])
-    assert topic_names(db) == ["A", "C"]
+    assert avoid_lines(db) == ["A", "C"]
     assert [r.actor for r in write_log(db)] == ["profile agent", "profile agent"]
     stored = thread_view(db, new_thread_id(db, shown["id"]))["messages"][-1]["proposal"]
     assert stored["applied"] is True and stored["applied_steps"] == result["steps"]
@@ -113,15 +113,15 @@ def new_thread_id(db, proposal_id: int) -> int:
 
 
 def test_a_second_apply_changes_nothing_and_returns_the_first_result(db, settings):
-    shown = offer(db, settings, [topic("A"), topic("B")])
+    shown = offer(db, settings, [avoid_item("A"), avoid_item("B")])
     first = apply_proposal(db, settings, None, shown["id"], [0])
     second = apply_proposal(db, settings, None, shown["id"], [0, 1])
     assert second == first
-    assert topic_names(db) == ["A"] and len(write_log(db)) == 1
+    assert avoid_lines(db) == ["A"] and len(write_log(db)) == 1
 
 
 def test_two_applies_at_the_same_moment_write_once(db, settings, monkeypatch):
-    shown = offer(db, settings, [topic("A"), topic("B")])
+    shown = offer(db, settings, [avoid_item("A"), avoid_item("B")])
     real = profile_actions.save_profile
 
     def slow_save(session, doc):
@@ -142,23 +142,23 @@ def test_two_applies_at_the_same_moment_write_once(db, settings, monkeypatch):
     for w in workers:
         w.join()
     assert results[0] == results[1]
-    assert topic_names(db) == ["A", "B"] and len(write_log(db)) == 2
+    assert avoid_lines(db) == ["A", "B"] and len(write_log(db)) == 2
 
 
 def test_applying_nothing_is_allowed_and_says_so(db, settings):
-    shown = offer(db, settings, [topic("A")])
+    shown = offer(db, settings, [avoid_item("A")])
     result = apply_proposal(db, settings, None, shown["id"], [])
     assert result == {"applied": True, "steps": [], "message": NOTHING_SELECTED}
-    assert topic_names(db) == [] and write_log(db) == []
+    assert avoid_lines(db) == [] and write_log(db) == []
     stored = thread_view(db, new_thread_id(db, shown["id"]))["messages"][-1]["proposal"]
     assert stored["applied"] and stored["groups"][0]["items"][0]["selected"] is False
 
 
 def test_an_index_outside_the_proposal_changes_nothing(db, settings):
-    shown = offer(db, settings, [topic("A")])
+    shown = offer(db, settings, [avoid_item("A")])
     with pytest.raises(ProposalChoiceError):
         apply_proposal(db, settings, None, shown["id"], [0, 5])
-    assert topic_names(db) == []
+    assert avoid_lines(db) == []
     with Session(db) as session:
         assert session.get(AgentProposal, shown["id"]).applied is False
 
@@ -169,7 +169,7 @@ def test_an_unknown_proposal_is_not_found(db, settings):
 
 
 def test_apply_keeps_to_the_agents_list_even_if_the_store_was_changed(db, settings):
-    shown = offer(db, settings, [topic("A")])
+    shown = offer(db, settings, [avoid_item("A")])
     with Session(db) as session:
         row = session.get(AgentProposal, shown["id"])
         row.groups = dumps([{"label": "x", "items": [
@@ -183,8 +183,8 @@ def test_apply_keeps_to_the_agents_list_even_if_the_store_was_changed(db, settin
 
 def test_a_failed_item_is_reported_in_the_message(db, settings):
     shown = offer(db, settings, [{"label": "Topic in a missing section", "selected": True,
-                                  "action": "profile_remove_topic", "args": {"name": "Not there"}},
-                                 topic("A")])
+                                  "action": "profile_remove_avoid", "args": {"text": "Not there"}},
+                                 avoid_item("A")])
     assert [g["label"] for g in shown["groups"]] == ["Changes", "Remove"]
     result = apply_proposal(db, settings, None, shown["id"], [0, 1])
     assert [s["ok"] for s in result["steps"]] == [True, False]

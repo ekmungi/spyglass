@@ -10,26 +10,26 @@ from spyglass_service.radar.profile import get_profile
 from .conftest import calls, kinds, new_thread, run_turn, words, write_log
 
 
-def topics(db) -> list[str]:
-    """The names of the profile's topics."""
+def avoid_lines(db) -> list[str]:
+    """The profile's lines to leave out (a write the Profile agent may make)."""
     with Session(db) as session:
         profile = get_profile(session) or {}
-    return [t["name"] for t in (profile.get("topics") or [])]
+    return list(profile.get("avoid") or [])
 
 
 def test_an_allowed_call_runs_and_its_result_goes_back_to_the_model(db, settings):
     tid = new_thread(db, settings)
-    events, engine = run_turn(db, settings, tid, "Add the topic Robotics.", [
-        "I will add it.\n" + calls(("profile_add_topic", {"name": "Robotics"})),
-        "Robotics is now a topic."])
+    events, engine = run_turn(db, settings, tid, "Leave out Robotics.", [
+        "I will add it.\n" + calls(("profile_add_avoid", {"text": "Robotics"})),
+        "Robotics is now left out."])
     assert kinds(events)[-1] == "done"
     steps = [e["step"] for e in events if e["type"] == "step"]
     assert len(steps) == 1 and steps[0]["ok"] and steps[0]["writes"]
-    assert steps[0]["action"] == "profile_add_topic" and steps[0]["label"]
-    assert topics(db) == ["Robotics"]
+    assert steps[0]["action"] == "profile_add_avoid" and steps[0]["label"]
+    assert avoid_lines(db) == ["Robotics"]
     sent = engine.calls[1]["messages"][-1]["content"]
-    assert "profile_add_topic: done" in sent
-    assert "I will add it." in words(events) and "Robotics is now a topic." in words(events)
+    assert "profile_add_avoid: done" in sent
+    assert "I will add it." in words(events) and "Robotics is now left out." in words(events)
     assert "spyglass-action" not in words(events)
 
 
@@ -38,7 +38,7 @@ def test_the_model_gets_the_instructions_the_page_and_the_actions(db, settings):
     _events, engine = run_turn(db, settings, tid, "Hello", ["Hello."])
     system = engine.calls[0]["system"]
     assert "=== WHAT THE PAGE HOLDS NOW ===" in system and "profile_read" in system
-    assert "profile_add_topic" in system and "input_schema" in system
+    assert "profile_add_avoid" in system and "input_schema" in system
     assert "settings_set" not in system
     assert engine.calls[0]["messages"][-1] == {"role": "user", "content": "Hello"}
 
@@ -68,19 +68,19 @@ def test_an_unreadable_reply_is_sent_back_once_and_may_then_succeed(db, settings
     tid = new_thread(db, settings)
     events, engine = run_turn(db, settings, tid, "Add Robotics.", [
         "```spyglass-action\n{not json}\n```",
-        calls(("profile_add_topic", {"name": "Robotics"})), "Done."])
+        calls(("profile_add_avoid", {"text": "Robotics"})), "Done."])
     assert kinds(events)[-1] == "done"
     assert "could not be read" in engine.calls[1]["messages"][-1]["content"]
-    assert topics(db) == ["Robotics"]
+    assert avoid_lines(db) == ["Robotics"]
 
 
 def test_two_unreadable_replies_end_the_turn_with_no_change(db, settings):
     tid = new_thread(db, settings)
-    bad = "```spyglass-action\n{\"actions\": [{\"name\": \"profile_add_topic\"}], \"x\": 1}\n```"
+    bad = "```spyglass-action\n{\"actions\": [{\"name\": \"profile_add_avoid\"}], \"x\": 1}\n```"
     events, engine = run_turn(db, settings, tid, "Add Robotics.", [bad, bad, "never sent"])
     assert events[-1] == {"type": "error", "message": UNREADABLE}
     assert len(engine.calls) == 2
-    assert topics(db) == [] and write_log(db) == []
+    assert avoid_lines(db) == [] and write_log(db) == []
     stored = thread_view(db, tid)["messages"][-1]
     assert stored["role"] == "assistant" and stored["error"] == UNREADABLE
 
@@ -97,7 +97,7 @@ def test_the_loop_stops_after_eight_rounds(db, settings):
 def test_every_write_yields_one_step_event(db, settings):
     tid = new_thread(db, settings)
     events, _engine = run_turn(db, settings, tid, "Add Robotics and Imaging, then read.", [
-        calls(("profile_add_topic", {"name": "Robotics"}), ("profile_add_topic", {"name": "Imaging"}),
+        calls(("profile_add_avoid", {"text": "Robotics"}), ("profile_add_avoid", {"text": "Imaging"}),
               ("profile_read", {})), "Done."])
     steps = [e["step"] for e in events if e["type"] == "step"]
     assert len(steps) == 3
@@ -149,7 +149,7 @@ def test_without_an_engine_the_stream_says_no_assistant_is_set_up(db, settings):
 def test_the_stored_answer_holds_the_streamed_words_and_steps(db, settings):
     tid = new_thread(db, settings)
     events, _engine = run_turn(db, settings, tid, "Add Robotics.", [
-        "Adding.\n" + calls(("profile_add_topic", {"name": "Robotics"})), "Added."], chunk=3)
+        "Adding.\n" + calls(("profile_add_avoid", {"text": "Robotics"})), "Added."], chunk=3)
     stored = thread_view(db, tid)["messages"][-1]
     assert stored["content"] == words(events).strip()
     assert stored["steps"] == [e["step"] for e in events if e["type"] == "step"]
@@ -159,7 +159,7 @@ def test_the_stored_answer_holds_the_streamed_words_and_steps(db, settings):
 def test_a_later_turn_sees_what_the_earlier_answer_did(db, settings):
     tid = new_thread(db, settings)
     run_turn(db, settings, tid, "Add Robotics.",
-             [calls(("profile_add_topic", {"name": "Robotics"})), "Added."])
+             [calls(("profile_add_avoid", {"text": "Robotics"})), "Added."])
     _events, engine = run_turn(db, settings, tid, "What did you do?", ["I added Robotics."])
     history = engine.calls[0]["messages"]
     assert history[0] == {"role": "user", "content": "Add Robotics."}

@@ -1,11 +1,14 @@
 """What a proposal's chips say: written by Spyglass from the stored action and its inputs.
 
 The reader must see what pressing a chip really does, so an item's label is never the model's. It is
-a short verb phrase and the thing acted on, for example "Add the feed example.org/rss.xml", "Watch
-Umicore", "Remove the feed Example News" (a name is looked up by its id). A removal's label always
-starts with "Remove"; lowering the retention is one, and its label says which stored text is deleted. Every input with a value that the label does not show is listed in the
-item's detail (`item_detail`): a search, other names, a note, a section, a feed's name, an
-address. The model's own words are never shown on an item.
+a short verb phrase and the thing acted on, for example "Add the feed example.org/rss.xml", "Tie the
+source Example News to Battery rules", "Remove the feed Example News" (a name is looked up by its id,
+an area's name by its key). A removal's label always starts with "Remove"; lowering the retention is
+one, and its label says which stored text is deleted; an area's removal says how many details and
+sources go with it. Every input with a value that the label does not show is listed in the item's
+detail (`item_detail`): a feed's name, the areas it is for, its kind, a description, an address.
+The model's own words are never shown on an item. The checks of a feed chip are added from
+Spyglass's own tests (`feed_checks`).
 
 What an item does is never cut. A chip changes one thing: a settings change with several values is
 split into one item per value. An item whose full label is longer than `MAX_LABEL` is not shown at
@@ -18,8 +21,15 @@ import re
 from spyglass_service import feed_registry
 from spyglass_service.radar.actions.registry import ActionContext, get_action
 from spyglass_service.radar.agents.addresses import addresses_in, shown_address
-from spyglass_service.radar.agents.naming import feed_by_id, removes, section_label, watch_label
+from spyglass_service.radar.agents.naming import (
+    area_impact,
+    feed_by_id,
+    removes,
+    section_label,
+    watch_label,
+)
 from spyglass_service.radar.agents.protocol import ProposalItem
+from spyglass_service.radar.source_ties import KIND_LABELS
 
 MAX_LABEL = 200
 # The longest detail a chip shows: room for the whole text about the reader (2,000 characters)
@@ -66,6 +76,47 @@ def _builtin(kind: object) -> str:
     return plain(dict(feed_registry.BUILTIN_SOURCES).get(str(kind), kind))
 
 
+def _areas(ctx: ActionContext | None, keys: object) -> str:
+    """The names of areas by their keys, joined, or "not yet assigned" for none."""
+    names = [_section(ctx, k) for k in keys] if isinstance(keys, list) else []
+    return ", ".join(names) or "not yet assigned"
+
+
+def _plural(count: object, word: str) -> str:
+    """A count with its noun, for example "1 detail" or "3 details"."""
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def _remove_area(ctx: ActionContext | None, args: dict) -> str:
+    """The label of an area's removal, with what goes with it as of now."""
+    impact = area_impact(ctx, args.get("key")) if ctx is not None else None
+    label = f"Remove the area {_section(ctx, args.get('key'))}"
+    if impact is None:
+        return label
+    sources = impact["sources"]
+    return (f"{label} with its {_plural(impact['details'], 'detail')}; "
+            f"{_plural(sources, 'source')} {'loses' if sources == 1 else 'lose'} this area")
+
+
+def _set_areas(ctx: ActionContext | None, args: dict) -> str:
+    """The label of a change of what a source is for."""
+    feed = _feed(ctx, args.get("id"))
+    if args.get("general"):
+        return f"Make the source {feed} general, so it serves every area"
+    if args.get("areas"):
+        return f"Tie the source {feed} to {_areas(ctx, args.get('areas'))}"
+    return f"Mark the source {feed} as not yet assigned"
+
+
+def _set_kind(ctx: ActionContext | None, args: dict) -> str:
+    """The label of a change of who speaks in a source."""
+    feed = _feed(ctx, args.get("id"))
+    kind = args.get("kind")
+    if kind in KIND_LABELS:
+        return f"Set the kind of the source {feed} to {KIND_LABELS[kind]}"
+    return f"Clear the kind of the source {feed}"
+
+
 def _value(value: object) -> str:
     """A setting's value as the reader reads it."""
     return value if isinstance(value, str) else json.dumps(value)
@@ -98,6 +149,8 @@ def _sources_label(ctx: ActionContext | None, action: str, args: dict, where: st
         "sources_rename_feed": lambda: (
             f"Rename the feed {_feed(ctx, args.get('id'))} to {plain(args.get('name'))}"),
         "sources_remove_feed": lambda: f"Remove the feed {_feed(ctx, args.get('id'))}",
+        "sources_set_areas": lambda: _set_areas(ctx, args),
+        "sources_set_kind": lambda: _set_kind(ctx, args),
         "watch_add_name": lambda: f"Watch {plain(args.get('name'))}",
         "watch_follow_subject": lambda: f"Follow the subject {plain(args.get('label'))}",
         "watch_set_paused": lambda: (
@@ -112,17 +165,27 @@ def _sources_label(ctx: ActionContext | None, action: str, args: dict, where: st
     return make() if make else None
 
 
+def _position(value: object) -> str:
+    """A 0-based place in a list as the reader counts it (place 1 is the top)."""
+    return str(value + 1) if isinstance(value, int) and not isinstance(value, bool) else plain(value)
+
+
 def _profile_label(ctx: ActionContext | None, action: str, args: dict) -> str | None:
-    """The label of a Profile or Settings item, or None for another action."""
+    """The label of an area, Profile or Settings item, or None for another action."""
+    def area() -> str:
+        """The name of the area the item's key points at."""
+        return _section(ctx, args.get("key"))
+
     labels = {
         "profile_set_statement": lambda: "Write the text about you",
-        "profile_add_section": lambda: f"Add the section {plain(args.get('label'))}",
-        "profile_update_section": lambda: f"Change the section {_section(ctx, args.get('key'))}",
-        "profile_remove_section": lambda: f"Remove the section {_section(ctx, args.get('key'))}",
-        "profile_add_topic": lambda: f"Add the topic {plain(args.get('name'))}",
-        "profile_move_topic": lambda: (
-            f"Move the topic {plain(args.get('name'))} to {_section(ctx, args.get('section'))}"),
-        "profile_remove_topic": lambda: f"Remove the topic {plain(args.get('name'))}",
+        "profile_add_section": lambda: f"Add the area {plain(args.get('label'))}",
+        "profile_update_section": lambda: f"Change the area {area()}",
+        "profile_move_section": lambda: (
+            f"Move the area {area()} to place {_position(args.get('position'))}"),
+        "profile_remove_section": lambda: _remove_area(ctx, args),
+        "profile_add_detail": lambda: f"Add the detail {plain(args.get('name'))} to the area {area()}",
+        "profile_remove_detail": lambda: (
+            f"Remove the detail {plain(args.get('name'))} from the area {area()}"),
         "profile_add_avoid": lambda: f"Leave out {plain(args.get('text'))}",
         "profile_remove_avoid": lambda: f"Remove the line to leave out {plain(args.get('text'))}",
         "settings_set": lambda: _settings(ctx, args),
@@ -166,14 +229,18 @@ IN_LABEL: dict[str, frozenset[str]] = {
     "watch_unfollow_subject": frozenset({"id"}), "watch_propose_names": frozenset({"topic"}),
     "profile_set_statement": frozenset(), "profile_add_section": frozenset({"label"}),
     "profile_update_section": frozenset({"key"}), "profile_remove_section": frozenset({"key"}),
-    "profile_add_topic": frozenset({"name"}), "profile_move_topic": frozenset({"name", "section"}),
-    "profile_remove_topic": frozenset({"name"}), "profile_add_avoid": frozenset({"text"}),
+    "profile_move_section": frozenset({"key", "position"}),
+    "profile_add_detail": frozenset({"key", "name"}), "profile_remove_detail": frozenset({"key", "name"}),
+    "sources_set_areas": frozenset({"id", "areas", "general"}),
+    "sources_set_kind": frozenset({"id", "kind"}),
+    "profile_add_avoid": frozenset({"text"}),
     "profile_remove_avoid": frozenset({"text"}), "settings_set": frozenset({"group", "values"}),
 }
 # How an input is named in a chip's detail.
 WORDS = {"query": "search", "aliases": "other names", "note": "note", "section": "section",
          "kind": "kind", "category": "group", "website": "website", "description": "description",
-         "statement": "text", "name": "name", "label": "label", "url": "address", "deep": "deep search"}
+         "statement": "text", "name": "name", "label": "label", "url": "address", "deep": "deep search",
+         "areas": "for", "general": "for"}
 
 
 def _shown_value(ctx: ActionContext | None, key: str, value: object) -> str:
@@ -182,6 +249,12 @@ def _shown_value(ctx: ActionContext | None, key: str, value: object) -> str:
         return shown_address([value], limit=None, full=True) or plain(value)
     if key == "section":
         return _section(ctx, value)
+    if key == "areas":
+        return _areas(ctx, value)
+    if key == "general":
+        return "every area (general)" if value else "not yet assigned"
+    if key == "kind" and value in KIND_LABELS:
+        return KIND_LABELS[value]
     if isinstance(value, list):
         return ", ".join(plain(v) for v in value)
     if isinstance(value, bool):

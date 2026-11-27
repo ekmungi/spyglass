@@ -43,15 +43,15 @@ def test_a_settings_change_with_three_values_becomes_three_chips():
 
 
 def test_a_label_too_long_to_show_is_dropped_and_the_model_is_told(db, settings):
-    long_name = "t" * (MAX_LABEL - len("Add the topic ") + 1)
+    long_name = "t" * (MAX_LABEL - len("Leave out ") + 1)
     tid = new_thread(db, settings)
-    events, engine = run_turn(db, settings, tid, "Suggest topics.", [proposal([
-        {"label": "Short", "selected": True, "action": "profile_add_topic",
-         "args": {"name": "Robotics"}},
-        {"label": "Long", "selected": True, "action": "profile_add_topic",
-         "args": {"name": long_name}}]), "One was too long."])
+    events, engine = run_turn(db, settings, tid, "Suggest what to leave out.", [proposal([
+        {"label": "Short", "selected": True, "action": "profile_add_avoid",
+         "args": {"text": "Robotics"}},
+        {"label": "Long", "selected": True, "action": "profile_add_avoid",
+         "args": {"text": long_name}}]), "One was too long."])
     shown = next(e["proposal"] for e in events if e["type"] == "proposal")
-    assert [i["label"] for i in shown["groups"][0]["items"]] == ["Add the topic Robotics"]
+    assert [i["label"] for i in shown["groups"][0]["items"]] == ["Leave out Robotics"]
     told = engine.calls[1]["messages"][-1]["content"]
     assert "1 item was left out" in told and "too long to show" in told
 
@@ -66,24 +66,24 @@ def test_labels_say_what_each_item_does(db, settings):
     sources = checked("sources", [
         {"label": "x", "selected": True, "action": "sources_add_feed",
          "args": {"url": "https://bbc.example/news/rss.xml?track=1"}},
-        {"label": "x", "selected": True, "action": "watch_add_name", "args": {"name": "Umicore"}},
-        {"label": "x", "selected": True, "action": "watch_follow_subject",
-         "args": {"label": "Battery passport"}},
+        {"label": "x", "selected": True, "action": "sources_set_kind", "args": {"id": feed_id, "kind": "news"}},
+        {"label": "x", "selected": True, "action": "sources_set_areas",
+         "args": {"id": feed_id, "general": True}},
         {"label": "x", "selected": True, "action": "sources_remove_feed", "args": {"id": feed_id}}],
         db, settings)
-    profile = checked("profile", [{"label": "x", "selected": True, "action": "profile_add_topic",
-                                   "args": {"name": "Direct recycling"}}])
+    profile = checked("profile", [{"label": "x", "selected": True, "action": "profile_add_avoid",
+                                   "args": {"text": "Direct recycling"}}])
     assert [i["label"] for i in flat(sources)] == [
-        "Add the feed bbc.example/news/rss.xml?track=1", "Watch Umicore",
-        "Follow the subject Battery passport", "Remove the feed BBC News"]
-    assert flat(profile)[0]["label"] == "Add the topic Direct recycling"
+        "Add the feed bbc.example/news/rss.xml?track=1", "Set the kind of the source BBC News to News",
+        "Make the source BBC News general, so it serves every area", "Remove the feed BBC News"]
+    assert flat(profile)[0]["label"] == "Leave out Direct recycling"
 
 
 def test_a_removal_is_never_preselected_and_sits_in_its_own_group(db, settings):
     result = checked("profile", [
-        {"label": "Drop it", "selected": True, "action": "profile_remove_topic",
-         "args": {"name": "Old topic"}},
-        {"label": "Keep", "selected": True, "action": "profile_add_topic", "args": {"name": "New"}}],
+        {"label": "Drop it", "selected": True, "action": "profile_remove_avoid",
+         "args": {"text": "Old line"}},
+        {"label": "Keep", "selected": True, "action": "profile_add_avoid", "args": {"text": "New"}}],
         label="Changes")
     assert [g["label"] for g in result.groups] == ["Changes", "Remove"]
     removal = result.groups[1]["items"][0]
@@ -104,7 +104,8 @@ def test_an_address_item_shows_the_whole_address_and_never_the_models_detail():
                                      "args": {"url": "https://other.example/feed?d=1",
                                               "name": "My feed"}}]))[0]
     assert item["label"] == "Add the feed other.example/feed?d=1"
-    assert item["detail"] == "name: My feed"
+    # The model's "Trusted" never shows; the checks are Spyglass's own (none ran here).
+    assert item["detail"] == "name: My feed; checks: not tested yet; Spyglass tests it when you add it"
 
 
 def test_the_text_about_the_reader_is_shown_whole():
@@ -120,8 +121,8 @@ def test_group_labels_and_the_intro_stay_the_models_but_cut_and_on_one_line():
     parsed = parse_reply("```spyglass-action\n" + json.dumps({"proposal": {
         "intro": "Line one\nline two " + "i" * 400, "button": "Apply",
         "groups": [{"label": "Group\nname " + "g" * 100, "items": [
-            {"label": "x", "selected": True, "action": "profile_add_topic",
-             "args": {"name": "Robotics"}}]}]}}) + "\n```")
+            {"label": "x", "selected": True, "action": "profile_add_avoid",
+             "args": {"text": "Robotics"}}]}]}}) + "\n```")
     result = check_proposal(AGENTS["profile"], parsed.proposal)
     assert result.intro.startswith("Line one line two") and len(result.intro) == 300
     assert result.groups[0]["label"].startswith("Group name") and len(result.groups[0]["label"]) == 80

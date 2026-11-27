@@ -9,7 +9,8 @@ Which direct actions run depends on how much outside text the conversation holds
 a turn starts at level A when a file is attached to the message or the conversation, rises to level
 A when an action returns outside text, and to level B when it reads a web page or a file. From level
 A on (for the Profile agent always), an action or a proposal item may use only an address the reader
-wrote or one Spyglass returned in the conversation; the returned ones are kept on the conversation.
+wrote or one Spyglass returned in the conversation; the returned ones are kept on the conversation,
+and so are the outcomes of Spyglass's own feed tests, which the chips of proposed feeds show.
 
 `run_agent_turn` yields the events of the stream: delta, step, proposal, error, done (and ping,
 which the address turns into an idle comment line).
@@ -25,7 +26,7 @@ from sqlalchemy import Engine as DbEngine
 from sqlmodel import Session
 
 from spyglass_service.radar.actions.registry import ActionContext, run_action
-from spyglass_service.radar.agents import prompt
+from spyglass_service.radar.agents import feed_checks, prompt
 from spyglass_service.radar.agents.addresses import addresses_written, hosts_named
 from spyglass_service.radar.agents.conversations import (
     AgentThreadNotFound,
@@ -94,6 +95,8 @@ class _Turn:
         self.ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
         self.caution = Caution(agent, self.ctx, hosts_named(said), said_texts(said),
                                written=addresses_written(said), messages=tuple(said))
+        # Spyglass's own feed tests in the conversation, by address; the chips of feeds show them.
+        self.checks: dict[str, dict] = {}
         self.saved_level = 0
         self.words: list[str] = []
         self.steps: list[dict] = []
@@ -182,6 +185,10 @@ class _Turn:
                                       result=result.result if result is not None and result.ok else None)
             add_addresses(self.db, self.thread_id, found, self.token)
             self.save_level()
+            if name == feed_checks.TESTED and result is not None and result.ok:
+                tested = feed_checks.entries_from_test(call.args, result.result)
+                self.checks.update(tested)
+                feed_checks.add_checks(self.db, self.thread_id, tested, self.token)
         return step, text
 
     def end(self, error: str | None, checked: CheckedProposal | None = None) -> Iterator[dict]:
@@ -229,7 +236,7 @@ class _Turn:
             sent_back = parsed.error
             if parsed.proposal is not None:
                 checked = check_proposal(self.agent, parsed.proposal,
-                                         self.caution.proposal_limit(), self.ctx)
+                                         self.caution.proposal_limit(), self.ctx, self.checks)
                 if checked.item_count:
                     if checked.dropped:
                         yield from self.tell_drops(system, messages, raw, checked,
@@ -337,6 +344,7 @@ def _turn_events(db: DbEngine, settings: Any, app_state: Any, start: _Start, thr
         turn.saved_level = stored_level(db, thread_id)
         turn.caution.raise_to(turn.saved_level)  # a conversation never goes back to a lower level
         turn.caution.returned.update(stored_addresses(db, thread_id))
+        turn.checks.update(feed_checks.stored_checks(db, thread_id))
         state, outside = prompt.page_state(turn.ctx, agent)
         # A file's name is outside text: a message or a conversation with a file starts at level A.
         if outside or attachments or any(s.attachments for s in start.prior):

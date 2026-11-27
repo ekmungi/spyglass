@@ -6,11 +6,9 @@ import pytest
 from sqlmodel import Session
 
 from spyglass_service.models import Feed
-from spyglass_service.radar import tracks
 from spyglass_service.radar.actions import watch_actions
 from spyglass_service.radar.agents.chips import item_label
 from spyglass_service.radar.attachments import save_attachment
-from spyglass_service.radar.models import WatchEntity
 
 from spyglass_service.radar.agents.rules import OUTSIDE
 
@@ -35,12 +33,15 @@ def add_feed(db, name: str, url: str) -> int:
         return feed.id
 
 
-def watched(db) -> list[str]:
-    """The names on the watch list."""
-    from sqlmodel import select
+def area_texts(db) -> list[str]:
+    """Every name, description and detail of the stored areas."""
+    from spyglass_service.radar.profile import get_profile
 
     with Session(db) as session:
-        return [w.name for w in session.exec(select(WatchEntity))]
+        stored = get_profile(session) or {}
+    return ([s["label"] for s in stored.get("sections", [])]
+            + [s["description"] for s in stored.get("sections", []) if s["description"]]
+            + [t["name"] for t in stored.get("topics", [])])
 
 
 @pytest.fixture(autouse=True)
@@ -61,12 +62,16 @@ def test_a_proposal_item_with_an_invisible_character_is_never_offered(db, settin
     assert not any(e["type"] == "proposal" for e in events)
 
 
+# The watch list is no longer the Following assistant's page; the cases below that used a watch entry
+# hold the same rule with an area, its description or its detail, the free text it writes now.
+
+
 @pytest.mark.parametrize("hidden", HIDDEN)
 def test_a_direct_call_with_an_invisible_character_never_runs(db, settings, hidden):
     tid = new_thread(db, settings, "sources")
-    events, _engine = run_turn(db, settings, tid, "Follow Acme.", [
-        calls(("watch_add_name", {"name": "Acme" + hidden})), "I cannot."])
-    assert watched(db) == [] and not any(s.get("ok") for s in steps_of(events))
+    events, _engine = run_turn(db, settings, tid, "Add the area Acme.", [
+        calls(("profile_add_section", {"label": "Acme" + hidden})), "I cannot."])
+    assert area_texts(db) == [] and not any(s.get("ok") for s in steps_of(events))
 
 
 def test_an_international_host_is_shown_in_its_ascii_form():
@@ -82,8 +87,8 @@ def test_a_one_letter_name_is_not_the_readers_words(db, settings):
     tid = new_thread(db, settings, "sources")
     raise_to(db, tid, OUTSIDE)
     events, _engine = run_turn(db, settings, tid, "Find me a good feed about batteries.", [
-        calls(("watch_add_name", {"name": "a"})), "Ok."])
-    assert steps_of(events)[0]["refused"] and watched(db) == []
+        calls(("profile_add_section", {"label": "a"})), "Ok."])
+    assert steps_of(events)[0]["refused"] and area_texts(db) == []
 
 
 def test_a_search_with_extra_symbols_is_not_the_readers_words(db, settings):
@@ -94,19 +99,19 @@ def test_a_search_with_extra_symbols_is_not_the_readers_words(db, settings):
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
     raise_to(db, tid, OUTSIDE)
-    events, _engine = run_turn(db, settings, tid, "Follow Umicore in my rules section.", [
-        calls(("watch_follow_subject", {"label": "Umicore", "query": "Umicore -.-. .... .-",
-                                        "section": "rules"})), "Ok."])
-    assert steps_of(events)[0]["refused"] and tracks.list_tracks(db) == []
+    events, _engine = run_turn(db, settings, tid, "Add the detail Umicore to my Rules area.", [
+        calls(("profile_add_detail", {"key": "rules", "name": "Umicore -.-. .... .-"})), "Ok."])
+    assert steps_of(events)[0]["refused"] and area_texts(db) == ["Rules"]
 
 
-def test_a_group_name_must_be_the_readers_words(db, settings):
+def test_a_description_must_be_the_readers_words(db, settings):
     add_feed(db, "Example News", "https://news.example/rss")
     tid = new_thread(db, settings, "sources")
     raise_to(db, tid, OUTSIDE)
-    events, _engine = run_turn(db, settings, tid, "Follow Northvolt.", [
-        calls(("watch_add_name", {"name": "Northvolt", "category": "acme merger plans"})), "Ok."])
-    assert steps_of(events)[0]["refused"] and watched(db) == []
+    events, _engine = run_turn(db, settings, tid, "Add the area Northvolt.", [
+        calls(("profile_add_section", {"label": "Northvolt", "description": "acme merger plans"})),
+        "Ok."])
+    assert steps_of(events)[0]["refused"] and area_texts(db) == []
 
 
 # ---- 3. The name of a read file stays inside the fence ----------------------------------------

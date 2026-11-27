@@ -200,6 +200,8 @@ class AssistThread(SQLModel, table=True):
     made with an agent's conversation: a turn remembers it and stores nothing when it has changed.
     `agent_addresses` is a JSON list of the web addresses Spyglass itself returned in an agent's
     conversation (feed search candidates and the like), which its actions may use later.
+    `agent_checks` is a JSON object of Spyglass's own feed tests in that conversation, by address
+    (whether it works, its item count and newest date), which the chips of proposed sources show.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -209,6 +211,7 @@ class AssistThread(SQLModel, table=True):
     agent_level: int = 0
     agent_token: str | None = None
     agent_addresses: str | None = None
+    agent_checks: str | None = None
     title: str = ""
     engine: str | None = None
     model: str | None = None

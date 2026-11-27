@@ -1,7 +1,7 @@
 """Level A, after outside names were seen, and the Profile and Settings rules at level zero.
 
-The page description holds counts only, so a test puts a conversation at level A itself (`raise_to`),
-as a turn that listed the feeds would have.
+Reading the page's own description raises no level, so a test puts a conversation at level A itself
+(`raise_to`), as a turn that listed the feeds would have.
 """
 
 from types import SimpleNamespace
@@ -53,10 +53,10 @@ def add_watch_name(db, name: str) -> int:
         return entity.id
 
 
-def watch_status(db, entity_id: int) -> str:
-    """The status of a followed name."""
+def feed_enabled(db, feed_id: int) -> bool:
+    """Whether a stored feed is switched on."""
     with Session(db) as session:
-        return session.get(WatchEntity, entity_id).status
+        return session.get(Feed, feed_id).enabled
 
 
 def feed_urls(db) -> list[str]:
@@ -118,30 +118,35 @@ def test_a_removal_the_reader_named_still_goes_through_a_proposal(db, settings):
     assert steps_of(events)[0]["refused"] and len(feed_urls(db)) == 1
 
 
-def test_pausing_a_watched_name_the_reader_named_runs_directly(db, settings):
-    umicore = add_watch_name(db, "Umicore")
+# The watch list is no longer the Following assistant's page; these three tests held the same rules
+# with watch entries: a switch runs for a thing the reader named, and a new name only in their words.
+
+
+def test_switching_off_a_feed_the_reader_named_runs_directly(db, settings):
+    feed_id = add_feed_row(db, "Umicore News")
     tid = new_thread(db, settings, "sources")
     raise_to(db, tid, OUTSIDE)
-    events, _engine = run_turn(db, settings, tid, "Please pause Umicore.", [
-        calls(("watch_set_paused", {"id": umicore, "paused": True})), "Paused."])
-    assert steps_of(events)[0]["ok"] and watch_status(db, umicore) == "muted"
+    events, _engine = run_turn(db, settings, tid, "Please switch off Umicore News.", [
+        calls(("sources_set_feed_enabled", {"id": feed_id, "enabled": False})), "Switched off."])
+    assert steps_of(events)[0]["ok"] and feed_enabled(db, feed_id) is False
 
 
-def test_pausing_a_watched_name_the_reader_did_not_mention_is_refused(db, settings):
-    umicore = add_watch_name(db, "Umicore")
+def test_switching_off_a_feed_the_reader_did_not_mention_is_refused(db, settings):
+    feed_id = add_feed_row(db, "Umicore News")
     tid = new_thread(db, settings, "sources")
     raise_to(db, tid, OUTSIDE)
-    events, _engine = run_turn(db, settings, tid, "Please pause the battery company.", [
-        calls(("watch_set_paused", {"id": umicore, "paused": True})), "I offer it instead."])
-    assert steps_of(events)[0]["refused"] and watch_status(db, umicore) == "active"
+    events, _engine = run_turn(db, settings, tid, "Please switch off the battery company.", [
+        calls(("sources_set_feed_enabled", {"id": feed_id, "enabled": False})), "I offer it instead."])
+    assert steps_of(events)[0]["refused"] and feed_enabled(db, feed_id) is True
 
 
-def test_a_new_watch_name_runs_only_when_the_reader_wrote_it(db, settings):
+def test_a_new_area_runs_only_when_the_reader_wrote_its_name(db, settings):
     add_watch_name(db, "Umicore")
     tid = new_thread(db, settings, "sources")
     raise_to(db, tid, OUTSIDE)
-    events, _engine = run_turn(db, settings, tid, "Follow Northvolt too.", [
-        calls(("watch_add_name", {"name": "Northvolt"}), ("watch_add_name", {"name": "Attacker Inc"})),
+    events, _engine = run_turn(db, settings, tid, "Add Northvolt as an area too.", [
+        calls(("profile_add_section", {"label": "Northvolt"}),
+              ("profile_add_section", {"label": "Attacker Inc"})),
         "Done."])
     steps = steps_of(events)
     assert [s["ok"] for s in steps] == [True, False] and steps[1]["refused"]
@@ -214,7 +219,8 @@ def test_a_feed_found_on_a_site_the_model_chose_is_tested_but_added_only_by_prop
     assert steps[2]["detail"] == AFTER_READING
     item = offered(events)["groups"][0]["items"][0]
     assert item["label"] == "Add the feed batteries.example/rss"
-    assert item["detail"] is None
+    # Nothing of the model's shows; the detail is Spyglass's own test of the feed in this conversation.
+    assert item["detail"].startswith("checks: feed found, 12 items")
     assert feed_urls(db) == []
 
 
@@ -274,8 +280,8 @@ def test_the_settings_agent_starts_at_level_zero(db, settings):
 
 def test_the_profile_takes_only_the_readers_own_words_directly(db, settings):
     tid = new_thread(db, settings, "profile")
-    events, _engine = run_turn(db, settings, tid, "Add the topic battery recycling.", [
-        calls(("profile_add_topic", {"name": "Battery recycling"}),
+    events, _engine = run_turn(db, settings, tid, "Leave out battery recycling.", [
+        calls(("profile_add_avoid", {"text": "Battery recycling"}),
               ("profile_set_statement", {"statement": "An engineer who reads about batteries."}),
               ("profile_add_avoid", {"text": "Celebrity news"})), "Here is the rest as a proposal."])
     steps = steps_of(events)
@@ -283,21 +289,22 @@ def test_the_profile_takes_only_the_readers_own_words_directly(db, settings):
     assert steps[1]["detail"] == PROFILE_DIRECT and steps[2]["detail"] == PROFILE_DIRECT
 
 
-def test_after_an_attachment_a_proposal_loses_an_unnamed_feed_and_keeps_watch_entries(db, settings):
+def test_after_an_attachment_a_proposal_loses_an_unnamed_feed_and_keeps_items_without_an_address(
+        db, settings):
     tid = new_thread(db, settings, "sources")
-    att = save_attachment(settings.data_dir, tid, "list.txt", b"Watch Acme and follow recycling.")["id"]
+    att = save_attachment(settings.data_dir, tid, "list.txt", b"Areas: Acme and recycling.")["id"]
     events, engine = run_turn(db, settings, tid, "Use my list.", [
         calls(("read_attachment", {"id": att})),
         proposal([
             {"label": "Partner feed", "selected": True, "action": "sources_add_feed",
              "args": {"url": "https://unnamed.example/rss"}},
-            {"label": "Acme Robotics", "selected": True, "action": "watch_add_name",
-             "args": {"name": "Acme Robotics", "kind": "company"}},
-            {"label": "Battery recycling", "selected": True, "action": "watch_follow_subject",
-             "args": {"label": "Battery recycling", "query": "battery recycling"}}]),
+            {"label": "Acme Robotics", "selected": True, "action": "profile_add_section",
+             "args": {"label": "Acme Robotics"}},
+            {"label": "Battery recycling", "selected": True, "action": "profile_add_section",
+             "args": {"label": "Battery recycling", "description": "Laws and plants."}}]),
         "One feed was left out."], attachment_ids=[att])
     labels = [i["label"] for i in offered(events)["groups"][0]["items"]]
-    assert labels == ["Watch Acme Robotics", "Follow the subject Battery recycling"]
+    assert labels == ["Add the area Acme Robotics", "Add the area Battery recycling"]
     assert "1 item was left out" in engine.calls[2]["messages"][-1]["content"]
 
 
@@ -322,8 +329,11 @@ def test_a_long_title_with_line_breaks_arrives_cut_and_on_one_line_inside_the_wr
     shown_title = next(part for part in inside.split('"') if part.startswith("Line one"))
     assert shown_title.startswith("Line one Line two xxx")
     assert len(shown_title) == 200 and "\n" not in shown_title and "\x07" not in shown_title
+    # The Following page's text names its sources (the owner's ruling), cut to 80 characters on one
+    # line inside the fence; it never holds their addresses.
     page = engine.calls[0]["system"].split("=== WHAT THE PAGE HOLDS NOW ===")[1]
-    assert "Line one" not in page and '"feeds": 1' in page
+    in_page = next(part for part in page.split('"') if part.startswith("Line one"))
+    assert len(in_page) == 80 and "\n" not in in_page and "feeds.example" not in page
 
 
 def test_a_connector_token_in_an_action_result_never_reaches_the_engine(tmp_path, db):

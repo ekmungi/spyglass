@@ -16,7 +16,11 @@ address it started from or be an allowed address itself.
 At level A a direct write runs only when it is not a removal (lowering the retention counts as one),
 the reader named the thing it acts on, and every free-text input appears whole in one of the
 reader's messages; what the reader wrote is then stored in their own spelling. Anything else goes
-through a proposal. At level B every direct write is refused.
+through a proposal. At level B every direct write is refused. For the Following agent a removal is
+a proposal at every level, because its page text names the numbers and keys from the start.
+
+The Following page's own names (`definitions.PAGE_NAMES`) come back marked as data but raise no
+level: the page text holds the same names already.
 
 The level only rises, and it is kept on the conversation, because earlier answers stay in what the
 next turn sends. The calls of one model reply are all judged by the level at the start of that
@@ -34,7 +38,7 @@ from spyglass_service.radar.agents.addresses import (
     has_userinfo,
     hosts_of,
 )
-from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, outside_for
+from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, raises_level
 from spyglass_service.radar.agents.naming import (
     free_text_named,
     profile_text_named,
@@ -54,6 +58,8 @@ LINK_BY_PROPOSAL = ("While this conversation holds outside text, a link is sent 
 DEFERRED_FETCHES = frozenset({"sources_send_link"})
 PROFILE_DIRECT = ("Only words you wrote yourself go into your profile directly; anything else is "
                   "offered as a proposal.")
+# The sentence that refuses a direct removal by an agent whose removals are always proposals.
+REMOVE_BY_PROPOSAL = "A removal is always offered as a proposal, so you confirm it with a chip."
 # The levels as numbers (stored on the conversation) and as words (in the conversation's answer).
 ZERO, OUTSIDE, MATERIAL = 0, 1, 2
 LEVEL_NAMES = {ZERO: "zero", OUTSIDE: "outside names seen", MATERIAL: "material read"}
@@ -147,6 +153,8 @@ class Caution:
                 self.ctx, call, self.said):
             return PROFILE_DIRECT
         if self.judged < OUTSIDE or not writes:
+            if writes and self.agent.removals_by_proposal and removes(self.ctx, name, call.args):
+                return REMOVE_BY_PROPOSAL  # at level A and B a removal is refused below as before
             return None
         named = (self.agent.name == "profile" or target_named(self.ctx, call, self.said, self.hosts))
         if removes(self.ctx, name, call.args) or not named or not free_text_named(call, self.said):
@@ -175,7 +183,7 @@ class Caution:
             return []
         if call.name in READING_TOOLS:
             self.raise_to(MATERIAL)
-        elif outside_for(self.agent, call.name):
+        elif raises_level(self.agent, call.name):
             self.raise_to(OUTSIDE)
         new = [a for a in returned_addresses(call.name, result) if address_key(a) not in self.allowed]
         self.returned.update(address_key(a) for a in new)

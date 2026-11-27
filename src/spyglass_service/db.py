@@ -71,6 +71,8 @@ _ADDED_COLUMNS = [
     ("assistthread", "agent_token", "VARCHAR"),
     # The web addresses Spyglass itself returned in a page agent's conversation (a JSON list).
     ("assistthread", "agent_addresses", "VARCHAR"),
+    # Spyglass's own feed tests in a page agent's conversation, by address (a JSON object).
+    ("assistthread", "agent_checks", "VARCHAR"),
     # The conversation's code when a proposal was made (an earlier build of this release lacked it).
     ("agentproposal", "thread_token", "VARCHAR NOT NULL DEFAULT ''"),
     # Following: what a source is for (a JSON list of area keys, ["*"] = general, null = not yet

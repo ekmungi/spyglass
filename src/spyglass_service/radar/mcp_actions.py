@@ -41,7 +41,7 @@ GUIDE_NAME = "operate-spyglass"
 # The instruction names `get_instructions` serves from the instruction files shipped with the app.
 INSTRUCTION_FILES = {
     "page:profile": "profile.md",
-    "page:sources": "sources.md",
+    "page:sources": "sources.md",  # the Following page keeps its internal name "sources"
     "page:settings": "settings.md",
     GUIDE_NAME: "operator_guide.md",
 }
@@ -50,8 +50,10 @@ OPEN_WORLD = frozenset({"read_web_page", "sources_find_feed", "sources_test_feed
                         "watch_follow_subject", "watch_propose_names"})
 # Opening an address is not read-only for a client: the address it opens can carry data out.
 NOT_READ_ONLY = frozenset({"read_web_page", "sources_test_feed", "sources_find_feed"})
-# Writes that overwrite what was there (besides the removals, which are found by name).
-OVERWRITES = frozenset({"profile_set_statement", "profile_update_section", "settings_set"})
+# Writes that overwrite what was there (besides the removals, which are found by name): the text
+# about the reader, an area's name or description, a source's areas or kind, and settings.
+OVERWRITES = frozenset({"profile_set_statement", "profile_update_section", "sources_set_areas",
+                        "sources_set_kind", "settings_set"})
 # The most characters of one fenced result.
 MAX_RESULT_CHARS = 60_000
 # The longest error sentence passed on from an action whose results hold outside text.

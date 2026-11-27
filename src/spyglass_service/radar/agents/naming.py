@@ -17,20 +17,21 @@ import unicodedata
 from sqlmodel import Session
 
 from spyglass_service.models import Feed
-from spyglass_service.radar import tracks
+from spyglass_service.radar import areas, tracks
 from spyglass_service.radar.actions.registry import ActionContext
 from spyglass_service.radar.actions.settings_actions import lowers_retention
 from spyglass_service.radar.agents.addresses import addresses_in, host_allowed, host_of
 from spyglass_service.radar.agents.definitions import BUILTIN_NAMES
 from spyglass_service.radar.agents.protocol import ActionCall
+from spyglass_service.radar.following_errors import FollowingError
 from spyglass_service.radar.models import WatchEntity
 from spyglass_service.radar.profile import get_profile
 
 # Actions that delete something; any action whose name holds one of the words below counts too, so a
 # new removal is treated as one without being listed.
 REMOVALS = frozenset({"sources_remove_feed", "sources_remove_builtin", "watch_remove",
-                      "watch_unfollow_subject", "profile_remove_section", "profile_remove_topic",
-                      "profile_remove_avoid"})
+                      "watch_unfollow_subject", "profile_remove_section", "profile_remove_detail",
+                      "profile_remove_topic", "profile_remove_avoid"})
 _REMOVAL_WORDS = ("remove", "delete", "unfollow", "clear", "forget", "purge")
 # The fewest letters and digits a value must hold to count as the reader's words.
 MIN_NAME_CHARS = 3
@@ -150,13 +151,20 @@ def _feed_named(ctx: ActionContext, args: dict, said: tuple[str, ...],
     return said_has(said, feed.name) or host_of(feed.feed_url) in hosts
 
 
+def _area_named(ctx: ActionContext, args: dict, said: tuple[str, ...]) -> bool:
+    """Whether the reader named the area a key points at, by its name or its key."""
+    label = section_label(ctx, args.get("key"))
+    return label is not None and (said_has(said, label) or said_has(said, args.get("key")))
+
+
 def target_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...],
                  hosts: frozenset[str]) -> bool:
-    """Whether the reader named what a Sources or Watch write acts on (never true for a removal).
+    """Whether the reader named what a write of the Following page acts on (never true for a removal).
 
     Every address in the inputs must be on a host the reader named; then the action's own thing:
-    the built-in source's name, the feed's name or site, the watched name or subject (looked up by
-    id), or the new name or label itself. A write this table does not know is never named.
+    the built-in source's name, the feed's name or site, the area's name or key, the watched name
+    or subject (looked up by id), or the new name or label itself. A write this table does not know
+    is never named.
     """
     name, args = call.name, call.args
     if is_removal(name):
@@ -168,8 +176,14 @@ def target_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...],
         return bool(found)
     if name == "sources_add_builtin":
         return any(said_has(said, n) for n in BUILTIN_NAMES.get(str(args.get("kind", "")), ()))
-    if name == "sources_set_feed_enabled":
+    if name in ("sources_set_feed_enabled", "sources_set_areas", "sources_set_kind"):
         return _feed_named(ctx, args, said, hosts)
+    if name == "profile_add_section":
+        return said_has(said, args.get("label"))
+    if name in ("profile_update_section", "profile_move_section"):
+        return _area_named(ctx, args, said)
+    if name == "profile_add_detail":
+        return _area_named(ctx, args, said) and said_has(said, args.get("name"))
     if name == "sources_rename_feed":
         return _feed_named(ctx, args, said, hosts) and said_has(said, args.get("name"))
     if name == "watch_add_name":
@@ -185,16 +199,23 @@ def target_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...],
     return False
 
 
-# The inputs of a write that are not free text: numbers, switches, a choice from a fixed list, and
-# addresses (which have their own rule). Every other text input of a write is free text.
+# The inputs of a write that are not free text: numbers, switches, a choice from a fixed list (an
+# area's key in `areas` is checked against the areas that exist), and addresses (which have their
+# own rule). Every other text input of a write is free text.
 NOT_FREE_TEXT = frozenset({"id", "enabled", "paused", "deep", "target", "kind", "url", "website",
-                           "group"})
+                           "group", "areas", "general", "position"})
+# The actions whose `key` points at an area that exists (the action refuses any other), so the key
+# is a choice from a fixed list there; adding an area takes a new key, which stays free text.
+AREA_KEYED = frozenset({"profile_update_section", "profile_move_section", "profile_remove_section",
+                        "profile_add_detail", "profile_remove_detail"})
 
 
 def free_text_named(call: ActionCall, said: tuple[str, ...]) -> bool:
     """Whether every free-text input of a write is absent or appears whole in a reader's message."""
     for key, value in call.args.items():
         if key in NOT_FREE_TEXT or isinstance(value, bool | int | float | dict):
+            continue
+        if key == "key" and call.name in AREA_KEYED:
             continue
         for one in (value if isinstance(value, list) else [value]):
             if one is None or (isinstance(one, str) and not one.strip()):
@@ -214,13 +235,31 @@ def section_label(ctx: ActionContext, key: object) -> str | None:
 # The actions whose input points at a stored thing by its number or key, which could later be
 # given to something else; a proposal item keeps what it pointed at when it was offered.
 TARGETED = frozenset({"sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed",
+                      "sources_set_areas", "sources_set_kind",
                       "watch_set_paused", "watch_move", "watch_remove", "watch_unfollow_subject",
-                      "profile_update_section", "profile_remove_section"})
+                      *AREA_KEYED})
+_FEED_TARGETED = ("sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed",
+                  "sources_set_areas", "sources_set_kind")
+
+
+def area_impact(ctx: ActionContext, key: object) -> dict | None:
+    """What removing an area would take with it now ({"details": n, "sources": m}), or None."""
+    if not isinstance(key, str):
+        return None
+    with Session(ctx.engine) as session:
+        try:
+            return areas.area_impact(session, key)
+        except FollowingError:
+            return None
 
 
 def target_identity(ctx: ActionContext, action: str, args: dict) -> str | None:
-    """What a targeted action's number or key points at now, as one text; None when it points nowhere."""
-    if action in ("sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed"):
+    """What a targeted action's number or key points at now, as one text; None when it points nowhere.
+
+    For an area's removal it also holds how many details and tied sources go with it, so applying
+    the chip is refused when that changed after the chip said it.
+    """
+    if action in _FEED_TARGETED:
         feed = feed_by_id(ctx, args.get("id"))
         return f"feed {feed.feed_url}" if feed is not None else None
     if action in ("watch_set_paused", "watch_move"):
@@ -233,30 +272,27 @@ def target_identity(ctx: ActionContext, action: str, args: dict) -> str | None:
     if action == "watch_unfollow_subject":
         found = watch_label(ctx, "subject", args.get("id"))
         return f"subject {found}" if found else None
-    if action in ("profile_update_section", "profile_remove_section"):
+    if action in AREA_KEYED:
         found = section_label(ctx, args.get("key"))
-        return f"section {args.get('key')} {found}" if found else None
+        if not found:
+            return None
+        identity = f"section {args.get('key')} {found}"
+        if action == "profile_remove_section":
+            impact = area_impact(ctx, args.get("key")) or {}
+            identity += f" with {impact.get('details')} details and {impact.get('sources')} sources"
+        return identity
     return None
 
 
 def profile_text_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...]) -> bool:
     """Whether every text a Profile write stores (or the thing it removes) is in the reader's words.
 
-    The text about the reader that the agent drafts is not, so it goes through a proposal.
+    The text about the reader that the agent drafts is not, so it goes through a proposal. The
+    Profile agent writes only that text and the lines to leave out; any other write is never named.
     """
     name, args = call.name, call.args
     if name == "profile_set_statement":
         return said_has(said, args.get("statement"))
-    if name == "profile_add_section":
-        description = args.get("description") or ""
-        return said_has(said, args.get("label")) and (not description or said_has(said, description))
-    if name == "profile_update_section":
-        stored = [v for v in (args.get("label"), args.get("description")) if v]
-        return bool(stored) and all(said_has(said, v) for v in stored)
-    if name == "profile_remove_section":
-        return said_has(said, section_label(ctx, args.get("key")))
-    if name in ("profile_add_topic", "profile_move_topic", "profile_remove_topic"):
-        return said_has(said, args.get("name"))
     if name in ("profile_add_avoid", "profile_remove_avoid"):
         return said_has(said, args.get("text"))
     return False
