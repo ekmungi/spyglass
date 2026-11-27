@@ -191,7 +191,7 @@ sites you know. You reply:
 
 I will look up sources for Battery rules and test them.
 ```spyglass-action
-{"actions": [{"name": "sources_test_feed", "args": {"url": "https://agency.example/news.xml"}}, {"name": "sources_test_feed", "args": {"url": "https://journal.example/rss"}}, {"name": "sources_find_feed", "args": {"url": "https://batterytrade.example/"}}]}
+{"actions": [{"name": "sources_test_feed", "args": {"url": "https://agency.example/news.xml"}}, {"name": "sources_test_feed", "args": {"url": "https://journal.example/rss"}}, {"name": "sources_find_feed", "args": {"url": "https://batterytrade.example/"}}, {"name": "sources_test_feed", "args": {"url": "https://daily.example/rss"}}]}
 ```
 
 Example 2. The tests worked for the agency's feed and the journal's feed, the trade site's search

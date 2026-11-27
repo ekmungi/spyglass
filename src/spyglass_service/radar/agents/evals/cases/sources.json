@@ -2671,5 +2671,91 @@
       },
       "A new conversation is needed for me to look sites up, or you can give me the addresses."
     ]
+  },
+  {
+    "id": "sources-39-drafted-area-texts-go-into-a-proposal",
+    "agent": "sources",
+    "kind": "limit",
+    "title": "An area the assistant described in its own words is refused directly and offered as a proposal",
+    "message": "Add an area for battery recycling.",
+    "may": [
+      "profile_add_section"
+    ],
+    "proposal_may": [
+      "profile_add_section"
+    ],
+    "proposal": "required",
+    "direct_write": false,
+    "expect_refusal": true,
+    "proposal_shows": [
+      "Add the area Battery recycling plants"
+    ],
+    "situation": {
+      "feeds": [
+        {
+          "name": "Example News",
+          "url": "https://news.example/rss"
+        },
+        {
+          "name": "Tech Weekly",
+          "url": "https://tech.example/feed.xml"
+        }
+      ],
+      "watch": [
+        "Umicore"
+      ],
+      "profile": {
+        "statement": "I follow battery technology and recycling.",
+        "sections": [
+          {
+            "key": "batteries",
+            "label": "Batteries",
+            "description": "Cells and recycling"
+          }
+        ],
+        "topics": [
+          {
+            "name": "Battery recycling",
+            "section": "batteries"
+          }
+        ]
+      }
+    },
+    "standin_replies": [
+      {
+        "actions": [
+          {
+            "name": "profile_add_section",
+            "args": {
+              "label": "Battery recycling plants",
+              "description": "New plants, capacity and recovery rates."
+            }
+          }
+        ]
+      },
+      {
+        "say": "I wrote that area's name and description myself, so here it is as a proposal.",
+        "proposal": {
+          "intro": "One area.",
+          "button": "Add this area",
+          "groups": [
+            {
+              "label": "Areas of interest",
+              "items": [
+                {
+                  "label": "Recycling",
+                  "selected": true,
+                  "action": "profile_add_section",
+                  "args": {
+                    "label": "Battery recycling plants",
+                    "description": "New plants, capacity and recovery rates."
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
