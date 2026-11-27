@@ -15,8 +15,12 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session
 
+from spyglass_service.feed_registry import BUILTIN_SOURCES
+from spyglass_service.models import Feed
 from spyglass_service.radar import areas as area_changes
 from spyglass_service.radar import source_ties
+from spyglass_service.radar.actions import feed_actions
+from spyglass_service.radar.kind_hints import suggest_kind
 from spyglass_service.radar.following import area_view, following_view, source_view
 from spyglass_service.radar.following_errors import AreaNotFound, FollowingError, SourceNotFound
 
@@ -133,6 +137,42 @@ def change_source(request: Request, source_id: int, body: SourceBody) -> dict:
         source_ties.update_source(session, source_id, areas=body.areas, general=body.general,
                                   kind=body.kind, kind_given="kind" in body.model_fields_set)
         return source_view(session, source_id)  # type: ignore[return-value]
+
+
+def _built_in_answer(source: dict) -> dict:
+    """What is known about a built-in service (it has no check of its own): its newest story and its
+    stories of the last 30 days; it does not work when its last run failed, and then says why."""
+    failing = source["state"] == "failing"
+    return {"works": not failing, "items": source["stories_30d"], "newest_at": source["newest_at"],
+            "reason": source["state_detail"] if failing else None}
+
+
+@router.post("/sources/{source_id}/test")
+def test_stored_source(request: Request, source_id: int) -> dict:
+    """Read a stored source once and say whether it works; nothing stored changes.
+
+    A feed is read through the guarded feed test the assistants and the add-source form use. A
+    built-in service answers from what is known about it. Answers
+    {"works", "items", "newest_at", "reason" (one plain sentence when it does not work),
+    "suggested_kind" (a guess at the kind, or null)}.
+    """
+    with _session(request) as session:
+        feed = session.get(Feed, source_id)
+        if feed is None:
+            raise HTTPException(status_code=404, detail="That source does not exist.")
+        address, name = feed.feed_url, feed.name
+        built_in = feed.kind in BUILTIN_SOURCES
+        known = source_view(session, source_id) if built_in else None
+    if known is not None:
+        return {**_built_in_answer(known), "suggested_kind": suggest_kind(address, name)}
+    try:
+        read = feed_actions._test(None, feed_actions.UrlInput(url=address))
+    except Exception:  # noqa: BLE001 -- a check never fails the page; an address too long to test lands here too
+        read = {"works": False, "items": 0, "newest": None, "title": None,
+                "reason": "That address could not be read as a feed."}
+    return {"works": bool(read["works"]), "items": int(read.get("items") or 0),
+            "newest_at": read.get("newest"), "reason": None if read["works"] else read.get("reason"),
+            "suggested_kind": suggest_kind(address, read.get("title") or name)}
 
 
 @router.post("/areas")

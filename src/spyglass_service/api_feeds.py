@@ -24,6 +24,7 @@ from spyglass_service.feed_registry import (
 from spyglass_service.lifecycle import delete_cards
 from spyglass_service.models import Card, Feed, Item
 from spyglass_service.radar.following_errors import FollowingError
+from spyglass_service.radar.kind_hints import suggest_kind
 from spyglass_service.radar.source_ties import (
     assign_after_fetch,
     read_areas,
@@ -112,6 +113,8 @@ class CandidateOut(BaseModel):
     name: str
     kind: str
     already_subscribed: bool
+    # A guess at who speaks in the feed (authorities, research, voices or news), or null; the reader sets it.
+    suggested_kind: str | None = None
 
 
 class DiscoverOut(BaseModel):
@@ -381,6 +384,7 @@ def discover_feeds_endpoint(request: Request, body: DiscoverBody) -> DiscoverOut
                 name=c.name,
                 kind=c.kind,
                 already_subscribed=c.already_subscribed,
+                suggested_kind=suggest_kind(c.feed_url, c.name),
             )
             for c in result.candidates
         ],
