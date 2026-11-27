@@ -73,7 +73,7 @@ RAINDROP_GUIDE = (
 
 PLUGINS: tuple[PluginDef, ...] = (
     PluginDef("feed_reader", "Feed reader", "Reads any site that publishes a feed.",
-              "Sources, Feeds"),
+              "Following"),
     PluginDef("web_reader", "Web page reader",
               "Opens a page you give it, reads its text and finds its feed.",
               "the assistants and the reader"),
@@ -81,10 +81,10 @@ PLUGINS: tuple[PluginDef, ...] = (
               "the assistants"),
     PluginDef("news_search", "News search",
               "Searches the news for the names and subjects on your watch list.",
-              "Sources, Watch"),
+              "Following, Names and searches"),
     PluginDef(
         "slack", "Slack connector", "Reads the links you post in one Slack channel.",
-        "Sources, From you",
+        "Following, Sent by you",
         fields=(
             FieldDef("slack_bot_token", "Bot token", True, True,
                      "The Bot User OAuth Token. It starts with xoxb-.", 500),
@@ -97,7 +97,7 @@ PLUGINS: tuple[PluginDef, ...] = (
         guide=SLACK_GUIDE),
     PluginDef(
         "mail", "Mail connector", "Reads newsletters and links under a mail label.",
-        "Sources, From you",
+        "Following, Sent by you",
         fields=(
             FieldDef("gmail_address", "Gmail address", False, True, None, 254),
             FieldDef("gmail_app_password", "App password", True, True,
@@ -110,7 +110,7 @@ PLUGINS: tuple[PluginDef, ...] = (
         guide=MAIL_GUIDE),
     PluginDef(
         "raindrop", "Raindrop connector", "Brings in the pages you bookmark in Raindrop.",
-        "Sources, From you",
+        "Following, Sent by you",
         fields=(FieldDef("raindrop_token", "Access token", True, True,
                          "A test token from your Raindrop settings.", 500),),
         guide=RAINDROP_GUIDE),

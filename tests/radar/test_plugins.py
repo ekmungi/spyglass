@@ -101,7 +101,7 @@ def test_the_sentences_follow_the_mock_up(rig) -> None:
     client, _, _ = rig
     row = plugin(client, "slack")
     assert row["summary"] == "Reads the links you post in one Slack channel."
-    assert row["used_by"] == "Sources, From you"
+    assert row["used_by"] == "Following, Sent by you"
     assert plugin(client, "web_reader")["used_by"] == "the assistants and the reader"
 
 
