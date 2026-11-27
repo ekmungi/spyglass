@@ -24,7 +24,7 @@ from spyglass_service.feed_registry import (
 from spyglass_service.lifecycle import delete_cards
 from spyglass_service.models import Card, Feed, Item
 from spyglass_service.radar.following_errors import FollowingError
-from spyglass_service.radar.source_ties import read_areas, validate_assignment, validate_kind
+from spyglass_service.radar.source_ties import read_areas, update_source, validate_assignment, validate_kind
 
 router = APIRouter(prefix="/api")
 
@@ -211,7 +211,8 @@ def add_feed_endpoint(request: Request, body: AddFeedBody) -> FeedOut:
     Resolves the URL, validates it as a parseable RSS/Atom feed, dedupes on the
     resolved URL, and inserts the row. Returns the FeedOut on success.
 
-    A feed that is already registered is returned unchanged, whatever areas or kind are given.
+    A feed that is already registered keeps its row; the areas, general and kind that are given are
+    applied to it and the changed row is answered, and without them it is returned unchanged.
 
     Raises:
         HTTPException 422: When the URL cannot be read as a feed.
@@ -228,11 +229,18 @@ def add_feed_endpoint(request: Request, body: AddFeedBody) -> FeedOut:
         try:
             feed = add_feed(session, body.url, name=body.name, areas=stored_areas,
                             source_kind=source_kind)
+            if stored_areas is not None or source_kind is not None:
+                # A feed that was already in the list keeps its row, so what the caller gave is applied to
+                # it with the checks of the Following page's own change (a new feed already has it).
+                feed = update_source(session, feed.id, areas=body.areas, general=body.general,
+                                     kind=body.kind, kind_given=body.kind is not None)
         except NotAFeedError as exc:
             raise HTTPException(
                 status_code=422,
                 detail={"kind": exc.kind, "url": exc.url, "reason": exc.reason},
             ) from exc
+        except FollowingError as exc:  # an area removed since the check above
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         counts = item_count_map(session)
         return _feed_out(feed, counts)
 

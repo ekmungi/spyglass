@@ -141,21 +141,16 @@ def test_the_words_of_the_kinds_are_the_ones_the_page_shows() -> None:
                                 "research": "Research", "news": "News", "voices": "Voices"}
 
 
-def test_removing_an_area_strips_its_key_and_an_emptied_source_is_unassigned_not_general(db) -> None:
-    only = _feed(db, "https://example.test/1", areas='["health"]')
-    both = _feed(db, "https://example.test/2", areas='["health","models"]')
-    star = _feed(db, "https://example.test/3", areas='["*"]')
-    other = _feed(db, "https://example.test/4", areas='["models"]')
-    unset = _feed(db, "https://example.test/5")
+def test_counting_the_sources_tied_to_an_area_ignores_general_and_unassigned_ones(db) -> None:
+    _feed(db, "https://example.test/1", areas='["health"]')
+    _feed(db, "https://example.test/2", areas='["health","models"]')
+    _feed(db, "https://example.test/3", areas='["*"]')
+    _feed(db, "https://example.test/4", areas='["models"]')
+    _feed(db, "https://example.test/5")
     with Session(db) as session:
-        touched = ties.strip_area_from_sources(session, "health")
-        session.commit()
-    assert touched == 2
-    assert _row(db, only).areas == "[]"
-    assert _row(db, both).areas == '["models"]'
-    assert _row(db, star).areas == '["*"]'
-    assert _row(db, other).areas == '["models"]'
-    assert _row(db, unset).areas is None
+        assert ties.count_sources_tied_to(session, "health") == 2
+        assert ties.count_sources_tied_to(session, "models") == 2
+        assert ties.count_sources_tied_to(session, "labs") == 0
 
 
 def test_validate_assignment_returns_the_stored_text_without_writing(db) -> None:

@@ -1,14 +1,18 @@
 """Following endpoints: the page's read model, a source's areas and kind, and the areas and their details.
 
-All of them answer a plain sentence as `detail` when a change is refused (422), or 404 when the
-area or source does not exist; a refused change stores nothing. The changes are the small functions
+All of them answer a plain sentence as `detail` when a change is refused or the body breaks the
+contract (422), or 404 when the area or source does not exist; a refused change stores nothing.
+The limits (names, descriptions, keys, counts) are checked by the functions, in plain sentences. The changes are the small functions
 of `areas` and `source_ties`, which the assistants' actions call too.
 """
 
+from collections.abc import Callable
 from contextlib import contextmanager
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session
 
 from spyglass_service.radar import areas as area_changes
@@ -16,7 +20,42 @@ from spyglass_service.radar import source_ties
 from spyglass_service.radar.following import area_view, following_view, source_view
 from spyglass_service.radar.following_errors import AreaNotFound, FollowingError, SourceNotFound
 
-router = APIRouter(prefix="/following")
+
+def _plain_sentence(exc: RequestValidationError) -> str:
+    """One plain sentence for the first thing wrong with a body; the input itself is never repeated."""
+    errors = exc.errors()
+    first = errors[0] if errors else {}
+    name = next((str(p) for p in reversed(first.get("loc", ())) if isinstance(p, str) and p != "body"), "")
+    kind = first.get("type", "")
+    if kind == "json_invalid":
+        return "The request body is not valid JSON."
+    if kind == "missing":
+        return f"The field {name} is required."
+    if kind == "extra_forbidden":
+        return f"The field {name} is not one this call accepts."
+    if name:
+        return f"The field {name} does not have the kind of value this call expects."
+    return "The request is not valid."
+
+
+class _PlainRoute(APIRoute):
+    """A route whose body-validation failure answers 422 with one plain sentence, not a list."""
+
+    def get_route_handler(self) -> Callable:
+        """The route's handler, wrapped so a RequestValidationError becomes a plain 422."""
+        handler = super().get_route_handler()
+
+        async def plain(request: Request) -> Response:
+            """Call the handler; turn a validation failure into a plain sentence."""
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                raise HTTPException(status_code=422, detail=_plain_sentence(exc)) from exc
+
+        return plain
+
+
+router = APIRouter(prefix="/following", route_class=_PlainRoute)
 
 
 class _Body(BaseModel):
@@ -28,31 +67,31 @@ class _Body(BaseModel):
 class SourceBody(_Body):
     """Changes to a source: its areas, or general, and/or its kind (null clears the kind)."""
 
-    areas: list[str] | None = Field(default=None, max_length=50)
+    areas: list[str] | None = None
     general: bool | None = None
-    kind: str | None = Field(default=None, max_length=40)
+    kind: str | None = None
 
 
 class NewAreaBody(_Body):
     """A new area: a name, what the reader wants to know about it, and optionally a key."""
 
-    label: str = Field(max_length=2000)
-    description: str = Field(default="", max_length=5000)
-    key: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    label: str
+    description: str = ""
+    key: str | None = None
 
 
 class AreaBody(_Body):
     """Changes to an area: any of its name, its description and its 0-based position."""
 
-    label: str | None = Field(default=None, max_length=2000)
-    description: str | None = Field(default=None, max_length=5000)
-    position: int | None = Field(default=None, ge=0, le=1000)
+    label: str | None = None
+    description: str | None = None
+    position: int | None = None
 
 
 class DetailsBody(_Body):
     """The whole list of an area's details."""
 
-    details: list[str] = Field(max_length=500)
+    details: list[str]
 
 
 @contextmanager

@@ -115,12 +115,12 @@ def test_a_feed_whose_last_fetch_failed_is_failing_with_one_sentence(db, tmp_pat
     _feed(db, "https://a.test/x", last_fetch_status="error", last_error="HTTP 503 from the server")
     source = _only(db, tmp_path)
     assert source["state"] == "failing"
-    assert source["state_detail"] == "The last fetch failed: HTTP 503 from the server."
+    assert source["state_detail"] == "The feed could not be read: the site reported an error."
 
 
 def test_a_failing_feed_without_a_reason_still_gets_a_sentence(db, tmp_path) -> None:
     _feed(db, "https://a.test/x", last_fetch_status="error", last_error=None)
-    assert _only(db, tmp_path)["state_detail"] == "The last fetch failed and gave no reason."
+    assert _only(db, tmp_path)["state_detail"] == "The feed could not be read: no reason was given."
 
 
 def test_a_working_feed_that_brought_nothing_for_14_days_is_quiet(db, tmp_path) -> None:
@@ -149,7 +149,8 @@ def test_a_built_in_source_is_failing_when_its_last_run_failed_and_working_after
         session.add(RunLog(source="radar:hn", status="error", detail="ConnectError: no route"))
         session.commit()
     source = _only(db, tmp_path)
-    assert source["state"] == "failing" and "no route" in source["state_detail"]
+    assert source["state"] == "failing"
+    assert source["state_detail"] == "The service could not be read: the site did not answer."
     with Session(db) as session:
         session.add(RunLog(source="radar:hn", status="ok", detail="3 new"))
         session.commit()
@@ -192,14 +193,14 @@ def test_a_built_in_source_counts_the_items_stored_under_its_collector(db, tmp_p
     assert (general["Papers"]["stories_30d"], general["Papers"]["in_brief_30d"]) == (1, 1)
 
 
-def test_an_area_counts_the_stories_judged_into_it_in_30_days(db, tmp_path) -> None:
+def test_an_area_counts_the_kept_stories_judged_into_it_in_30_days(db, tmp_path) -> None:
     _story(db, "https://a.test/x", days=1, section="health", tier="out")
     _story(db, "https://a.test/x", days=2, section="health", tier="top")
     _story(db, "https://a.test/x", days=45, section="health")
     _story(db, "https://a.test/x", days=1, section="models")
     _story(db, "https://a.test/x", days=1, section="")
     counts = {a["key"]: a["stories_30d"] for a in _view(db, tmp_path)["areas"]}
-    assert counts["health"] == 2 and counts["models"] == 1 and counts["labs"] == 0
+    assert counts["health"] == 1 and counts["models"] == 1 and counts["labs"] == 0
 
 
 # ---- earlier way and channels ----------------------------------------------------------------

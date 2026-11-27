@@ -3,7 +3,8 @@
 An area is a profile section (key, name as `label`, `description`); a detail of an area is a profile
 topic whose `section` is the area's key. Everything is stored in the one profile document, through
 `save_profile` (its limits and version bump) under `PROFILE_WRITE_LOCK`; there is no second store.
-Removing an area also removes its details and its key from every source (`source_ties`).
+Removing an area also removes its details; its key leaves every source in the same commit, because
+`save_profile` does that for every route that removes an area.
 
 Each function commits one change and raises `FollowingError` (one plain sentence, nothing changed)
 when it refuses. A function that reads the profile starts from an empty one when none is stored.
@@ -20,7 +21,6 @@ from spyglass_service.radar.profile import (
     ProfileError,
     get_profile,
     save_profile,
-    validate_profile,
 )
 
 __all__ = ["AreaNotFound", "FollowingError", "ProfileError", "add_area", "add_detail", "area_impact",
@@ -28,6 +28,7 @@ __all__ = ["AreaNotFound", "FollowingError", "ProfileError", "add_area", "add_de
 
 # The limits of the profile document, said in the words of the page.
 MAX_AREAS, MAX_DETAILS, MAX_NAME, MAX_DESCRIPTION = 20, 100, 200, 600
+_KEY = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
 
 def _empty() -> dict:
@@ -95,6 +96,9 @@ def add_area(session: Session, label: str, description: str = "", key: str | Non
     description = (description or "").strip()
     if len(description) > MAX_DESCRIPTION:
         raise FollowingError(f"A description is at most {MAX_DESCRIPTION} characters.")
+    if key is not None and not _KEY.match(key):
+        raise FollowingError("A key must start with a letter and use only lower case letters, digits, "
+                             "dashes and underscores (at most 32 characters).")
     with PROFILE_WRITE_LOCK:
         doc = _load(session)
         keys = [s["key"] for s in doc["sections"]]
@@ -170,15 +174,8 @@ def remove_area(session: Session, key: str) -> dict:
         details = [t for t in doc["topics"] if t["section"] == key]
         doc["sections"].remove(section)
         doc["topics"] = [t for t in doc["topics"] if t["section"] != key]
-        try:
-            validate_profile(doc)
-            affected = source_ties.strip_area_from_sources(session, key)
-            _save(session, doc)  # the same commit stores the sources
-        except ProfileError as exc:
-            raise FollowingError(f"The profile could not be saved: {exc}.") from exc
-        except Exception:
-            session.rollback()
-            raise
+        affected = source_ties.count_sources_tied_to(session, key)
+        _save(session, doc)  # the same commit takes the key out of every source
         return {"details_removed": len(details), "sources_affected": affected}
 
 

@@ -10,8 +10,8 @@ time (a PC that slept through the brief time, or a brief that was skipped or fai
 database backup when the newest is over 26 hours old. A daily backup and a weekly upkeep run under
 the cycle lock (see `scheduler_extras`).
 
-Until Spyglass is set up (an AI engine, a profile and a source: see `setup_state`) the cycle, the
-daily brief and the catch-up do nothing but log "not set up". The polls for links the reader
+Until Spyglass is set up (an AI engine, an introduction, an area of interest and a source: see
+`setup_state`) the cycle, the daily brief and the catch-up do nothing but log "not set up". The polls for links the reader
 sent in, the Slack live connection, embeddings and backups keep running. A check every
 `SETUP_CHECK_SECONDS` starts the first collection by itself as soon as the last missing step is done.
 

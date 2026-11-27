@@ -18,7 +18,13 @@ from sqlmodel import Session, select
 
 from spyglass_service.models import Item
 from spyglass_service.radar.models import ItemExtra, RadarDoc, dumps, loads, utcnow
-from spyglass_service.radar.profile import ProfileError, get_profile, save_profile, section_keys
+from spyglass_service.radar.profile import (
+    PROFILE_WRITE_LOCK,
+    ProfileError,
+    get_profile,
+    save_profile,
+    section_keys,
+)
 from spyglass_service.radar.profile_defaults import load_profile, section_label
 
 logger = logging.getLogger(__name__)
@@ -144,44 +150,48 @@ def _add_topic(session: Session, label: str, section: str) -> bool:
 
     Nothing is added when there is no stored profile (a profile is the reader's to write).
     """
-    profile = get_profile(session)
-    if profile is None or _topic_index(profile, label) is not None:
-        return False
-    profile["topics"] = [*(profile.get("topics") or []), {"name": label, "section": section}]
-    try:
-        save_profile(session, profile)
-    except ProfileError:
-        logger.warning("could not add %r to the profile topics", label, exc_info=True)
-        return False
-    return True
+    with PROFILE_WRITE_LOCK:  # from the read to the save, like every writer of the profile
+        profile = get_profile(session)
+        if profile is None or _topic_index(profile, label) is not None:
+            return False
+        profile["topics"] = [*(profile.get("topics") or []), {"name": label, "section": section}]
+        try:
+            save_profile(session, profile)
+        except ProfileError:
+            logger.warning("could not add %r to the profile topics", label, exc_info=True)
+            return False
+        return True
 
 
 def _drop_topic(session: Session, label: str) -> None:
     """Remove the profile topic named `label`, when it is still there."""
-    profile = get_profile(session)
-    index = _topic_index(profile, label) if profile else None
-    if profile is None or index is None:
-        return
-    profile["topics"] = [t for i, t in enumerate(profile["topics"]) if i != index]
-    try:
-        save_profile(session, profile)
-    except ProfileError:
-        logger.warning("could not remove %r from the profile topics", label, exc_info=True)
+    with PROFILE_WRITE_LOCK:
+        profile = get_profile(session)
+        index = _topic_index(profile, label) if profile else None
+        if profile is None or index is None:
+            return
+        profile["topics"] = [t for i, t in enumerate(profile["topics"]) if i != index]
+        try:
+            save_profile(session, profile)
+        except ProfileError:
+            logger.warning("could not remove %r from the profile topics", label, exc_info=True)
 
 
 def _rename_topic(session: Session, old: str, new: str, section: str) -> None:
     """Rename (and move) the profile topic that a track added."""
-    profile = get_profile(session)
-    index = _topic_index(profile, old) if profile else None
-    if profile is None or index is None or (norm_label(old) != norm_label(new) and _topic_index(profile, new) is not None):
-        return
-    topics = list(profile["topics"])
-    topics[index] = {"name": new, "section": section}
-    profile["topics"] = topics
-    try:
-        save_profile(session, profile)
-    except ProfileError:
-        logger.warning("could not rename topic %r", old, exc_info=True)
+    with PROFILE_WRITE_LOCK:
+        profile = get_profile(session)
+        index = _topic_index(profile, old) if profile else None
+        if (profile is None or index is None
+                or (norm_label(old) != norm_label(new) and _topic_index(profile, new) is not None)):
+            return
+        topics = list(profile["topics"])
+        topics[index] = {"name": new, "section": section}
+        profile["topics"] = topics
+        try:
+            save_profile(session, profile)
+        except ProfileError:
+            logger.warning("could not rename topic %r", old, exc_info=True)
 
 
 def create_track(

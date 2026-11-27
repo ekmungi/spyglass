@@ -60,7 +60,8 @@ def test_an_old_folder_opens_and_lists_its_content_in_the_new_places(tmp_path) -
         assert sorted(s["builtin"] for s in page["general"]) == ["community_papers", "hacker_news"]
         assert all(a["sources"] == [] for a in page["areas"])
         assert all(s["kind"] is None and s["areas"] == [] for s in page["unassigned"] + page["general"])
-        assert all(s["state"] == "working" or s["state"] == "quiet" for s in page["unassigned"])
+        # old, never given a story: the rule for quiet applies (a feed older than 14 days that brought nothing)
+        assert [s["state"] for s in page["unassigned"]] == ["quiet", "quiet"]
 
         # Nothing about the old content changed, and the old feed list answers as before.
         feeds = client.get("/api/feeds").json()

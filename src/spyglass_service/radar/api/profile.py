@@ -2,19 +2,26 @@
 
 GET /profile returns {"profile": doc, "examples": {"liked": [...], "disliked": [...]}}; the
 examples are exactly the titles the judging model is sent (none when the reader switched them off).
-PUT /profile validates the body, bumps `version` and returns the same shape.
+PUT /profile validates the body, bumps `version` and returns the same shape. When the body names a
+`version` that is not the stored one, the profile was changed elsewhere since the page read it
+(an area was added on the Following page, say): the answer is 409 and nothing is stored. A body
+without a `version` is stored as before.
 """
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlmodel import Session
 
 from spyglass_service.radar.profile import (
+    PROFILE_WRITE_LOCK,
     ProfileDoc,
     ProfileError,
     get_profile,
     refresh_examples,
     save_profile,
 )
+from spyglass_service.radar.profile_defaults import load_profile
+
+STALE_PROFILE = "The profile was changed elsewhere. Reload the page and make your change again."
 
 router = APIRouter()
 
@@ -36,8 +43,13 @@ def read_profile(request: Request) -> dict:
 def write_profile(body: ProfileDoc, request: Request) -> dict:
     """Replace the profile; the stored version becomes the previous version plus one."""
     with Session(request.app.state.engine) as session:
-        try:
-            saved = save_profile(session, body.model_dump())
-        except ProfileError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        with PROFILE_WRITE_LOCK:  # the version check and the save follow every other writer
+            if "version" in body.model_fields_set:
+                stored = int((load_profile(session) or {}).get("version") or 0)
+                if body.version != stored:
+                    raise HTTPException(status_code=409, detail=STALE_PROFILE)
+            try:
+                saved = save_profile(session, body.model_dump())
+            except ProfileError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"profile": saved, "examples": refresh_examples(session, settings=_settings(request))}

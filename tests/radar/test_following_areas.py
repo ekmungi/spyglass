@@ -218,13 +218,3 @@ def test_a_refused_removal_changes_neither_the_profile_nor_the_sources(db, monke
     assert _profile(db) == before
     with Session(db) as session:
         assert session.exec(select(Feed)).one().areas == '["health"]'
-
-
-def test_the_profile_actions_and_these_functions_share_one_lock() -> None:
-    from spyglass_service.radar.actions import profile_actions
-    from spyglass_service.radar.profile import PROFILE_WRITE_LOCK
-
-    assert profile_actions._WRITE_LOCK is PROFILE_WRITE_LOCK
-    with PROFILE_WRITE_LOCK:  # re-entrant: an action that holds it may call these functions
-        with PROFILE_WRITE_LOCK:
-            pass

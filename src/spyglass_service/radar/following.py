@@ -7,6 +7,8 @@ under (`Item.source`). A story that came through a channel (mail, Slack, Raindro
 has no source row here, so it is counted nowhere on this page.
 """
 
+import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import case
@@ -20,6 +22,8 @@ from spyglass_service.radar.profile_defaults import load_profile, profile_sectio
 from spyglass_service.radar.setup_state import _from_you_channel
 from spyglass_service.radar.sources import RUN_SOURCES
 from spyglass_service.radar.tracks import TRACKS_KEY
+
+logger = logging.getLogger(__name__)
 
 # A source is quiet when it works and brought nothing for this long.
 QUIET_DAYS = 14
@@ -89,22 +93,45 @@ def _last_runs(session: Session, feeds: list[Feed]) -> dict[str, RunLog]:
     return runs
 
 
-def _reason(text: str | None) -> str:
-    """A failure reason cut to one short clause, or a plain stand-in."""
-    clean = " ".join((text or "").split())[:200].rstrip(" .")
-    return clean or ""
+# What a failure text says, in plain words: (words that may appear in it, the reason shown), first match wins.
+_REASONS = (
+    (("certificate", "ssl"), "the site's security certificate could not be checked"),
+    (("404", "410", "not found", "gone"), "the address was not found"),
+    (("401", "403", "forbidden", "unauthorized"), "the site refused access"),
+    (("timeout", "timed out", "connecterror", "connect error", "getaddrinfo", "name or service",
+      "connection", "unreachable", "no route"), "the site did not answer"),
+    (("service unavailable", "server error", "bad gateway", "gateway"), "the site reported an error"),
+    (("parse", "xml", "not a feed", "bad feed", "malformed", "mismatched", "syntax"),
+     "the page did not hold a readable feed"),
+)
+
+
+def _why(raw: str | None) -> str:
+    """The plain reason for a failure text; the text itself is never shown (it is kept for the log)."""
+    text = " ".join((raw or "").split()).casefold()
+    if not text:
+        return "no reason was given"
+    for words, reason in _REASONS:
+        if any(word in text for word in words):
+            return reason
+    if re.search(r"\b5\d\d\b", text):
+        return "the site reported an error"
+    return "something went wrong while reading it"
 
 
 def _state(feed: Feed, stat: dict | None, run: RunLog | None, now: datetime) -> tuple[str, str | None]:
     """(state, one sentence) of a source: off, failing, quiet or working."""
     if not feed.enabled:
         return "off", None
-    failed = (run.status == "error") if feed.kind in BUILTIN_SOURCES and run is not None \
-        else feed.last_fetch_status == "error"
+    builtin = feed.kind in BUILTIN_SOURCES
+    # A built-in entry is read by its collector, whose newest run says how it went; its row only
+    # carries a fetch status when something else wrote one.
+    from_run = builtin and run is not None
+    failed = (run.status == "error") if from_run else feed.last_fetch_status == "error"
     if failed:
-        reason = _reason(run.detail if feed.kind in BUILTIN_SOURCES else feed.last_error)
-        return "failing", (f"The last fetch failed: {reason}." if reason
-                           else "The last fetch failed and gave no reason.")
+        raw = run.detail if from_run else feed.last_error
+        logger.debug("source %r failed: %s", feed.name, raw)
+        return "failing", f"The {'service' if builtin else 'feed'} could not be read: {_why(raw)}."
     # A source added a few days ago has not had time to be quiet.
     old_enough = (_naive(feed.created_at) or now) <= now - timedelta(days=QUIET_DAYS)
     if old_enough and (stat is None or stat["n14"] == 0):
@@ -128,28 +155,33 @@ def _source_dict(feed: Feed, stat: dict | None, run: RunLog | None, keys: list[s
     }
 
 
-def _sources(session: Session, feeds: list[Feed], keys: list[str]) -> list[dict]:
-    """The Source dicts of `feeds`, in the order given."""
-    now = _naive(datetime.now(UTC))
+def _sources(session: Session, feeds: list[Feed], keys: list[str], now: datetime) -> list[dict]:
+    """The Source dicts of `feeds`, in the order given, as of `now` (naive UTC)."""
     stats, runs = _item_stats(session, feeds, now), _last_runs(session, feeds)
     return [_source_dict(f, stats.get(_group_key(f)), runs.get(BUILTIN_ITEM_SOURCE.get(f.kind, "")), keys, now)
             for f in feeds]
 
 
-def source_view(session: Session, feed_id: int) -> dict | None:
+def _now(now: datetime | None) -> datetime:
+    """`now` as naive UTC, or the current time (a fixed `now` is for tests)."""
+    return _naive(now or datetime.now(UTC))
+
+
+def source_view(session: Session, feed_id: int, now: datetime | None = None) -> dict | None:
     """The Source of one feed row (the answer of a change), or None when there is no such row."""
     feed = session.get(Feed, feed_id)
     if feed is None:
         return None
     keys = [s["key"] for s in profile_sections(session)]
-    return _sources(session, [feed], keys)[0]
+    return _sources(session, [feed], keys, _now(now))[0]
 
 
 def _area_story_counts(session: Session, now: datetime) -> dict[str, int]:
-    """Judged stories of the last 30 days, per area key."""
+    """Judged stories that were kept (not tier "out"), collected in the last 30 days, per area key."""
     rows = session.exec(select(Assessment.section, func.count(Assessment.id))
-                        .where(Assessment.assessed_at >= now - timedelta(days=COUNT_DAYS),
-                               Assessment.section != "")
+                        .join(Item, Item.id == Assessment.item_id)
+                        .where(Item.fetched_at >= now - timedelta(days=COUNT_DAYS),
+                               Assessment.section != "", Assessment.tier != "out")
                         .group_by(Assessment.section)).all()
     return {section: int(count) for section, count in rows}
 
@@ -164,8 +196,8 @@ def _earlier(session: Session) -> dict:
     return {"watch_names": int(names), "subjects": len([t for t in tracks or [] if isinstance(t, dict)])}
 
 
-def following_view(session: Session, settings) -> dict:
-    """Everything the Following page shows.
+def following_view(session: Session, settings, now: datetime | None = None) -> dict:
+    """Everything the Following page shows, as of `now` (the current time unless a test fixes it).
 
     Returns:
         {"areas": [Area], "general": [Source], "unassigned": [Source], "earlier": {...},
@@ -175,8 +207,8 @@ def following_view(session: Session, settings) -> dict:
     sections = profile_sections(session)
     keys = [s["key"] for s in sections]
     feeds = sorted(session.exec(select(Feed)).all(), key=lambda f: ((f.name or "").casefold(), f.id or 0))
-    sources = _sources(session, feeds, keys)
-    now = _naive(datetime.now(UTC))
+    now = _now(now)
+    sources = _sources(session, feeds, keys, now)
     counts = _area_story_counts(session, now)
     stored_topics = (load_profile(session) or {}).get("topics")
     topics = [t for t in stored_topics if isinstance(t, dict)] if isinstance(stored_topics, list) else []

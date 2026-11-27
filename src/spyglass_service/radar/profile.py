@@ -12,6 +12,7 @@ never becomes an example.
 """
 
 import copy
+import json
 import logging
 import threading
 from datetime import UTC, datetime
@@ -21,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from pydantic import model_validator
 from sqlmodel import Session, or_, select
 
-from spyglass_service.models import Card, Item
+from spyglass_service.models import Card, Feed, Item
 from spyglass_service.radar.models import Assessment, ItemState, RadarDoc, dumps, utcnow
 from spyglass_service.radar.profile_defaults import (  # noqa: F401 -- re-exported for callers
     PROFILE_KEY,
@@ -42,8 +43,10 @@ logger = logging.getLogger(__name__)
 MAX_EXAMPLES = 25
 
 # Every change to the profile reads the stored document, changes one part and saves it all, so two
-# changes at the same moment would lose one. This lock makes them follow each other (Spyglass is one
-# process). It is re-entrant: a profile action that holds it may call the area functions, which take it too.
+# changes at the same moment would lose one. Every writer holds this lock from the read to the save
+# (the Following functions, the Profile page's address, the profile actions, the followed subjects),
+# so they follow each other (Spyglass is one process). It is re-entrant: a writer that holds it may
+# call another one.
 PROFILE_WRITE_LOCK = threading.RLock()
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -117,8 +120,29 @@ def get_profile(session: Session) -> dict | None:
     return copy.deepcopy(load_profile(session))
 
 
+def _drop_stale_area_keys(session: Session, keep: list[str]) -> None:
+    """Remove every area key that is not in `keep` from every source (the caller commits).
+
+    A source left with no key is stored as an empty list (not yet assigned), never as general or null.
+    This runs on every save of the profile, so removing an area by any route leaves no stale key.
+    """
+    for feed in session.exec(select(Feed).where(Feed.areas.isnot(None))).all():  # type: ignore[union-attr]
+        try:
+            keys = json.loads(feed.areas) if feed.areas.strip() else []
+        except ValueError:
+            continue
+        if not isinstance(keys, list) or "*" in keys or all(k in keep for k in keys):
+            continue
+        feed.areas = json.dumps([k for k in keys if k in keep], separators=(",", ":"))
+        feed.updated_at = datetime.now(UTC)
+        session.add(feed)
+
+
 def save_profile(session: Session, doc: object) -> dict:
-    """Validate `doc`, set its version to the stored version plus one, store and return it."""
+    """Validate `doc`, set its version to the stored version plus one, store and return it.
+
+    The same commit removes the keys of areas that no longer exist from every source.
+    """
     clean = validate_profile(doc)
     current = load_profile(session) or {}
     saved = {**clean, "version": int(current.get("version") or 0) + 1}
@@ -129,6 +153,7 @@ def save_profile(session: Session, doc: object) -> dict:
         row.body = dumps(saved)
         row.updated_at = utcnow()
     session.add(row)
+    _drop_stale_area_keys(session, section_keys(saved))
     session.commit()
     return saved
 

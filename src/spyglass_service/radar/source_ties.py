@@ -22,13 +22,15 @@ from spyglass_service.radar.following_errors import (  # noqa: F401 -- re-export
     FollowingError,
     SourceNotFound,
 )
-from spyglass_service.radar.profile import load_profile, section_keys
+from spyglass_service.radar.profile import PROFILE_WRITE_LOCK, load_profile, section_keys
 
 GENERAL = "*"
 # Who is speaking, with the word the page shows for each.
 KIND_LABELS = {"authorities": "Authorities", "organisations": "Organisations",
                "research": "Research", "news": "News", "voices": "Voices"}
 SOURCE_KINDS = tuple(KIND_LABELS)
+# The most areas one source can be tied to (the profile holds at most 20 areas).
+MAX_AREA_KEYS = 20
 
 
 def read_areas(raw: str | None, *, builtin: bool) -> tuple[list[str], bool]:
@@ -70,11 +72,13 @@ def validate_assignment(session: Session, *, areas: list[str] | None,
         return json.dumps([GENERAL])
     if areas is None:
         return json.dumps([]) if general is False else None
+    if len(areas) > MAX_AREA_KEYS:
+        raise FollowingError(f"A source can be tied to at most {MAX_AREA_KEYS} areas.")
     known = _known_keys(session)
     for key in areas:
         if key not in known:
             shown = ", ".join(known) or "none yet"
-            raise FollowingError(f"There is no area with the key {key}. The areas are: {shown}.")
+            raise FollowingError(f"There is no area with the key {str(key)[:40]}. The areas are: {shown}.")
     return json.dumps(list(dict.fromkeys(areas)), separators=(",", ":"))
 
 
@@ -99,15 +103,16 @@ def set_source_areas(session: Session, feed_id: int, *, areas: list[str] | None 
 
     Commits and returns the changed row. With neither argument nothing changes.
     """
-    stored = validate_assignment(session, areas=areas, general=general)
-    feed = _source(session, feed_id)
-    if stored is not None:
-        feed.areas = stored
-        feed.updated_at = datetime.now(UTC)
-        session.add(feed)
-        session.commit()
-        session.refresh(feed)
-    return feed
+    with PROFILE_WRITE_LOCK:  # the keys are checked against the profile and written before it can change
+        stored = validate_assignment(session, areas=areas, general=general)
+        feed = _source(session, feed_id)
+        if stored is not None:
+            feed.areas = stored
+            feed.updated_at = datetime.now(UTC)
+            session.add(feed)
+            session.commit()
+            session.refresh(feed)
+        return feed
 
 
 def set_source_kind(session: Session, feed_id: int, kind: str | None) -> Feed:
@@ -134,35 +139,20 @@ def update_source(session: Session, feed_id: int, *, areas: list[str] | None = N
     """
     if areas is None and general is None and not kind_given:
         raise FollowingError("Give at least one of areas, general or kind.")
-    stored = validate_assignment(session, areas=areas, general=general)
-    if kind_given:
-        validate_kind(kind)
-    feed = _source(session, feed_id)
-    if stored is not None:
-        feed.areas = stored
-    if kind_given:
-        feed.source_kind = kind
-    feed.updated_at = datetime.now(UTC)
-    session.add(feed)
-    session.commit()
-    session.refresh(feed)
-    return feed
-
-
-def strip_area_from_sources(session: Session, key: str) -> int:
-    """Remove `key` from every source tied to it; the caller commits. Returns how many sources changed.
-
-    A source left with no key is stored as an empty list (not yet assigned, never general).
-    """
-    changed = 0
-    for feed in session.exec(select(Feed).where(Feed.areas.isnot(None))).all():  # type: ignore[union-attr]
-        keys, _general = read_areas(feed.areas, builtin=False)
-        if key in keys:
-            feed.areas = json.dumps([k for k in keys if k != key], separators=(",", ":"))
-            feed.updated_at = datetime.now(UTC)
-            session.add(feed)
-            changed += 1
-    return changed
+    with PROFILE_WRITE_LOCK:  # the keys are checked against the profile and written before it can change
+        stored = validate_assignment(session, areas=areas, general=general)
+        if kind_given:
+            validate_kind(kind)
+        feed = _source(session, feed_id)
+        if stored is not None:
+            feed.areas = stored
+        if kind_given:
+            feed.source_kind = kind
+        feed.updated_at = datetime.now(UTC)
+        session.add(feed)
+        session.commit()
+        session.refresh(feed)
+        return feed
 
 
 def count_sources_tied_to(session: Session, key: str) -> int:
