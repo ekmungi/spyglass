@@ -6,11 +6,11 @@ is stored only after one check has passed, as a row made from that check (the sa
 
 import logging
 import tempfile
-from typing import Any
+from typing import Annotated, Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
-from sqlmodel import select
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlmodel import Session, select
 
 from spyglass_service import feed_discovery, feed_registry
 from spyglass_service.collectors.rss import resolve_feed_url
@@ -19,10 +19,12 @@ from spyglass_service.feed_http import classify_feed_error, is_web_feed_address,
 from spyglass_service.feed_registry import NotAFeedError, get_feed, update_feed
 from spyglass_service.feed_removal import remove_feed_with_items
 from spyglass_service.models import Feed
-from spyglass_service.radar import netguard
+from spyglass_service.radar import netguard, source_ties
 from spyglass_service.radar.actions.addresses import PRIVATE, refusal
 from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
+from spyglass_service.radar.following_errors import FollowingError
+from spyglass_service.radar.profile import PROFILE_WRITE_LOCK
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,12 @@ PAGE = "sources"
 # How long one check of a feed may take, and one search of a site for its feeds, in seconds.
 FEED_LIMIT = 25.0
 FIND_LIMIT = 45.0
+# Who speaks in a source (the five kinds of `source_ties.SOURCE_KINDS`, which a test keeps in step).
+KindName = Literal["authorities", "organisations", "research", "news", "voices"]
+# The most areas one source is tied to: there are at most 20 areas.
+MAX_TIED_AREAS = 20
+# An area's key as an input: the action checks that it names an area that exists.
+AreaKey = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 
 
 class _Input(BaseModel):
@@ -51,9 +59,16 @@ class FindInput(UrlInput):
 
 
 class AddInput(UrlInput):
-    """A feed address and, optionally, the name to show for it."""
+    """A feed address and, optionally, the name to show for it, what it is for and who speaks in it.
+
+    `areas` ties it to areas by their keys; `general` makes it serve every area; neither leaves it
+    not yet assigned. `kind` is one of the five kinds.
+    """
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
+    areas: list[AreaKey] | None = Field(default=None, max_length=MAX_TIED_AREAS)
+    general: bool | None = None
+    kind: KindName | None = None
 
 
 class FeedIdInput(_Input):
@@ -75,10 +90,21 @@ class RenameInput(FeedIdInput):
 
 
 def feed_dict(feed: Feed) -> dict:
-    """The part of a feed row an agent needs: number, name, address, kind, switch and last outcome."""
+    """The part of a feed row an agent needs: number, name, address, format (`kind`), switch, last
+    outcome, what it is for (`areas`, `general`) and who speaks in it (`source_kind`)."""
+    keys, general = source_ties.read_areas(feed.areas, builtin=feed.kind in feed_registry.BUILTIN_SOURCES)
     return {"id": feed.id, "name": feed.name, "feed_url": feed.feed_url, "kind": feed.kind,
             "enabled": feed.enabled, "last_fetch_status": feed.last_fetch_status,
-            "last_error": feed.last_error}
+            "last_error": feed.last_error, "areas": keys, "general": general,
+            "source_kind": feed.source_kind}
+
+
+def checked_tie(session: Session, args: AddInput) -> str | None:
+    """The `areas` text to store for a new feed, or None for not yet assigned; a plain refusal otherwise."""
+    try:
+        return source_ties.validate_assignment(session, areas=args.areas, general=args.general)
+    except FollowingError as exc:
+        raise ActionError(str(exc)) from exc
 
 
 def _read_feed(url: str) -> dict:
@@ -187,10 +213,14 @@ def _add(ctx: ActionContext, args: AddInput) -> dict:
     """Check the address once, under the time limit, and add the feed built from that check.
 
     The row is made from the result of the one checked fetch (no second fetch that could stall or
-    disagree); a feed that is already followed is left as it is.
+    disagree); a feed that is already followed is left as it is. Its areas and kind are checked
+    before anything is fetched, and the areas again, under the profile's lock, when the row is
+    written, so an area removed during the fetch is never stored.
     """
     if why := refusal(args.url):
         raise ActionError(why)
+    with ctx.session() as session:
+        checked_tie(session, args)
     try:
         resolved, title, kind = run_within(FEED_LIMIT, _probe, args.url)
     except NotAFeedError as exc:
@@ -200,19 +230,36 @@ def _add(ctx: ActionContext, args: AddInput) -> dict:
     except Exception as exc:  # noqa: BLE001 -- a check never takes the assistant down
         logger.exception("feed check failed for %s", args.url)
         raise ActionError("That address could not be read as a feed.") from exc
-    with ctx.session() as session:
+    with PROFILE_WRITE_LOCK, ctx.session() as session:
         existing = session.exec(select(Feed).where(Feed.feed_url == resolved)).first()
         if existing is not None:
-            return {**feed_dict(existing), "added": False,
-                    "label": "That feed was already added", "detail": existing.name}
+            return _known_feed(session, existing, args)
+        tie = checked_tie(session, args)
         # The same row `add_feed` makes after its own check: a given name is kept over later title checks.
         given = (args.name or "").strip()
         feed = Feed(feed_url=resolved, name=given or title, kind=kind, added_via="manual", enabled=True,
-                    name_overridden=bool(given))
+                    name_overridden=bool(given), areas=tie, source_kind=args.kind)
         session.add(feed)
         session.commit()
         session.refresh(feed)
         return {**feed_dict(feed), "added": True, "label": "Added the feed", "detail": feed.name}
+
+
+def _known_feed(session: Session, feed: Feed, args: AddInput) -> dict:
+    """The answer for a feed that is already in the list: its name stays; given areas, general or
+    kind are applied to it through the shared function the page's address uses."""
+    kind_given = "kind" in args.model_fields_set
+    if args.areas is None and args.general is None and not kind_given:
+        return {**feed_dict(feed), "added": False, "label": "That feed was already added",
+                "detail": feed.name}
+    try:
+        feed = source_ties.update_source(session, feed.id, areas=args.areas, general=args.general,
+                                         kind=args.kind, kind_given=kind_given)
+    except FollowingError as exc:
+        raise ActionError(str(exc)) from exc
+    return {**feed_dict(feed), "added": False,
+            "label": "That feed was already added; what it is for and its kind were set",
+            "detail": feed.name}
 
 
 def _no_feed() -> ActionError:
@@ -260,8 +307,9 @@ register(Action("sources_test_feed", PAGE,
                 "Test whether an address is a working feed; answers works, the feed address it resolves "
                 "to (feed_url), title, items, newest and a reason.",
                 UrlInput, False, _test))
-register(Action("sources_add_feed", PAGE, "Add a feed by its address, after checking that it works.",
-                AddInput, True, _add))
+register(Action("sources_add_feed", PAGE,
+                "Add a feed by its address, after checking that it works; optionally with its name, the "
+                "areas it is for (their keys) or general, and its kind.", AddInput, True, _add))
 register(Action("sources_set_feed_enabled", PAGE, "Switch a feed on or off.", EnabledInput, True, _set_enabled))
 register(Action("sources_rename_feed", PAGE, "Rename a feed.", RenameInput, True, _rename))
 register(Action("sources_remove_feed", PAGE, "Remove a feed and every item collected from it.",

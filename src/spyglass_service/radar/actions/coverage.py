@@ -1,4 +1,7 @@
-"""The coverage list: every enterable element of the Profile, Settings, Sources and Watch pages and the action that serves it.
+"""The coverage list: every enterable element of the Profile, Settings, Following and Watch pages and the action that serves it.
+
+The Following page keeps its internal name "sources". The Watch content now sits on it, in the box
+of the earlier way; its rows keep the page name "watch".
 
 An element without an action is marked "by hand" with the reason for it. A test fails when a listed
 action is not registered, when a by-hand reason is not one of the allowed ones, or when a field the
@@ -36,12 +39,6 @@ def _profile() -> list[Coverage]:
     """The elements of the Profile page."""
     rows = (
         ("The description of you", "profile_set_statement"),
-        ("A section's label and description", "profile_update_section"),
-        ("Add a section", "profile_add_section"),
-        ("Remove a section", "profile_remove_section"),
-        ("Add a topic", "profile_add_topic"),
-        ("A topic's section", "profile_move_topic"),
-        ("Remove a topic", "profile_remove_topic"),
         ("Add something to avoid", "profile_add_avoid"),
         ("Remove something to avoid", "profile_remove_avoid"),
         ("The whole profile, as it is read", "profile_read"),
@@ -71,8 +68,19 @@ def _settings() -> list[Coverage]:
 
 
 def _sources() -> list[Coverage]:
-    """The elements of the Sources page (feeds and From you) and the two reading tools."""
+    """The elements of the Following page (internal name "sources": areas, sources, From you) and the
+    two reading tools."""
     rows = (
+        ("sources", "The Following page as the reader sees it: areas, details and each source's tie",
+         "sources_overview"),
+        ("sources", "Add an area of interest", "profile_add_section"),
+        ("sources", "An area's name and description", "profile_update_section"),
+        ("sources", "Move an area up or down", "profile_move_section"),
+        ("sources", "Remove an area", "profile_remove_section"),
+        ("sources", "Add a detail to an area", "profile_add_detail"),
+        ("sources", "Remove a detail of an area", "profile_remove_detail"),
+        ("sources", "What a source is for: its areas, general, or not yet assigned", "sources_set_areas"),
+        ("sources", "A source's kind", "sources_set_kind"),
         ("sources", "The feed list and each feed's item count", "sources_list"),
         ("sources", "Find the feed of a web page", "sources_find_feed"),
         ("sources", "Test an address as a feed", "sources_test_feed"),

@@ -41,7 +41,8 @@ def test_reading_an_empty_spyglass_says_what_is_missing(ctx) -> None:
     result = _run(ctx, "profile_read")
     assert result.ok
     assert result.result["profile"] is None and result.result["complete"] is False
-    assert result.result["missing"] == ["a description of you", "at least one section for your brief"]
+    assert result.result["missing"] == ["a description of you",
+                                        "at least one area of interest, on the Following page"]
 
 
 def test_the_first_statement_on_an_empty_profile_creates_the_profile(ctx) -> None:
@@ -51,7 +52,7 @@ def test_the_first_statement_on_an_empty_profile_creates_the_profile(ctx) -> Non
     assert stored["statement"] == "I follow robotics." and stored["sections"] == []
     assert stored["version"] == 1
     assert result.result["complete"] is False
-    assert result.result["missing"] == ["at least one section for your brief"]
+    assert result.result["missing"] == ["at least one area of interest, on the Following page"]
 
 
 def test_the_first_section_on_an_empty_profile_creates_the_profile_and_makes_a_key(ctx) -> None:
@@ -74,8 +75,9 @@ def test_a_section_key_can_be_given_and_must_be_new(sample) -> None:
 
 
 def test_a_key_made_from_a_label_is_made_unique(sample) -> None:
+    # Two different names that make the same key; one name twice is refused (an area's name is unique).
     first = _run(sample, "profile_add_section", label="Labs and research!")
-    second = _run(sample, "profile_add_section", label="Labs and research!")
+    second = _run(sample, "profile_add_section", label="Labs and research?")
     keys = [s["key"] for s in _stored(sample)["sections"]]
     assert first.ok and second.ok
     assert len(keys) == len(set(keys))
@@ -88,7 +90,7 @@ def test_the_limits_of_the_profile_are_plain_errors_and_change_nothing(sample) -
     for index in range(20 - len(before["sections"])):
         assert _run(sample, "profile_add_section", label=f"Extra {index}").ok
     full = _run(sample, "profile_add_section", label="One too many")
-    assert not full.ok and "20" in full.error and "section" in full.error
+    assert not full.ok and "20" in full.error and "area" in full.error
     assert len(_stored(sample)["sections"]) == 20
     assert _stored(sample)["statement"] == before["statement"]
 
@@ -105,12 +107,12 @@ def test_a_section_is_updated_by_its_key(sample) -> None:
     assert not nothing.ok and nothing.error
 
 
-def test_removing_a_section_that_topics_use_is_refused_with_a_sentence(sample) -> None:
-    before = _stored(sample)
+def test_removing_a_section_removes_the_topics_that_use_it(sample) -> None:
+    # An area's removal takes its details with it (the reader confirms it through a proposal).
     result = _run(sample, "profile_remove_section", key="models")
-    assert not result.ok
-    assert "New model releases" in result.error and "Open-weights models" in result.error
-    assert _stored(sample) == before
+    assert result.ok and result.result["details_removed"] == 2
+    stored = _stored(sample)
+    assert all(t["name"] not in ("New model releases", "Open-weights models") for t in stored["topics"])
 
 
 def test_a_section_without_topics_can_be_removed_even_the_last_one(ctx) -> None:
@@ -122,12 +124,11 @@ def test_a_section_without_topics_can_be_removed_even_the_last_one(ctx) -> None:
     assert not _run(ctx, "profile_remove_section", key="only").ok
 
 
-def test_the_last_section_is_refused_only_while_topics_point_at_it(ctx) -> None:
+def test_the_last_section_goes_with_the_topics_that_point_at_it(ctx) -> None:
     _run(ctx, "profile_add_section", label="Only")
     assert _run(ctx, "profile_add_topic", name="Surgical robots", section="only").ok
-    assert not _run(ctx, "profile_remove_section", key="only").ok
-    assert _run(ctx, "profile_remove_topic", name="surgical robots").ok
     assert _run(ctx, "profile_remove_section", key="only").ok
+    assert _stored(ctx)["sections"] == [] and _stored(ctx)["topics"] == []
 
 
 def test_topics_are_added_moved_and_removed(sample) -> None:

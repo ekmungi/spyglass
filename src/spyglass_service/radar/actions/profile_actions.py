@@ -3,16 +3,20 @@
 Each write loads the stored profile (or starts an empty one), changes one part and saves it
 through `save_profile`, the function the page's own address uses, so the same limits apply. A
 profile may be stored incomplete; the answer of every write says what is still missing.
+
+The Profile page holds the text about the reader and the lines to leave out. The areas of interest
+and their details are kept on the Following page, so their actions are in `area_actions.py`. The
+three topic actions below change topics without an area; no page shows those any more, so they
+belong to no page an assistant works on ("topics") and stay only for outside programs.
 """
 
 from collections.abc import Callable
 from functools import wraps
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session
 
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
-from spyglass_service.radar.areas import make_area_key
 from spyglass_service.radar.profile import (
     PROFILE_WRITE_LOCK,
     ProfileError,
@@ -22,11 +26,13 @@ from spyglass_service.radar.profile import (
 )
 
 PAGE = "profile"
+# The page of the topic actions: no page shows a topic without its area, so no assistant runs them.
+TOPICS_PAGE = "topics"
 # The same limits as the profile document (radar/profile.py); named here to say them in plain words.
-MAX_STATEMENT, MAX_SECTIONS, MAX_TOPICS, MAX_AVOID = 2000, 20, 100, 50
-# What is missing from a profile that is not complete, in the words the Profile page uses.
+MAX_STATEMENT, MAX_TOPICS, MAX_AVOID = 2000, 100, 50
+# What is missing from a profile that is not complete, in the words of the pages that fill it in.
 _NEED_STATEMENT = "a description of you"
-_NEED_SECTION = "at least one section for your brief"
+_NEED_SECTION = "at least one area of interest, on the Following page"
 
 
 # Every write reads the stored profile, changes one part and saves it all, so two writes at the
@@ -59,35 +65,6 @@ class StatementInput(_Input):
     """The text that describes the reader."""
 
     statement: str = Field(min_length=1, max_length=MAX_STATEMENT)
-
-
-class AddSectionInput(_Input):
-    """A new section: a label, an optional description and an optional key."""
-
-    label: str = Field(min_length=1, max_length=200)
-    description: str = Field(default="", max_length=600)
-    key: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,31}$")
-
-
-class UpdateSectionInput(_Input):
-    """Changes to one section, found by its key. At least one of label and description is given."""
-
-    key: str = Field(min_length=1, max_length=32)
-    label: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=600)
-
-    @model_validator(mode="after")
-    def _something_changes(self) -> "UpdateSectionInput":
-        """At least one part must be given, or there is nothing to do."""
-        if self.label is None and self.description is None:
-            raise ValueError("give a new label, a new description or both")
-        return self
-
-
-class SectionKeyInput(_Input):
-    """A section, by its key."""
-
-    key: str = Field(min_length=1, max_length=32)
 
 
 class TopicInput(_Input):
@@ -125,9 +102,14 @@ def _missing(doc: dict | None) -> list[str]:
     return need
 
 
+def profile_state(doc: dict | None) -> dict:
+    """Whether a profile is complete and what it still misses, without any of its text."""
+    return {"complete": profile_complete(doc), "missing": _missing(doc)}
+
+
 def _answer(doc: dict | None) -> dict:
     """The profile with whether it is complete and what is missing."""
-    return {"profile": doc, "complete": profile_complete(doc), "missing": _missing(doc)}
+    return {"profile": doc, **profile_state(doc)}
 
 
 def _load(session: Session) -> dict:
@@ -171,47 +153,6 @@ def _set_statement(ctx: ActionContext, args: StatementInput) -> dict:
     with ctx.session() as session:
         doc = _load(session)
         doc["statement"] = args.statement
-        return _store(session, doc)
-
-
-def _add_section(ctx: ActionContext, args: AddSectionInput) -> dict:
-    """Add a section (making its key from the label when none is given)."""
-    with ctx.session() as session:
-        doc = _load(session)
-        keys = _section_keys(doc)
-        if len(keys) >= MAX_SECTIONS:
-            raise ActionError(f"A profile holds at most {MAX_SECTIONS} sections.")
-        if args.key and args.key in keys:
-            raise ActionError(f"A section with the key {args.key} already exists.")
-        key = args.key or make_area_key(args.label, keys)
-        doc["sections"].append({"key": key, "label": args.label, "description": args.description})
-        return _store(session, doc)
-
-
-def _update_section(ctx: ActionContext, args: UpdateSectionInput) -> dict:
-    """Change the label or the description of one section."""
-    with ctx.session() as session:
-        doc = _load(session)
-        section = next((s for s in doc["sections"] if s["key"] == args.key), None)
-        if section is None:
-            _check_section(doc, args.key)
-        if args.label is not None:
-            section["label"] = args.label
-        if args.description is not None:
-            section["description"] = args.description
-        return _store(session, doc)
-
-
-def _remove_section(ctx: ActionContext, args: SectionKeyInput) -> dict:
-    """Remove a section; refused while topics still point at it (the last section may go otherwise)."""
-    with ctx.session() as session:
-        doc = _load(session)
-        _check_section(doc, args.key)
-        using = [t["name"] for t in doc["topics"] if t.get("section") == args.key]
-        if using:
-            raise ActionError(f"These topics still use the section {args.key}: {', '.join(using)}. "
-                              "Move them to another section or remove them first.")
-        doc["sections"] = [s for s in doc["sections"] if s["key"] != args.key]
         return _store(session, doc)
 
 
@@ -274,24 +215,32 @@ def _remove_avoid(ctx: ActionContext, args: AvoidInput) -> dict:
         return _store(session, doc)
 
 
-for _name, _summary, _model, _writes, _run in (
-    ("profile_read", "Read the profile: who the reader is, the sections, topics and things to avoid, "
-     "and whether anything is still missing.", NoInput, False, _read),
-    ("profile_set_statement", "Set the description of the reader. Creates the profile if there is none.",
-     StatementInput, True, _set_statement),
-    ("profile_add_section", "Add a section of the brief, with a label and a short description.",
-     AddSectionInput, True, _add_section),
-    ("profile_update_section", "Change the label or the description of a section, found by its key.",
-     UpdateSectionInput, True, _update_section),
-    ("profile_remove_section", "Remove a section. Refused while topics still point at it.",
-     SectionKeyInput, True, _remove_section),
-    ("profile_add_topic", "Add a topic to follow, optionally in a section (by its key).",
+class SectionKeyInput(_Input):
+    """An area, by its key: the input the area removal took when it was a Profile action."""
+
+    key: str = Field(min_length=1, max_length=32)
+
+
+def _remove_section(ctx: ActionContext, args: SectionKeyInput) -> dict:
+    """Remove an area through the Following page's action; kept so that older callers keep working."""
+    from spyglass_service.radar.actions.area_actions import _remove  # noqa: PLC0415 -- avoids an import cycle
+
+    return _remove(ctx, args)
+
+
+for _name, _page, _summary, _model, _writes, _run in (
+    ("profile_read", PAGE, "Read the profile: who the reader is, the areas of interest with their "
+     "details, the things to leave out, and whether anything is still missing.", NoInput, False, _read),
+    ("profile_set_statement", PAGE, "Set the description of the reader. Creates the profile if there "
+     "is none.", StatementInput, True, _set_statement),
+    ("profile_add_topic", TOPICS_PAGE, "Add a topic to follow, optionally in a section (by its key).",
      TopicInput, True, _add_topic),
-    ("profile_move_topic", "Move a topic to another section (an empty section means none).",
+    ("profile_move_topic", TOPICS_PAGE, "Move a topic to another section (an empty section means none).",
      TopicInput, True, _move_topic),
-    ("profile_remove_topic", "Remove a topic by its name.", TopicNameInput, True, _remove_topic),
-    ("profile_add_avoid", "Add something to leave out of the brief.", AvoidInput, True, _add_avoid),
-    ("profile_remove_avoid", "Remove something from the list of things to leave out.",
+    ("profile_remove_topic", TOPICS_PAGE, "Remove a topic by its name.", TopicNameInput, True,
+     _remove_topic),
+    ("profile_add_avoid", PAGE, "Add something to leave out of the brief.", AvoidInput, True, _add_avoid),
+    ("profile_remove_avoid", PAGE, "Remove something from the list of things to leave out.",
      AvoidInput, True, _remove_avoid),
 ):
-    register(Action(_name, PAGE, _summary, _model, _writes, _serial(_run) if _writes else _run))
+    register(Action(_name, _page, _summary, _model, _writes, _serial(_run) if _writes else _run))
