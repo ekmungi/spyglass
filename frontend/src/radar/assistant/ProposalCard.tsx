@@ -72,6 +72,8 @@ export function ProposalCard({
                 onClick={() => toggle(item.index)}
               >
                 {item.label}
+                {item.tag && <span className="r-prop__tag">{item.tag}</span>}
+                {item.checks && item.checks.length > 0 && <span className="r-prop__checks">{item.checks.join(', ')}</span>}
               </button>
             ))}
           </div>

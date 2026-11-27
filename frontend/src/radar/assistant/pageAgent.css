@@ -22,6 +22,12 @@
   background: var(--surface);
   border-bottom: 1px solid var(--rule);
 }
+.r-assist__slow {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
 .r-assist__scope strong {
   color: var(--ink);
   font-weight: 600;
@@ -85,6 +91,34 @@
 .r-prop__chips .r-chip:disabled {
   opacity: 0.7;
   cursor: default;
+}
+/* A source's kind on its chip: the same small text tag the Following page shows beside a source. */
+.r-prop__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: var(--space-2);
+  padding: 0 7px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* The checks that passed, as one muted line under the name of the source; the chip grows to hold it. */
+.r-prop__chips .r-chip:has(.r-prop__checks) {
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: 6px;
+  text-align: left;
+}
+.r-prop__checks {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: var(--text-2xs);
 }
 .r-prop > .r-btn {
   margin-top: var(--space-3);

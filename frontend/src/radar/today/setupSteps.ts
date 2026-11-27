@@ -39,7 +39,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   {
     name: 'Sources for your areas',
     why: 'The assistant proposes trusted sources for each of your areas, and checks that Spyglass can read every one before it offers it. Nothing is searched for on the web at random.',
-    what: 'select the sources you want. You can also add a source yourself on the Following page.',
+    what: 'select the sources you want. You can also add a source yourself on the Following page. Looking the sources up can take a few minutes.',
     button: 'Find sources',
     currentText: 'Not started',
   },

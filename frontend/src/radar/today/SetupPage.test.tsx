@@ -122,6 +122,7 @@ describe('SetupPage', () => {
     expect(within(steps[2]).getByText(/An area of interest is a broad field you want to keep up with/)).toBeInTheDocument()
     expect(within(steps[3]).getByText(/proposes trusted sources for each of your areas/)).toBeInTheDocument()
     expect(within(steps[3]).getByText(/add a source yourself on the Following page/)).toBeInTheDocument()
+    expect(within(steps[3]).getByText(/Looking the sources up can take a few minutes\./)).toBeInTheDocument()
     expect(within(steps[4]).getByText(/It starts by itself when step 4 is done/)).toBeInTheDocument()
     steps.forEach((step) => expect(within(step).getByText('What you do:')).toBeInTheDocument())
   })

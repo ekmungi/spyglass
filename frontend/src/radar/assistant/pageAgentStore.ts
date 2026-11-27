@@ -109,6 +109,14 @@ export function openPageAgentWith(page: AgentName, content: string, options: { f
   navigate(routeOfAgent(page))
 }
 
+/**
+ * Go to a page with its panel open on a new conversation and nothing sent. An empty first message only
+ * asks for the new conversation (it is started unless the present one is empty); the panel sends nothing.
+ */
+export function openPageAgentFresh(page: AgentName): void {
+  openPageAgentWith(page, '', { fresh: true })
+}
+
 /** Ask the Settings page to show one of its tabs (also when its address already names that tab). */
 export function requestSettingsTab(tab: string): void {
   set({ settingsTab: { tab, token: (state.settingsTab?.token ?? 0) + 1 } })

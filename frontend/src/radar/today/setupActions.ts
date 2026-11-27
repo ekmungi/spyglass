@@ -1,6 +1,6 @@
 // What each set-up button does. Each is one small named function. Step 2 and step 4 open the page's
 // assistant and send its first message; step 3 opens the assistant and lets it invite the reader.
-import { focusPageAgent, openPageAgentWith } from '../assistant/pageAgentStore'
+import { openPageAgentFresh, openPageAgentWith } from '../assistant/pageAgentStore'
 import { navigate } from '../router'
 
 /** Step 1: go to the AI engines tab of Settings, where an engine is chosen and its key pasted. */
@@ -20,12 +20,12 @@ export function startInterview(): void {
 }
 
 /**
- * Step 3: go to the Following page with its assistant open and its composer ready. Nothing is sent: the
- * empty panel invites the reader to name areas or to ask for some.
+ * Step 3: go to the Following page with its assistant open on a new conversation. Nothing is sent: the
+ * empty panel invites the reader to name areas or to ask for some. The conversation is new each time, so
+ * a reader who comes back to this step does not meet the old talk.
  */
 export function chooseAreas(): void {
-  focusPageAgent('sources')
-  navigate({ name: 'following' })
+  openPageAgentFresh('sources')
 }
 
 /**

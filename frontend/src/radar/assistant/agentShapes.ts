@@ -30,7 +30,14 @@ function cleanGroup(value: unknown): ProposalGroup | null {
   const items: ProposalGroup['items'] = []
   for (const entry of value.items) {
     if (!isObject(entry) || !Number.isInteger(entry.index) || !isText(entry.label)) return null
-    items.push({ index: entry.index as number, label: entry.label, detail: isText(entry.detail) ? entry.detail : null, selected: entry.selected === true })
+    items.push({
+      index: entry.index as number,
+      label: entry.label,
+      detail: isText(entry.detail) ? entry.detail : null,
+      selected: entry.selected === true,
+      tag: isText(entry.tag) ? entry.tag : null,
+      checks: Array.isArray(entry.checks) ? entry.checks.filter((check): check is string => isText(check) && check.trim() !== '') : [],
+    })
   }
   return { label: value.label, items }
 }

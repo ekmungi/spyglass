@@ -34,6 +34,9 @@ const INTRO_TEXTS: Record<string, string> = {
   sources: 'Name the areas you want to follow, or ask me to suggest some.',
 }
 
+/** What the Following assistant's panel says while it works: it looks sites up one after another. */
+export const LOOKUP_SLOW_TEXT = 'Looking the sources up can take a few minutes.'
+
 const PLACEHOLDERS: Record<string, string> = {
   profile: 'Answer, or say what to change',
   sources: 'Name an area, paste an address, or attach a file',
@@ -223,6 +226,7 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
         )}
       </header>
       {agent && <ScopeLine page={page} />}
+      {agent === 'sources' && conversation.streaming && <p className="r-assist__slow">{LOOKUP_SLOW_TEXT}</p>}
       <div className="r-assist__thread" ref={threadRef}>
         {agent && conversation.noEngine && (
           <div className="r-assist__empty">

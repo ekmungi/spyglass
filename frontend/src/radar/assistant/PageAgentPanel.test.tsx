@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
 import { aMessage, aProposal, aStep, aThread, json, openStream, serveAgents, sse } from './agentTestKit'
 import { NO_AGENT_TEXT, PageAgentPanel } from './PageAgentPanel'
-import { getPageAgentState, openPageAgentWith, resetPageAgentState } from './pageAgentStore'
+import { getPageAgentState, openPageAgentFresh, openPageAgentWith, resetPageAgentState } from './pageAgentStore'
 import * as signal from './pageSignal'
 
 beforeEach(() => {
@@ -157,6 +157,37 @@ describe('PageAgentPanel conversation', () => {
     // The earlier conversation is not on screen any more.
     expect(screen.queryByText('Earlier talk.')).toBeNull()
     expect(service.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(1)
+  })
+
+  it('starts a new conversation and sends nothing when a fresh start is asked for without a message', async () => {
+    const service = serveAgents({
+      thread: aThread('sources', [aMessage({ id: 1, role: 'user', content: 'Earlier talk.' })]),
+      fresh: { ...aThread('sources'), id: 8 },
+    })
+    act(() => openPageAgentFresh('sources'))
+    render(<PageAgentPanel page="sources" />)
+    expect(await screen.findByText('Name the areas you want to follow, or ask me to suggest some.')).toBeInTheDocument()
+    expect(screen.queryByText('Earlier talk.')).toBeNull()
+    expect(service.calls.filter((call) => call.endsWith('/thread'))).toHaveLength(2)
+    expect(service.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(0)
+    expect(getPageAgentState().queued).toBeNull()
+  })
+
+  it('says in one sentence that looking sources up can take a few minutes, while the Following assistant is still answering', async () => {
+    serveAgents({ thread: aThread('sources'), messages: () => openStream() })
+    window.history.replaceState(null, '', '/#/following')
+    render(<PageAgentPanel page="sources" />)
+    expect(screen.queryByText('Looking the sources up can take a few minutes.')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Find sources for my areas.' }))
+    expect(await screen.findByText('Looking the sources up can take a few minutes.')).toBeInTheDocument()
+  })
+
+  it('does not say it on the Profile assistant', async () => {
+    serveAgents({ thread: aThread('profile'), messages: () => openStream() })
+    render(<PageAgentPanel page="profile" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Help me introduce myself.' }))
+    await screen.findByText(/Working/)
+    expect(screen.queryByText('Looking the sources up can take a few minutes.')).toBeNull()
   })
 
   it('sends a queued message at once, with no new conversation, when the conversation is still empty', async () => {

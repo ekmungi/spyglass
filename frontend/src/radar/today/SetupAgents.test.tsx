@@ -46,17 +46,19 @@ describe('SetupPage opens the assistants', () => {
     expect(getPageAgentState().queued).toBeNull()
   })
 
-  it('opens Following with its panel open, sends nothing, and shows the invitation to name areas', async () => {
+  it('opens Following on a new conversation, sends nothing, and shows the invitation to name areas', async () => {
     const service = serveAgents({ thread: aThread('sources') })
     render(<SetupPage state={INTRODUCED} />)
     fireEvent.click(screen.getByRole('button', { name: 'Choose areas' }))
     expect(window.location.hash).toBe('#/following')
     expect(getPageAgentState().open.sources).toBe(true)
-    expect(getPageAgentState().queued).toBeNull()
+    // An empty first message that asks for a new conversation: the panel starts one and sends nothing.
+    expect(peekQueuedMessage('sources')).toEqual({ content: '', fresh: true })
     cleanup()
     render(<PageAgentPanel page="sources" />)
     expect(await screen.findByText('Name the areas you want to follow, or ask me to suggest some.')).toBeInTheDocument()
     expect(service.lastMessage()).toBeNull()
+    expect(getPageAgentState().queued).toBeNull()
   })
 
   it('opens Following on a new conversation with the request to propose sources for the areas that have none', async () => {

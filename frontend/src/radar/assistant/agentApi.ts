@@ -21,6 +21,10 @@ export interface ProposalItem {
   label: string
   detail: string | null
   selected: boolean
+  /** The source's kind word, written by the service on a feed chip; null when there is none. */
+  tag?: string | null
+  /** The checks that passed for a source, such as "feed found" and "12 items"; empty when there are none. */
+  checks?: string[]
 }
 
 export interface ProposalGroup {
