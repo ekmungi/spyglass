@@ -134,6 +134,27 @@ def test_the_settings_file_says_a_key_is_never_handled():
     assert "You never handle a key" in text and "no tool that reads web pages" in text
 
 
+def test_the_settings_file_uses_the_words_of_the_present_pages_and_reviews_on_request():
+    flat = " ".join(load_instructions(AGENTS["settings"]).split())
+    assert "the Following page" in flat and "the Sources page" not in flat
+    assert "the sections, the topics" not in flat
+    # The setting nothing reads is named only to say that it is never offered.
+    assert flat.count("relevance_threshold") == 1 and "Never offer relevance_threshold" in flat
+    assert "## When the reader asks how you would improve the settings" in flat
+    assert "when the settings fit, say so and offer no proposal" in flat
+
+
+def test_the_following_file_offers_details_every_working_source_and_two_reviews():
+    flat = " ".join(load_instructions(AGENTS["sources"]).split())
+    for words in ("Ask no question first", "An area of interest is a broad field you want to follow",
+                  'into the item\'s "options"', "never ask about them and never require one",
+                  "Put every feed that worked into the proposal", "More that passed the test",
+                  "Never list further sources in your words", "at most 40 actions",
+                  "### When the reader asks how you would improve the areas", "sources_area_stories",
+                  "### When the reader asks how you would improve the sources"):
+        assert words in flat, words
+
+
 def test_the_installer_ships_the_instruction_files():
     spec = importlib.util.spec_from_file_location("harvest", ROOT / "installer" / "harvest.py")
     harvest = importlib.util.module_from_spec(spec)
