@@ -1,6 +1,7 @@
 // The "How Spyglass works" group in reading order, with lookup and search helpers for the Help page. The content
 // lives in topicsStories.ts, topicsAi.ts and topicsData.ts.
 import { PAGE_ASSISTANTS, PROFILE_USE, WHICH_AI } from './topicsAi'
+import { AREAS_AND_SOURCES } from './topicsAreas'
 import { DATA_KEPT, LEAVES_COMPUTER } from './topicsData'
 import { READING_ITEM, SEND_IN, STORY_TO_BRIEF, WATCH_LIST } from './topicsStories'
 import type { DescriptionBlock, HelpTopic, HelpTopicGroup } from './types'
@@ -8,6 +9,7 @@ import type { DescriptionBlock, HelpTopic, HelpTopicGroup } from './types'
 /** Every topic, in the order the page shows them: the path of a story first, then the AI, then your data. */
 export const HELP_TOPICS: HelpTopic[] = [
   STORY_TO_BRIEF,
+  AREAS_AND_SOURCES,
   PROFILE_USE,
   WHICH_AI,
   PAGE_ASSISTANTS,
@@ -28,7 +30,7 @@ export const WHICH_AI_TOPIC = WHICH_AI.id
 export const TOPIC_GROUP: HelpTopicGroup = {
   id: 'how-it-works',
   heading: 'How Spyglass works',
-  intro: 'How the parts connect: each topic gives the answer first, then a chart of the steps and who does each one.',
+  intro: 'How the parts connect: each one gives the answer first, then a chart of the steps and who does each one.',
   topics: HELP_TOPICS,
 }
 

@@ -37,12 +37,12 @@ export const READING_GROUP: HelpGroup = {
       steps: [
         'Open {{Feed}}. Type in the search box; it looks in titles, summaries and full text.',
         'In the first row of tabs press {{Everything}}, {{Missed}}, {{Saved}}, {{From you}} or {{To file}} (shown only when filing is set up).',
-        'In the second row of tabs press {{All sections}}, or one section to see only that section.',
+        'In the second row of tabs press {{All areas}}, or one area to see only that area.',
         'Press the filter icon {{Filters}} at the right of the search box for the kind of item, {{Show filtered-out items}} and {{Filed}}.',
       ],
       next: 'The address changes with each filter, so the same view can be bookmarked or opened again.',
       target: { name: 'feed', params: {} },
-      keywords: ['search', 'missed', 'saved', 'filter', 'section', 'tabs'],
+      keywords: ['search', 'missed', 'saved', 'filter', 'area', 'areas', 'section', 'tabs'],
     },
     {
       id: 'reading-width-and-font',
@@ -79,7 +79,7 @@ export const TUNING_GROUP: HelpGroup = {
       steps: ['Open the article, open {{More}} and choose {{Follow subjects from this article}}.', 'Tick the subjects in {{Follow more like this}} and confirm.'],
       next: 'Spyglass reads the article, lists the subjects it found, and searches the news for each one you keep.',
       target: { name: 'following' },
-      keywords: ['subjects', 'topics', 'follow'],
+      keywords: ['subjects', 'follow'],
     },
     {
       id: 'edit-your-profile',
@@ -87,13 +87,15 @@ export const TUNING_GROUP: HelpGroup = {
       purpose: 'Say who you are and what you need to know, so everything is judged against it.',
       steps: [
         'Open {{Profile}}.',
-        'Open the tabs {{About you}}, {{Sections}}, {{Topics}} and {{Leave out}} and edit what you want.',
+        'Open the {{About you}} tab and write who you are and what you need to know, or press {{Assistant for this page}} and let it interview you and draft the text.',
+        'Open the {{Leave out}} tab and list the kinds of material you never want in your brief.',
         'Open the {{Your projects}} tab and write one line about each project the assistant may mention.',
         'Press {{Save profile}}, on any tab. It saves the project lines too, together with the rest of the profile.',
+        'Your areas of interest and their details are not on this page: add and change them on the Following page.',
       ],
-      next: 'Changes to the profile take effect from the next collection onward.',
+      next: 'Changes to the profile take effect from the next collection onward. If the profile was changed elsewhere since you opened the page, Spyglass says so and offers {{Reload the profile}}; what you typed stays until you choose it.',
       target: { name: 'profile' },
-      keywords: ['interests', 'sections', 'projects'],
+      keywords: ['interests', 'about you', 'projects', 'leave out'],
     },
   ],
 }

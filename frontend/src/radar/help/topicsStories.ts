@@ -12,43 +12,43 @@ export const STORY_TO_BRIEF: HelpTopic = {
     {
       name: 'Sources supply stories',
       by: 'spyglass',
-      text: 'About every two hours it reads your feeds and followed subjects, and about once a day your watch list.',
+      text: 'About every two hours it reads your sources. Searches you set up earlier run too, the watch names once a day.',
       alongside: { name: 'You send things in', by: 'you', text: 'A link or file you add yourself is stored at once and judged straight away.' },
     },
     { name: 'New stories are stored', by: 'spyglass', text: 'Each new story is stored once. Stories from a feed you switched off are dropped.' },
-    { name: 'A quick first score', by: 'ai', text: 'An AI model reads the title and first lines of up to twenty stories at a time and scores each against your profile.' },
+    { name: 'A quick first score', by: 'ai', text: 'An AI model reads the title and first lines of up to twenty stories at a time and scores each against your profile and areas.' },
     { name: 'A closer reading', by: 'ai', text: 'Stories with a high enough score, and all you sent in, are fetched in full, summarised and scored again.' },
     { name: 'Spyglass sorts each story', by: 'spyglass', text: 'The final score sets its tier. Stories judged not relevant stay out of the Feed unless you ask to see them.' },
     {
       name: 'The brief is written',
       by: 'spyglass',
-      text: 'At the brief time, 06:30 unless you changed it, it picks the best stories of the last four days into fixed sections.',
+      text: 'At the brief time, 06:30 unless you changed it, it picks the best stories of the last four days into fixed parts.',
       alongside: { name: 'The opening is written', by: 'ai', text: 'An AI model writes two opening sentences. Without a working engine, Spyglass writes a plain opening itself.' },
     },
-    { name: 'You read Today', by: 'you', text: 'Today shows the brief in sections and ends with "You are caught up". The Feed shows every story that passed.' },
+    { name: 'You read Today', by: 'you', text: 'Today shows the brief in parts and ends with "You are caught up". The Feed shows every story that passed.' },
   ],
   description: [
     {
       kind: 'text',
-      text: 'Stories come from four places. Your feeds are read about every two hours while Spyglass runs, and so are Hacker News and the community papers when you have added them. Your followed subjects are searched in the news at the same rate. The names on your watch list are searched about once a day. Links, files and pages that you send in arrive when you send them.',
+      text: 'Stories come from three places. Your feeds are read about every two hours while Spyglass runs, and so are Hacker News and the community papers when you have added them. Links, files and pages that you send in arrive when you send them. If your data folder already has followed subjects or watch names, they are searched in the news too: the subjects at the same rate as the feeds, the names about once a day.',
     },
     {
       kind: 'text',
-      text: 'Spyglass judges nothing until it is set up. It needs an AI engine, a profile with text about you and at least one section, and at least one source. Until then it does not read your feeds and writes no brief, but a link you send in is stored.',
+      text: 'Spyglass judges nothing until it is set up. It needs an AI engine, a few words about you, at least one area of interest and at least one source. Until then it does not read your feeds and writes no brief, but a link you send in is stored.',
     },
     {
       kind: 'text',
-      text: 'The brief draws only on stories published in the last four days. A story that was in one of the last fourteen briefs is not shown again, and a story you voted "less like this" is left out. Each section has a fixed ceiling, so a quiet day gives a short brief.',
+      text: 'The brief draws only on stories published in the last four days. A story that was in one of the last fourteen briefs is not shown again, and a story you voted "less like this" is left out. Each part has a fixed ceiling, so a quiet day gives a short brief.',
     },
     {
       kind: 'table',
-      caption: 'The sections of the brief, in the order Today shows them',
-      head: ['Section', 'What it holds'],
+      caption: 'The parts of the brief, in the order Today shows them',
+      head: ['Part', 'What it holds'],
       rows: [
-        ['Top stories', 'The few stories most worth knowing today, with no more than three from one section of your profile.'],
+        ['Top stories', 'The few stories most worth knowing today, with no more than three from one of your areas.'],
         ['On your watch list', 'Stories that name a company or regulator you watch.'],
         ['Worth knowing', 'The next best stories after the top ones.'],
-        ['Papers', 'A small section for papers that match a section of your profile and score high.'],
+        ['Papers', 'A small part for papers that match one of your areas and score high.'],
         ['From you', 'What you sent in since the previous brief.'],
         ['Skim', 'Headlines only, the next best stories after Worth knowing.'],
       ],
@@ -60,10 +60,10 @@ export const STORY_TO_BRIEF: HelpTopic = {
   ],
   links: [
     { label: 'Open Today', target: { name: 'today' } },
-    { label: 'Open Sources', target: { name: 'following' } },
+    { label: 'Open Following', target: { name: 'following' } },
   ],
-  related: ['where-your-profile-is-used', 'which-ai-does-what'],
-  keywords: ['collect', 'judge', 'score', 'brief', 'feed', 'tier', 'sources', 'flow'],
+  related: ['how-areas-and-sources-fit', 'where-your-profile-is-used', 'which-ai-does-what'],
+  keywords: ['collect', 'judge', 'score', 'brief', 'feed', 'tier', 'sources', 'areas', 'flow'],
 }
 
 export const SEND_IN: HelpTopic = {
@@ -77,7 +77,7 @@ export const SEND_IN: HelpTopic = {
     { name: 'The item is stored', by: 'spyglass', text: 'The item exists at once, marked as from you, with the page title if a quick look finds one.' },
     { name: 'Spyglass reads the page', by: 'spyglass', text: 'It fetches the page text. If you pasted text, added a file or used the extension, it takes your copy instead.' },
     { name: 'An AI model judges it', by: 'ai', text: 'Everything you send in is read and scored, and is never placed lower than notable.' },
-    { name: 'It shows under From you', by: 'spyglass', text: 'The item appears in the Feed under From you, and in the next brief in its From you section.' },
+    { name: 'It shows under From you', by: 'spyglass', text: 'The item appears in the Feed under From you, and in the next brief in the part called From you.' },
   ],
   description: [
     {
@@ -112,11 +112,11 @@ export const SEND_IN: HelpTopic = {
 
 export const WATCH_LIST: HelpTopic = {
   id: 'how-the-watch-list-works',
-  title: 'The watch list',
-  answer: 'The watch list follows organisations by name and subjects by search text, and gathers what the news says about them.',
+  title: 'Names and searches (the earlier way)',
+  answer: 'Names and searches are the earlier way to follow things, and the Following page shows them only for a data folder that already has them.',
   flowLabel: 'How the watch list finds and shows stories',
   flow: [
-    { name: 'You add names and subjects', by: 'you', text: 'You add names, which are organisations, people or publications, and subjects, which are search text. You can also accept suggestions.' },
+    { name: 'You add names and subjects', by: 'you', text: 'You add names, which are organisations, people or publications, and subjects, which are search text.' },
     {
       name: 'Subjects are searched',
       by: 'spyglass',
@@ -124,36 +124,26 @@ export const WATCH_LIST: HelpTopic = {
       alongside: { name: 'Names are searched', by: 'spyglass', text: 'About once a day, Google News is searched for each name that is not paused.' },
     },
     { name: 'New stories are stored', by: 'spyglass', text: 'What the searches find is stored like any other story and judged against your profile.' },
-    { name: 'Stories are linked', by: 'spyglass', text: 'A story is linked to a name when its search found it, or when the judged story names that organisation.' },
-    { name: 'Finds appear in three places', by: 'spyglass', text: 'The Watch page counts the week, the Feed can show one group, and companies and regulators fill a section of the brief.' },
-    {
-      name: 'Suggestions are refreshed',
-      by: 'ai',
-      text: 'Each collection, Spyglass suggests organisations that keep appearing in your news. You accept or dismiss each one.',
-      alongside: { name: 'A review on request', by: 'ai', text: 'When you ask, an AI model reviews the list for names that stay quiet and organisations that are missing.' },
-    },
+    { name: 'Finds appear in three places', by: 'spyglass', text: 'The Watch page counts the week, the Feed can show one group, and companies and regulators fill a part of the brief.' },
+    { name: 'Suggestions are offered', by: 'ai', text: 'Spyglass suggests organisations that keep appearing in your news. You accept or dismiss each one.' },
   ],
   description: [
     {
       kind: 'text',
-      text: 'A name is searched by its own name. A subject has search text of its own and belongs to one section of your profile. The topics of your profile are not searched. Only subjects you follow and names you added are.',
+      text: 'This is the earlier way to follow things. Set-up, adding an area and the assistants never create a name to watch or a subject, so a new data folder has none. A data folder that already has them keeps them and searches them as before. The Following page then shows them in a box that is closed at first, with the watch list inside.',
     },
     {
       kind: 'text',
-      text: 'A name that you paused is kept but not searched. A new name is searched for the first time at the next daily search.',
+      text: 'A name is searched by its own name. A subject has search text of its own and belongs to one area. The details of your areas are never searched. Only the subjects you follow and the names you added are.',
     },
     {
       kind: 'text',
-      text: 'Only stories that name a watched company or regulator fill the brief section On your watch list. Labs and publications you watch are searched too, but their stories go to the ordinary sections. Every find is also judged by the same profile as any other story, so a find that is not relevant is not promoted.',
-    },
-    {
-      kind: 'text',
-      text: 'An AI model helps Spyglass tell organisations from products and people when it chooses suggestions. A suggested name is never added to the watch list until you accept it.',
+      text: 'Only stories that name a watched company or regulator fill the part of the brief called On your watch list. Every find is judged by the same profile as any other story, so a find that is not relevant is not promoted. A suggested name is never added until you accept it.',
     },
   ],
-  links: [{ label: 'Open the Watch tab', target: { name: 'following' } }],
-  related: ['how-a-story-reaches-your-brief', 'what-the-page-assistants-can-do'],
-  keywords: ['watch', 'names', 'subjects', 'follow', 'organisations', 'companies', 'regulator', 'search', 'news'],
+  links: [{ label: 'Open Following', target: { name: 'following' } }],
+  related: ['how-areas-and-sources-fit', 'how-a-story-reaches-your-brief', 'what-the-page-assistants-can-do'],
+  keywords: ['watch', 'watch list', 'names', 'subjects', 'follow', 'organisations', 'companies', 'regulator', 'search', 'news', 'earlier'],
 }
 
 export const READING_ITEM: HelpTopic = {
@@ -170,7 +160,7 @@ export const READING_ITEM: HelpTopic = {
     {
       name: 'You ask the assistant',
       by: 'ai',
-      text: 'The assistant gets the title, summary and stored text, with your text about you and your topics, and answers.',
+      text: 'The assistant gets the title, summary and stored text, with your text about you and the details of your areas, and answers.',
       alongside: { name: 'You save or file it', by: 'you', text: 'Saving keeps it in Spyglass only. Filing queues it for your notes folder, where that is set up.' },
     },
   ],

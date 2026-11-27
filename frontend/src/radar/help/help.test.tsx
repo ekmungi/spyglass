@@ -22,7 +22,7 @@ describe('task data', () => {
     for (const id of ids) expect(parseHash(`#/help/${id}`)).toEqual({ name: 'help', task: id })
   })
 
-  it('says nothing about the FDA decisions search, which is gone, and calls a followed search a subject on the Watch tab', () => {
+  it('says nothing about the FDA decisions search, which is gone, and calls a followed search a subject in the box of the earlier way', () => {
     expect(JSON.stringify(HELP_TASKS)).not.toMatch(/FDA|openfda/i)
     for (const id of ['find-organisations-for-a-topic', 'follow-a-topic', 'follow-a-paper-search', 'follow-from-an-article']) {
       const task = findTask(id)
@@ -34,7 +34,10 @@ describe('task data', () => {
   it('opens with the set-up group, which names the buttons of the empty start and the Plugins and tools tab', () => {
     expect(HELP_GROUPS[0].id).toBe('setup')
     const setup = JSON.stringify(findTask('set-up-a-new-spyglass')?.steps)
-    for (const label of ['Set up the AI', 'Start the interview', 'Choose sources']) expect(setup).toContain(`{{${label}}}`)
+    for (const label of ['Set up the AI', 'Start the interview', 'Choose areas', 'Find sources']) expect(setup).toContain(`{{${label}}}`)
+    expect(setup).toContain('five steps')
+    expect(setup).not.toContain('Choose sources')
+    expect(findTask('set-up-a-new-spyglass')?.readMore).toEqual(['how-areas-and-sources-fit'])
     expect(findTask('see-the-plugins-and-tools')?.target).toEqual({ name: 'settings', section: 'plugins' })
     expect(findTask('use-the-assistant-of-a-page')?.steps.join(' ')).toContain('{{Assistant for this page}}')
     expect(findTask('let-an-outside-ai-program-operate-spyglass')?.steps.join(' ')).toContain('operate-spyglass')
@@ -62,7 +65,7 @@ describe('task data', () => {
   })
 
   it('finds a task by id and returns undefined for an unknown id', () => {
-    expect(findTask('add-a-feed')?.title).toBe('Add a feed')
+    expect(findTask('add-a-feed')?.title).toBe('Add a source by hand')
     expect(findTask('nope')).toBeUndefined()
     expect(findTask(undefined)).toBeUndefined()
   })
@@ -118,7 +121,7 @@ describe('steps on the rebuilt pages', () => {
   it('name the Feed as two rows of tabs, one Filters menu and a chat icon, with no search by meaning', () => {
     const feed = steps('use-the-feed-filters')
     expect(feed).toContain('{{Everything}}, {{Missed}}, {{Saved}}, {{From you}} or {{To file}} (shown only when filing is set up)')
-    expect(feed).toContain('{{All sections}}')
+    expect(feed).toContain('{{All areas}}')
     expect(feed).toContain('{{Filters}}')
     expect(feed).toContain('{{Show filtered-out items}}')
     expect(feed).not.toMatch(/chip|Related|by meaning/)
@@ -145,15 +148,38 @@ describe('steps on the rebuilt pages', () => {
     expect(profile).toContain('{{Your projects}} tab')
     expect(profile).not.toContain('{{Save projects}}')
     expect(profile).toContain('saves the project lines too')
+    expect(profile).toContain('{{About you}} tab')
+    expect(profile).toContain('{{Leave out}} tab')
+    expect(profile).not.toMatch(/Sections|Topics/)
+    expect(profile).toContain('Following')
   })
 
-  it('open the tab of Sources that holds each group, and name the folded working feeds', () => {
-    for (const id of ['add-a-feed', 'pause-or-remove-a-feed', 'check-a-feed-delivers']) expect(steps(id), id).toContain('{{Feeds}} tab')
-    expect(steps('pause-or-remove-a-feed')).toContain('{{Show the working feeds}}')
-    expect(steps('check-a-feed-delivers')).toContain('{{Show the working feeds}}')
-    expect(steps('add-hacker-news-or-community-papers')).toContain('{{Feeds}} tab')
-    expect(steps('set-up-raindrop-slack-mail')).toContain('{{From you}} tab')
-    expect(findTask('set-up-raindrop-slack-mail')?.target).toEqual({ name: 'following' })
+  it('send the reader to the Following page, where areas, sources and the box of links sent in are', () => {
+    for (const id of ['add-an-area', 'find-sources-for-an-area', 'add-a-feed', 'pause-or-remove-a-feed', 'check-a-feed-delivers', 'say-what-a-source-is-for', 'add-hacker-news-or-community-papers', 'set-up-raindrop-slack-mail']) {
+      expect(steps(id), id).toContain('{{Following}}')
+      expect(findTask(id)?.target, id).toEqual({ name: 'following' })
+    }
+    expect(steps('add-an-area')).toContain('{{Add area}}')
+    expect(steps('add-an-area')).toContain('{{Add and find sources}}')
+    expect(steps('find-sources-for-an-area')).toContain('{{Find sources}}')
+    expect(steps('add-a-feed')).toContain('{{What is it for?}}')
+    expect(steps('add-a-feed')).toContain('{{Kind}}')
+    expect(steps('check-a-feed-delivers')).toContain('{{Working}}')
+    expect(steps('say-what-a-source-is-for')).toContain('{{Authorities}}')
+    expect(steps('set-up-raindrop-slack-mail')).toContain('{{Sent by you}}')
+  })
+
+  it('open the box of the earlier way before using the watch list, and say when it is shown', () => {
+    for (const task of HELP_GROUPS.find((group) => group.id === 'watch')?.tasks ?? []) {
+      expect(task.steps[0], task.id).toContain('{{Names and searches (the earlier way)}}')
+    }
+    expect(HELP_GROUPS.find((group) => group.id === 'watch')?.heading).toBe('Names and searches (the earlier way)')
+  })
+
+  it('never use the old words section or topic anywhere a reader sees, except the words of a search', () => {
+    const seen = HELP_TASKS.flatMap((task) => [task.title, task.purpose, ...task.steps, task.next])
+    for (const text of seen) expect(text).not.toMatch(/sections?|topics?/i)
+    for (const group of HELP_GROUPS) expect(group.heading).not.toMatch(/sections?|topics?/i)
   })
 })
 
@@ -183,7 +209,7 @@ describe('tasks that need filing', () => {
     expect(NOT_SET_UP).toBe('This function is not set up on this Spyglass.')
     expect(screen.queryByText('File in vault, and File as')).not.toBeInTheDocument()
     expect(screen.queryByText('File now')).not.toBeInTheDocument()
-    expect(screen.getByText('Add a feed')).toBeInTheDocument()
+    expect(screen.getByText('Add a source by hand')).toBeInTheDocument()
   })
 
   it('appear, and a deep link opens one, where filing is set up', () => {
@@ -205,15 +231,15 @@ describe('HelpPage', () => {
     expect(screen.getByRole('heading', { name: 'How to', level: 1 })).toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'hacker' } })
     expect(screen.getByText('Add Hacker News or the community papers')).toBeInTheDocument()
-    expect(screen.queryByText('Add a feed')).not.toBeInTheDocument()
+    expect(screen.queryByText('Add a source by hand')).not.toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzzzqqq' } })
     expect(screen.getByText('No task matches that')).toBeInTheDocument()
   })
 
   it('opens the task named in the address and shows steps and the mechanism', () => {
     render(<HelpPage task="add-a-feed" />)
-    expect(screen.getByRole('button', { name: /Add a feed/, expanded: true })).toBeInTheDocument()
-    expect(screen.getByText('Add feed')).toHaveClass('rh-ui')
+    expect(screen.getByRole('button', { name: /Add a source by hand/, expanded: true })).toBeInTheDocument()
+    expect(screen.getAllByText('Add source')[0]).toHaveClass('rh-ui')
     expect(screen.getByText(/What Spyglass does next/)).toBeInTheDocument()
   })
 

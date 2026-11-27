@@ -25,7 +25,7 @@ describe('the help item "What the AI does in Spyglass"', () => {
     const text = textOf(AI_HELP_TASK)
     expect(text).toContain('Spyglass uses AI for two jobs.')
     expect(text).toContain('The assistant answers your questions about a story, a brief or your Feed')
-    expect(text).toContain('on Profile, Sources and Settings it carries out what you ask on that page')
+    expect(text).toContain('on Profile, Following and Settings it carries out what you ask on that page')
     expect(text).toContain('The daily judging runs after each collection')
     expect(text).toContain('reads every new story against your profile')
     expect(text).toContain('from the stories that matter it writes your daily brief')
@@ -35,7 +35,7 @@ describe('the help item "What the AI does in Spyglass"', () => {
     expect(text).toContain('The names and marks of the AI services belong to their owners and are shown only to identify each service.')
   })
 
-  it('says that the assistants of Profile, Sources and Settings can change the engine from a menu, which is the same setting', () => {
+  it('says that the assistants of Profile, Following and Settings can change the engine from a menu, which is the same setting', () => {
     const text = textOf(AI_HELP_TASK)
     expect(text).toContain('the menu at the top of its panel')
     expect(text).toContain('the same setting as the row The assistant')

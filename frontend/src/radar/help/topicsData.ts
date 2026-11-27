@@ -14,7 +14,7 @@ export const LEAVES_COMPUTER: HelpTopic = {
     {
       name: 'Searches go out',
       by: 'spyglass',
-      text: 'News searches send only your subjects and watch names to Google News. A paper search sends the topic you typed to arXiv.',
+      text: 'No news search runs unless you set one up. A paper search sends the words you typed to arXiv.',
       alongside: { name: 'Connectors only read', by: 'spyglass', text: 'Spyglass reads your Slack channel and your mail label. It never posts a message and never sends mail.' },
     },
     { name: 'Your keys stay local', by: 'spyglass', text: 'A key you type in is kept in this computer\'s key store and goes only to the service it belongs to.' },
@@ -26,7 +26,7 @@ export const LEAVES_COMPUTER: HelpTopic = {
       head: ['Job', 'Who receives it', 'What is sent'],
       rows: [
         ['Collecting feeds and reading pages', 'The site of each feed or page', 'The page address, a generic browser name and standard request headers. Never cookies, a login or a detail about you.'],
-        ['News searches', 'Google News', 'The search text of your followed subjects (every collection) and of your watch names (daily).'],
+        ['News searches, only those you set up earlier', 'Google News', 'The search text of your followed subjects (every collection) and of your watch names (daily).'],
         [
           'The daily judging, the brief opening, Find papers ranking, the watch-list review and Follow more like this',
           'The judging engine you chose: OpenRouter, Claude Code (which sends to Anthropic), Google Gemini or Antigravity',
@@ -35,9 +35,9 @@ export const LEAVES_COMPUTER: HelpTopic = {
         [
           'The assistant',
           'The assistant engine you chose',
-          'The item you ask about, your text about you, your topic names and your projects, and the conversation. A page assistant also gets what its page holds, the results of its actions, and the text of any web page or file it reads.',
+          'The item you ask about, your text about you, the details of your areas and your projects, and the conversation. A page assistant also gets what its page holds, the results of its actions, and the text of any web page or file it reads.',
         ],
-        ['Find papers', 'arXiv', 'The topic you typed.'],
+        ['Find papers', 'arXiv', 'The words you typed.'],
         [
           'Pages that refuse a plain request',
           'The built-in browser on this computer; a bot-check service when a site asks for one; an outside page reader only if you switch it on',
@@ -90,7 +90,7 @@ export const DATA_KEPT: HelpTopic = {
       caption: 'What lives where',
       head: ['What', 'Where', 'How long'],
       rows: [
-        ['Stories, briefs, your profile, feeds, watch list, conversations and the record of assistant changes', 'The database in the data folder', 'Until you remove them or use a reset. The weekly clean-up also removes learning records older than 400 days, run records older than 90 days, briefs older than 400 days and AI cost records older than 180 days.'],
+        ['Stories, briefs, your profile with its areas, feeds, watch list, conversations and the record of assistant changes', 'The database in the data folder', 'Until you remove them or use a reset. The weekly clean-up also removes learning records older than 400 days, run records older than 90 days, briefs older than 400 days and AI cost records older than 180 days.'],
         ['The stored text and reader copy of a story', 'The database', 'Deleted after 120 days for stories you never opened, read, saved, voted on, hid, wrote a note on, sent in, filed or asked about, and that no stored brief lists. The title, summary and judgement stay. The number of days is a setting, and 0 keeps everything.'],
         ['Settings you saved', 'A settings file in the data folder', 'Until you reset everything.'],
         ['Cached pictures and PDFs', 'Folders in the data folder', 'Trimmed each week to a size limit, least recently used first. Files you sent in are moved to their own store, which is never trimmed.'],

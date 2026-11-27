@@ -22,9 +22,10 @@ function textOf(topic: (typeof HELP_TOPICS)[number]): string {
 }
 
 describe('the topics', () => {
-  it('has the nine topics of the brief, in order, each with a stable address-safe id', () => {
+  it('has the ten topics, in order, each with a stable address-safe id', () => {
     expect(HELP_TOPICS.map((topic) => topic.id)).toEqual([
       'how-a-story-reaches-your-brief',
+      'how-areas-and-sources-fit',
       'where-your-profile-is-used',
       'which-ai-does-what',
       'what-the-page-assistants-can-do',
@@ -108,8 +109,28 @@ describe('the topics', () => {
   })
 })
 
+describe('the words of the topics', () => {
+  it('never uses the old words section or topic for what the reader follows, and names the five kinds of source', () => {
+    for (const topic of HELP_TOPICS) expect(textOf(topic), topic.id).not.toMatch(/sections?|topics?/i)
+    const fit = textOf(findTopic('how-areas-and-sources-fit') as (typeof HELP_TOPICS)[number])
+    for (const kind of ['Authorities', 'Organisations', 'Research', 'News', 'Voices']) expect(fit).toContain(kind)
+    expect(fit).toMatch(/not yet assigned/i)
+    expect(fit).toMatch(/every story is judged against all your areas/i)
+  })
+
+  it('says that the earlier way is shown only for a data folder that already has names or searches', () => {
+    const earlier = findTopic('how-the-watch-list-works')
+    expect(earlier?.title).toBe('Names and searches (the earlier way)')
+    expect(textOf(earlier as (typeof HELP_TOPICS)[number])).toMatch(/already has/)
+  })
+
+  it('says that the Following assistant never creates a search', () => {
+    expect(textOf(findTopic('what-the-page-assistants-can-do') as (typeof HELP_TOPICS)[number])).toMatch(/never create/)
+  })
+})
+
 describe('the topic "Which AI does what"', () => {
-  it('says that the assistants of Profile, Sources and Settings change the engine from a menu', () => {
+  it('says that the assistants of Profile, Following and Settings change the engine from a menu', () => {
     const text = JSON.stringify(findTopic('which-ai-does-what')?.description)
     expect(text).toContain('from the menu at the top of their panel')
     expect(text).toContain('the same setting as The assistant')
@@ -127,6 +148,7 @@ describe('finding topics', () => {
     expect(filterTopics('')).toHaveLength(HELP_TOPICS.length)
     expect(filterTopics('zzzzqqq')).toHaveLength(0)
     expect(filterTopics('watch list').map((topic) => topic.id)).toContain('how-the-watch-list-works')
+    expect(filterTopics('kind general').map((topic) => topic.id)).toContain('how-areas-and-sources-fit')
     expect(filterTopics('key store').map((topic) => topic.id)).toContain('where-your-data-is-kept')
   })
 

@@ -16,7 +16,7 @@ beforeEach(() => {
 })
 
 describe('the How Spyglass works group', () => {
-  it('comes before every task group and lists the nine topics closed', () => {
+  it('comes before every task group and lists the ten topics closed', () => {
     render(<HelpPage />)
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(headings[0]).toBe('How Spyglass works')
@@ -48,7 +48,7 @@ describe('the How Spyglass works group', () => {
 
   it('still opens a task named in the address, with no topic open', () => {
     render(<HelpPage task="add-a-feed" />)
-    expect(screen.getByRole('button', { name: /Add a feed/, expanded: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Add a source/, expanded: true })).toBeInTheDocument()
     expect(document.querySelector('.rhf')).toBeNull()
   })
 
@@ -56,7 +56,7 @@ describe('the How Spyglass works group', () => {
     render(<HelpPage />)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'key store' } })
     expect(screen.getByRole('button', { name: 'Where your data is kept' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'The watch list' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Names and searches (the earlier way)' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzzzqqq' } })
     expect(screen.queryByText('How Spyglass works')).not.toBeInTheDocument()
     expect(screen.getByText('No task matches that')).toBeInTheDocument()

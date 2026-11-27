@@ -8,19 +8,20 @@ export const PROFILE_USE: HelpTopic = {
   answer: 'Your profile steers the daily judging, the assistants on Today, the Feed and the reader, and Find papers, and each part of it does a different job.',
   flowLabel: 'How your profile reaches each place that uses it',
   flow: [
-    { name: 'You write your profile', by: 'you', text: 'You describe yourself, name sections and topics, and list what to leave out. The Profile assistant can draft it.' },
+    { name: 'You introduce yourself', by: 'you', text: 'You write a few sentences about yourself and list what to leave out. The Profile assistant can draft them from an interview.' },
+    { name: 'You name your areas', by: 'you', text: 'On the Following page you add areas of interest, each with a description and, if you like, details.' },
     { name: 'Spyglass keeps it', by: 'spyglass', text: 'It stays on this computer and is read again each time a job needs it.' },
     {
       name: 'The judging reads all',
       by: 'ai',
-      text: 'Every story is scored against your text, your sections with their descriptions, your topics, your leave-out lines and titles you liked or disliked.',
-      alongside: { name: 'The assistants read part', by: 'ai', text: 'The assistants on Today, the Feed and the reader are told your text, your topic names and your projects.' },
+      text: 'Every story is scored against your text, your areas with their descriptions, their details, your leave-out lines and titles you liked or disliked.',
+      alongside: { name: 'The assistants read part', by: 'ai', text: 'The assistants on Today, the Feed and the reader are told your text, the details of your areas and your projects.' },
     },
     {
       name: 'Find papers reads part',
       by: 'ai',
-      text: 'The ranking of papers uses your text and topic names to say how each paper relates to you.',
-      alongside: { name: 'Two small helpers', by: 'ai', text: 'The watch-list review reads your section names and topics. Follow more like this reads your sections.' },
+      text: 'The ranking of papers uses your text and the details of your areas to say how each paper relates to you.',
+      alongside: { name: 'Two small helpers', by: 'ai', text: 'The watch-list review reads your area names and details. Follow more like this reads your areas.' },
     },
     { name: 'Your votes feed back', by: 'you', text: 'What you save, send in, and mark More or Less like this becomes the titles shown at the next judging.' },
   ],
@@ -31,10 +32,10 @@ export const PROFILE_USE: HelpTopic = {
       head: ['Part', 'What it does', 'Who reads it'],
       rows: [
         ['Text about you', 'Gives the point of view: who you are, in a few sentences.', 'The daily judging, the assistants on Today, the Feed and the reader, and Find papers.'],
-        ['Sections and their descriptions', 'Decide where a story belongs. The judging first picks a section: a story that clearly fits one starts high, and one that fits none starts low.', 'The daily judging in full; the section names also in the watch-list review and in Follow more like this.'],
-        ['Topics', 'Name what you follow, so that stories squarely on a topic score higher. They are not searched; subjects you follow are.', 'The daily judging, the assistants, Find papers and the watch-list review.'],
+        ['Areas and their descriptions', 'Decide where a story belongs. The judging first picks an area: a story that clearly fits one starts high, and one that fits none starts low.', 'The daily judging in full; the area names also in the watch-list review and in Follow more like this.'],
+        ['Details of an area', 'Name more exactly what you follow, so that stories squarely on a detail score higher. They are never searched.', 'The daily judging, the assistants, Find papers and the watch-list review.'],
         ['Leave-out lines', 'Tell the judging that a story on one of them must score very low.', 'The daily judging only.'],
-        ['Titles you liked or disliked', 'Show your taste: up to 25 of each, newest first. Only titles of stories placed in one of your sections count.', 'The daily judging only, and only while the switch for example titles is on.'],
+        ['Titles you liked or disliked', 'Show your taste: up to 25 of each, newest first. Only titles of stories placed in one of your areas count.', 'The daily judging only, and only while the switch for example titles is on.'],
       ],
     },
     {
@@ -43,11 +44,11 @@ export const PROFILE_USE: HelpTopic = {
     },
     {
       kind: 'text',
-      text: 'The text about you can stay short because the matching is done by the sections, topics and leave-out lines. The Profile assistant writes it as two or three sentences, at most about sixty words, about who you are and not about what you want. Everything you want to follow belongs in sections and topics, and everything you do not want in the leave-out lines. A long text is sent with every batch of stories, so a short one also keeps the judging cheaper.',
+      text: 'The text about you can stay short because the matching is done by the areas, their details and the leave-out lines. The Profile assistant writes it as two or three sentences, at most about sixty words, about who you are and not about what you want. Everything you want to follow belongs in areas and details, and everything you do not want in the leave-out lines. A long text is sent with every batch of stories, so a short one also keeps the judging cheaper.',
     },
     {
       kind: 'text',
-      text: 'A change to your profile applies to stories judged after you save it. Stories that already have a judgement keep it. The Profile and Sources assistants can also read your profile. The exact profile text that goes to the AI is shown under What is sent to the AI right now, on the Privacy and usage tab.',
+      text: 'A change to your profile applies to stories judged after you save it. Stories that already have a judgement keep it. The Profile and Following assistants can also read your profile. The exact profile text that goes to the AI is shown under What is sent to the AI right now, on the Privacy and usage tab.',
     },
   ],
   links: [
@@ -55,7 +56,7 @@ export const PROFILE_USE: HelpTopic = {
     { label: 'Open Privacy and usage', target: { name: 'settings', section: 'privacy' } },
   ],
   related: ['how-a-story-reaches-your-brief', 'which-ai-does-what', 'what-leaves-your-computer'],
-  keywords: ['profile', 'about you', 'statement', 'sections', 'topics', 'leave out', 'thumbs', 'taste', 'judging', 'short'],
+  keywords: ['profile', 'about you', 'statement', 'areas', 'details', 'section', 'topic', 'leave out', 'thumbs', 'taste', 'judging', 'short'],
 }
 
 export const WHICH_AI: HelpTopic = {
@@ -69,7 +70,7 @@ export const WHICH_AI: HelpTopic = {
       name: 'The judging runs',
       by: 'ai',
       text: 'After each collection the judging engine scores and summarises stories. It also writes the brief opening, ranks papers and reviews the watch list.',
-      alongside: { name: 'The assistant answers', by: 'ai', text: 'When you ask a question, the assistant engine answers. The Profile, Sources and Settings assistants use it too.' },
+      alongside: { name: 'The assistant answers', by: 'ai', text: 'When you ask a question, the assistant engine answers. The Profile, Following and Settings assistants use it too.' },
     },
     { name: 'The first choice is tried', by: 'spyglass', text: 'For the judging, Spyglass calls the first choice. If it is out of credit, at its limit or not signed in, it moves on.' },
     { name: 'A failed engine rests', by: 'spyglass', text: 'When several engines are listed, an engine that failed is left alone for ten minutes, then tried again.' },
@@ -82,7 +83,7 @@ export const WHICH_AI: HelpTopic = {
       head: ['Job', 'Engines that can do it', 'When the engine is unavailable'],
       rows: [
         [
-          'The assistant: questions on Today, the Feed and the reader, and the assistants of Profile, Sources and Settings',
+          'The assistant: questions on Today, the Feed and the reader, and the assistants of Profile, Following and Settings',
           'OpenRouter, Anthropic, OpenAI and Google Gemini with a key; Claude Code, Antigravity and Codex, once you switch them on; servers on this computer such as LM Studio or Ollama; and servers you add.',
           'The default is the engine you chose, or else the first available engine in a fixed order. If you picked an engine for one conversation and it is unavailable, the assistant says so and does not switch.',
         ],
@@ -95,7 +96,7 @@ export const WHICH_AI: HelpTopic = {
     },
     {
       kind: 'text',
-      text: 'The judging runs on many stories every day, so its engine decides most of the cost. The Privacy and usage tab shows what the calls cost. A program on this computer, such as Claude Code, counts as set up only when you switch it on or name it. Being installed is not enough. The assistants of Profile, Sources and Settings also let you change their engine and model from the menu at the top of their panel, which is the same setting as The assistant.',
+      text: 'The judging runs on many stories every day, so its engine decides most of the cost. The Privacy and usage tab shows what the calls cost. A program on this computer, such as Claude Code, counts as set up only when you switch it on or name it. Being installed is not enough. The assistants of Profile, Following and Settings also let you change their engine and model from the menu at the top of their panel, which is the same setting as The assistant.',
     },
     {
       kind: 'text',
@@ -124,7 +125,7 @@ export const PAGE_ASSISTANTS: HelpTopic = {
       name: 'Named changes happen',
       by: 'spyglass',
       text: 'If you named the exact change yourself, the assistant may make it at once. Spyglass shows each such change under the answer.',
-      alongside: { name: 'Others become chips', by: 'spyglass', text: 'Everything else is offered as chips. Removals come that way from the Sources assistant, and from all three after outside text.' },
+      alongside: { name: 'Others become chips', by: 'spyglass', text: 'Everything else is offered as chips. Removals come that way from the Following assistant, and from all three after outside text.' },
     },
     { name: 'You press the button', by: 'you', text: 'You switch chips off or on and press the button under them. Spyglass writes only the chips left on.' },
     { name: 'The change is recorded', by: 'spyglass', text: 'Each change that was made is written to a record of what the assistants changed.' },
@@ -138,12 +139,12 @@ export const PAGE_ASSISTANTS: HelpTopic = {
         [
           'Profile',
           'Your profile; a web page whose address you wrote; a PDF or text file you attach.',
-          'The text about you, the sections, the topics and the leave-out lines. It opens only addresses you wrote yourself.',
+          'The text about you and the leave-out lines. It opens only addresses you wrote yourself. It declines a request about areas and names the Following page.',
         ],
         [
-          'Sources',
-          'Your feeds with their state and counts, your watch list, your profile, the state of collection, and web pages and files you give it.',
-          'Feeds (add, switch on or off, rename, remove), Hacker News and the community papers, names to watch, subjects to follow, and links sent to From you.',
+          'Following',
+          'Your areas with their details, your sources with their kind, areas and state, your profile, the state of collection, and web pages and files you give it.',
+          'Areas and their details; feeds (add, switch on or off, rename, remove), Hacker News and the community papers; what each source is for and its kind; and links sent to From you.',
         ],
         [
           'Settings',
@@ -154,7 +155,7 @@ export const PAGE_ASSISTANTS: HelpTopic = {
     },
     {
       kind: 'text',
-      text: 'These are done by hand only, and no assistant can do them: typing or removing a key or password, choosing which engine judges and which answers and the order of the others, entering the Slack channel, the mail address and the two mail labels, switching a privacy protection off, the vault and filing choices, allowing outside programs to open addresses, and the two resets in the Danger zone. An assistant also cannot change the look or the features of Spyglass.',
+      text: 'The assistants never create a search, a followed subject or a name to watch. A data folder that already has them keeps them. These are done by hand only, and no assistant can do them: typing or removing a key or password, choosing which engine judges and which answers and the order of the others, entering the Slack channel, the mail address and the two mail labels, switching a privacy protection off, the vault and filing choices, allowing outside programs to open addresses, and the two resets in the Danger zone. An assistant also cannot change the look or the features of Spyglass.',
     },
     {
       kind: 'text',
@@ -167,7 +168,7 @@ export const PAGE_ASSISTANTS: HelpTopic = {
   ],
   links: [
     { label: 'Open Profile', target: { name: 'profile' } },
-    { label: 'Open Sources', target: { name: 'following' } },
+    { label: 'Open Following', target: { name: 'following' } },
   ],
   related: ['which-ai-does-what', 'what-leaves-your-computer'],
   keywords: ['assistant', 'agent', 'chips', 'proposal', 'injection', 'trust', 'by hand', 'actions', 'safety'],
