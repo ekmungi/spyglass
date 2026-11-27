@@ -1,7 +1,8 @@
 // Tests for the Profile page: rendering, editing, the unsaved-changes guard, validation, saving and errors.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
+import { notifyPageChanged } from '../../assistant/pageSignal'
 import { currentRoute } from '../../router'
 import ProfilePage from '../ProfilePage'
 import { parseProfileReply, type ProfileReply } from './api'
@@ -399,22 +400,87 @@ describe('ProfilePage projects and the one Save bar', () => {
     expect(api.saveProfile.mock.calls[0][0].version).toBe(3)
   })
 
-  it('shows the service sentence when the profile was changed elsewhere, keeps what was typed, and reloads only when asked', async () => {
+  /** The stored profile as another writer left it: a new version, other leave-out lines and one more area. */
+  function changedElsewhere() {
+    const stored = reply(4)
+    return {
+      ...stored,
+      profile: {
+        ...stored.profile,
+        statement: 'Written elsewhere.',
+        avoid: ['Sports', 'Gossip'],
+        sections: [...stored.profile.sections, { key: 'tools', label: 'Tools', description: 'Developer tools.' }],
+      },
+    }
+  }
+
+  it('keeps what the reader typed on top of the new stored profile when an assistant changed it, and Save then works', async () => {
+    api.saveProfile.mockResolvedValue(reply(5))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: 'My typed text.' } })
+    api.loadProfile.mockResolvedValue(changedElsewhere())
+    act(() => notifyPageChanged('profile'))
+    // The leave-out lines the reader did not touch take the stored value; the statement stays the reader's.
+    await waitFor(() => expect(screen.getByLabelText('Leave out 2')).toHaveValue('Gossip'))
+    expect(statementBox()).toHaveValue('My typed text.')
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(1))
+    const sent = api.saveProfile.mock.calls[0][0]
+    expect(sent.version).toBe(4)
+    expect(sent.statement).toBe('My typed text.')
+    expect(sent.avoid).toEqual(['Sports', 'Gossip'])
+    expect(sent.sections.map((section: { key: string }) => section.key)).toEqual(['models', 'health', 'tools'])
+  })
+
+  it('keeps a field the reader changed even when the stored profile changed the same field', async () => {
+    api.saveProfile.mockResolvedValue(reply(5))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(screen.getByLabelText('Leave out 2'), { target: { value: 'Mine' } })
+    api.loadProfile.mockResolvedValue(changedElsewhere())
+    act(() => notifyPageChanged('profile'))
+    await waitFor(() => expect(statementBox()).toHaveValue('Written elsewhere.'))
+    expect(screen.getByLabelText('Leave out 2')).toHaveValue('Mine')
+  })
+
+  it('on a 409, reads the stored profile again, keeps what was typed, and a second Save succeeds', async () => {
+    const sentence = 'The profile was changed elsewhere. Reload the page and make your change again.'
+    api.saveProfile.mockRejectedValueOnce(new ApiError(sentence, { status: 409, kind: 'http', path: '/profile', detail: sentence }))
+    api.saveProfile.mockResolvedValue(reply(5))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: 'My typed text.' } })
+    api.loadProfile.mockResolvedValue(changedElsewhere())
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    expect(await screen.findByText(/changed elsewhere, so it was not saved/)).toBeInTheDocument()
+    await waitFor(() => expect(api.loadProfile).toHaveBeenCalledTimes(2))
+    expect(statementBox()).toHaveValue('My typed text.')
+    await waitFor(() => expect(screen.getByLabelText('Leave out 2')).toHaveValue('Gossip'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(2))
+    const sent = api.saveProfile.mock.calls[1][0]
+    expect(sent.version).toBe(4)
+    expect(sent.statement).toBe('My typed text.')
+    await waitFor(() => expect(screen.getByText(/Saved\. Changes apply/)).toBeInTheDocument())
+  })
+
+  it('drops the edits of the reader only when asked, with a button that says so', async () => {
     const sentence = 'The profile was changed elsewhere. Reload the page and make your change again.'
     api.saveProfile.mockRejectedValue(new ApiError(sentence, { status: 409, kind: 'http', path: '/profile', detail: sentence }))
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.change(statementBox(), { target: { value: 'My typed text.' } })
+    api.loadProfile.mockResolvedValue(changedElsewhere())
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
-    expect(await screen.findByText(new RegExp(`Your profile was not saved\\. ${sentence}`))).toBeInTheDocument()
-    expect(statementBox()).toHaveValue('My typed text.')
-    expect(api.loadProfile).toHaveBeenCalledTimes(1)
-    api.loadProfile.mockResolvedValue({ ...reply(5), profile: { ...reply(5).profile, statement: 'Written elsewhere.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Reload the profile' }))
+    await screen.findByText(/changed elsewhere, so it was not saved/)
+    await waitFor(() => expect(statementBox()).toHaveValue('My typed text.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Reload and drop my edits' }))
     await waitFor(() => expect(statementBox()).toHaveValue('Written elsewhere.'))
-    expect(api.loadProfile).toHaveBeenCalledTimes(2)
-    expect(screen.queryByRole('button', { name: 'Reload the profile' })).toBeNull()
-    expect(screen.queryByText(/was not saved/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reload and drop my edits' })).toBeNull()
+    expect(screen.queryByText(/not saved/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled()
   })
 
   it('offers no reload for an error that is not a stale profile', async () => {
@@ -424,7 +490,7 @@ describe('ProfilePage projects and the one Save bar', () => {
     fireEvent.change(statementBox(), { target: { value: 'Kept.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
     await screen.findByText(/Your profile was not saved/)
-    expect(screen.queryByRole('button', { name: 'Reload the profile' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reload and drop my edits' })).toBeNull()
   })
 
   it('warns before the tab is closed while only a projects line is unsaved', async () => {

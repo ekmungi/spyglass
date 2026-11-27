@@ -12,6 +12,7 @@ import { navigate } from '../router'
 import { Button, IconButton, IconHelp, SectionRow, Skeleton, Tabs, type TabItem } from '../ui'
 import { loadProfile, saveProfile, type ProfileReply } from './profile/api'
 import { AvoidEditor } from './profile/AvoidEditor'
+import { mergeEdits } from './profile/mergeEdits'
 import { forgetDraft, recallDraft, rememberDraft } from './profile/draftMemory'
 import { LearnedBlock } from './profile/LearnedBlock'
 import { profileGap } from './profile/profileGap'
@@ -27,9 +28,15 @@ import { useReloadOnAgentChange } from '../assistant/pageSignal'
 /** What the Save bar says after a save: a confirmation, or which part was not saved and why. */
 type SaveOutcome = { ok: boolean; message: string }
 
+/** What the bar says when the service refused a save because the profile was changed elsewhere in the meantime. */
+const STALE_SENTENCE =
+  'Your profile was changed elsewhere, so it was not saved. Spyglass read the stored profile again and kept what you typed. Press Save profile to save it.'
+
 /** The bar's sentences after a save in which a part failed: each part that was sent, saved or not (with why). */
 function describeFailure(parts: { label: string; error: string | null }[]): string {
-  return parts.map((part) => (part.error === null ? `${part.label} saved.` : `${part.label} not saved. ${part.error}`)).join(' ')
+  return parts
+    .map((part) => (part.error === null ? `${part.label} saved.` : part.error === STALE_SENTENCE ? part.error : `${part.label} not saved. ${part.error}`))
+    .join(' ')
 }
 
 /** One tab's content. It stays in the page when it is not selected, only hidden, so its state is kept. */
@@ -47,6 +54,17 @@ export default function ProfilePage() {
   const saved = load.data?.profile ?? null
   // `edits` is null until the reader changes something; a draft left behind earlier is picked up.
   const [edits, setEdits] = useState<Profile | null>(null)
+  // The stored profile the edits were started on. When the stored profile changes under the reader (an
+  // assistant's change, or a save the service refused as stale), the edits are laid on top of the new one.
+  const [base, setBase] = useState<Profile | null>(null)
+  if (saved && edits && base && saved.version !== base.version) {
+    const merged = mergeEdits(base, edits, saved)
+    const unchanged = sameProfile(merged, saved)
+    if (unchanged) forgetDraft()
+    else rememberDraft(saved.version, merged)
+    setBase(saved)
+    setEdits(unchanged ? null : merged)
+  }
   const recalled = saved ? recallDraft(saved.version) : null
   const current = edits ?? recalled ?? saved
   const dirty = current !== null && saved !== null && !sameProfile(current, saved)
@@ -115,6 +133,7 @@ export default function ProfilePage() {
   /** Apply one edit to the current draft and remember it for later. */
   const change = (update: (profile: Profile) => Profile) => {
     const next = update(current)
+    if (edits === null) setBase(saved)
     setEdits(next)
     setOutcome(null)
     if (sameProfile(next, saved)) forgetDraft()
@@ -128,6 +147,7 @@ export default function ProfilePage() {
 
   const discard = () => {
     forgetDraft()
+    setBase(saved)
     setEdits(saved)
     projects.discard()
     setShowErrors(false)
@@ -142,20 +162,28 @@ export default function ProfilePage() {
       forgetDraft()
       load.replace(reply)
       setEdits(null)
+      setBase(null)
       setShowErrors(false)
       setStale(false)
       return null
     } catch (cause) {
-      // A stale profile (409) is offered a reload; what the reader typed stays until they choose it.
-      setStale(cause instanceof ApiError && cause.status === 409)
+      if (cause instanceof ApiError && cause.status === 409) {
+        // The stored profile is read again and the reader's edits are laid on top of it; Save then works.
+        // The button that drops the edits on purpose stays until the reader saves or chooses it.
+        setStale(true)
+        load.reload()
+        return STALE_SENTENCE
+      }
+      setStale(false)
       return errorMessage(cause)
     }
   }
 
-  /** The reader chose to reload after a stale save: drop their edits and read the stored profile again. */
+  /** The reader chose to reload and drop their edits: the stored profile is read again and shown as it is. */
   const reloadStale = () => {
     forgetDraft()
     setEdits(null)
+    setBase(null)
     setStale(false)
     setShowErrors(false)
     setOutcome(null)
@@ -296,7 +324,7 @@ export default function ProfilePage() {
         </div>
         {stale && (
           <Button variant="secondary" disabled={saving} onClick={reloadStale}>
-            Reload the profile
+            Reload and drop my edits
           </Button>
         )}
         <Button variant="quiet" disabled={!changed || saving} onClick={discard}>
