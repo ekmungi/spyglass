@@ -389,6 +389,44 @@ describe('ProfilePage projects and the one Save bar', () => {
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled()
   })
 
+  it('sends the version of the profile it loaded when it saves', async () => {
+    api.saveProfile.mockResolvedValue(reply(4))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: 'Changed.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledTimes(1))
+    expect(api.saveProfile.mock.calls[0][0].version).toBe(3)
+  })
+
+  it('shows the service sentence when the profile was changed elsewhere, keeps what was typed, and reloads only when asked', async () => {
+    const sentence = 'The profile was changed elsewhere. Reload the page and make your change again.'
+    api.saveProfile.mockRejectedValue(new ApiError(sentence, { status: 409, kind: 'http', path: '/profile', detail: sentence }))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: 'My typed text.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    expect(await screen.findByText(new RegExp(`Your profile was not saved\\. ${sentence}`))).toBeInTheDocument()
+    expect(statementBox()).toHaveValue('My typed text.')
+    expect(api.loadProfile).toHaveBeenCalledTimes(1)
+    api.loadProfile.mockResolvedValue({ ...reply(5), profile: { ...reply(5).profile, statement: 'Written elsewhere.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reload the profile' }))
+    await waitFor(() => expect(statementBox()).toHaveValue('Written elsewhere.'))
+    expect(api.loadProfile).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Reload the profile' })).toBeNull()
+    expect(screen.queryByText(/was not saved/)).toBeNull()
+  })
+
+  it('offers no reload for an error that is not a stale profile', async () => {
+    api.saveProfile.mockRejectedValue(new ApiError('The profile could not be stored.', { status: 500, kind: 'http', path: '/profile' }))
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.change(statementBox(), { target: { value: 'Kept.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await screen.findByText(/Your profile was not saved/)
+    expect(screen.queryByRole('button', { name: 'Reload the profile' })).toBeNull()
+  })
+
   it('warns before the tab is closed while only a projects line is unsaved', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)

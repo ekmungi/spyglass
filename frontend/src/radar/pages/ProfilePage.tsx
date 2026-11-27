@@ -5,7 +5,7 @@
 // tab is still there on the next and one Save bar covers them all, the project lines included.
 import './profile/profile.css'
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { errorMessage } from '../api/errors'
+import { ApiError, errorMessage } from '../api/errors'
 import type { Profile } from '../api/types'
 import { PROFILE_USE_TOPIC } from '../help/topics'
 import { navigate } from '../router'
@@ -56,6 +56,8 @@ export default function ProfilePage() {
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null)
+  // True after a save the service refused because the profile was changed elsewhere in the meantime.
+  const [stale, setStale] = useState(false)
   const statementId = useId()
   const [tab, setTab] = useState<ProfileTabKey>('about')
   // The profile assistant changes this page from the panel beside it: load the data again, and keep the reader's edits.
@@ -135,15 +137,29 @@ export default function ProfilePage() {
   /** Save the profile, when it changed. Returns the error message, or null when it was saved. */
   const saveProfilePart = async (): Promise<string | null> => {
     try {
+      // The profile sent back carries the version it was loaded with; the service refuses it when another writer saved since.
       const reply = await saveProfile(cleanProfile(current))
       forgetDraft()
       load.replace(reply)
       setEdits(null)
       setShowErrors(false)
+      setStale(false)
       return null
     } catch (cause) {
+      // A stale profile (409) is offered a reload; what the reader typed stays until they choose it.
+      setStale(cause instanceof ApiError && cause.status === 409)
       return errorMessage(cause)
     }
+  }
+
+  /** The reader chose to reload after a stale save: drop their edits and read the stored profile again. */
+  const reloadStale = () => {
+    forgetDraft()
+    setEdits(null)
+    setStale(false)
+    setShowErrors(false)
+    setOutcome(null)
+    load.reload()
   }
 
   /** Save the project lines, when they changed. Returns the error message, or null when they were saved. */
@@ -278,6 +294,11 @@ export default function ProfilePage() {
             <span className="r-meta">Changes apply to newly collected items; items already collected keep their earlier judgement.</span>
           )}
         </div>
+        {stale && (
+          <Button variant="secondary" disabled={saving} onClick={reloadStale}>
+            Reload the profile
+          </Button>
+        )}
         <Button variant="quiet" disabled={!changed || saving} onClick={discard}>
           Discard changes
         </Button>
