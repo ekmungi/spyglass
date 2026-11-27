@@ -57,6 +57,7 @@ Theme: `<html data-theme="light|dark">` forces a theme; no attribute follows the
 | `Dialog` | `<Dialog open={open} onClose={close} title="Add a link" footer={<Button …/>}>…</Dialog>`; modal, Esc closes, focus returns to the opener. |
 | `Toast` | `toast('Saved for later')` or `toast('Could not save', { tone: 'error', action: { label: 'Retry', onClick } })`; `<ToastViewport />` is mounted once by the app shell. |
 | `EmptyState` | `<EmptyState title="No sources yet" body="…" action={<Button …/>} />`; every empty screen gets one, and it says what to do next. |
+| `SectionRow` | `<SectionRow id="area-health" title="AI in healthcare" note="4 sources" actions={<Menu … />}>…</SectionRow>`; a bordered row that opens in place and remembers open or closed; `actions` puts a menu beside the heading, outside the toggle button, so it works while the row is closed. |
 | `SectionHeading` | `<SectionHeading note="3 picked from 96">Top stories</SectionHeading>`; a semi-bold heading on a tinted bar; `as="h3"` for nested. |
 
 ## Motion
@@ -93,7 +94,7 @@ default, 18 in bars and the rail, 20 for emphasis. Icons take `currentColor`. Ne
 | Feed | `IconFeed` | `Rows3` |
 | Watch | `IconWatch` | `Binoculars` |
 | Find papers | `IconPapers` | `FileSearch` |
-| Sources | `IconSources` | `Rss` |
+| Following (areas of interest and their sources) | `IconSources` | `Rss` |
 | Profile | `IconProfile` | `UserRound` |
 | Settings | `IconSettings` | `Settings` |
 | Light / dark theme | `IconThemeLight` / `IconThemeDark` | `Sun` / `Moon` |
