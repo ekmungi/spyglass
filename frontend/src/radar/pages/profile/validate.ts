@@ -1,6 +1,5 @@
 // Validation for the profile form. The limits mirror the service's, so a refusal from the server
 // is rare and every message names the field and what to do.
-import { MAX_SECTIONS, TOO_MANY_SECTIONS } from '../../api/limits'
 import type { Profile } from '../../api/types'
 
 export const LIMITS = {
@@ -8,15 +7,11 @@ export const LIMITS = {
   label: 200,
   description: 600,
   topicName: 200,
-  topics: 100,
   avoid: 50,
-  sections: MAX_SECTIONS,
 } as const
 
 export interface ProfileErrors {
   statement?: string
-  sections: Record<number, { label?: string; description?: string }>
-  topics: Record<number, { name?: string; section?: string }>
   avoid: Record<number, string>
   /** Problems about the list as a whole (too many entries). */
   lists: string[]
@@ -24,41 +19,20 @@ export interface ProfileErrors {
 
 /** How many separate problems the errors hold. */
 export function countErrors(errors: ProfileErrors): number {
-  const nested = (map: Record<number, object>) => Object.values(map).reduce((sum, entry) => sum + Object.keys(entry).length, 0)
-  return (errors.statement ? 1 : 0) + nested(errors.sections) + nested(errors.topics) + Object.keys(errors.avoid).length + errors.lists.length
+  return (errors.statement ? 1 : 0) + Object.keys(errors.avoid).length + errors.lists.length
 }
 
-/** Check a draft profile; an empty result (countErrors 0) means it can be saved. */
+/**
+ * Check a draft profile; an empty result (countErrors 0) means it can be saved. Only what this page edits is
+ * checked: the areas of interest and their details are edited on the Following page, where the service
+ * checks them, and they go back with the profile exactly as they were loaded.
+ */
 export function validateProfile(draft: Profile): ProfileErrors {
-  const errors: ProfileErrors = { sections: {}, topics: {}, avoid: {}, lists: [] }
-  // A profile may be saved without a statement or without a section; the page says what is still
+  const errors: ProfileErrors = { avoid: {}, lists: [] }
+  // A profile may be saved without a statement or without an area; the page says what is still
   // missing for a complete one. Only the limits can refuse a save.
   const statement = draft.statement.trim()
   if (statement.length > LIMITS.statement) errors.statement = `Keep this under ${LIMITS.statement} characters (it is ${statement.length}).`
-
-  draft.sections.forEach((section, index) => {
-    const entry: { label?: string; description?: string } = {}
-    if (!section.label.trim()) entry.label = 'Give this section a name.'
-    else if (section.label.trim().length > LIMITS.label) entry.label = `Keep the name under ${LIMITS.label} characters.`
-    if (section.description.length > LIMITS.description) entry.description = `Keep the description under ${LIMITS.description} characters.`
-    if (Object.keys(entry).length) errors.sections[index] = entry
-  })
-
-  if (draft.sections.length > LIMITS.sections) errors.lists.push(TOO_MANY_SECTIONS)
-
-  const keys = new Set(draft.sections.map((section) => section.key))
-  const seenTopics = new Set<string>()
-  draft.topics.forEach((topic, index) => {
-    const entry: { name?: string; section?: string } = {}
-    const name = topic.name.trim()
-    if (!name) entry.name = 'Give this topic a name, or remove it.'
-    else if (name.length > LIMITS.topicName) entry.name = `Keep the topic under ${LIMITS.topicName} characters.`
-    else if (seenTopics.has(name.toLowerCase())) entry.name = 'This topic is already in the list.'
-    seenTopics.add(name.toLowerCase())
-    if (topic.section && !keys.has(topic.section)) entry.section = 'Pick one of the sections on the Sections tab, or none.'
-    if (Object.keys(entry).length) errors.topics[index] = entry
-  })
-  if (draft.topics.length > LIMITS.topics) errors.lists.push(`You can follow at most ${LIMITS.topics} topics.`)
 
   const seenAvoid = new Set<string>()
   draft.avoid.forEach((text, index) => {

@@ -24,43 +24,16 @@
 .rpr-row--stack {
   padding: var(--space-4) 0 0;
 }
-/* A section of the brief is one box: its name on the left, what belongs in it on the right, and its
-   button at the end, so that it is plain which name and which description belong together. */
-.rpr-grid {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr) auto;
-  align-items: start;
-  gap: 0 var(--space-4);
+/* The hint about what the profile still lacks, with its link to the Following page. */
+.rpr-gap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
-.rpr-grid > .r-field {
-  margin-bottom: 0;
-}
-/* The button stands level with the fields, below the line their labels take. */
-.rpr-grid__act {
-  padding-top: 22px;
-}
-.rpr-grid__act--plain {
-  padding-top: 0;
-}
-.rpr-section {
-  list-style: none;
-  margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.rpr-section:first-child {
-  margin-top: 0;
-}
-@media (max-width: 720px) {
-  .rpr-grid {
-    grid-template-columns: 1fr;
-    gap: var(--space-3) 0;
-  }
-  .rpr-grid__act {
-    padding-top: 0;
-  }
+.rpr-gap p {
+  margin: 0;
 }
 .rpr-topic {
   display: grid;
@@ -75,8 +48,8 @@
   display: grid;
   gap: 4px;
 }
-/* The form to add a section stands above the sections, in a dashed box of its own, so that it is
-   found without scrolling past every section. */
+/* The form to add a line to the leave-out list stands in a dashed box of its own, so that it is found
+   without scrolling past the lines. */
 .rpr-add {
   margin-bottom: var(--space-4);
   padding: var(--space-3) var(--space-4);

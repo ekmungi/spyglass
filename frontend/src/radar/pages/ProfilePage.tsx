@@ -1,5 +1,6 @@
 // Profile page: the description of the reader that Spyglass judges every item against. Editable
-// statement, sections, topics, projects and avoid list; a read-only block of what Spyglass has learned.
+// statement, projects and avoid list; a read-only block of what Spyglass has learned. The areas of interest
+// and their details are not edited here: they live on the Following page, and go back with the profile as loaded.
 // The parts are tabs; every part stays mounted (the unselected ones are hidden) so an edit made on one
 // tab is still there on the next and one Save bar covers them all, the project lines included.
 import './profile/profile.css'
@@ -16,9 +17,6 @@ import { LearnedBlock } from './profile/LearnedBlock'
 import { profileGap } from './profile/profileGap'
 import { firstTabWithProblem, PROFILE_TABS, type ProfileTabKey } from './profile/profileTabs'
 import { ProjectsSection } from './profile/ProjectsSection'
-import { makeSectionKey } from './profile/sectionKey'
-import { SectionsEditor } from './profile/SectionsEditor'
-import { TopicsEditor } from './profile/TopicsEditor'
 import { useProjectsDraft } from './profile/useProjectsDraft'
 import { cleanProfile, countErrors, LIMITS, sameProfile, validateProfile } from './profile/validate'
 import { useLoad } from './sources/useLoad'
@@ -98,19 +96,16 @@ export default function ProfilePage() {
   // A part with unsaved edits keeps its row open, so the edit is never out of sight.
   const changedPart = {
     statement: current.statement !== saved.statement,
-    sections: JSON.stringify(current.sections) !== JSON.stringify(saved.sections),
-    topics: JSON.stringify(current.topics) !== JSON.stringify(saved.topics),
     avoid: JSON.stringify(current.avoid) !== JSON.stringify(saved.avoid),
   }
 
   const gap = profileGap(current)
   const errors = validateProfile(current)
   const problems = countErrors(errors)
-  const shown = showErrors ? errors : { sections: {}, topics: {}, avoid: {}, lists: [] }
+  const shown = showErrors ? errors : { avoid: {}, lists: [] }
 
   // The projects count is read from the saved rows: it says what the assistant sees now.
   const counts: Partial<Record<ProfileTabKey, string>> = {
-    topics: `${current.topics.length}`,
     ...(projects.sharedCount !== null && { projects: `${projects.sharedCount} shared` }),
   }
   const tabs: TabItem[] = PROFILE_TABS.map(({ key, label }) => ({ key, label, count: counts[key] }))
@@ -167,7 +162,7 @@ export default function ProfilePage() {
       setShowErrors(true)
       if (problems > 0) {
         // The problem may sit on a tab that is hidden; open the first one that has one.
-        const where = firstTabWithProblem(errors, current)
+        const where = firstTabWithProblem(errors)
         if (where) setTab(where)
         return
       }
@@ -193,13 +188,20 @@ export default function ProfilePage() {
       <PageTitle page="profile">Profile</PageTitle>
       <p className="r-page-meta">
         Spyglass judges every item it collects against this profile. The more exactly it describes you and what you want left out, the
-        better your daily brief.
+        better your daily brief. Your areas of interest are on the Following page.
       </p>
 
       {gap && (
-        <p className="r-meta" role="status">
-          {gap}
-        </p>
+        <div className="rpr-gap">
+          <p className="r-meta" role="status">
+            {gap}
+          </p>
+          {current.sections.length === 0 && (
+            <Button variant="secondary" size="sm" onClick={() => navigate({ name: 'following' })}>
+              Open Following
+            </Button>
+          )}
+        </div>
       )}
 
       <PageChangedNote show={agentChange.changed} />
@@ -236,50 +238,6 @@ export default function ProfilePage() {
               </span>
             )}
           </div>
-        </SectionRow>
-      </Panel>
-
-      <Panel shown={tab === 'sections'}>
-        <SectionRow id="profile-sections" title="Sections" note="How your brief is organised" defaultOpen keepOpen={changedPart.sections}>
-          <SectionsEditor
-            sections={current.sections}
-            errors={shown.sections}
-            onChange={(index, patch) =>
-              change((profile) => ({ ...profile, sections: profile.sections.map((section, i) => (i === index ? { ...section, ...patch } : section)) }))
-            }
-            onAdd={(label, description) =>
-              change((profile) => ({
-                ...profile,
-                sections: [...profile.sections, { key: makeSectionKey(label, profile.sections.map((section) => section.key)), label, description }],
-              }))
-            }
-            onRemove={(index) =>
-              change((profile) => {
-                const removed = profile.sections[index]?.key
-                return {
-                  ...profile,
-                  sections: profile.sections.filter((_, i) => i !== index),
-                  // A topic that sat in the removed section is left without one, not pointing at nothing.
-                  topics: profile.topics.map((topic) => (topic.section === removed ? { ...topic, section: '' } : topic)),
-                }
-              })
-            }
-          />
-        </SectionRow>
-      </Panel>
-
-      <Panel shown={tab === 'topics'}>
-        <SectionRow id="profile-topics" title="Topics" note={`${current.topics.length}`} defaultOpen keepOpen={changedPart.topics}>
-          <TopicsEditor
-            topics={current.topics}
-            sections={current.sections}
-            errors={shown.topics}
-            onChange={(index, patch) =>
-              change((profile) => ({ ...profile, topics: profile.topics.map((topic, i) => (i === index ? { ...topic, ...patch } : topic)) }))
-            }
-            onRemove={(index) => change((profile) => ({ ...profile, topics: profile.topics.filter((_, i) => i !== index) }))}
-            onAdd={(topic) => change((profile) => ({ ...profile, topics: [...profile.topics, topic] }))}
-          />
         </SectionRow>
       </Panel>
 

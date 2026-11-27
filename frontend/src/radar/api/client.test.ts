@@ -207,7 +207,7 @@ describe('validation messages', () => {
     const sections = { type: 'too_long', loc: ['body', 'sections'], msg: 'List should have at most 20 items after validation, not 21' }
     const files = { type: 'too_long', loc: ['body', 'attachment_ids'], msg: 'List should have at most 10 items after validation, not 11' }
     const content = { type: 'string_too_long', loc: ['body', 'content'], msg: 'String should have at most 20000 characters' }
-    expect(extractDetail({ detail: [sections] })).toBe('You can have at most 20 sections.')
+    expect(extractDetail({ detail: [sections] })).toBe('You can have at most 20 areas.')
     expect(extractDetail({ detail: [files] })).toBe('You can attach at most 10 files to one message.')
     expect(extractDetail({ detail: [content] })).toBe('A message can hold at most 20,000 characters. Shorten it, or send it in parts.')
     const shown = extractDetail({ detail: [files, content] }) ?? ''

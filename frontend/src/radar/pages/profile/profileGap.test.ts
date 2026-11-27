@@ -10,9 +10,9 @@ describe('profileGap', () => {
     expect(profileGap(base)).toBeNull()
   })
 
-  it('says the profile is empty when it has neither a statement nor a section', () => {
+  it('says the profile is empty when it has neither a statement nor an area of interest', () => {
     expect(profileGap({ ...base, statement: '', sections: [] })).toBe(
-      'Your profile is empty. Spyglass cannot judge anything until it has a description of you and at least one section.',
+      'Your profile is empty. Spyglass cannot judge anything until it has a description of you and at least one area of interest.',
     )
   })
 
@@ -20,7 +20,7 @@ describe('profileGap', () => {
     expect(profileGap({ ...base, statement: '   ' })).toBe('Still missing: a description of you.')
   })
 
-  it('names the missing section', () => {
-    expect(profileGap({ ...base, sections: [] })).toBe('Still missing: at least one section for your brief.')
+  it('names the missing area and says where to add one', () => {
+    expect(profileGap({ ...base, sections: [] })).toBe('Still missing: at least one area of interest. Add one on the Following page.')
   })
 })
