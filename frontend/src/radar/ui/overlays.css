@@ -19,6 +19,9 @@
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
+  /* A tall dialog (Add a source) scrolls inside the window instead of running off its bottom edge. */
+  max-height: calc(100dvh - 14vh - var(--space-6));
+  overflow-y: auto;
   transition: opacity var(--dur-slow) var(--ease-enter), transform var(--dur-slow) var(--ease-enter);
 }
 @starting-style {
