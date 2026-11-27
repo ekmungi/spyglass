@@ -48,14 +48,31 @@ TOOL_REFUSED = "Codex tried to use a tool and was refused. The answer was discar
 # The only kinds of step a run may take: the answer, the model's own reasoning, a plan it writes
 # down and a notice it prints. None of them reads a file or runs anything.
 TEXT_ITEMS = ("agent_message", "reasoning", "todo_list", "error")
-# Names of environment variables that hold a secret. Codex signs in by itself and needs none of
-# them, and a program that can run commands could read them.
-_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.I)
+# The only environment variables a Codex run receives. Codex signs in by itself, and a program
+# that can run commands could read whatever else is there, so secrets are not guessed by their
+# names: everything not listed stays behind. These are what a program needs to start, find its
+# own files and reach the network.
+_ENV_ALLOWED = frozenset({
+    "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+    "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME", "USERNAME", "USER", "LOGNAME", "APPDATA",
+    "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS", "LANG", "LC_ALL", "TZ", "SHELL",
+    "TERM", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "CODEX_HOME", "NO_PROXY",
+    "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
+})
+# A proxy address is needed behind some networks, but only without a name and password in it.
+_PROXY_NAMES = frozenset({"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"})
+_URL_WITH_LOGIN = re.compile(r"//[^/@\s]*@")
 
 
 def codex_env() -> dict[str, str]:
-    """The child's environment: this process's, without anything named like a secret."""
-    return {name: value for name, value in os.environ.items() if not _SECRET_NAME.search(name)}
+    """The child's environment: only the listed variables, and a proxy address without a login."""
+    kept: dict[str, str] = {}
+    for name, value in os.environ.items():
+        upper = name.upper()
+        if upper in _ENV_ALLOWED or (upper in _PROXY_NAMES and not _URL_WITH_LOGIN.search(value)):
+            kept[name] = value
+    return kept
 
 
 def find_codex(settings=None) -> str | None:
@@ -79,16 +96,15 @@ def parse_line(line: str, state: dict) -> list[StreamEvent]:
     if not isinstance(obj, dict):
         return []
     kind = obj.get("type")
+    item = obj.get("item")
+    if isinstance(item, dict) and item.get("type") not in TEXT_ITEMS:
+        # A command, a file or any other tool, whatever kind of event reports it: stop here.
+        state["finished"] = True
+        return [StreamEvent.error(TOOL_REFUSED)]
     if kind == "thread.started" and obj.get("thread_id"):
         return [StreamEvent.session(str(obj["thread_id"]))]
-    if kind in ("item.started", "item.completed"):
-        item = obj.get("item") or {}
-        if item.get("type") not in TEXT_ITEMS:
-            # A command, a file or any other tool: stop here, whatever it was about to do.
-            state["finished"] = True
-            return [StreamEvent.error(TOOL_REFUSED)]
-        if kind == "item.started":
-            return []
+    if kind == "item.completed":
+        item = item if isinstance(item, dict) else {}
         if item.get("type") == "agent_message" and item.get("text"):
             state["text"] = True
             return [StreamEvent.delta(str(item["text"]))]

@@ -191,6 +191,11 @@ def test_codex_is_stopped_at_its_first_step_that_is_not_text() -> None:
             events = codex_cli.parse_line(line, state)
             assert [(e.kind, e.text) for e in events] == [("error", codex_cli.TOOL_REFUSED)]
             assert state["finished"] is True
+    # A tool step is refused whatever kind of event reports it, not only at its start and end.
+    for kind in ("item.updated", "item.delta", "something.new"):
+        line = json.dumps({"type": kind, "item": {"type": "command_execution"}})
+        assert [e.text for e in codex_cli.parse_line(line, {})] == [codex_cli.TOOL_REFUSED]
+    assert codex_cli.parse_line(json.dumps({"type": "something.new"}), {}) == []
     # A plan Codex writes down and a notice it prints are text, not tools: they do not end the run.
     for step in ("todo_list", "error"):
         assert codex_cli.parse_line(json.dumps({"type": "item.completed", "item": {"type": step}}), {}) == []
@@ -204,10 +209,17 @@ def test_codex_gets_no_secret_of_another_service_in_its_environment(monkeypatch)
     for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
                  "SLACK_BOT_TOKEN", "MY_SECRET", "DB_PASSWORD"):
         monkeypatch.setenv(name, "leak-me")
-    monkeypatch.setenv("SPYGLASS_PLAIN", "kept")
+    # Secrets under names no pattern would catch stay behind too: only named, needed settings go.
+    for name in ("GITHUB_PAT", "MYSQL_PWD", "SMTP_PASSWD", "DATABASE_URL", "SENTRY_DSN",
+                 "NOTION_AUTH", "SESSION_COOKIE", "SPYGLASS_PLAIN"):
+        monkeypatch.setenv(name, "leak-me")
+    monkeypatch.setenv("HTTPS_PROXY", "http://user:leak-me@proxy.example:8080")
+    monkeypatch.setenv("HTTP_PROXY", "http://proxy.example:8080")
     env = codex_cli.codex_env()
-    assert "leak-me" not in env.values()
-    assert env["SPYGLASS_PLAIN"] == "kept" and "PATH" in {name.upper() for name in env}
+    assert not any("leak-me" in value for value in env.values())
+    upper = {name.upper(): value for name, value in env.items()}
+    assert "PATH" in upper and upper["HTTP_PROXY"] == "http://proxy.example:8080"
+    assert "HTTPS_PROXY" not in upper and "SPYGLASS_PLAIN" not in upper
 
 
 def test_codex_is_stopped_before_the_refusal_is_handed_on(tmp_path, monkeypatch) -> None:

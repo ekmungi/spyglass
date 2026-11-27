@@ -281,6 +281,38 @@ def test_engines_api_never_contains_a_key(tmp_path, db, memory_keyring):
     assert "api_key" not in json.dumps(listing.json())
 
 
+def test_only_the_spyglass_page_itself_may_change_an_engine(tmp_path, db, memory_keyring):
+    """Another page on this computer, on any port, cannot set a key, a switch or a program path."""
+    program = tmp_path / program_path.file_name("claude_code")
+    program.write_bytes(b"")
+    settings = make_settings(tmp_path)
+    client = app_for(db, settings)
+    for site in ("same-site", "cross-site"):
+        refused = client.put("/api/radar/engines/claude_code", json={"program_path": str(program)},
+                             headers={"Sec-Fetch-Site": site})
+        assert refused.status_code == 403
+        assert client.delete("/api/radar/engines/custom-a",
+                             headers={"Sec-Fetch-Site": site}).status_code == 403
+    assert settings.claude_command is None
+    # A form a page can send without asking first is not JSON, and is refused as well.
+    form = client.put("/api/radar/engines/claude_code", content="program_path=x",
+                      headers={"Content-Type": "text/plain"})
+    assert form.status_code == 415
+    # The page itself, and a program that sends no such header, still work.
+    ok = client.put("/api/radar/engines/claude_code", json={"program_path": str(program)},
+                    headers={"Sec-Fetch-Site": "same-origin"})
+    assert ok.status_code == 200 and settings.claude_command == str(program)
+
+
+def test_a_program_on_a_network_share_is_refused(tmp_path, db, memory_keyring):
+    settings = make_settings(tmp_path)
+    with Session(db) as session:
+        for path in (r"\\fileserver\tools\claude.exe", "//fileserver/tools/claude.exe"):
+            with pytest.raises(registry.ConfigError, match="on this computer"):
+                configure(settings, session, "claude_code", program_path=path)
+    assert settings.claude_command is None
+
+
 def test_engines_api_errors(tmp_path, db, memory_keyring):
     client = app_for(db, make_settings(tmp_path))
     assert client.put("/api/radar/engines/nope", json={"enabled": True}).status_code == 404

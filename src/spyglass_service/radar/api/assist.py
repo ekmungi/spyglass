@@ -11,17 +11,19 @@ import threading
 from collections.abc import AsyncIterator, Iterator
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlmodel import Session
 
 from spyglass_service.models import Item
+from spyglass_service.radar.api.importer import same_origin_only
 from spyglass_service.radar.assist import registry, threads
 from spyglass_service.radar.assist.engines.safe_args import ENGINE_ID_RE, valid_model
 from spyglass_service.radar.assist.secrets_store import SecretStoreError
 from spyglass_service.radar.setup_state import require_assistant_engine
+from spyglass_service.request_guards import require_json
 from spyglass_service.radar.models import AssistThread
 
 router = APIRouter()
@@ -120,7 +122,10 @@ def get_engines(request: Request) -> list[dict]:
         return registry.list_engines(request.app.state.settings, session, _transport(request))
 
 
-@router.put("/engines/{engine_id}")
+# An engine's settings decide where the reader's text goes and which program Spyglass runs, so only
+# Spyglass's own page may change them: a page on another port of this computer is refused, and so
+# is a body a page could send without asking first.
+@router.put("/engines/{engine_id}", dependencies=[Depends(same_origin_only), Depends(require_json)])
 def put_engine(engine_id: str, body: EngineUpdate, request: Request) -> dict:
     """Configure an engine; a key in the body is stored in the keyring only."""
     with Session(_db(request)) as session:
@@ -139,7 +144,7 @@ def put_engine(engine_id: str, body: EngineUpdate, request: Request) -> dict:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-@router.delete("/engines/{engine_id}", status_code=204)
+@router.delete("/engines/{engine_id}", status_code=204, dependencies=[Depends(same_origin_only)])
 def delete_engine(engine_id: str, request: Request) -> Response:
     """Remove a custom server entry and its stored key."""
     with Session(_db(request)) as session:

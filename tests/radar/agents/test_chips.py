@@ -151,3 +151,14 @@ def test_a_port_that_is_not_the_default_and_a_scheme_that_is_not_https_are_shown
     assert [i["label"] for i in items] == ["Add the feed site.example:8443/feed",
                                            "Add the feed http://site.example/feed",
                                            "Add the feed site.example/feed"]
+
+
+def test_a_chip_never_carries_a_character_that_changes_the_reading_direction():
+    """A feed's owner could name it so that the rest of the chip reads backwards; such characters go."""
+    from spyglass_service.radar.agents.chips import plain
+
+    hostile = "Trusted\u202e sdeef\u200f\u2066 x\u2069"
+    cleaned = plain(hostile)
+    assert cleaned == "Trusted sdeef x"
+    assert not any(ord(char) in (0x202E, 0x200F, 0x2066, 0x2069) for char in cleaned)
+    assert plain("  Caf\u00e9   au\tlait ") == "Caf\u00e9 au lait"

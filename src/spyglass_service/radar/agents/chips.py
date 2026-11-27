@@ -17,6 +17,7 @@ all (the proposal check drops it). Texts are only put on one line, without contr
 
 import json
 import re
+import unicodedata
 
 from spyglass_service import feed_registry
 from spyglass_service.radar.actions.registry import ActionContext, get_action
@@ -42,8 +43,14 @@ _CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f\N{LINE SEPARATOR}\N{PARAGRAPH SEPAR
 
 
 def plain(text: object) -> str:
-    """`text` on one line, without control characters; nothing is cut."""
-    return " ".join(_CONTROLS.sub(" ", str(text if text is not None else "")).split())
+    """`text` on one line, without control or formatting characters; nothing else is cut.
+
+    Formatting characters (Unicode category Cf) include the ones that change the reading
+    direction: with one in a feed's name, the rest of a chip would read backwards.
+    """
+    visible = "".join(char for char in str(text if text is not None else "")
+                      if unicodedata.category(char) != "Cf")
+    return " ".join(_CONTROLS.sub(" ", visible).split())
 
 
 def one_line(text: object, limit: int) -> str:

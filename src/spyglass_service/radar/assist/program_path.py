@@ -57,6 +57,11 @@ def checked(engine_id: str, text: str) -> str | None:
     if not cleaned:
         return None
     program = PROGRAMS[engine_id]
+    if cleaned.startswith(("\\\\", "//")):
+        # A share on the network is another computer's program, and whoever controls that share
+        # controls what runs here.
+        raise PathRefused(f"Give the path to {file_name(engine_id)} on this computer, not on a "
+                          "network share.")
     path = Path(cleaned)
     if not path.is_absolute():
         raise PathRefused(f"Give the full path to {file_name(engine_id)}, starting from the drive "
