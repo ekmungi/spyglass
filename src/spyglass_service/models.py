@@ -284,6 +284,12 @@ class Feed(SQLModel, table=True):
     added_via: str
     # Hacker News entries only: an optional search the entry runs besides the front page.
     search_text: str = Field(default="", sa_column_kwargs={"server_default": ""})
+    # What the source is for: a JSON list of area keys, ["*"] for general, an empty list or null
+    # for not yet assigned (a built-in entry with null counts as general). Changes no judging.
+    areas: str | None = Field(default=None)
+    # Who is speaking: authorities | organisations | research | news | voices, or null when not set.
+    # Not `kind`: that column already holds the feed format (rss, atom, hacker_news, ...).
+    source_kind: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
 

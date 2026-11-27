@@ -1,0 +1,144 @@
+"""What a source is for and who speaks in it: its areas (or general) and its kind.
+
+Both live on the `Feed` row (`areas`, `source_kind`), which covers feeds and the two built-in
+entries alike. The tie changes nothing in the judging: every story is judged against all areas.
+It is used for the Following page, for counts and for proposals.
+
+Stored `areas`: a JSON list of area keys; `["*"]` is general; an empty list or null is not yet
+assigned, except that a built-in entry with null counts as general (an entry that lost its last
+area is stored as an empty list, so it never becomes general by accident).
+
+Every function raises `FollowingError` (a plain sentence) and writes nothing when it refuses.
+"""
+
+import json
+from datetime import UTC, datetime
+
+from sqlmodel import Session, select
+
+from spyglass_service.models import Feed
+from spyglass_service.radar.following_errors import (  # noqa: F401 -- re-exported for callers
+    AreaNotFound,
+    FollowingError,
+    SourceNotFound,
+)
+from spyglass_service.radar.profile import load_profile, section_keys
+
+GENERAL = "*"
+# Who is speaking, with the word the page shows for each.
+KIND_LABELS = {"authorities": "Authorities", "organisations": "Organisations",
+               "research": "Research", "news": "News", "voices": "Voices"}
+SOURCE_KINDS = tuple(KIND_LABELS)
+
+
+def read_areas(raw: str | None, *, builtin: bool) -> tuple[list[str], bool]:
+    """Read a stored `areas` value as (area keys, general).
+
+    Null means general for a built-in entry and not yet assigned for a feed; an empty list or
+    unreadable text means not yet assigned for both.
+    """
+    if raw is None:
+        return [], builtin
+    try:
+        value = json.loads(raw) if raw.strip() else []
+    except ValueError:
+        return [], False
+    keys = [k for k in value if isinstance(k, str)] if isinstance(value, list) else []
+    if GENERAL in keys:
+        return [], True
+    return keys, False
+
+
+def _known_keys(session: Session) -> list[str]:
+    """The keys of the areas that exist now."""
+    return section_keys(load_profile(session))
+
+
+def validate_assignment(session: Session, *, areas: list[str] | None,
+                        general: bool | None) -> str | None:
+    """The `areas` text to store for a request, or None when it asks for no change.
+
+    `general=True` gives `["*"]`; `areas` gives the list (repeats dropped, order kept, every key
+    an existing area); `general=False` alone gives an empty list (not yet assigned).
+
+    Raises:
+        FollowingError: When both are given, or a key is not an area.
+    """
+    if areas is not None and general:
+        raise FollowingError("Give either a list of areas or general, not both.")
+    if general:
+        return json.dumps([GENERAL])
+    if areas is None:
+        return json.dumps([]) if general is False else None
+    known = _known_keys(session)
+    for key in areas:
+        if key not in known:
+            shown = ", ".join(known) or "none yet"
+            raise FollowingError(f"There is no area with the key {key}. The areas are: {shown}.")
+    return json.dumps(list(dict.fromkeys(areas)), separators=(",", ":"))
+
+
+def validate_kind(kind: str | None) -> str | None:
+    """`kind` when it is one of the five kinds or None; otherwise a refusal with the five words."""
+    if kind is not None and kind not in SOURCE_KINDS:
+        raise FollowingError(f"A kind is one of: {', '.join(SOURCE_KINDS)}.")
+    return kind
+
+
+def _source(session: Session, feed_id: int) -> Feed:
+    """The source with this id, or SourceNotFound."""
+    feed = session.get(Feed, feed_id)
+    if feed is None:
+        raise SourceNotFound("That source does not exist.")
+    return feed
+
+
+def set_source_areas(session: Session, feed_id: int, *, areas: list[str] | None = None,
+                     general: bool | None = None) -> Feed:
+    """Tie a source to areas, make it general, or (with `general=False` or an empty list) unassign it.
+
+    Commits and returns the changed row. With neither argument nothing changes.
+    """
+    stored = validate_assignment(session, areas=areas, general=general)
+    feed = _source(session, feed_id)
+    if stored is not None:
+        feed.areas = stored
+        feed.updated_at = datetime.now(UTC)
+        session.add(feed)
+        session.commit()
+        session.refresh(feed)
+    return feed
+
+
+def set_source_kind(session: Session, feed_id: int, kind: str | None) -> Feed:
+    """Set who speaks in a source (one of the five kinds) or clear it with None; commits."""
+    validate_kind(kind)
+    feed = _source(session, feed_id)
+    feed.source_kind = kind
+    feed.updated_at = datetime.now(UTC)
+    session.add(feed)
+    session.commit()
+    session.refresh(feed)
+    return feed
+
+
+def strip_area_from_sources(session: Session, key: str) -> int:
+    """Remove `key` from every source tied to it; the caller commits. Returns how many sources changed.
+
+    A source left with no key is stored as an empty list (not yet assigned, never general).
+    """
+    changed = 0
+    for feed in session.exec(select(Feed).where(Feed.areas.isnot(None))).all():  # type: ignore[union-attr]
+        keys, _general = read_areas(feed.areas, builtin=False)
+        if key in keys:
+            feed.areas = json.dumps([k for k in keys if k != key], separators=(",", ":"))
+            feed.updated_at = datetime.now(UTC)
+            session.add(feed)
+            changed += 1
+    return changed
+
+
+def count_sources_tied_to(session: Session, key: str) -> int:
+    """How many sources are tied to the area `key` (general sources are not)."""
+    return sum(1 for feed in session.exec(select(Feed).where(Feed.areas.isnot(None))).all()  # type: ignore[union-attr]
+               if key in read_areas(feed.areas, builtin=False)[0])

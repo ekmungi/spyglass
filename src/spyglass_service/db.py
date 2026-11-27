@@ -73,6 +73,10 @@ _ADDED_COLUMNS = [
     ("assistthread", "agent_addresses", "VARCHAR"),
     # The conversation's code when a proposal was made (an earlier build of this release lacked it).
     ("agentproposal", "thread_token", "VARCHAR NOT NULL DEFAULT ''"),
+    # Following: what a source is for (a JSON list of area keys, ["*"] = general, null = not yet
+    # assigned) and who is speaking (one of five kinds, null = not set).
+    ("feed", "areas", "VARCHAR"),
+    ("feed", "source_kind", "VARCHAR"),
 ]
 
 
