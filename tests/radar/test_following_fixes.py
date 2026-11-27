@@ -19,7 +19,7 @@ from spyglass_service.models import Feed, Item, RunLog
 from spyglass_service.radar import areas, tracks
 from spyglass_service.radar.actions import profile_actions
 from spyglass_service.radar.following import following_view, source_view
-from spyglass_service.radar.models import Assessment
+from spyglass_service.radar.models import Assessment, RadarDoc
 from spyglass_service.radar.profile import get_profile, save_profile
 
 from .profile_support import SAMPLE_PROFILE
@@ -457,3 +457,142 @@ def test_an_areas_story_count_keeps_kept_stories_collected_in_30_days(db) -> Non
 def test_the_sample_profile_is_untouched_by_these_helpers(db) -> None:
     with Session(db) as session:
         assert get_profile(session)["sections"] == SAMPLE_PROFILE["sections"]
+
+
+# ---- round 2 ---------------------------------------------------------------------------------
+
+
+def _slow_validation(monkeypatch) -> None:
+    """Make a subject's section check pause after it read the profile, so a second writer can save in between.
+
+    The check keeps its copy of the stored profile row alive (as any code holding a reference does), so
+    the session would hand that same stale copy to a later read unless the whole change runs under the lock.
+    """
+    real = tracks.validate_section
+    held: list = []
+
+    def slow(session, section):
+        """Check the section, keep the row it read, then wait."""
+        result = real(session, section)
+        held.append(session.get(RadarDoc, "profile"))
+        time.sleep(0.4)
+        return result
+
+    monkeypatch.setattr(tracks, "validate_section", slow)
+
+
+def test_following_a_subject_does_not_overwrite_an_area_saved_during_its_validation(db, monkeypatch) -> None:
+    _slow_validation(monkeypatch)
+
+    def follow():
+        """Follow a subject the way the Watch page does (it also adds the topic)."""
+        tracks.create_track(db, label="Capsule endoscopy AI", query="capsule endoscopy", section="models",
+                            kind="topic")
+
+    def area():
+        """Another writer adds an area meanwhile."""
+        with Session(db) as session:
+            areas.add_area(session, "One")
+
+    assert _race(follow, area) == []
+    with Session(db) as session:
+        doc = get_profile(session)
+    assert "one" in [s["key"] for s in doc["sections"]]
+    assert "Capsule endoscopy AI" in [t["name"] for t in doc["topics"]]
+
+
+def test_changing_a_subjects_section_does_not_overwrite_an_area_saved_during_its_validation(db, monkeypatch) -> None:
+    track = tracks.create_track(db, label="Capsule endoscopy AI", query="capsule endoscopy", section="models",
+                                kind="topic")
+    _slow_validation(monkeypatch)
+
+    def change():
+        """Move the subject to another area (this renames its topic)."""
+        tracks.update_track(db, track["id"], {"section": "labs"})
+
+    def area():
+        """Another writer adds an area meanwhile."""
+        with Session(db) as session:
+            areas.add_area(session, "One")
+
+    assert _race(change, area) == []
+    with Session(db) as session:
+        doc = get_profile(session)
+    assert "one" in [s["key"] for s in doc["sections"]]
+    assert [t["section"] for t in doc["topics"] if t["name"] == "Capsule endoscopy AI"] == ["labs"]
+
+
+def test_a_key_removed_while_a_new_feed_is_fetched_is_dropped_and_the_stored_row_is_answered(client) -> None:
+    _areas(client, "Health", "Models")
+    engine = client.app.state.engine
+    from spyglass_service import api_feeds
+    real = api_feeds.add_feed
+
+    def remove_then_add(session, *args, **kwargs):
+        """Another request removes the area Health while this feed is being fetched."""
+        with Session(engine) as other:
+            areas.remove_area(other, "health")
+        return real(session, *args, **kwargs)
+
+    with patch.object(api_feeds, "add_feed", remove_then_add):
+        response = _add(client, areas=["health", "models"], kind="news")
+    assert response.status_code == 200
+    assert response.json()["areas"] == ["models"] and response.json()["source_kind"] == "news"
+    assert _stored(engine, "https://example.test/feed.xml").areas == '["models"]'
+
+
+def test_a_key_removed_while_a_new_feed_is_fetched_leaves_it_not_yet_assigned_not_with_the_old_key(client) -> None:
+    _areas(client, "Health")
+    engine = client.app.state.engine
+    from spyglass_service import api_feeds
+    real = api_feeds.add_feed
+
+    def remove_then_add(session, *args, **kwargs):
+        """Remove the area during the fetch."""
+        with Session(engine) as other:
+            areas.remove_area(other, "health")
+        return real(session, *args, **kwargs)
+
+    with patch.object(api_feeds, "add_feed", remove_then_add):
+        response = _add(client, areas=["health"])
+    assert response.status_code == 200 and response.json()["areas"] == []
+    _areas(client, "Health")  # a later area with the same key must not inherit the feed
+    assert client.get(BASE).json()["areas"][0]["sources"] == []
+    assert len(client.get(BASE).json()["unassigned"]) == 1
+
+
+def test_a_known_feed_given_a_key_removed_meanwhile_is_not_refused_after_the_fact(client) -> None:
+    _areas(client, "Health", "Models")
+    engine = client.app.state.engine
+    _add(client)
+    from spyglass_service import api_feeds
+    real = api_feeds.add_feed
+
+    def remove_then_add(session, *args, **kwargs):
+        """Remove the area during the call."""
+        with Session(engine) as other:
+            areas.remove_area(other, "health")
+        return real(session, *args, **kwargs)
+
+    with patch.object(api_feeds, "add_feed", remove_then_add):
+        response = _add(client, areas=["health", "models"])
+    assert response.status_code == 200 and response.json()["areas"] == ["models"]
+
+
+def test_the_plain_sentence_never_repeats_more_than_40_characters_of_what_was_sent(client) -> None:
+    response = client.post(f"{BASE}/areas", json={"label": "X", "q" * 300: 1})
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "q" * 41 not in detail and "q" * 40 in detail and len(detail) < 150
+
+
+@pytest.mark.parametrize("key", ["good\n", "good\r\n", "go od", "Good"])
+def test_a_key_with_a_trailing_line_break_or_bad_characters_is_refused_with_the_plain_sentence(db, key) -> None:
+    with Session(db) as session, pytest.raises(areas.FollowingError, match="key must start with a letter"):
+        areas.add_area(session, "Fine", key=key)
+
+
+def test_a_details_list_over_the_limit_is_refused_before_anything_else_is_done(db) -> None:
+    bad = ["x" * 5000] * 101  # the count is checked first, so the long names are never cleaned
+    with Session(db) as session, pytest.raises(areas.FollowingError, match="at most 100 details"):
+        areas.set_details(session, "health", bad)

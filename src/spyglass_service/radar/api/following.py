@@ -26,6 +26,7 @@ def _plain_sentence(exc: RequestValidationError) -> str:
     errors = exc.errors()
     first = errors[0] if errors else {}
     name = next((str(p) for p in reversed(first.get("loc", ())) if isinstance(p, str) and p != "body"), "")
+    name = name[:40]  # a field name is the caller's own text: never repeat more than a little of it
     kind = first.get("type", "")
     if kind == "json_invalid":
         return "The request body is not valid JSON."

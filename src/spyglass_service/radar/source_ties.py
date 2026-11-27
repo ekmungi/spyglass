@@ -22,7 +22,9 @@ from spyglass_service.radar.following_errors import (  # noqa: F401 -- re-export
     FollowingError,
     SourceNotFound,
 )
+from spyglass_service.radar.models import RadarDoc
 from spyglass_service.radar.profile import PROFILE_WRITE_LOCK, load_profile, section_keys
+from spyglass_service.radar.profile_defaults import PROFILE_KEY
 
 GENERAL = "*"
 # Who is speaking, with the word the page shows for each.
@@ -52,7 +54,10 @@ def read_areas(raw: str | None, *, builtin: bool) -> tuple[list[str], bool]:
 
 
 def _known_keys(session: Session) -> list[str]:
-    """The keys of the areas that exist now."""
+    """The keys of the areas that exist now (the stored profile row is read again, not taken from the session)."""
+    row = session.get(RadarDoc, PROFILE_KEY)
+    if row is not None:
+        session.refresh(row)
     return section_keys(load_profile(session))
 
 
@@ -147,6 +152,34 @@ def update_source(session: Session, feed_id: int, *, areas: list[str] | None = N
         if stored is not None:
             feed.areas = stored
         if kind_given:
+            feed.source_kind = kind
+        feed.updated_at = datetime.now(UTC)
+        session.add(feed)
+        session.commit()
+        session.refresh(feed)
+        return feed
+
+
+def assign_after_fetch(session: Session, feed_id: int, *, areas: list[str] | None = None,
+                       general: bool | None = None, kind: str | None = None) -> Feed:
+    """Give a feed that was just added (or was already there) what the caller asked for, as of now.
+
+    The request was checked before the feed was fetched; an area may have been removed during the
+    fetch, so the keys are checked again under the profile lock and a key that no longer exists is
+    dropped instead of refusing a feed that is already stored (a feed left with no key is not yet
+    assigned). Commits and returns the stored row.
+    """
+    validate_kind(kind)
+    with PROFILE_WRITE_LOCK:
+        known = _known_keys(session)
+        feed = _source(session, feed_id)
+        if general:
+            feed.areas = json.dumps([GENERAL])
+        elif areas is not None:
+            feed.areas = json.dumps([k for k in dict.fromkeys(areas) if k in known], separators=(",", ":"))
+        elif general is False:
+            feed.areas = json.dumps([])
+        if kind is not None:
             feed.source_kind = kind
         feed.updated_at = datetime.now(UTC)
         session.add(feed)

@@ -208,7 +208,9 @@ def create_track(
     query = clean_text(query, MAX_QUERY, "query")
     if kind not in KINDS:
         raise TrackError(f"kind must be one of: {', '.join(KINDS)}")
-    with _LOCK, Session(engine) as session:
+    # The profile lock comes first and the session is opened inside it, so the section check and the
+    # topic written for it see the profile as it is now, whatever another writer saved meanwhile.
+    with PROFILE_WRITE_LOCK, _LOCK, Session(engine) as session:
         validate_section(session, section)
         doc = _read(session)
         if any(norm_label(str(t.get("label", ""))) == norm_label(label) for t in doc["tracks"]):
@@ -271,7 +273,7 @@ def update_track(engine: Engine, track_id: int, changes: dict, *, mirror_topic: 
 
     With `mirror_topic` False the profile topic the track once added is left as it is.
     """
-    with _LOCK, Session(engine) as session:
+    with PROFILE_WRITE_LOCK, _LOCK, Session(engine) as session:  # same order and reason as create_track
         doc = _read(session)
         current = next((t for t in doc["tracks"] if t["id"] == track_id), None)
         if current is None:
@@ -305,7 +307,7 @@ def delete_track(engine: Engine, track_id: int, *, mirror_topic: bool = True) ->
 
     With `mirror_topic` False the profile is not touched.
     """
-    with _LOCK, Session(engine) as session:
+    with PROFILE_WRITE_LOCK, _LOCK, Session(engine) as session:  # same order and reason as create_track
         doc = _read(session)
         current = next((t for t in doc["tracks"] if t["id"] == track_id), None)
         if current is None:

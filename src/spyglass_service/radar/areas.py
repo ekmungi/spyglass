@@ -96,7 +96,7 @@ def add_area(session: Session, label: str, description: str = "", key: str | Non
     description = (description or "").strip()
     if len(description) > MAX_DESCRIPTION:
         raise FollowingError(f"A description is at most {MAX_DESCRIPTION} characters.")
-    if key is not None and not _KEY.match(key):
+    if key is not None and not _KEY.fullmatch(key):
         raise FollowingError("A key must start with a letter and use only lower case letters, digits, "
                              "dashes and underscores (at most 32 characters).")
     with PROFILE_WRITE_LOCK:
@@ -190,6 +190,8 @@ def set_details(session: Session, key: str, details: list[str]) -> list[str]:
     Names are cleaned, and a repeat (ignoring case) is dropped keeping the first. Returns the
     stored list.
     """
+    if len(details) > MAX_DETAILS:  # before any work on the names
+        raise FollowingError(f"A profile holds at most {MAX_DETAILS} details.")
     names: list[str] = []
     for text in details:
         name = _name(text, "A detail")
