@@ -44,7 +44,7 @@ HIDDEN = "A changed value holds an invisible character, so this row was not writ
 WRONG_FORM = "A changed value is not in the right form, so this row was not written."
 NO_NAME = "Give the row a name first."
 NO_ADDRESS = "Give the address of a site or feed first."
-NO_HOST = "That is not the address of a site: it names no site such as example.org."
+NO_HOST = "That is not the address of a site: it names no site."
 _TEXT_KEYS = frozenset({"statement", "label", "description", "name"})
 
 
