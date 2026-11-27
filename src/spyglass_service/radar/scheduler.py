@@ -235,10 +235,11 @@ class RadarScheduler(StagesMixin, ResetMixin):
             self._release()
 
     def start_cycle_in_background(self, trigger: str = "manual", *,
-                                  force_watch: bool = False) -> bool:
+                                  force_watch: bool = False, compose: bool = False) -> bool:
         """Start a cycle in a thread and return at once; False when one is already running.
 
-        force_watch runs the watch sweep even when it ran less than a day ago.
+        force_watch runs the watch sweep even when it ran less than a day ago. compose writes
+        today's brief when the cycle ends.
         """
         if not self._acquire(0):
             return False
@@ -246,7 +247,7 @@ class RadarScheduler(StagesMixin, ResetMixin):
 
         def work() -> None:
             try:
-                self._cycle_body(trigger, compose=False, day=None)
+                self._cycle_body(trigger, compose=compose, day=None)
             finally:
                 self._release()
 
@@ -293,7 +294,7 @@ class RadarScheduler(StagesMixin, ResetMixin):
         return state["ready"]
 
     def check_setup(self) -> bool:
-        """Start the first collection when the last missing set-up step has just been done.
+        """Start the first collection and brief when the last missing set-up step has just been done.
 
         Runs every `SETUP_CHECK_SECONDS`. A start with everything already set up leaves the
         normal rhythm alone; only a change from not ready to ready starts a cycle. Returns True
@@ -305,7 +306,9 @@ class RadarScheduler(StagesMixin, ResetMixin):
         started = False
         if self._was_ready is False:
             # The start stays pending until a cycle really starts (one may be running now).
-            if not self.start_cycle_in_background("set-up"):
+            # The first collection ends with the first brief; otherwise the reader would wait for
+            # the brief time or for the next catch-up check with an empty Today page.
+            if not self.start_cycle_in_background("set-up", compose=True):
                 return False
             started = True
             logger.info("Spyglass is now set up; the first collection started")

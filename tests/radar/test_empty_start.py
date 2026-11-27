@@ -115,10 +115,12 @@ def test_the_first_collection_starts_by_itself_once_the_last_step_is_done(tmp_pa
         session.commit()
     assert scheduler.check_setup() is True
     for _ in range(100):
-        if "compose" not in calls and scheduler.running is False and calls:
+        if scheduler.running is False and calls:
             break
         scheduler._stop_event.wait(0.05)
     assert "radar" in calls
+    # The first collection ends with the first brief, so the reader does not wait for the brief time.
+    assert calls[-1] == "compose" and scheduler.status()["last_brief"] is not None
     assert scheduler.check_setup() is False  # already ready: nothing more to start
 
 
