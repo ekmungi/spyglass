@@ -170,6 +170,8 @@ def add_feed(
     *,
     name: str | None = None,
     reader_db_path: Path | None = None,
+    areas: str | None = None,
+    source_kind: str | None = None,
 ) -> Feed:
     """Resolve, validate, and insert a new feed; dedupes on the resolved URL.
 
@@ -191,6 +193,9 @@ def add_feed(
             the name is derived from the feed's own title element (existing behaviour).
         reader_db_path: Optional path for the throwaway validation reader DB.
             Defaults to a system-temp path; tests should pass a tmp_path value.
+        areas: What the new feed is for, as the stored text (a JSON list of area keys, or
+            ["*"] for general); the caller has checked the keys. Only a fresh insert uses it.
+        source_kind: Who speaks in the new feed (one of the five kinds); the caller has checked it.
 
     Returns:
         The existing or newly created Feed row.
@@ -228,6 +233,8 @@ def add_feed(
         added_via="manual",
         enabled=True,
         name_overridden=name_overridden,
+        areas=areas,
+        source_kind=source_kind,
     )
     session.add(feed)
     session.commit()

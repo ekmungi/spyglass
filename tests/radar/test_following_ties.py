@@ -165,3 +165,24 @@ def test_validate_assignment_returns_the_stored_text_without_writing(db) -> None
         assert ties.validate_assignment(session, areas=None, general=None) is None
         with pytest.raises(ties.FollowingError):
             ties.validate_assignment(session, areas=["nope"], general=None)
+
+
+def test_update_source_changes_areas_and_kind_together_or_not_at_all(db) -> None:
+    feed_id = _feed(db, areas='["health"]', source_kind="news")
+    with Session(db) as session:
+        ties.update_source(session, feed_id, areas=["models"], kind="voices", kind_given=True)
+    row = _row(db, feed_id)
+    assert row.areas == '["models"]' and row.source_kind == "voices"
+    with Session(db) as session, pytest.raises(ties.FollowingError):
+        ties.update_source(session, feed_id, areas=["health"], kind="video", kind_given=True)
+    row = _row(db, feed_id)
+    assert row.areas == '["models"]' and row.source_kind == "voices"  # the good part was not applied
+    with Session(db) as session:
+        ties.update_source(session, feed_id, kind=None, kind_given=True)
+    assert _row(db, feed_id).source_kind is None and _row(db, feed_id).areas == '["models"]'
+
+
+def test_update_source_with_nothing_asked_is_refused(db) -> None:
+    feed_id = _feed(db)
+    with Session(db) as session, pytest.raises(ties.FollowingError, match="at least one"):
+        ties.update_source(session, feed_id)

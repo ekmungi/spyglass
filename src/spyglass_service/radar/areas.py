@@ -109,11 +109,20 @@ def add_area(session: Session, label: str, description: str = "", key: str | Non
         return section
 
 
+def _place(doc: dict, section: dict, position: int) -> None:
+    """Put `section` at a 0-based position of the document's sections (clamped to the ends)."""
+    doc["sections"].remove(section)
+    doc["sections"].insert(max(0, min(position, len(doc["sections"]))), section)
+
+
 def update_area(session: Session, key: str, *, label: str | None = None,
-                description: str | None = None) -> dict:
-    """Rename and/or describe an area; its key and its details stay. Returns its section dict."""
-    if label is None and description is None:
-        raise FollowingError("There is nothing to change: give a new name, a new description or both.")
+                description: str | None = None, position: int | None = None) -> dict:
+    """Rename, describe and/or move an area in one change; its key and its details stay.
+
+    Returns its section dict. Raises FollowingError when none of the three is given.
+    """
+    if label is None and description is None and position is None:
+        raise FollowingError("There is nothing to change: give a new name, a new description or a position.")
     with PROFILE_WRITE_LOCK:
         doc = _load(session)
         section = _area(doc, key)
@@ -125,6 +134,8 @@ def update_area(session: Session, key: str, *, label: str | None = None,
             if len(description.strip()) > MAX_DESCRIPTION:
                 raise FollowingError(f"A description is at most {MAX_DESCRIPTION} characters.")
             section["description"] = description.strip()
+        if position is not None:
+            _place(doc, section, position)
         _save(session, doc)
         return dict(section)
 
@@ -133,9 +144,7 @@ def move_area(session: Session, key: str, position: int) -> list[str]:
     """Put an area at a 0-based position (clamped to the ends). Returns the keys in the new order."""
     with PROFILE_WRITE_LOCK:
         doc = _load(session)
-        section = _area(doc, key)
-        doc["sections"].remove(section)
-        doc["sections"].insert(max(0, min(position, len(doc["sections"]))), section)
+        _place(doc, _area(doc, key), position)
         _save(session, doc)
         return [s["key"] for s in doc["sections"]]
 

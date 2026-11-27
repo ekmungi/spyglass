@@ -122,6 +122,33 @@ def set_source_kind(session: Session, feed_id: int, kind: str | None) -> Feed:
     return feed
 
 
+def update_source(session: Session, feed_id: int, *, areas: list[str] | None = None,
+                  general: bool | None = None, kind: str | None = None, kind_given: bool = False) -> Feed:
+    """Change a source's areas and/or kind in one commit; everything is checked before anything is written.
+
+    `kind_given` says whether `kind` was part of the request (None then clears the kind).
+
+    Raises:
+        FollowingError: When nothing is asked for, or a key or kind is wrong (nothing is changed).
+        SourceNotFound: When there is no such source.
+    """
+    if areas is None and general is None and not kind_given:
+        raise FollowingError("Give at least one of areas, general or kind.")
+    stored = validate_assignment(session, areas=areas, general=general)
+    if kind_given:
+        validate_kind(kind)
+    feed = _source(session, feed_id)
+    if stored is not None:
+        feed.areas = stored
+    if kind_given:
+        feed.source_kind = kind
+    feed.updated_at = datetime.now(UTC)
+    session.add(feed)
+    session.commit()
+    session.refresh(feed)
+    return feed
+
+
 def strip_area_from_sources(session: Session, key: str) -> int:
     """Remove `key` from every source tied to it; the caller commits. Returns how many sources changed.
 

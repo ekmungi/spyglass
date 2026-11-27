@@ -188,3 +188,8 @@ def following_view(session: Session, settings) -> dict:
             "general": [s for s in sources if s["general"]],
             "unassigned": [s for s in sources if not s["general"] and not s["areas"]],
             "earlier": _earlier(session), "sent_by_you": bool(_from_you_channel(settings))}
+
+
+def area_view(session: Session, settings, key: str) -> dict | None:
+    """The Area of one key as the page shows it (the answer of a change), or None when there is none."""
+    return next((a for a in following_view(session, settings)["areas"] if a["key"] == key), None)

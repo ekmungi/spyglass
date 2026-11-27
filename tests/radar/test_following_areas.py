@@ -107,6 +107,14 @@ def test_update_area_refuses_unknown_keys_nothing_to_change_and_a_taken_name(db)
         areas.update_area(session, "health", label="Healthcare AI & medtech", description="x")
 
 
+def test_update_area_can_rename_and_move_in_one_change(db) -> None:
+    before = _profile(db)["version"]
+    with Session(db) as session:
+        areas.update_area(session, "direction", label="The road ahead", position=0)
+    assert _keys(db)[0] == "direction" and _profile(db)["sections"][0]["label"] == "The road ahead"
+    assert _profile(db)["version"] == before + 1
+
+
 def test_move_area_puts_it_at_a_position_and_clamps(db) -> None:
     with Session(db) as session:
         assert areas.move_area(session, "health", 0)[0] == "health"
