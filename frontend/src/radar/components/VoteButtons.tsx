@@ -1,5 +1,6 @@
 // VoteButtons: the thumbs up and thumbs down for "More like this" and "Less like this", on a row and
-// in the reader bar. A pressed thumb stays lit; pressing it again takes the vote back.
+// in the reader bar. Once a vote is cast only the chosen thumb shows, filled; pressing it again takes
+// the vote back and brings both thumbs back.
 import type { MouseEvent } from 'react'
 import type { ItemState, Vote } from '../api/types'
 import { setVote, useItemState } from '../state/itemState'
@@ -34,6 +35,8 @@ export function VoteButtons({ itemId, vote, always = false, tipBelow = false }: 
     void setVote(itemId, base, choice)
   }
   const classes = ['r-votes', always ? 'r-votes--always' : '', shown ? 'is-voted' : ''].filter(Boolean).join(' ')
+  /** What makes the thumb that was not chosen keep its place without being seen, reached or pressed. */
+  const gone = (choice: 'more' | 'less') => (shown !== null && shown !== choice ? { className: 'r-votes__gone', tabIndex: -1, 'aria-hidden': true as const } : {})
   return (
     <span className={classes}>
       <IconButton
@@ -43,6 +46,7 @@ export function VoteButtons({ itemId, vote, always = false, tipBelow = false }: 
         pressed={shown === 'more'}
         icon={<IconMoreLikeThis size={16} />}
         onClick={cast('more')}
+        {...gone('more')}
       />
       <IconButton
         size="sm"
@@ -51,6 +55,7 @@ export function VoteButtons({ itemId, vote, always = false, tipBelow = false }: 
         pressed={shown === 'less'}
         icon={<IconLessLikeThis size={16} />}
         onClick={cast('less')}
+        {...gone('less')}
       />
     </span>
   )

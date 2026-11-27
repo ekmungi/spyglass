@@ -24,6 +24,11 @@ protection. Every plain defect is fixed, and the limits that remain are listed i
 this release". Use an assistant only with pages, feeds and files that you trust.
 
 ### Added
+- **A cast vote is plain to see.** Once you press a thumb, only that thumb shows, filled. Press it
+  again to take the vote back; both thumbs then show again.
+- **The text about you may be longer.** The Profile assistant no longer cuts the text about you to
+  60 words. It writes one paragraph that is as long as it is useful, up to about 250 words, and it
+  keeps what you say about how you like to take things in.
 - **A source row opens in place.** On **Following**, the three dots at the end of a source's row are
   replaced by a down arrow. It opens the row where it stands and shows the name, the address, the
   kind and the areas the source is read for. Name, kind and areas are saved together with one

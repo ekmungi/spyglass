@@ -68,7 +68,8 @@ describe('FeedRow', () => {
   it('has the thumbs beside save, with the current vote pressed', () => {
     const { container } = row({ state: { saved: false, opened: false, vote: 'less', from_user: false, captured_via: null, vault_path: null } })
     expect(container.querySelector('.r-votes')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'More like this' })).toHaveAttribute('aria-pressed', 'false')
+    // While a vote stands, only the chosen thumb is offered.
+    expect(screen.queryByRole('button', { name: 'More like this' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Less like this' })).toHaveAttribute('aria-pressed', 'true')
   })
 

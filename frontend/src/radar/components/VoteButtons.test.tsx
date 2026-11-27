@@ -27,11 +27,16 @@ const up = () => screen.getByRole('button', { name: 'More like this' })
 const down = () => screen.getByRole('button', { name: 'Less like this' })
 
 describe('VoteButtons', () => {
-  it('presses the thumb that matches the vote', () => {
-    const { rerender } = render(<VoteButtons itemId={7} vote="less" />)
+  it('presses the thumb that matches the vote, and offers only that thumb while the vote stands', () => {
+    const { container, rerender } = render(<VoteButtons itemId={7} vote="less" />)
     expect(down()).toHaveAttribute('aria-pressed', 'true')
-    expect(up()).toHaveAttribute('aria-pressed', 'false')
+    // The other thumb keeps its place, so nothing moves, but it cannot be seen, reached or pressed.
+    expect(screen.queryByRole('button', { name: 'More like this' })).toBeNull()
+    const gone = container.querySelector('.r-votes__gone')
+    expect(gone).toHaveAttribute('aria-hidden', 'true')
+    expect(gone).toHaveAttribute('tabindex', '-1')
     rerender(<VoteButtons itemId={7} vote={null} />)
+    expect(container.querySelector('.r-votes__gone')).toBeNull()
     expect(down()).toHaveAttribute('aria-pressed', 'false')
     expect(up()).toHaveAttribute('aria-pressed', 'false')
   })
@@ -40,6 +45,7 @@ describe('VoteButtons', () => {
     render(<VoteButtons itemId={7} vote={null} />)
     fireEvent.click(up())
     expect(up()).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Less like this' })).toBeNull()
     await waitFor(() => expect(sent).toEqual(['more']))
   })
 
@@ -47,6 +53,8 @@ describe('VoteButtons', () => {
     render(<VoteButtons itemId={8} vote="more" />)
     fireEvent.click(up())
     expect(up()).toHaveAttribute('aria-pressed', 'false')
+    // With the vote taken back, both thumbs are offered again.
+    expect(down()).toHaveAttribute('aria-pressed', 'false')
     await waitFor(() => expect(sent).toEqual([null]))
   })
 

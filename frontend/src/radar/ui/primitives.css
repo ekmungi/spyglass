@@ -593,6 +593,14 @@ li:focus-within .r-votes,
   opacity: 1;
   pointer-events: auto;
 }
+/* The chosen thumb is filled, so a cast vote is plain to see. The other thumb keeps its place, so
+   nothing moves under the pointer, but it is not shown until the vote is taken back. */
+.r-votes .r-iconbtn[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.r-votes__gone {
+  visibility: hidden;
+}
 /* A device without hover (a touch screen) could never reveal them, so they show on every row, as Save
    does on the Feed and on Today. */
 @media (hover: none) {
