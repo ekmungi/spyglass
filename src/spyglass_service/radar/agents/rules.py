@@ -17,10 +17,8 @@ At level A a direct write runs only when it is not a removal (lowering the reten
 the reader named the thing it acts on, and every free-text input appears whole in one of the
 reader's messages; what the reader wrote is then stored in their own spelling. Anything else goes
 through a proposal. At level B every direct write is refused. For the Following agent a removal is
-a proposal at every level, because its page text names the numbers and keys from the start.
-
-The Following page's own names (`definitions.PAGE_NAMES`) come back marked as data but raise no
-level: the page text holds the same names already.
+a proposal at every level, because its page text names the numbers and keys from the start; taking
+an area or general away from a source, and clearing its kind, are removals too (`naming.removes`).
 
 The level only rises, and it is kept on the conversation, because earlier answers stay in what the
 next turn sends. The calls of one model reply are all judged by the level at the start of that
@@ -38,7 +36,7 @@ from spyglass_service.radar.agents.addresses import (
     has_userinfo,
     hosts_of,
 )
-from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, raises_level
+from spyglass_service.radar.agents.definitions import READING_TOOLS, Agent, outside_for
 from spyglass_service.radar.agents.naming import (
     free_text_named,
     profile_text_named,
@@ -183,7 +181,7 @@ class Caution:
             return []
         if call.name in READING_TOOLS:
             self.raise_to(MATERIAL)
-        elif raises_level(self.agent, call.name):
+        elif outside_for(self.agent, call.name):
             self.raise_to(OUTSIDE)
         new = [a for a in returned_addresses(call.name, result) if address_key(a) not in self.allowed]
         self.returned.update(address_key(a) for a in new)

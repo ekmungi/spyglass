@@ -1,6 +1,6 @@
 """Level A, after outside names were seen, and the Profile and Settings rules at level zero.
 
-Reading the page's own description raises no level, so a test puts a conversation at level A itself
+The page description holds no name from outside, so a test puts a conversation at level A itself
 (`raise_to`), as a turn that listed the feeds would have.
 """
 
@@ -329,11 +329,8 @@ def test_a_long_title_with_line_breaks_arrives_cut_and_on_one_line_inside_the_wr
     shown_title = next(part for part in inside.split('"') if part.startswith("Line one"))
     assert shown_title.startswith("Line one Line two xxx")
     assert len(shown_title) == 200 and "\n" not in shown_title and "\x07" not in shown_title
-    # The Following page's text names its sources (the owner's ruling), cut to 80 characters on one
-    # line inside the fence; it never holds their addresses.
     page = engine.calls[0]["system"].split("=== WHAT THE PAGE HOLDS NOW ===")[1]
-    in_page = next(part for part in page.split('"') if part.startswith("Line one"))
-    assert len(in_page) == 80 and "\n" not in in_page and "feeds.example" not in page
+    assert "Line one" not in page and '"feeds": 1' in page
 
 
 def test_a_connector_token_in_an_action_result_never_reaches_the_engine(tmp_path, db):

@@ -24,7 +24,7 @@ from spyglass_service.radar.actions.addresses import PRIVATE, refusal
 from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
 from spyglass_service.radar.actions.registry import Action, ActionContext, ActionError, register
 from spyglass_service.radar.following_errors import FollowingError
-from spyglass_service.radar.profile import PROFILE_WRITE_LOCK
+from spyglass_service.radar.profile import PROFILE_WRITE_LOCK, load_profile, section_keys
 
 logger = logging.getLogger(__name__)
 
@@ -245,20 +245,43 @@ def _add(ctx: ActionContext, args: AddInput) -> dict:
         return {**feed_dict(feed), "added": True, "label": "Added the feed", "detail": feed.name}
 
 
+def _added_tie(session: Session, feed: Feed, args: AddInput) -> tuple[list[str] | None, bool | None]:
+    """(areas, general) to store on a known feed so that it only gains: None for no change.
+
+    Given areas are added to the stored ones (stale keys dropped); a general source stays general;
+    general is set only on a source that has no area yet; nothing is ever taken away.
+    """
+    keys, general = source_ties.read_areas(feed.areas, builtin=feed.kind in feed_registry.BUILTIN_SOURCES)
+    if general:
+        return None, None
+    if args.general and not keys:
+        return None, True
+    if args.areas:
+        known = section_keys(load_profile(session))
+        merged = list(dict.fromkeys([k for k in keys if k in known] + list(args.areas)))
+        return (merged, None) if merged != keys else (None, None)
+    return None, None
+
+
 def _known_feed(session: Session, feed: Feed, args: AddInput) -> dict:
-    """The answer for a feed that is already in the list: its name stays; given areas, general or
-    kind are applied to it through the shared function the page's address uses."""
-    kind_given = "kind" in args.model_fields_set
-    if args.areas is None and args.general is None and not kind_given:
+    """The answer for a feed that is already in the list: its name stays, and it only gains.
+
+    Given areas are added to its areas and a kind is set only where none is set; stored areas,
+    general and a kind the reader set are never replaced or dropped. Replacing what a source is for
+    is done with `sources_set_areas` (a removal goes through a proposal), or by the reader on the page.
+    """
+    areas, general = _added_tie(session, feed, args)
+    kind = args.kind if args.kind is not None and feed.source_kind is None else None
+    if areas is None and general is None and kind is None:
         return {**feed_dict(feed), "added": False, "label": "That feed was already added",
                 "detail": feed.name}
     try:
-        feed = source_ties.update_source(session, feed.id, areas=args.areas, general=args.general,
-                                         kind=args.kind, kind_given=kind_given)
+        feed = source_ties.update_source(session, feed.id, areas=areas, general=general, kind=kind,
+                                         kind_given=kind is not None)
     except FollowingError as exc:
         raise ActionError(str(exc)) from exc
     return {**feed_dict(feed), "added": False,
-            "label": "That feed was already added; what it is for and its kind were set",
+            "label": "That feed was already added; the areas or the kind it lacked were added",
             "detail": feed.name}
 
 

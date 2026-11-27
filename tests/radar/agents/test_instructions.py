@@ -79,6 +79,11 @@ def test_the_following_file_holds_its_two_jobs_and_the_rules_of_a_proposal_of_so
                   "do not add the source", "sources_add_builtin"):
         assert words in text, words
     assert "watch_" not in text and "profile_add_topic" not in text
+    flat = " ".join(text.split())
+    for words in ("before you call anything that returns names from outside",
+                  "Sources' names are not shown there", "choose a source by its number and its host",
+                  "taking an area or general away from a source, or clearing its kind, is a removal"):
+        assert words in flat, words
 
 
 def test_the_settings_file_says_a_key_is_never_handled():

@@ -169,7 +169,7 @@ def test_the_area_chips_say_what_they_change(db, settings, area):
     assert "Tie the source Example News to Battery rules" in shown
     assert "Make the source Example News general, so it serves every area" in shown
     assert "Set the kind of the source Example News to News" in shown
-    assert "Clear the kind of the source Example News" in shown
+    assert shown["Remove the kind of the source Example News"]["selected"] is False
     removal = shown["Remove the area Battery rules with its 2 details; 0 sources lose this area"]
     assert removal["selected"] is False
     assert shown["Remove the detail Recycling quotas from the area Battery rules"]["selected"] is False
@@ -184,3 +184,28 @@ def test_an_area_removal_is_refused_when_its_details_changed_after_the_chip_said
                actor="test")
     result = apply_proposal(db, settings, None, offered(events)["id"], [0])
     assert not result["steps"][0]["ok"] and result["steps"][0]["detail"] == TARGET_CHANGED
+
+
+@pytest.mark.parametrize("stored,args,label", [
+    ('["rules", "cells"]', {"areas": ["rules"]},
+     "Remove Cell chemistry from the source Example News; it stays tied to Battery rules"),
+    ('["rules"]', {"areas": []}, "Remove every area from the source Example News, so it is not yet assigned"),
+    ('["*"]', {"areas": ["rules"]},
+     "Remove the source Example News from the general outlets and tie it to Battery rules"),
+    ('["*"]', {"general": False}, "Remove the source Example News from the general outlets, so it is not yet assigned"),
+])
+def test_an_untying_chip_is_a_removal_that_says_what_the_source_loses(db, settings, area, stored, args, label):
+    ctx = ActionContext(db, settings, None)
+    run_action(ctx, "profile_add_section", {"label": "Cell chemistry", "key": "cells"}, actor="test")
+    with Session(db) as session:
+        feed = Feed(feed_url="https://news.example/rss", name="Example News", kind="rss",
+                    added_via="manual", areas=stored)
+        session.add(feed)
+        session.commit()
+        session.refresh(feed)
+    tid = new_thread(db, settings, "sources")
+    events, _engine = run_turn(db, settings, tid, "Clean up my ties.", [proposal([
+        {"label": "x", "selected": True, "action": "sources_set_areas", "args": {"id": feed.id, **args}}])])
+    group = offered(events)["groups"][-1]
+    assert group["label"] == "Remove" and group["items"][0]["label"] == label
+    assert group["items"][0]["selected"] is False

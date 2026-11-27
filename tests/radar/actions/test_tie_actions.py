@@ -67,14 +67,31 @@ def test_a_feed_is_added_with_its_areas_and_its_kind(with_areas, valid_feed) -> 
     assert result.result["areas"] == ["labs", "health"] and result.result["source_kind"] == "research"
 
 
-def test_adding_a_feed_that_exists_applies_the_given_areas_and_kind_to_it(with_areas, valid_feed) -> None:
+def test_adding_a_feed_that_exists_adds_areas_and_a_missing_kind_and_never_takes_anything_away(
+        with_areas, valid_feed) -> None:
     first = run(with_areas, "sources_add_feed", url=FEED, name="Kept name")
     again = run(with_areas, "sources_add_feed", url=FEED, name="Other name", areas=["labs"], kind="news")
     assert again.ok and again.result["added"] is False and again.result["id"] == first.result["id"]
     row = _row(with_areas, first.result["id"])
     assert json.loads(row.areas) == ["labs"] and row.source_kind == "news" and row.name == "Kept name"
-    plain = run(with_areas, "sources_add_feed", url=FEED)
-    assert plain.ok and _row(with_areas, first.result["id"]).source_kind == "news"
+    more = run(with_areas, "sources_add_feed", url=FEED, areas=["health"], kind="research", general=False)
+    row = _row(with_areas, first.result["id"])
+    assert more.ok and json.loads(row.areas) == ["labs", "health"] and row.source_kind == "news"
+    assert run(with_areas, "sources_add_feed", url=FEED, kind=None, areas=[]).ok
+    row = _row(with_areas, first.result["id"])
+    assert json.loads(row.areas) == ["labs", "health"] and row.source_kind == "news"
+
+
+def test_adding_a_general_feed_again_keeps_it_general(with_areas, valid_feed) -> None:
+    first = run(with_areas, "sources_add_feed", url=FEED, general=True)
+    run(with_areas, "sources_add_feed", url=FEED, areas=["labs"], general=False)
+    assert json.loads(_row(with_areas, first.result["id"]).areas) == ["*"]
+
+
+def test_adding_an_unassigned_feed_again_as_general_makes_it_general(with_areas, valid_feed) -> None:
+    first = run(with_areas, "sources_add_feed", url=FEED)
+    run(with_areas, "sources_add_feed", url=FEED, general=True)
+    assert json.loads(_row(with_areas, first.result["id"]).areas) == ["*"]
 
 
 def test_a_feed_is_added_as_general(with_areas, valid_feed) -> None:
@@ -141,11 +158,12 @@ def test_the_overview_holds_the_areas_and_each_sources_name_kind_and_areas_but_n
     assert labs["label"] == "Labs & research" and labs["details"] == ["Evaluation methods for AI systems"]
     assert labs["description"].startswith("What the major AI research labs publish")
     sources = {s["name"]: s for s in view["sources"]}
-    assert sources["Example News"] == {"id": first, "name": "Example News", "kind": "research",
-                                       "areas": ["labs", "health"], "general": False,
-                                       "built_in": False, "state": "working"}
+    assert sources["Example News"] == {"id": first, "name": "Example News", "host": "news.example.org",
+                                       "kind": "research", "areas": ["labs", "health"],
+                                       "general": False, "built_in": None, "enabled": True,
+                                       "state": "working"}
     assert sources["Wide News"]["general"] is True
-    assert "example.org" not in json.dumps(view)
+    assert "/feed.xml" not in json.dumps(view) and "/rss" not in json.dumps(view)
     assert view["counts"]["sources"] == 2 and view["counts"]["general"] == 1
     assert {b["kind"] for b in view["built_in_sources_not_added"]} == {"hacker_news", "community_papers"}
 

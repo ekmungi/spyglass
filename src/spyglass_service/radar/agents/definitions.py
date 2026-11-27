@@ -18,24 +18,21 @@ from spyglass_service.radar.actions.registry import Action, actions_for, get_act
 # puts the turn at the level "material read".
 READING_TOOLS = ("read_web_page", "read_attachment")
 # Actions whose results hold nothing from outside Spyglass: the reader's own profile, its areas and
-# details, and the settings. Every other action counts as returning short text from outside (feed
-# titles, names, reasons), so a new action is treated as outside text until it is added here.
+# details, the settings, and the two tie actions of the Following page, which answer with a source's
+# number, the reader's areas and a fixed kind but never its name. Every other action counts as
+# returning short text from outside (feed titles, names, reasons), so a new action is treated as
+# outside text until it is added here.
 NO_OUTSIDE = frozenset({
     "profile_read", "profile_set_statement", "profile_add_section", "profile_update_section",
     "profile_move_section", "profile_remove_section", "profile_add_detail", "profile_remove_detail",
     "profile_add_topic", "profile_move_topic", "profile_remove_topic",
-    "profile_add_avoid", "profile_remove_avoid", "settings_read", "settings_set",
-    "settings_plugin_state"})
+    "profile_add_avoid", "profile_remove_avoid", "sources_set_areas", "sources_set_kind",
+    "settings_read", "settings_set", "settings_plugin_state"})
 # The actions known to return short text from outside; calling one puts the turn at the level
-# "outside names seen". (Any action missing from NO_OUTSIDE does the same.)
-OUTSIDE_NAMES = frozenset({"sources_find_feed", "sources_test_feed", "sources_list", "watch_list",
-                           "watch_propose_names", "status_read"})
-# Actions whose results hold only what the Following page shows the reader: the areas, and each
-# source's number, name, kind and areas (never an address or a reason). A source's name can come
-# from its site, so these results reach a model marked as data, like other outside text; but they
-# raise no level, because the page's own text already holds the same names (the owner's ruling for
-# the Following page).
-PAGE_NAMES = frozenset({"sources_overview", "sources_set_areas", "sources_set_kind"})
+# "outside names seen". (Any action missing from NO_OUTSIDE does the same.) The overview of the
+# Following page holds every source's name, so it raises the level like the feed list.
+OUTSIDE_NAMES = frozenset({"sources_find_feed", "sources_test_feed", "sources_list", "sources_overview",
+                           "watch_list", "watch_propose_names", "status_read"})
 # How the reader may name each built-in source (compared in lower case).
 BUILTIN_NAMES = {"hacker_news": ("hacker news", "hackernews", "hacker_news"),
                  "community_papers": ("community papers", "community_papers", "hugging face",
@@ -54,15 +51,6 @@ def outside_for(agent: "Agent", name: str) -> bool:
     page, and its words must not leave in an address the agent chooses.
     """
     return returns_outside(name) or (name == "profile_read" and agent.name != "profile")
-
-
-def raises_level(agent: "Agent", name: str) -> bool:
-    """Whether a result puts the conversation at the level "outside names seen" for this agent.
-
-    Every result that counts as outside text does, except the Following page's own names
-    (`PAGE_NAMES`), which come back marked as data without raising the level.
-    """
-    return outside_for(agent, name) and name not in PAGE_NAMES
 
 
 # The package folder that holds the instruction files; they ship with the application.

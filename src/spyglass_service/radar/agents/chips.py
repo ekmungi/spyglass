@@ -26,6 +26,7 @@ from spyglass_service.radar.agents.naming import (
     feed_by_id,
     removes,
     section_label,
+    stored_tie,
     watch_label,
 )
 from spyglass_service.radar.agents.protocol import ProposalItem
@@ -99,22 +100,35 @@ def _remove_area(ctx: ActionContext | None, args: dict) -> str:
 
 
 def _set_areas(ctx: ActionContext | None, args: dict) -> str:
-    """The label of a change of what a source is for."""
+    """The label of a change of what a source is for; one that takes an area or general away from
+    the source starts with "Remove" and says what it loses."""
     feed = _feed(ctx, args.get("id"))
-    if args.get("general"):
+    if args.get("general") is True:
         return f"Make the source {feed} general, so it serves every area"
-    if args.get("areas"):
-        return f"Tie the source {feed} to {_areas(ctx, args.get('areas'))}"
+    keys, general = (stored_tie(ctx, args.get("id")) if ctx is not None else None) or ([], False)
+    areas = args.get("areas")
+    if isinstance(areas, list) and areas:
+        named = _areas(ctx, areas)
+        if general:
+            return f"Remove the source {feed} from the general outlets and tie it to {named}"
+        dropped = [k for k in keys if k not in areas]
+        if dropped:
+            return f"Remove {_areas(ctx, dropped)} from the source {feed}; it stays tied to {named}"
+        return f"Tie the source {feed} to {named}"
+    if general:
+        return f"Remove the source {feed} from the general outlets, so it is not yet assigned"
+    if keys:
+        return f"Remove every area from the source {feed}, so it is not yet assigned"
     return f"Mark the source {feed} as not yet assigned"
 
 
 def _set_kind(ctx: ActionContext | None, args: dict) -> str:
-    """The label of a change of who speaks in a source."""
+    """The label of a change of who speaks in a source; clearing the kind is a removal."""
     feed = _feed(ctx, args.get("id"))
     kind = args.get("kind")
     if kind in KIND_LABELS:
         return f"Set the kind of the source {feed} to {KIND_LABELS[kind]}"
-    return f"Clear the kind of the source {feed}"
+    return f"Remove the kind of the source {feed}"
 
 
 def _value(value: object) -> str:

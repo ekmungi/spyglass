@@ -16,6 +16,7 @@ import unicodedata
 
 from sqlmodel import Session
 
+from spyglass_service.feed_registry import BUILTIN_SOURCES
 from spyglass_service.models import Feed
 from spyglass_service.radar import areas, tracks
 from spyglass_service.radar.actions.registry import ActionContext
@@ -26,6 +27,7 @@ from spyglass_service.radar.agents.protocol import ActionCall
 from spyglass_service.radar.following_errors import FollowingError
 from spyglass_service.radar.models import WatchEntity
 from spyglass_service.radar.profile import get_profile
+from spyglass_service.radar.source_ties import read_areas
 
 # Actions that delete something; any action whose name holds one of the words below counts too, so a
 # new removal is treated as one without being listed.
@@ -42,11 +44,46 @@ def is_removal(name: str) -> bool:
     return name in REMOVALS or any(word in name for word in _REMOVAL_WORDS)
 
 
+def stored_tie(ctx: ActionContext, feed_id: object) -> tuple[list[str], bool] | None:
+    """(area keys, general) a source has now, or None when there is no such source."""
+    feed = feed_by_id(ctx, feed_id)
+    if feed is None:
+        return None
+    return read_areas(feed.areas, builtin=feed.kind in BUILTIN_SOURCES)
+
+
+def untying(ctx: ActionContext | None, args: dict) -> bool:
+    """Whether a change of what a source is for takes an area, or general, away from it.
+
+    Making a source general, or adding areas to it, takes nothing away. Without a context nothing
+    can be compared, so anything but making it general counts as taking away.
+    """
+    if args.get("general") is True:
+        return False
+    if ctx is None:
+        return True
+    now = stored_tie(ctx, args.get("id"))
+    if now is None:
+        return False  # it points at nothing; the proposal check drops it
+    keys, general = now
+    areas = args.get("areas")
+    if general:
+        return True
+    if not isinstance(areas, list):
+        return bool(keys)  # general switched off alone leaves the source with no area
+    return any(key not in areas for key in keys)
+
+
 def removes(ctx: ActionContext | None, name: str, args: dict) -> bool:
-    """Whether a call deletes something: a removal by name, or a settings change that lowers the
-    retention so that stored text is deleted sooner (without a context, any retention counts)."""
+    """Whether a call deletes something: a removal by name; taking an area or general away from a
+    source, or clearing its kind; or a settings change that lowers the retention so that stored text
+    is deleted sooner (without a context, any retention counts)."""
     if is_removal(name):
         return True
+    if name == "sources_set_areas" and isinstance(args, dict):
+        return untying(ctx, args)
+    if name == "sources_set_kind" and isinstance(args, dict):
+        return args.get("kind") is None
     values = args.get("values") if name == "settings_set" and isinstance(args, dict) else None
     return isinstance(values, dict) and lowers_retention(
         ctx.settings if ctx is not None else None, values)
@@ -261,7 +298,13 @@ def target_identity(ctx: ActionContext, action: str, args: dict) -> str | None:
     """
     if action in _FEED_TARGETED:
         feed = feed_by_id(ctx, args.get("id"))
-        return f"feed {feed.feed_url}" if feed is not None else None
+        if feed is None:
+            return None
+        if action in ("sources_set_areas", "sources_set_kind"):
+            # What the source is for and its kind as the chip saw them: a chip that adds an area
+            # must not drop one the reader set in the meantime.
+            return f"feed {feed.feed_url} areas {feed.areas} kind {feed.source_kind}"
+        return f"feed {feed.feed_url}"
     if action in ("watch_set_paused", "watch_move"):
         target = args.get("target", "name")
         found = watch_label(ctx, target, args.get("id"))
