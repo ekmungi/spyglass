@@ -28,6 +28,8 @@ const NOT_STARTED: SetupState = {
 const ENGINE_DONE: SetupState = { ...NOT_STARTED, assistant_engine: true, judging_engine: true, missing: ['introduction', 'areas', 'sources'] }
 const INTRODUCED: SetupState = { ...ENGINE_DONE, introduced: true, missing: ['areas', 'sources'] }
 const HAS_AREAS: SetupState = { ...INTRODUCED, areas: true, profile: true, missing: ['sources'] }
+/** The assistant has an engine and the daily judging has none yet. */
+const HALF_ENGINE: SetupState = { ...NOT_STARTED, assistant_engine: true, missing: ['engine', 'introduction', 'areas', 'sources'] }
 const READY: SetupState = {
   assistant_engine: true,
   judging_engine: true,
@@ -61,9 +63,10 @@ describe('setupStepStates', () => {
     expect(setupStepStates(READY)).toEqual(['done', 'done', 'done', 'done', 'current'])
   })
 
-  it('counts the engine as done only when both the assistant and the judging engine are set', () => {
-    const onlyAssistant: SetupState = { ...NOT_STARTED, assistant_engine: true }
-    expect(setupStepStates(onlyAssistant)).toEqual(['current', 'waiting', 'waiting', 'waiting', 'waiting'])
+  it('counts step 1 as done only when both the assistant and the judging engine are set, and opens step 2 as soon as the assistant works', () => {
+    expect(setupStepStates(HALF_ENGINE)).toEqual(['current', 'open', 'waiting', 'waiting', 'waiting'])
+    expect(setupStepStates({ ...HALF_ENGINE, introduced: true })).toEqual(['current', 'done', 'open', 'waiting', 'waiting'])
+    expect(setupStepStates({ ...HALF_ENGINE, introduced: true, areas: true })).toEqual(['current', 'done', 'done', 'open', 'waiting'])
   })
 
   it('shows a later step as done when its own part is done, even if an earlier step is not', () => {
@@ -78,7 +81,7 @@ describe('setupStepStates', () => {
 })
 
 describe('isStepDisabled', () => {
-  it('opens a step only when every step before it is done', () => {
+  it('opens a step when the assistant works and the steps before it, from step 2 onward, are done', () => {
     const off = (state: SetupState) => [1, 2, 3].map((index) => isStepDisabled(index, state))
     expect(off(NOT_STARTED)).toEqual([true, true, true])
     expect(off(ENGINE_DONE)).toEqual([false, true, true])
@@ -86,13 +89,20 @@ describe('isStepDisabled', () => {
     expect(off(HAS_AREAS)).toEqual([false, false, false])
   })
 
+  it('never lets the judging engine block steps 2 to 4 once the assistant works', () => {
+    const off = (state: SetupState) => [1, 2, 3].map((index) => isStepDisabled(index, state))
+    expect(off(HALF_ENGINE)).toEqual([false, true, true])
+    expect(off({ ...HALF_ENGINE, introduced: true })).toEqual([false, false, true])
+    expect(off({ ...HALF_ENGINE, introduced: true, areas: true })).toEqual([false, false, false])
+  })
+
   it('never switches the first step off', () => {
     expect(isStepDisabled(0, NOT_STARTED)).toBe(false)
   })
 
-  it('keeps the steps off while only the assistant has an engine', () => {
-    const half: SetupState = { ...NOT_STARTED, assistant_engine: true }
-    expect([1, 2, 3].map((index) => isStepDisabled(index, half))).toEqual([true, true, true])
+  it('keeps steps 2 to 4 off while the assistant has no engine, even when the judging engine works', () => {
+    const judgingOnly: SetupState = { ...NOT_STARTED, judging_engine: true }
+    expect([1, 2, 3].map((index) => isStepDisabled(index, judgingOnly))).toEqual([true, true, true])
   })
 })
 
@@ -176,6 +186,17 @@ describe('SetupPage', () => {
     expect(within(first).getByTestId('setup-state')).toHaveTextContent(
       'The assistant works. The daily judging still needs an engine that can judge.',
     )
+  })
+
+  it('lets the reader start step 2 while only the assistant has an engine, and keeps the primary button on step 1', () => {
+    render(<SetupPage state={HALF_ENGINE} />)
+    expect(screen.getByRole('button', { name: 'Set up the AI' })).toHaveClass('r-btn--primary')
+    const interview = screen.getByRole('button', { name: 'Start the interview' })
+    expect(interview).toBeEnabled()
+    expect(interview).not.toHaveClass('r-btn--primary')
+    expect(within(screen.getAllByRole('listitem')[1]).getByTestId('setup-state')).toHaveTextContent('Not started')
+    expect(screen.getByRole('button', { name: 'Choose areas' })).toBeDisabled()
+    expect(within(screen.getAllByRole('listitem')[0]).queryByTestId('setup-check')).toBeNull()
   })
 
   it('gives step 1 the primary button and switches the other steps off until the steps before them are done', () => {

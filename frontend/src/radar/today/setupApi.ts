@@ -24,9 +24,10 @@ export interface SetupState {
 }
 
 /**
- * Where one step stands: finished, the one to do now, or waiting because a step before it is not done.
+ * Where one step stands: finished, the one to do now, open (it can be started but is not the one to do
+ * now), or waiting because the assistant has no engine or a step before it is not done.
  */
-export type StepState = 'done' | 'current' | 'waiting'
+export type StepState = 'done' | 'current' | 'open' | 'waiting'
 
 /** How many steps the page shows: four that the reader does, and the first brief, which starts by itself. */
 export const STEP_COUNT = 5
@@ -53,28 +54,35 @@ export function isPartDone(state: SetupState, part: SetupPart): boolean {
 
 /**
  * The state of the five steps (the AI, the introduction, the areas, the sources, the first brief), in
- * page order. A step whose own part is done is done, also when a step before it is not. The first step
- * still to do is the current one; every later one waits. The last step has no part of its own: it is
- * the current one once the other four are done, and never done while the page shows.
+ * page order. Step 1 is done only when both engines are there. Steps 2 to 4 need only the assistant's
+ * engine: such a step is done when its own part is done, and otherwise it is open once the assistant
+ * works and the steps from step 2 up to it are done; it is the current one only when step 1 is done too.
+ * Everything else waits. The last step has no part of its own: it is the current one once the other four
+ * are done, and never done while the page shows.
  */
 export function setupStepStates(state: SetupState): StepState[] {
-  const parts: SetupPart[] = ['engine', 'introduction', 'areas', 'sources']
-  let reached = true
-  const states: StepState[] = parts.map((part) => {
-    if (isPartDone(state, part)) return 'done'
-    const current = reached
+  const engineDone = isPartDone(state, 'engine')
+  const states: StepState[] = [engineDone ? 'done' : 'current']
+  let reached = state.assistant_engine
+  for (const part of ['introduction', 'areas', 'sources'] as const) {
+    if (isPartDone(state, part)) {
+      states.push('done')
+      continue
+    }
+    states.push(reached ? (engineDone ? 'current' : 'open') : 'waiting')
     reached = false
-    return current ? 'current' : 'waiting'
-  })
-  return [...states, reached ? 'current' : 'waiting']
+  }
+  return [...states, states.every((step) => step === 'done') ? 'current' : 'waiting']
 }
 
 /**
- * Whether a step's button is switched off: a step can be opened only when every step before it is done.
- * The first step is always open, and the last has no button.
+ * Whether a step's button is switched off. The first step is always open. Steps 2 to 4 are open when the
+ * assistant has an engine and every step from step 2 up to the one before it is done: the judging engine
+ * never blocks them. The last step has no button.
  */
 export function isStepDisabled(index: number, state: SetupState): boolean {
-  return setupStepStates(state)
-    .slice(0, index)
-    .some((step) => step !== 'done')
+  if (index === 0) return false
+  if (!state.assistant_engine) return true
+  const parts = ['introduction', 'areas', 'sources'] as const
+  return parts.slice(0, index - 1).some((part) => !isPartDone(state, part))
 }

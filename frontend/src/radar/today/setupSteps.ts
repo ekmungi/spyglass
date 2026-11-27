@@ -62,6 +62,6 @@ export const JUDGING_MISSING_TEXT = 'The assistant works. The daily judging stil
 export function stepStateText(index: number, state: StepState, setup: SetupState): string {
   if (state === 'done') return 'Done'
   if (index === 0 && setup.assistant_engine && !setup.judging_engine) return JUDGING_MISSING_TEXT
-  if (state === 'current') return SETUP_STEPS[index].currentText
+  if (state === 'current' || state === 'open') return SETUP_STEPS[index].currentText
   return `After step ${index}`
 }
