@@ -7,7 +7,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-## [0.70.0] - 2026-11-26
+## [0.70.0] - 2026-11-27
 
 A new Spyglass starts empty. It has no built-in profile, areas of interest, details, feeds or searches,
 and it collects and judges nothing until you have set up an AI engine, introduced yourself, named at
