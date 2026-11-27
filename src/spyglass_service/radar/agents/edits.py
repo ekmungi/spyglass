@@ -197,19 +197,28 @@ def merged_args(action: str, args: dict, edit: object) -> dict:
     return out
 
 
-def _feed_tie(args: dict) -> tuple | None:
-    """What a proposed source is read for, as a value that can be compared; None when it is not set."""
-    if args.get("general") is True:
-        return ("general",)
-    keys = args.get("areas")
-    return ("areas", *keys) if isinstance(keys, list) and keys else None
+def _shared_tie(items: list[dict]) -> dict | None:
+    """What every source of a group is read for, as the fixed inputs of the reader's own row.
+
+    All general gives general. Otherwise the areas every source of the group is tied to: a source
+    may serve a second area as well, and the group is still the group of the area they share.
+    None when the sources share nothing.
+    """
+    ties = [item.get("args") or {} for item in items]
+    if all(tie.get("general") is True for tie in ties):
+        return {"general": True}
+    shared: list[str] | None = None
+    for tie in ties:
+        keys = [k for k in tie.get("areas") or [] if isinstance(k, str)] if isinstance(tie.get("areas"), list) else []
+        shared = keys if shared is None else [k for k in shared if k in keys]
+    return {"areas": shared} if shared else None
 
 
 def add_template(items: list[dict]) -> dict | None:
     """The row of the reader's own that a group of stored items takes, or None when it takes none.
 
     A group of new areas takes an area, a group of lines to leave out takes a line, and a group of
-    new sources that are all read for the same thing takes a source by its address, read for that.
+    new sources takes a source by its address, read for what the group's sources share.
     """
     actions = {item.get("action") for item in items}
     if actions == {"profile_add_section"}:
@@ -217,10 +226,8 @@ def add_template(items: list[dict]) -> dict | None:
     if actions == {"profile_add_avoid"}:
         return {"kind": "avoid"}
     if actions == {"sources_add_feed"}:
-        ties = {_feed_tie(item.get("args") or {}) for item in items}
-        tie = next(iter(ties)) if len(ties) == 1 else None
-        if tie is not None:
-            fixed = {"general": True} if tie == ("general",) else {"areas": list(tie[1:])}
+        fixed = _shared_tie(items)
+        if fixed is not None:
             return {"kind": "feed", "fixed": fixed}
     return None
 

@@ -297,6 +297,16 @@ def test_a_proposal_without_sources_never_lists_unread_sites():
     assert feed_checks.unread_sites(failed, offered) == []
 
 
+def test_a_group_of_sources_takes_an_own_row_for_the_areas_all_its_sources_share():
+    feed = lambda **tie: {"action": "sources_add_feed", "args": {"url": GOOD, **tie}}  # noqa: E731
+    both = [feed(areas=["rules"]), feed(areas=["rules", "chemistry"]), feed(areas=["chemistry", "rules"])]
+    assert edits.add_template(both) == {"kind": "feed", "fixed": {"areas": ["rules"]}}
+    assert edits.add_template([feed(general=True), feed(general=True)]) == {"kind": "feed", "fixed": {"general": True}}
+    # Sources that share nothing, or a general one among tied ones, give no row: there is no one place for it.
+    assert edits.add_template([feed(areas=["rules"]), feed(areas=["chemistry"])]) is None
+    assert edits.add_template([feed(areas=["rules"]), feed(general=True)]) is None
+
+
 # --- the reading of one change ---
 
 def test_merged_args_changes_only_named_fields_and_leaves_the_stored_inputs_alone():
