@@ -287,3 +287,21 @@ def test_clearing_a_kind_is_never_direct_and_setting_one_is(db, settings):
               ("sources_set_kind", {"id": feed_id, "kind": None})), "Done."])
     first, second = steps_of(events)
     assert first["ok"] and second["refused"] and feed_row(db, feed_id).source_kind == "news"
+
+
+def test_the_profile_read_by_another_assistant_reaches_it_whole_and_fenced():
+    """The Following assistant suggests areas from the text about the reader, so it gets all of it:
+    a text of the longest length the profile stores arrives uncut, on one line, inside the fence.
+    A name from outside in any other result is still cut to 200 characters."""
+    from spyglass_service.radar.actions.profile_actions import MAX_STATEMENT
+    from spyglass_service.radar.agents.prompt import OUTSIDE_TEXT_CHARS, result_text
+    from spyglass_service.radar.agents.protocol import ActionCall
+
+    statement = ("A product manager.\n" * 200)[:MAX_STATEMENT]
+    read = result_text(1, ActionCall("profile_read", {}), True, False,
+                       {"profile": {"statement": statement}}, outside=True)
+    whole = " ".join(statement.split())
+    assert whole in read and "\nA product manager." not in read
+    listed = result_text(1, ActionCall("sources_list", {}), True, False,
+                         {"feeds": [{"title": "T" * 900}]}, outside=True)
+    assert "T" * OUTSIDE_TEXT_CHARS in listed and "T" * (OUTSIDE_TEXT_CHARS + 1) not in listed

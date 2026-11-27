@@ -15,6 +15,7 @@ import json
 import re
 
 from spyglass_service.radar.actions.area_actions import AREA_KEY_PATTERN
+from spyglass_service.radar.actions.profile_actions import MAX_STATEMENT
 from spyglass_service.radar.actions.registry import ActionContext, describe, run_action
 from spyglass_service.radar.agents.conversations import StoredMessage
 from spyglass_service.radar.agents.definitions import (
@@ -62,6 +63,10 @@ SOURCE_STATES = frozenset({"working", "quiet", "failing", "off"})
 _DEFUSED = "[an action block was removed from the material]"
 # Each text from outside in an action's result is cut to this many characters and kept on one line.
 OUTSIDE_TEXT_CHARS = 200
+# The profile read by another assistant is fenced like outside text, yet its texts stay whole (up to
+# the longest text the profile stores): the assistant suggests areas from the text about the reader,
+# and a cut text gave it half of that. Reading the profile still raises the level of the turn.
+PROFILE_TEXT_CHARS = MAX_STATEMENT
 _LINE_BREAKS_AND_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}]+")
 # An area's key as the page's description may show it (the one form of `area_actions`).
 _KEY = re.compile(AREA_KEY_PATTERN)
@@ -302,7 +307,8 @@ def result_text(index: int, call: ActionCall, ok: bool, refused: bool, payload: 
     if call.name in READING_TOOLS and isinstance(payload, dict):
         return f"{index}. {call.name}: done.\n{material_text(call, payload)}"
     if returns_outside(call.name) if outside is None else outside:
-        names = _cut(_json(outside_text(payload)), RESULT_CHARS)
+        limit = PROFILE_TEXT_CHARS if call.name == "profile_read" else OUTSIDE_TEXT_CHARS
+        names = _cut(_json(outside_text(payload, limit=limit)), RESULT_CHARS)
         return f"{index}. {call.name}: done.\n{OUTSIDE_NOTE}\n{fence(names)}"
     return f"{index}. {call.name}: done.\n{_cut(_json(payload), RESULT_CHARS)}"
 
