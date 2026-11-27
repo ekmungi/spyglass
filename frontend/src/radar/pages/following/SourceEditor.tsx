@@ -10,6 +10,7 @@ import { AreaChoice } from './AreaChoice'
 import { choiceToPatch, type AreaChoiceValue } from './choiceValue'
 import { KIND_LABELS, KIND_MEANING, SOURCE_KINDS, type FollowingSource, type SourceKind } from './types'
 import type { TestNote } from './useFollowingChanges'
+import { webLink } from './webLink'
 
 export interface SourceEditorProps {
   /** The id of this region, which the row's arrow names as what it opens. */
@@ -36,6 +37,7 @@ function sameChoice(value: AreaChoiceValue, source: FollowingSource): boolean {
 export function SourceEditor({ id, source, areas, note, onTest, onRemove, onCancel, onSaved }: SourceEditorProps) {
   const nameId = useId()
   const kindId = useId()
+  const link = webLink(source.address)
   const [name, setName] = useState(source.name)
   const [kind, setKind] = useState<SourceKind | null>(source.kind)
   const [choice, setChoice] = useState<AreaChoiceValue>({ areas: source.areas, general: source.general })
@@ -78,9 +80,13 @@ export function SourceEditor({ id, source, areas, note, onTest, onRemove, onCanc
           <>
             <span className="rf-editor__label">Address</span>
             <span className="rf-editor__address">
-              <a href={source.address} target="_blank" rel="noreferrer noopener">
-                {source.address}
-              </a>
+              {link ? (
+                <a href={link} target="_blank" rel="noreferrer noopener">
+                  {source.address}
+                </a>
+              ) : (
+                source.address
+              )}
             </span>
           </>
         )}

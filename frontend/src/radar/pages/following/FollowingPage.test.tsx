@@ -12,6 +12,7 @@ import { clearResourceCache } from '../../hooks/useResource'
 import { clearToasts, register } from '../watch/testFixtures'
 import { clearLoadCache } from '../sources/useLoad'
 import FollowingPage from '../FollowingPage'
+import { webLink } from './webLink'
 import { aSource, aView } from './testKit'
 
 const api = vi.hoisted(() => ({
@@ -231,6 +232,14 @@ describe('the actions of an area', () => {
   })
 })
 
+describe('webLink', () => {
+  it('lets only http and https addresses become a link', () => {
+    expect(webLink('https://example.org/1/feed')).toBe('https://example.org/1/feed')
+    expect(webLink('http://example.org/feed')).toBe('http://example.org/feed')
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'file:///C:/x', 'not an address', '']) expect(webLink(bad)).toBeNull()
+  })
+})
+
 describe('a source row that opens in place', () => {
   it('shows the name, the address, the kind, the areas, the test and the removal, and closes again', async () => {
     await renderPage()
@@ -250,6 +259,16 @@ describe('a source row that opens in place', () => {
     expect(arrow).toHaveAttribute('aria-expanded', 'false')
     // The menu of six verbs is gone.
     expect(screen.queryByRole('button', { name: 'Actions for Clinical AI Review' })).toBeNull()
+  })
+
+  it('shows an address that is not a web address as plain text, never as a link', async () => {
+    const view = aView()
+    view.areas[0].sources = view.areas[0].sources.map((source) => (source.id === 1 ? { ...source, address: 'javascript:alert(1)' } : source))
+    api.loadFollowing.mockResolvedValue(view)
+    await renderPage()
+    const opened = details('Clinical AI Review')
+    expect(within(opened).getByText('javascript:alert(1)')).toBeInTheDocument()
+    expect(within(opened).queryByRole('link')).toBeNull()
   })
 
   it('switches a source off and loads the page again', async () => {
