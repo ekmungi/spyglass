@@ -39,14 +39,17 @@
   margin: 0 0 var(--space-3);
   padding: 0;
   display: grid;
+  /* minmax(0, ...) lets a long word wrap; a bare 1fr would widen the list past the chat. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   font-size: var(--text-sm);
 }
 .r-steps__item {
   display: grid;
-  grid-template-columns: 16px 1fr;
+  grid-template-columns: 16px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
+  overflow-wrap: anywhere;
 }
 .r-steps__item svg {
   margin-top: 3px;
@@ -84,6 +87,13 @@
 }
 .r-prop__chips .r-chip {
   background: transparent;
+  /* A long name wraps inside the card; it never runs off the edge. */
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  white-space: normal;
+  text-align: left;
 }
 .r-prop__chips .r-chip[aria-pressed='true'] {
   background: var(--accent-soft);
@@ -107,6 +117,58 @@
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
+}
+/* A chip with more to read: the chip, the arrow that unfolds the words, and the words under both. */
+.r-prop__item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.r-prop__item .r-chip {
+  /* Room for the arrow on the same line, however long the name is. */
+  max-width: calc(100% - 32px);
+}
+/* Unfolded, the item takes the whole row, so its words are not squeezed beside the next chip. */
+.r-prop__item--open {
+  flex-basis: 100%;
+}
+.r-prop__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.r-prop__more:hover {
+  background: var(--surface);
+  color: var(--ink-2);
+}
+.r-prop__more svg {
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+.r-prop__more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.r-prop__detail {
+  flex-basis: 100%;
+  margin: 2px 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--rule-strong);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.r-prop__detail[hidden] {
+  display: none;
 }
 /* The checks that passed, as one muted line under the name of the source; the chip grows to hold it. */
 .r-prop__chips .r-chip:has(.r-prop__checks) {

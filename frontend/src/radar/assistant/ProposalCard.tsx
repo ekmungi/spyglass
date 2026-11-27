@@ -1,10 +1,12 @@
 // ProposalCard: the agent's proposal as groups of chips. A chip is a button that switches one item on
-// or off (aria-pressed); the button below names how many are chosen and writes only those. Once
+// or off (aria-pressed), with an arrow beside it that unfolds what the item would write; the button
+// below names how many are chosen and writes only those. Once
 // applied, the chips are locked and the steps that were carried out are shown, with no button.
 import { useRef, useState } from 'react'
 import { errorMessage } from '../api/errors'
 import { Button } from '../ui'
 import type { AgentProposal, ApplyResult } from './agentApi'
+import { ProposalChip } from './ProposalChip'
 import { StepList } from './StepList'
 
 /** The indexes of the items the agent suggested, in order. */
@@ -62,19 +64,14 @@ export function ProposalCard({
           <p className="r-prop__kind">{group.label}</p>
           <div className="r-prop__chips" role="group" aria-label={group.label}>
             {group.items.map((item) => (
-              <button
+              <ProposalChip
                 key={item.index}
-                type="button"
-                className="r-chip"
-                aria-pressed={chosen.has(item.index)}
+                item={item}
+                pressed={chosen.has(item.index)}
                 disabled={locked || busy}
-                title={item.detail ?? undefined}
-                onClick={() => toggle(item.index)}
-              >
-                {item.label}
-                {item.tag && <span className="r-prop__tag">{item.tag}</span>}
-                {item.checks && item.checks.length > 0 && <span className="r-prop__checks">{item.checks.join(', ')}</span>}
-              </button>
+                startOpen={group.items.length === 1}
+                onToggle={() => toggle(item.index)}
+              />
             ))}
           </div>
         </div>
