@@ -83,6 +83,24 @@
 .r-srow--open > .r-srow__heading .r-srow__chevron {
   transform: rotate(180deg);
 }
+/* Controls beside the heading: laid over the toggle's right end, to the left of the arrow, in the room the
+   reserve span keeps free. They are outside the toggle button, so they keep working while the row is closed. */
+.r-srow--actions {
+  position: relative;
+}
+.r-srow__reserve {
+  flex: none;
+  width: 40px;
+}
+.r-srow__actions {
+  position: absolute;
+  top: 0;
+  right: calc(var(--space-4) + 16px + var(--space-3));
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 52px;
+}
 .r-srow__body[hidden] {
   display: none;
 }

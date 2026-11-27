@@ -38,6 +38,23 @@ describe('SectionRow', () => {
     expect(screen.getByRole('heading', { name: 'Daily brief' })).toBeInTheDocument()
   })
 
+  it('shows its actions beside the heading, outside the toggle, and keeps them reachable while the row is closed', () => {
+    render(
+      <SectionRow id="demo" title="Medical imaging" actions={<button type="button">Actions for Medical imaging</button>}>
+        <p>Body text</p>
+      </SectionRow>,
+    )
+    const toggle = screen.getByRole('button', { name: 'Medical imaging' })
+    const actions = screen.getByRole('button', { name: 'Actions for Medical imaging' })
+    // A button inside a button is not allowed: the actions sit beside the toggle, never in it.
+    expect(toggle.contains(actions)).toBe(false)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(actions).toBeVisible()
+    // Using the actions does not open or close the row.
+    fireEvent.click(actions)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('starts closed unless it is told to start open, and keeps its content in the page when closed', () => {
     render(
       <SectionRow id="demo" title="Parts">

@@ -25,13 +25,15 @@ export interface SectionRowProps {
   defaultOpen?: boolean
   /** True while the page knows of something here that must stay in view (unsaved edits). */
   keepOpen?: boolean
+  /** Controls shown beside the heading (a menu of actions for this section); they sit outside the toggle, so a closed row keeps them. */
+  actions?: ReactNode
   /** The heading level; h2 on a page, h3 for a row inside another section. */
   as?: 'h2' | 'h3'
   children: ReactNode
 }
 
 /** A section as a row that opens. The content stays in the page when the row is closed, only hidden, so typed text is kept. */
-export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = false, as: Heading = 'h2', children }: SectionRowProps) {
+export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = false, actions, as: Heading = 'h2', children }: SectionRowProps) {
   const [stored, setStored] = useSectionOpen(id, defaultOpen)
   const [holds, setHolds] = useState<ReadonlySet<string>>(() => new Set())
   const [problem, setProblem] = useState(false)
@@ -84,7 +86,7 @@ export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = fa
   })
 
   return (
-    <section ref={rowRef} className={`r-srow${open ? ' r-srow--open' : ''}`}>
+    <section ref={rowRef} className={`r-srow${open ? ' r-srow--open' : ''}${actions ? ' r-srow--actions' : ''}`}>
       <Heading className="r-srow__heading">
         <button
           type="button"
@@ -106,9 +108,11 @@ export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = fa
               {note}
             </span>
           )}
+          {actions && <span className="r-srow__reserve" aria-hidden="true" />}
           <IconExpand size={16} className="r-srow__chevron" />
         </button>
       </Heading>
+      {actions && <div className="r-srow__actions">{actions}</div>}
       {pinned && (
         <span id={hintId} className="r-sr-only">
           This section stays open while something here needs your attention.
