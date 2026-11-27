@@ -205,6 +205,7 @@ def _describe(settings: Settings, engine_id: str, engine: Engine, doc: dict) -> 
     conf = doc["engines"].get(engine_id, {})
     disabled = conf.get("enabled") is False and engine_id not in CLI_ENGINES
     ok, reason = (False, "Switched off") if disabled else engine.available()
+    supported = bool(getattr(engine, "supported", True))
     models = engine.models() if ok or engine.kind != "local" else []
     ids = {m["id"] for m in models}
     if offers_auto(engine_id) and set(PAIRS[engine_id]) <= ids:
@@ -215,8 +216,11 @@ def _describe(settings: Settings, engine_id: str, engine: Engine, doc: dict) -> 
         "id": engine_id, "label": engine.label, "kind": engine.kind, "available": bool(ok),
         "reason": None if ok else reason, "models": models,
         "default_model": conf.get("default_model") or (models[0]["id"] if models else ""),
+        # A held-back program never reads as switched on, whatever an earlier build stored.
         "enabled": not disabled if engine_id not in CLI_ENGINES else bool(
-            getattr(engine, "enabled", False)),
+            getattr(engine, "enabled", False)) and supported,
+        # False for a program this version holds back: its row shows no working switch.
+        "supported": supported,
         "needs_key": engine_id in ("openrouter", "anthropic", "openai", "gemini"),
         # Whether the daily judging chain can use this engine as well as the assistant.
         "can_judge": engine_id in JUDGING_ENGINES,
@@ -284,6 +288,12 @@ def configure_engine(settings: Settings, session: Session, engine_id: str, *,
             "custom servers have an address you can set.")
     if base_url is not None and not valid_base_url(base_url):
         raise ConfigError("The address must start with http:// or https:// and name a host")
+    if enabled is True and engine_id in CLI_ENGINES:
+        # A program that is missing, or held back in this version, is never stored as switched
+        # on: the reader gets the reason and the switch stays off.
+        reason = build_engine(settings, engine_id, doc, transport).blocked()
+        if reason:
+            raise ConfigError(reason)
     conf = dict(doc["engines"].get(engine_id, {}))
     if base_url is not None and base_url != conf.get("base_url") and api_key is None:
         # A stored key was given for the old address; it must not follow the engine to a new one.

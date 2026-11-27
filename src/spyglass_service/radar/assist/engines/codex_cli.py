@@ -33,7 +33,8 @@ TIMEOUT_S = 300.0
 DEFAULT_MODEL = "default"
 MODELS: list[dict] = [{"id": DEFAULT_MODEL, "label": "Codex default model"}]
 # Why the engine is off: its agent can read files on this computer while reading web text.
-UNSUPPORTED = "not supported yet: this engine cannot be run without file access"
+UNSUPPORTED = ("Not available in this version of Spyglass. Codex can read files on this computer, "
+               "and Spyglass cannot switch that off yet.")
 
 
 def find_codex() -> str | None:
@@ -76,6 +77,8 @@ class CodexCliEngine:
     id = "codex_cli"
     label = "Codex CLI (your ChatGPT plan)"
     kind = "cli"
+    # Read by the registry: while this is False the engine's row has no working switch.
+    supported = False
 
     def __init__(self, settings: Settings, *, enabled: bool | None = None,
                  models: list[dict] | None = None) -> None:
@@ -96,6 +99,10 @@ class CodexCliEngine:
         and no file access is confirmed, the engine reports itself unavailable and never starts.
         """
         return False, UNSUPPORTED
+
+    def blocked(self) -> str | None:
+        """Why switching the engine on cannot work now: always `UNSUPPORTED`, installed or not."""
+        return UNSUPPORTED
 
     def _available_when_supported(self) -> tuple[bool, str | None]:
         """The availability rule to restore once a tool-free mode exists."""

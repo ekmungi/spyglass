@@ -111,6 +111,12 @@ export function aboutText(engine: EngineRow, reasonShown: boolean): string {
   return parts.join(' ')
 }
 
+/** The word on an engine's badge: it works, this version holds it back, or the reader has not set it up. */
+export function badgeOf(engine: Pick<EngineRow, 'available' | 'supported'>): string {
+  if (engine.available) return 'Available'
+  return engine.supported === false ? 'Not available yet' : 'Not configured'
+}
+
 /** Whether the reader has done their part for an engine (stored a key, switched it on, or it has an address) and it still does not work. */
 function failsAfterSetUp(engine: EngineRow): boolean {
   const control = controlOf(engine)
@@ -130,6 +136,8 @@ export function hintOf(engine: EngineRow, use: EngineUse): { text: string; bad: 
     if (use.judgingFirst) return { bad: true, text: `The daily judging uses it first, but it does not work now: ${reason}` }
     if (use.judgingLater) return { bad: true, text: `The daily judging tries it when the first fails, but it does not work now: ${reason}` }
     if (use.assistant) return { bad: true, text: `The assistant is set to use it, but it does not work now: ${reason}` }
+    // Held back in this version: nothing the reader did is wrong, so the reason is said quietly.
+    if (engine.supported === false) return { bad: false, text: engine.reason ?? 'Not available in this version of Spyglass.' }
     if (failsAfterSetUp(engine)) return { bad: controlOf(engine) !== 'address', text: engine.reason ?? 'It does not work now.' }
   }
   if (controlOf(engine) === 'key' && engine.key_source === 'env') {

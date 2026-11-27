@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Button, IconInfo, Tooltip } from '../../ui'
 import { removeEngine, type EngineRow } from './api'
 import { EngineControl } from './EngineControl'
-import { aboutText, hintOf, splitLabel, type EngineUse } from './engineFacts'
+import { aboutText, badgeOf, hintOf, splitLabel, type EngineUse } from './engineFacts'
 import { EngineTile } from './EngineTile'
 import { SaveNote } from './SaveNote'
 import { useSaveState } from './useSaveState'
@@ -51,7 +51,7 @@ export function EngineItem({ engine, onChange, onRemoved, use = NO_USE }: Engine
           {sub && <span className="rst-card__sub">{sub}</span>}
         </span>
         <span className="rst-card__badges">
-          <span className={engine.available ? 'rst-badge rst-badge--ok' : 'rst-badge'}>{engine.available ? 'Available' : 'Not configured'}</span>
+          <span className={engine.available ? 'rst-badge rst-badge--ok' : 'rst-badge'}>{badgeOf(engine)}</span>
           {engine.can_judge === true && (
             <Tooltip label="Can also do the daily judging.">
               <span className="rst-badge rst-badge--judge">Can judge</span>

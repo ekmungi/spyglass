@@ -47,6 +47,8 @@ logger = logging.getLogger(__name__)
 
 # A whole answer must finish within this; a stuck command is killed.
 TIMEOUT_S = 300.0
+# What the reader sees when the claude command is in none of the places Spyglass looks.
+NOT_FOUND = "The claude command was not found on this computer."
 MODELS: list[dict] = [
     {"id": "sonnet", "label": "Claude Sonnet (latest)"},
     {"id": "opus", "label": "Claude Opus (latest)"},
@@ -146,9 +148,12 @@ class ClaudeCodeEngine:
         """Usable when the reader has switched it on and the command can be found."""
         if not self.enabled:
             return False, "Switched off. Turn it on to use your Claude Code installation."
-        if find_claude(self._settings) is None:
-            return False, "The claude command was not found on this computer."
-        return True, None
+        missing = self.blocked()
+        return (False, missing) if missing else (True, None)
+
+    def blocked(self) -> str | None:
+        """Why switching the engine on cannot work: the command is missing. None when it is found."""
+        return None if find_claude(self._settings) is not None else NOT_FOUND
 
     def command(self, claude: str, model: str, session: str | None,
                 system_file: Path | None = None) -> list[str]:

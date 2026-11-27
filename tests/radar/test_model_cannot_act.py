@@ -170,7 +170,8 @@ def test_codex_is_unavailable_whatever_its_switch_says(tmp_path, monkeypatch) ->
 
     monkeypatch.setattr(codex_cli, "ChildProcess", refuse)
     settings = Settings(_env_file=None, data_dir=tmp_path, assist_codex_cli_enabled=True)
-    reason = "not supported yet: this engine cannot be run without file access"
+    reason = ("Not available in this version of Spyglass. Codex can read files on this computer, "
+              "and Spyglass cannot switch that off yet.")
     for engine in (CodexCliEngine(settings), CodexCliEngine(settings, enabled=True)):
         assert engine.available() == (False, reason)
         events = list(engine.stream(system="s", messages=[{"role": "user", "content": "q"}],

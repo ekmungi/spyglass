@@ -186,6 +186,31 @@ describe('the engines in three groups', () => {
     expect(screen.getByText('0 of 9 set up')).toBeInTheDocument()
   })
 
+  it('shows a program this version holds back with a switch that cannot be used, a badge that says so, and the reason', () => {
+    const reason = 'Not available in this version of Spyglass. Codex can read files on this computer, and Spyglass cannot switch that off yet.'
+    show({ engines: nine().map((entry) => (entry.id === 'codex_cli' ? { ...entry, supported: false, enabled: false, reason } : entry)) })
+    const codex = card('Codex CLI')
+    const toggle = within(codex).getByRole('switch', { name: 'Use Codex CLI (your ChatGPT plan)' })
+    expect(toggle).toBeDisabled()
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(within(codex).getByText('Not available yet')).toBeInTheDocument()
+    expect(within(codex).queryByText('Not configured')).toBeNull()
+    expect(within(codex).getByText(reason)).toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(api.configureEngine).not.toHaveBeenCalled()
+  })
+
+  it('leaves the switch off and shows the reason when the service refuses to switch a program on', async () => {
+    api.configureEngine.mockRejectedValue(new Error('The agy command was not found on this computer.'))
+    const { props } = show()
+    const toggle = within(card('Antigravity')).getByRole('switch', { name: 'Use Antigravity (your Google plan)' })
+    fireEvent.click(toggle)
+    expect(await within(card('Antigravity')).findByText('The agy command was not found on this computer.')).toBeInTheDocument()
+    expect(within(card('Antigravity')).queryByText('Switched on.')).toBeNull()
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(props.onEngines).not.toHaveBeenCalled()
+  })
+
   it('keeps a card where it was, with the focus, after the reader switches its engine off', async () => {
     // Codex CLI is the one program set up, so it is listed first among the subscriptions.
     const start = nine().map((entry) => {

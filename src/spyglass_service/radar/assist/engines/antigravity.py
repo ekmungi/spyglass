@@ -176,9 +176,18 @@ class AntigravityEngine:
         """Usable when switched on, the command is found and the safety gate passes."""
         if not self.enabled:
             return False, "Switched off. Turn it on to use your Antigravity installation."
-        if find_agy() is None:
-            return False, NOT_FOUND
+        missing = self.blocked()
+        if missing:
+            return False, missing
         return check_settings(self.settings_path, workdir_for(self._settings))
+
+    def blocked(self) -> str | None:
+        """Why switching the engine on cannot work: the command is missing. None when it is found.
+
+        The safety check of Antigravity's own settings is left to `available`: its reason tells the
+        reader what to change there, which they can only do with the switch on.
+        """
+        return None if find_agy() is not None else NOT_FOUND
 
     def stream(
         self,

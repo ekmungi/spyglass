@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 
 from spyglass_service.radar.api import assist as assist_api
 from spyglass_service.radar.assist import registry, secrets_store
-from spyglass_service.radar.assist.engines import claude_code
+from spyglass_service.radar.assist.engines import antigravity, claude_code, codex_cli
 from spyglass_service.radar.models import RadarDoc
 
 from .test_assist_support import clean_assist_env, db, make_settings, memory_keyring  # noqa: F401
@@ -91,6 +91,43 @@ def test_claude_code_needs_setting_or_switch_and_the_command(tmp_path, monkeypat
     monkeypatch.setattr(claude_code, "find_claude", lambda s: None)
     gone = rows_by_id(make_settings(tmp_path, assist_claude_code_enabled=True))["claude_code"]
     assert gone["available"] is False and "not found" in gone["reason"]
+
+
+def test_a_program_that_is_not_found_cannot_be_switched_on(tmp_path, monkeypatch, memory_keyring,
+                                                           db):
+    monkeypatch.setattr(claude_code, "find_claude", lambda s: None)
+    monkeypatch.setattr(antigravity, "find_agy", lambda: None)
+    settings = make_settings(tmp_path)
+    with Session(db) as session:
+        for engine_id in ("claude_code", "antigravity"):
+            with pytest.raises(registry.ConfigError, match="not found on this computer"):
+                configure(settings, session, engine_id, enabled=True)
+            row = rows_by_id(settings, session)[engine_id]
+            assert row["enabled"] is False and row["supported"] is True
+            # Switching off is never refused, whatever is installed.
+            assert configure(settings, session, engine_id, enabled=False)["enabled"] is False
+    client = app_for(db, settings)
+    refused = client.put("/api/radar/engines/claude_code", json={"enabled": True})
+    assert refused.status_code == 400 and "not found on this computer" in refused.json()["detail"]
+
+
+def test_codex_cannot_be_switched_on_and_never_reads_as_switched_on(tmp_path, monkeypatch,
+                                                                    memory_keyring, db):
+    # Installed or not makes no difference: the engine is held back in this version.
+    monkeypatch.setattr(codex_cli, "find_codex", lambda: "codex")
+    settings = make_settings(tmp_path)
+    with Session(db) as session:
+        with pytest.raises(registry.ConfigError) as refused:
+            configure(settings, session, "codex_cli", enabled=True)
+        assert str(refused.value) == codex_cli.UNSUPPORTED
+        assert codex_cli.UNSUPPORTED.startswith("Not available in this version")
+        # A switch that an earlier build stored as on still reads as off.
+        registry._save_doc(session, {"version": 1, "engines": {"codex_cli": {"enabled": True}}})
+        row = rows_by_id(settings, session)["codex_cli"]
+        assert (row["enabled"], row["supported"], row["available"]) == (False, False, False)
+        assert row["reason"] == codex_cli.UNSUPPORTED
+    by_setting = rows_by_id(make_settings(tmp_path, assist_codex_cli_enabled=True))["codex_cli"]
+    assert by_setting["enabled"] is False and by_setting["supported"] is False
 
 
 def test_configure_stores_key_in_keyring_only_and_never_returns_it(tmp_path, db, memory_keyring):

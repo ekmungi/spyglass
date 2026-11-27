@@ -68,7 +68,9 @@ export function EngineControl({ engine, save, onChange }: EngineControlProps) {
   }
 
   if (control === 'switch') {
-    return <Switch label={`Use ${engine.label}`} checked={engine.enabled === true} disabled={busy} onChange={(next) => void toggle(next)} />
+    // A program this version holds back keeps its switch, off and unusable, so the row reads like its neighbours.
+    const held = engine.supported === false
+    return <Switch label={`Use ${engine.label}`} checked={!held && engine.enabled === true} disabled={busy || held} onChange={(next) => void toggle(next)} />
   }
   if (control === 'address') {
     return (
