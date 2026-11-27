@@ -145,6 +145,15 @@ describe('SectionRow', () => {
     expect(screen.getByRole('button', { name: 'Vault' })).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('tells a screen reader that this part stays open, without the word section', () => {
+    render(
+      <SectionRow id="demo" title="Vault" keepOpen>
+        <p>Body text</p>
+      </SectionRow>,
+    )
+    expect(screen.getByText('This part stays open while something here needs your attention.')).toBeInTheDocument()
+  })
+
   it('stays open, and ignores a click, while keepOpen says there is something unsaved', () => {
     const { rerender } = render(
       <SectionRow id="demo" title="Vault" keepOpen>

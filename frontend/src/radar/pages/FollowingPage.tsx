@@ -22,7 +22,7 @@ import type { SourceAction } from './following/SourceRow'
 import type { FollowingArea, FollowingSource, FollowingView } from './following/types'
 import { useDialogRequest } from './following/useDialogRequest'
 import { useFollowingChanges } from './following/useFollowingChanges'
-import { pageCounts } from './following/words'
+import { pageCounts, plural } from './following/words'
 import { CollectBar } from './sources/CollectBar'
 import { FromYou } from './sources/FromYou'
 import { useLoad } from './sources/useLoad'
@@ -183,7 +183,7 @@ export default function FollowingPage() {
           />
           {collectors.data && <FromYou collectors={collectors.data.collectors} note={view.sent_by_you ? 'Set up' : 'Not set up'} />}
           {earlier && (
-            <SectionRow id="following-earlier" title="Names and searches (the earlier way)" note={`${view.earlier.watch_names} names · ${view.earlier.subjects} searches`}>
+            <SectionRow id="following-earlier" title="Names and searches (the earlier way)" note={`${plural(view.earlier.watch_names, 'name', 'names')} · ${plural(view.earlier.subjects, 'search', 'searches')}`}>
               <WatchPage />
             </SectionRow>
           )}

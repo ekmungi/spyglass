@@ -37,6 +37,19 @@ const INTRO_TEXTS: Record<string, string> = {
 /** What the Following assistant's panel says while it works: it looks sites up one after another. */
 export const LOOKUP_SLOW_TEXT = 'Looking the sources up can take a few minutes.'
 
+/** How long an answer of the Following assistant takes before the panel says so; a quick change never shows it. */
+export const LOOKUP_SLOW_AFTER_MS = 4000
+
+/** The slow-lookup sentence, shown only once an answer has been running for LOOKUP_SLOW_AFTER_MS. */
+function SlowLookupNote() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), LOOKUP_SLOW_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return slow ? <p className="r-assist__slow">{LOOKUP_SLOW_TEXT}</p> : null
+}
+
 const PLACEHOLDERS: Record<string, string> = {
   profile: 'Answer, or say what to change',
   sources: 'Name an area, paste an address, or attach a file',
@@ -226,7 +239,7 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
         )}
       </header>
       {agent && <ScopeLine page={page} />}
-      {agent === 'sources' && conversation.streaming && <p className="r-assist__slow">{LOOKUP_SLOW_TEXT}</p>}
+      {agent === 'sources' && conversation.streaming && <SlowLookupNote />}
       <div className="r-assist__thread" ref={threadRef}>
         {agent && conversation.noEngine && (
           <div className="r-assist__empty">

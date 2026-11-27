@@ -115,7 +115,7 @@ export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = fa
       {actions && <div className="r-srow__actions">{actions}</div>}
       {pinned && (
         <span id={hintId} className="r-sr-only">
-          This section stays open while something here needs your attention.
+          This part stays open while something here needs your attention.
         </span>
       )}
       <div ref={bodyRef} id={bodyId} role="region" aria-labelledby={titleId} className="r-srow__body" hidden={!open}>

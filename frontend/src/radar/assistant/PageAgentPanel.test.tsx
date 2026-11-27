@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setFetchForTesting } from '../api/transport'
 import { aMessage, aProposal, aStep, aThread, json, openStream, serveAgents, sse } from './agentTestKit'
-import { NO_AGENT_TEXT, PageAgentPanel } from './PageAgentPanel'
+import { LOOKUP_SLOW_AFTER_MS, NO_AGENT_TEXT, PageAgentPanel } from './PageAgentPanel'
 import { getPageAgentState, openPageAgentFresh, openPageAgentWith, resetPageAgentState } from './pageAgentStore'
 import * as signal from './pageSignal'
 
@@ -173,20 +173,39 @@ describe('PageAgentPanel conversation', () => {
     expect(getPageAgentState().queued).toBeNull()
   })
 
-  it('says in one sentence that looking sources up can take a few minutes, while the Following assistant is still answering', async () => {
-    serveAgents({ thread: aThread('sources'), messages: () => openStream() })
-    window.history.replaceState(null, '', '/#/following')
-    render(<PageAgentPanel page="sources" />)
-    expect(screen.queryByText('Looking the sources up can take a few minutes.')).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'Find sources for my areas.' }))
-    expect(await screen.findByText('Looking the sources up can take a few minutes.')).toBeInTheDocument()
+  it('says in one sentence that looking sources up can take a few minutes, once the Following assistant has been answering for a while', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      serveAgents({ thread: aThread('sources'), messages: () => openStream() })
+      window.history.replaceState(null, '', '/#/following')
+      render(<PageAgentPanel page="sources" />)
+      expect(screen.queryByText('Looking the sources up can take a few minutes.')).toBeNull()
+      fireEvent.click(await screen.findByRole('button', { name: 'Find sources for my areas.' }))
+      await screen.findByText(/Working/)
+      // A quick answer (an area added, a switch changed) never shows the sentence.
+      expect(screen.queryByText('Looking the sources up can take a few minutes.')).toBeNull()
+      await act(async () => {
+        vi.advanceTimersByTime(LOOKUP_SLOW_AFTER_MS + 100)
+      })
+      expect(screen.getByText('Looking the sources up can take a few minutes.')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not say it on the Profile assistant', async () => {
-    serveAgents({ thread: aThread('profile'), messages: () => openStream() })
-    render(<PageAgentPanel page="profile" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Help me introduce myself.' }))
-    await screen.findByText(/Working/)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      serveAgents({ thread: aThread('profile'), messages: () => openStream() })
+      render(<PageAgentPanel page="profile" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Help me introduce myself.' }))
+      await screen.findByText(/Working/)
+      await act(async () => {
+        vi.advanceTimersByTime(LOOKUP_SLOW_AFTER_MS + 100)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     expect(screen.queryByText('Looking the sources up can take a few minutes.')).toBeNull()
   })
 

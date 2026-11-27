@@ -79,7 +79,7 @@ export function feedTurn(body: Pick<SendMessageBody, 'content' | 'action'>): { t
   const picked = body.action === 'feed_week' || body.action === 'feed_themes' ? strongest(8) : relatedToText(`${body.content}`, 12)
   const shown = picked.slice(0, CITED)
   const retrieved = picked.map((item) => ({ id: item.id, headline: item.headline }))
-  if (!shown.length) return { text: 'Nothing in your feed is close to that question, so there is nothing to cite. Try different words, or use Related in the Feed to browse by topic.', retrieved: [] }
+  if (!shown.length) return { text: 'Nothing in your feed is close to that question, so there is nothing to cite. Try different words, or use Related in the Feed to browse by area.', retrieved: [] }
   if (body.action === 'feed_themes') {
     const bySection = new Map<string, RadarItem[]>()
     for (const item of picked) bySection.set(item.section_label || 'Other', [...(bySection.get(item.section_label || 'Other') ?? []), item])

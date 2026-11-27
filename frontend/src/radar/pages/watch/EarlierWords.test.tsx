@@ -1,7 +1,7 @@
 // The earlier way (the Watch content inside the Following page's closed box) is shown with the words of
 // the present model: the reader sees "area" and "detail" there, never "section" or "topic". This file
 // opens the box, and the dialogs it holds, and checks everything the reader can read.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetPageAgentState } from '../../assistant/pageAgentStore'
 import { resetSectionState } from '../../ui/sectionStore'
@@ -83,6 +83,17 @@ describe('the earlier way, opened', () => {
   it('shows no section or topic anywhere in the box', async () => {
     await openEarlierBox()
     expect(readerWords()).not.toMatch(OLD_WORDS)
+  })
+
+  it('counts the names and the searches of the box in singular and plural', async () => {
+    followingApi.loadFollowing.mockResolvedValue(aView({ earlier: { watch_names: 1, subjects: 1 } }))
+    await openEarlierBox()
+    expect(screen.getByText('1 name · 1 search')).toBeInTheDocument()
+    cleanup()
+    clearLoadCache()
+    followingApi.loadFollowing.mockResolvedValue(aView({ earlier: { watch_names: 3, subjects: 2 } }))
+    await openEarlierBox()
+    expect(screen.getByText('3 names · 2 searches')).toBeInTheDocument()
   })
 
   it('shows the suggestions with their note in the words of areas', async () => {
