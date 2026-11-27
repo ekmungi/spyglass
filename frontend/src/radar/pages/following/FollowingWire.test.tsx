@@ -62,16 +62,16 @@ const open = async () => {
   await screen.findByRole('heading', { name: 'Medical imaging and robotics' })
 }
 
-/** Open the menu of actions with this name and choose an entry. */
-function choose(menu: string, entry: string) {
-  fireEvent.click(screen.getByRole('button', { name: menu }))
-  fireEvent.click(screen.getByRole('menuitem', { name: entry }))
+/** Open the row of a source in place and press its Test now button. */
+function testNow(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Details of ${name}` }))
+  fireEvent.click(within(screen.getByRole('group', { name: `Details of ${name}` })).getByRole('button', { name: 'Test now' }))
 }
 
 describe('Test now', () => {
   it('asks POST /api/radar/following/sources/{id}/test with no body and shows the answer in the row', async () => {
     await open()
-    choose('Actions for Clinical AI Review', 'Test now')
+    testNow('Clinical AI Review')
     await waitFor(() => expect(calls.some((call) => call.url === '/api/radar/following/sources/1/test')).toBe(true))
     const call = calls.find((entry) => entry.url === '/api/radar/following/sources/1/test') as Call
     expect(call.method).toBe('POST')
@@ -83,7 +83,7 @@ describe('Test now', () => {
   it('says the reason of the service in the row when the source does not work', async () => {
     testReply = () => json({ works: false, items: 0, newest_at: null, reason: 'The feed returned HTTP 404.', suggested_kind: null })
     await open()
-    choose('Actions for Clinical AI Review', 'Test now')
+    testNow('Clinical AI Review')
     const row = screen.getByText('Clinical AI Review').closest('li') as HTMLElement
     expect(await within(row).findByText('Does not work: The feed returned HTTP 404.')).toBeInTheDocument()
   })
@@ -94,7 +94,7 @@ describe('Test now', () => {
     const slow = new Promise<Response>((resolve) => (release = resolve))
     setFetchForTesting(async (url, init) => (/\/test$/.test(url) ? slow : service(url, init)))
     await open()
-    choose('Actions for Clinical AI Review', 'Test now')
+    testNow('Clinical AI Review')
     const row = screen.getByText('Clinical AI Review').closest('li') as HTMLElement
     expect(await within(row).findByText('Testing the source…')).toBeInTheDocument()
     release(json({ detail: 'That source does not exist.' }, 404))

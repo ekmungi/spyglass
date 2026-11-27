@@ -1,24 +1,20 @@
-// SourceDialogs: the four small dialogs behind the menu of a source: change its areas, set its kind,
-// rename it, and remove it after a confirmation. Each asks the service itself and reports back once the
-// change is made; a refusal is shown in the dialog as the service's own sentence, and nothing changes.
-import { useId, useState } from 'react'
+// SourceDialogs: the one window of a source row: the confirmation before a source is removed. It asks the
+// service itself and reports back once the source is gone; a refusal is shown in the window as the
+// service's own sentence, and nothing changes. Name, kind and areas are changed in the opened row.
+import { useState } from 'react'
 import { errorMessage } from '../../api/errors'
 import { Button, Dialog } from '../../ui'
-import { patchSource, removeSource, renameSource } from './api'
-import { AreaChoice } from './AreaChoice'
-import { choiceToPatch, type AreaChoiceValue } from './choiceValue'
-import { KindChoice } from './KindChoice'
-import type { FollowingSource, SourceKind } from './types'
+import { removeSource } from './api'
+import type { FollowingSource } from './types'
 
 export interface SourceRequest {
-  action: 'areas' | 'kind' | 'rename' | 'remove'
+  action: 'remove'
   source: FollowingSource
 }
 
 export interface SourceDialogProps {
   open: boolean
   request: SourceRequest
-  areas: ReadonlyArray<{ key: string; label: string }>
   onClose: () => void
   /** The control focus goes back to when the dialog closes. */
   returnFocus?: () => HTMLElement | null
@@ -59,68 +55,6 @@ function Footer({ label, busy, onClose, onSave }: { label: string; busy: boolean
   )
 }
 
-/** "Areas of X": tick the areas the source is for, or general. */
-function AreasDialog({ open, request, areas, onClose, returnFocus, onDone }: SourceDialogProps) {
-  const { source } = request
-  const [value, setValue] = useState<AreaChoiceValue>({ areas: source.areas, general: source.general })
-  const { busy, problem, run } = useChange(onDone)
-  return (
-    <Dialog open={open} onClose={onClose} returnFocus={returnFocus} title={`Areas of ${source.name}`} footer={<Footer label="Save" busy={busy} onClose={onClose} onSave={() => void run(() => patchSource(source.id, choiceToPatch(value, areas)), null)} />}>
-      <div className="rf-dialog">
-        <AreaChoice areas={areas} value={value} onChange={setValue} />
-        {problem && <p className="r-error-text" role="alert">{problem}</p>}
-      </div>
-    </Dialog>
-  )
-}
-
-/** "Kind of X": one of the five kinds, or none. */
-function KindDialog({ open, request, onClose, returnFocus, onDone }: SourceDialogProps) {
-  const { source } = request
-  const [kind, setKind] = useState<string>(source.kind ?? '')
-  const { busy, problem, run } = useChange(onDone)
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      returnFocus={returnFocus}
-      title={`Kind of ${source.name}`}
-      footer={<Footer label="Save" busy={busy} onClose={onClose} onSave={() => void run(() => patchSource(source.id, { kind: (kind || null) as SourceKind | null }), null)} />}
-    >
-      <div className="rf-dialog">
-        <KindChoice value={kind} onChange={setKind} />
-        {problem && <p className="r-error-text" role="alert">{problem}</p>}
-      </div>
-    </Dialog>
-  )
-}
-
-/** "Rename X": a name of the reader's own. */
-function RenameDialog({ open, request, onClose, returnFocus, onDone }: SourceDialogProps) {
-  const { source } = request
-  const id = useId()
-  const [name, setName] = useState(source.name)
-  const { busy, problem, run } = useChange(onDone)
-  const trimmed = name.trim()
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      returnFocus={returnFocus}
-      title={`Rename ${source.name}`}
-      footer={<Footer label="Save" busy={busy || !trimmed} onClose={onClose} onSave={() => void run(() => renameSource(source.id, trimmed), null)} />}
-    >
-      <div className="rf-dialog">
-        <div className="r-field">
-          <label htmlFor={id}>Name</label>
-          <input id={id} className="r-input" value={name} onChange={(event) => setName(event.target.value)} />
-        </div>
-        {problem && <p className="r-error-text" role="alert">{problem}</p>}
-      </div>
-    </Dialog>
-  )
-}
-
 /** "Remove X?": what happens to the stories it brought, as before the Following page. */
 function RemoveDialog({ open, request, onClose, returnFocus, onDone }: SourceDialogProps) {
   const { source } = request
@@ -147,16 +81,7 @@ function RemoveDialog({ open, request, onClose, returnFocus, onDone }: SourceDia
   )
 }
 
-/** The dialog for a request. Mount it with a new `key` for each opening, so its fields start from the source. */
+/** The window for a request. Mount it with a new `key` for each opening. */
 export function SourceDialog(props: SourceDialogProps) {
-  switch (props.request.action) {
-    case 'areas':
-      return <AreasDialog {...props} />
-    case 'kind':
-      return <KindDialog {...props} />
-    case 'rename':
-      return <RenameDialog {...props} />
-    case 'remove':
-      return <RemoveDialog {...props} />
-  }
+  return <RemoveDialog {...props} />
 }

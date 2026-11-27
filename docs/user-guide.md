@@ -145,9 +145,11 @@ are affected. You can have at most 20 areas.
 **Sources.** A source is a feed, Hacker News or the community papers. Each is one row in the box of its
 area. The row shows its name, a small tag for its kind, its state (**Working**, **Quiet**, **Failing** or
 **Off**) with a sentence about it, how many stories it brought in 30 days and how many of them were judged
-good enough for a brief. It has a switch and a menu with **Change its areas…**, **Make it general**,
-**Set its kind…**, **Test now**, **Rename…** and **Remove…**. A source tied to two areas is listed under
-both. A source for which no area is chosen is not yet assigned, and one that serves every area is general;
+good enough for a brief. It has a switch and a down arrow that opens the row in place. The opened row
+shows the name, the address, the kind and the areas the source is read for, which you change and store
+together with **Save**. It also has **Test now**, which writes what came back beside the button, and
+**Remove source…**, which asks first. A failing source has **Test again** on its row. A source tied to
+two areas is listed under both. A source for which no area is chosen is not yet assigned, and one that serves every area is general;
 they have their own boxes, **Not yet assigned** and **General outlets**. What a source is for changes the
 page, the counts and the proposals of the assistant, and nothing else: every story is still judged
 against all your areas. A source is quiet when it works, has been in the list for at least 14 days and brought nothing in the last 14 days.

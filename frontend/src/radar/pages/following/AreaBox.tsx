@@ -23,10 +23,14 @@ export interface AreaBoxProps {
   onFindSources: (area: FollowingArea) => void
   onToggle: (source: FollowingSource, enabled: boolean) => void
   onSourceAction: (action: SourceAction, source: FollowingSource) => void
+  /** The reader's areas, for the choice inside an opened source row. */
+  areaChoices: ReadonlyArray<{ key: string; label: string }>
+  /** Called after a source row stored a change. */
+  onSourceChanged: () => void
 }
 
 /** The box of one area; it is open at first, and the reader's choice is remembered. */
-export function AreaBox({ area, index, total, busy, notes, onAreaAction, onFindSources, onToggle, onSourceAction }: AreaBoxProps) {
+export function AreaBox({ area, index, total, busy, notes, onAreaAction, onFindSources, onToggle, onSourceAction, areaChoices, onSourceChanged }: AreaBoxProps) {
   const note = `${plural(area.sources.length, 'source', 'sources')} · ${plural(area.stories_30d, 'story', 'stories')} in 30 days`
   const items: Array<{ id: AreaAction; label: string; disabled?: boolean }> = [
     { id: 'edit', label: 'Edit…' },
@@ -68,7 +72,7 @@ export function AreaBox({ area, index, total, busy, notes, onAreaAction, onFindS
       ) : (
         <ul className="r-rows">
           {area.sources.map((source) => (
-            <SourceRow key={source.id} source={source} busy={busy.has(source.id)} note={notes[source.id]} onToggle={onToggle} onAction={onSourceAction} />
+            <SourceRow key={source.id} source={source} areas={areaChoices} busy={busy.has(source.id)} note={notes[source.id]} onToggle={onToggle} onAction={onSourceAction} onChanged={onSourceChanged} />
           ))}
         </ul>
       )}

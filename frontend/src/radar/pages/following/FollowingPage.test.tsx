@@ -78,6 +78,12 @@ function choose(menu: string, entry: string) {
   fireEvent.click(screen.getByRole('menuitem', { name: entry }))
 }
 
+/** Open the row of a source in place and return its opened part. */
+function details(name: string): HTMLElement {
+  fireEvent.click(screen.getByRole('button', { name: `Details of ${name}` }))
+  return screen.getByRole('group', { name: `Details of ${name}` })
+}
+
 describe('the page', () => {
   it('has the title, the two buttons that add and one line of counts', async () => {
     await renderPage()
@@ -225,11 +231,25 @@ describe('the actions of an area', () => {
   })
 })
 
-describe('the actions of a source', () => {
-  it('offers the six actions', async () => {
+describe('a source row that opens in place', () => {
+  it('shows the name, the address, the kind, the areas, the test and the removal, and closes again', async () => {
     await renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Clinical AI Review' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Change its areas…', 'Make it general', 'Set its kind…', 'Test now', 'Rename…', 'Remove…'])
+    const arrow = screen.getByRole('button', { name: 'Details of Clinical AI Review' })
+    expect(arrow).toHaveAttribute('aria-expanded', 'false')
+    const opened = details('Clinical AI Review')
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+    expect(within(opened).getByLabelText('Name')).toHaveValue('Clinical AI Review')
+    expect(within(opened).getByRole('link', { name: 'https://example.org/1/feed' })).toHaveAttribute('href', 'https://example.org/1/feed')
+    const kinds = within(within(opened).getByRole('group', { name: 'Kind' })).getAllByRole('button')
+    expect(kinds.map((kind) => kind.textContent)).toEqual(['Authorities', 'Organisations', 'Research', 'News', 'Voices'])
+    for (const name of ['Test now', 'Save', 'Cancel', 'Remove source…']) expect(within(opened).getByRole('button', { name })).toBeInTheDocument()
+    // Nothing was changed yet, so there is nothing to save.
+    expect(within(opened).getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(within(opened).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('group', { name: 'Details of Clinical AI Review' })).toBeNull()
+    expect(arrow).toHaveAttribute('aria-expanded', 'false')
+    // The menu of six verbs is gone.
+    expect(screen.queryByRole('button', { name: 'Actions for Clinical AI Review' })).toBeNull()
   })
 
   it('switches a source off and loads the page again', async () => {
@@ -240,81 +260,117 @@ describe('the actions of a source', () => {
     await waitFor(() => expect(api.loadFollowing).toHaveBeenCalledTimes(2))
   })
 
-  it('ties a source to the areas the reader ticks, or to none', async () => {
+  it('ties a source to the areas the reader ticks, loads the page again and closes the row', async () => {
     api.patchSource.mockResolvedValue({})
     await renderPage()
-    choose('Actions for Clinical AI Review', 'Change its areas…')
-    const dialog = await screen.findByRole('dialog', { name: 'Areas of Clinical AI Review' })
-    const imaging = within(dialog).getByRole('button', { name: 'Medical imaging and robotics' })
-    expect(imaging).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Building with AI agents' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    const opened = details('Clinical AI Review')
+    expect(within(opened).getByRole('button', { name: 'Medical imaging and robotics' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(opened).getByRole('button', { name: 'Building with AI agents' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.patchSource).toHaveBeenCalledWith(1, { areas: ['imaging', 'agents'] }))
+    await waitFor(() => expect(api.loadFollowing).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('group', { name: 'Details of Clinical AI Review' })).toBeNull()
   })
 
-  it('makes a source general with one choice', async () => {
+  it('makes a source general where its areas are chosen', async () => {
     api.patchSource.mockResolvedValue({})
     await renderPage()
-    choose('Actions for Clinical AI Review', 'Make it general')
+    const opened = details('Clinical AI Review')
+    fireEvent.click(within(opened).getByRole('button', { name: 'General (every area)' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.patchSource).toHaveBeenCalledWith(1, { general: true }))
   })
 
-  it('sets the kind of a source from the five kinds, or none', async () => {
+  it('sets the kind of a source from the five kinds, and takes it away at a second press', async () => {
     api.patchSource.mockResolvedValue({})
     await renderPage()
-    choose('Actions for Medtech Dispatch', 'Set its kind…')
-    const dialog = await screen.findByRole('dialog', { name: 'Kind of Medtech Dispatch' })
-    const select = within(dialog).getByLabelText('Kind')
-    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Not set', 'Authorities', 'Organisations', 'Research', 'News', 'Voices'])
-    fireEvent.change(select, { target: { value: 'voices' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    const opened = details('Medtech Dispatch')
+    const voices = within(opened).getByRole('button', { name: 'Voices' })
+    fireEvent.click(voices)
+    expect(voices).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(voices)
+    expect(voices).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(voices)
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.patchSource).toHaveBeenCalledWith(2, { kind: 'voices' }))
   })
 
-  it('tests a source now and tells the reader in the row what came back', async () => {
-    await renderPage()
-    choose('Actions for Clinical AI Review', 'Test now')
-    await waitFor(() => expect(api.testSource).toHaveBeenCalledWith(1))
-    const row = screen.getByText('Clinical AI Review').closest('li') as HTMLElement
-    expect(await within(row).findByText('Works: 12 items, the newest just now.')).toBeInTheDocument()
-  })
-
-  it('says why a test failed, in the words of the service, in the row', async () => {
-    api.testSource.mockResolvedValue({ works: false, items: null, newest_at: null, reason: 'The feed returned HTTP 404.', suggested_kind: null })
-    await renderPage()
-    choose('Actions for Clinical AI Review', 'Test now')
-    const row = screen.getByText('Clinical AI Review').closest('li') as HTMLElement
-    expect(await within(row).findByText('Does not work: The feed returned HTTP 404.')).toBeInTheDocument()
-  })
-
-  it('renames a source, and does not offer renaming for a built-in source', async () => {
+  it('saves a new name, a kind and the areas together with one button', async () => {
+    api.patchSource.mockResolvedValue({})
     api.renameSource.mockResolvedValue({})
     await renderPage()
-    choose('Actions for Clinical AI Review', 'Rename…')
-    const dialog = await screen.findByRole('dialog', { name: 'Rename Clinical AI Review' })
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'CAIR' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    const opened = details('Clinical AI Review')
+    fireEvent.change(within(opened).getByLabelText('Name'), { target: { value: ' CAIR ' } })
+    fireEvent.click(within(opened).getByRole('button', { name: 'Voices' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Building with AI agents' }))
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.renameSource).toHaveBeenCalledWith(1, 'CAIR'))
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Hacker News' }))
-    expect(screen.queryByRole('menuitem', { name: 'Rename…' })).not.toBeInTheDocument()
+    expect(api.patchSource).toHaveBeenCalledTimes(1)
+    expect(api.patchSource).toHaveBeenCalledWith(1, { kind: 'voices', areas: ['imaging', 'agents'] })
+  })
+
+  it('tests a source now and says beside the button what came back', async () => {
+    await renderPage()
+    const opened = details('Clinical AI Review')
+    expect(within(opened).getByText('Reads the source once and says here what came back.')).toBeInTheDocument()
+    fireEvent.click(within(opened).getByRole('button', { name: 'Test now' }))
+    await waitFor(() => expect(api.testSource).toHaveBeenCalledWith(1))
+    expect(await within(opened).findByText('Works: 12 items, the newest just now.')).toBeInTheDocument()
+    // Closed again, the row itself keeps saying what the test found.
+    fireEvent.click(within(opened).getByRole('button', { name: 'Cancel' }))
+    const row = screen.getByText('Clinical AI Review').closest('li') as HTMLElement
+    expect(within(row).getByText('Works: 12 items, the newest just now.')).toBeInTheDocument()
+  })
+
+  it('says why a test failed, in the words of the service', async () => {
+    api.testSource.mockResolvedValue({ works: false, items: null, newest_at: null, reason: 'The feed returned HTTP 404.', suggested_kind: null })
+    await renderPage()
+    const opened = details('Clinical AI Review')
+    fireEvent.click(within(opened).getByRole('button', { name: 'Test now' }))
+    expect(await within(opened).findByText('Does not work: The feed returned HTTP 404.')).toBeInTheDocument()
+  })
+
+  it('offers Test again on the row of a failing source only', async () => {
+    const view = aView()
+    view.areas[0].sources = view.areas[0].sources.map((source) => (source.id === 1 ? { ...source, state: 'failing' as const, state_detail: 'The feed returned HTTP 404.' } : source))
+    api.loadFollowing.mockResolvedValue(view)
+    await renderPage()
+    expect(screen.getAllByRole('button', { name: 'Test again' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Test again' }))
+    await waitFor(() => expect(api.testSource).toHaveBeenCalledWith(1))
+  })
+
+  it('renames a source, and has no name box for a built-in source', async () => {
+    api.renameSource.mockResolvedValue({})
+    await renderPage()
+    const opened = details('Clinical AI Review')
+    fireEvent.change(within(opened).getByLabelText('Name'), { target: { value: 'CAIR' } })
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.renameSource).toHaveBeenCalledWith(1, 'CAIR'))
+    expect(api.patchSource).not.toHaveBeenCalled()
+    expect(within(details('Hacker News')).queryByLabelText('Name')).toBeNull()
   })
 
   it('removes a source after a confirmation that says what happens to its stories', async () => {
     api.removeSource.mockResolvedValue({})
     await renderPage()
-    choose('Actions for Clinical AI Review', 'Remove…')
+    fireEvent.click(within(details('Clinical AI Review')).getByRole('button', { name: 'Remove source…' }))
     const dialog = await screen.findByRole('dialog', { name: 'Remove Clinical AI Review?' })
     expect(dialog).toHaveTextContent('every item it collected are deleted')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove source' }))
     await waitFor(() => expect(api.removeSource).toHaveBeenCalledWith(1))
   })
 
-  it('says in a toast when a change did not work, and keeps the page as it was', async () => {
+  it('says in the opened row when a change did not work, and keeps what the reader chose', async () => {
     api.patchSource.mockRejectedValue(new ApiError('There is no area with the key nope.', { status: 422, kind: 'http', path: '/x' }))
     await renderPage()
-    choose('Actions for Clinical AI Review', 'Make it general')
-    expect(await screen.findByText('There is no area with the key nope.')).toBeInTheDocument()
+    const opened = details('Clinical AI Review')
+    const general = within(opened).getByRole('button', { name: 'General (every area)' })
+    fireEvent.click(general)
+    fireEvent.click(within(opened).getByRole('button', { name: 'Save' }))
+    expect(await within(opened).findByRole('alert')).toHaveTextContent('There is no area with the key nope.')
     expect(api.loadFollowing).toHaveBeenCalledTimes(1)
+    expect(general).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -382,16 +438,18 @@ describe('keeping the reader in place', () => {
     finish()
   })
 
-  it('returns focus to the menu button of the area or source whose dialog is closed', async () => {
+  it('returns focus to the button of the area or source whose dialog is closed', async () => {
     await renderPage()
     choose('Actions for Medical imaging and robotics', 'Edit…')
     await screen.findByRole('dialog', { name: 'Edit Medical imaging and robotics' })
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Actions for Medical imaging and robotics' })).toHaveFocus())
-    choose('Actions for Clinical AI Review', 'Rename…')
-    await screen.findByRole('dialog', { name: 'Rename Clinical AI Review' })
+    const remove = within(details('Clinical AI Review')).getByRole('button', { name: 'Remove source…' })
+    remove.focus()
+    fireEvent.click(remove)
+    await screen.findByRole('dialog', { name: 'Remove Clinical AI Review?' })
     fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions for Clinical AI Review' })).toHaveFocus())
+    await waitFor(() => expect(remove).toHaveFocus())
   })
 
   it('returns focus to the page heading when the source it was opened for has left the page', async () => {
@@ -400,7 +458,9 @@ describe('keeping the reader in place', () => {
     const without = aView()
     without.areas[0].sources = without.areas[0].sources.filter((source) => source.id !== 1)
     api.loadFollowing.mockResolvedValue(without)
-    choose('Actions for Clinical AI Review', 'Remove…')
+    const remove = within(details('Clinical AI Review')).getByRole('button', { name: 'Remove source…' })
+    remove.focus()
+    fireEvent.click(remove)
     const dialog = await screen.findByRole('dialog', { name: 'Remove Clinical AI Review?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove source' }))
     await waitFor(() => expect(screen.queryByText('Clinical AI Review')).toBeNull())
@@ -430,13 +490,13 @@ describe('keeping the reader in place', () => {
 })
 
 describe('what a kind means', () => {
-  it('shows the meaning of each kind as text in the kind chooser, not only as a tip', async () => {
+  it('gives every kind its meaning as a tip, and writes out the meaning of the kind that is chosen', async () => {
     await renderPage()
-    choose('Actions for Medtech Dispatch', 'Set its kind…')
-    const dialog = await screen.findByRole('dialog', { name: 'Kind of Medtech Dispatch' })
-    for (const meaning of ['Bodies that make or enforce rules', 'Companies and other bodies speaking about themselves', 'Journals, studies and reports', 'Journalists and the trade press', 'Experts, practitioners and communities']) {
-      expect(within(dialog).getByText(meaning)).toBeVisible()
-    }
+    const opened = details('Medtech Dispatch')
+    const meanings = { Authorities: 'Bodies that make or enforce rules', Organisations: 'Companies and other bodies speaking about themselves', Research: 'Journals, studies and reports', News: 'Journalists and the trade press', Voices: 'Experts, practitioners and communities' }
+    for (const [kind, meaning] of Object.entries(meanings)) expect(within(opened).getByRole('button', { name: kind })).toHaveAttribute('title', meaning)
+    fireEvent.click(within(opened).getByRole('button', { name: 'Voices' }))
+    expect(within(opened).getByText('Voices: experts, practitioners and communities.')).toBeVisible()
   })
 
   it('says in the remove confirmation that a source listed under two areas goes from both', async () => {
@@ -446,8 +506,8 @@ describe('what a kind means', () => {
     view.areas[1].sources = [shared]
     api.loadFollowing.mockResolvedValue(view)
     await renderPage()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Clinical AI Review' })[0])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Details of Clinical AI Review' })[0])
+    fireEvent.click(within(screen.getByRole('group', { name: 'Details of Clinical AI Review' })).getByRole('button', { name: 'Remove source…' }))
     expect(await screen.findByRole('dialog', { name: 'Remove Clinical AI Review?' })).toHaveTextContent('It is listed under 2 areas and goes from both')
   })
 })

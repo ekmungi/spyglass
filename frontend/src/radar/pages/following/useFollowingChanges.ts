@@ -7,7 +7,7 @@ import { useCallback, useRef, useState } from 'react'
 import { errorMessage } from '../../api/errors'
 import { clearResourceCache } from '../../hooks/useResource'
 import { toast } from '../../ui'
-import { patchSource, setSourceEnabled, testSource, updateArea } from './api'
+import { setSourceEnabled, testSource, updateArea } from './api'
 import type { FollowingArea, FollowingSource } from './types'
 import { testLine } from './words'
 
@@ -105,7 +105,6 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
     /** Switch a source on or off. */
     toggle: (source: FollowingSource, enabled: boolean) => forSource(source.id, () => setSourceEnabled(source.id, enabled)),
     /** Make a source serve every area. */
-    makeGeneral: (source: FollowingSource) => forSource(source.id, () => patchSource(source.id, { general: true })),
     test,
     move,
   }

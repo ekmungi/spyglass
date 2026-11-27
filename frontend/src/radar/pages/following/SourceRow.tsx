@@ -1,73 +1,107 @@
 // SourceRow: one source on the Following page: its name, a small tag for its kind, its state in words
-// with the sentence about it, its two counts, an on/off switch and the menu of actions.
-import { IconAlert, IconButton, IconMore, Menu } from '../../ui'
+// with the sentence about it, its two counts, an on/off switch and a down arrow that opens the row in
+// place. Opened, the row shows everything about the source and what can be done with it.
+import { useId, useState } from 'react'
+import { Button, IconAlert, IconButton, IconExpand } from '../../ui'
 import { Switch } from '../sources/Switch'
+import { SourceEditor } from './SourceEditor'
 import type { TestNote } from './useFollowingChanges'
 import { KIND_LABELS, KIND_MEANING, type FollowingSource } from './types'
 import { countsLine, sourceSentence, stateLabel } from './words'
 
-/** What the menu of a source can ask for. */
-export type SourceAction = 'areas' | 'general' | 'kind' | 'test' | 'rename' | 'remove'
+/** What a source row can ask the page for. Name, kind and areas are saved by the row itself. */
+export type SourceAction = 'test' | 'remove'
 
 export interface SourceRowProps {
   source: FollowingSource
+  /** The reader's areas, for the choice of what the source is read for. */
+  areas: ReadonlyArray<{ key: string; label: string }>
   /** True while a change to this source is on its way to the service. The controls stay enabled, so focus is never lost. */
   busy: boolean
-  /** What the last test of this source found, shown under its counts. */
+  /** What the last test of this source found. */
   note?: TestNote
   onToggle: (source: FollowingSource, enabled: boolean) => void
   onAction: (action: SourceAction, source: FollowingSource) => void
+  /** Called after the row stored a change; the page loads again. */
+  onChanged: () => void
 }
 
 const STATE_CLASS = { working: 'rs-ok', failing: 'rs-problem', quiet: 'r-meta', off: 'r-meta' } as const
 
 /** One row of a list of sources. A failing source carries a red alert mark before its name. */
-export function SourceRow({ source, busy, note, onToggle, onAction }: SourceRowProps) {
+export function SourceRow({ source, areas, busy, note, onToggle, onAction, onChanged }: SourceRowProps) {
+  const editorId = useId()
+  const [open, setOpen] = useState(false)
+  // A new number for each opening, so the fields start from the source as it is now.
+  const [opening, setOpening] = useState(0)
   const failing = source.state === 'failing'
-  const items: Array<{ id: SourceAction; label: string }> = [
-    { id: 'areas', label: 'Change its areas…' },
-    { id: 'general', label: 'Make it general' },
-    { id: 'kind', label: 'Set its kind…' },
-    { id: 'test', label: 'Test now' },
-    // A ready-made source has a fixed name.
-    ...(source.builtin === null ? [{ id: 'rename' as const, label: 'Rename…' }] : []),
-    { id: 'remove', label: 'Remove…' },
-  ]
+  const toggleOpen = () => {
+    if (!open) setOpening((count) => count + 1)
+    setOpen(!open)
+  }
   return (
-    <li className="rs-row" aria-busy={busy || undefined}>
-      <div className="rs-main">
-        <div className="rs-line">
-          <span className="rs-name">
-            {failing && (
-              <span className="rs-alert">
-                <IconAlert size={14} label="This source is failing" />
+    <li className={open ? 'rs-row rf-row rf-row--open' : 'rs-row rf-row'} aria-busy={busy || undefined}>
+      <div className="rf-row__head">
+        <div className="rs-main">
+          <div className="rs-line">
+            <span className="rs-name">
+              {failing && (
+                <span className="rs-alert">
+                  <IconAlert size={14} label="This source is failing" />
+                </span>
+              )}
+              {source.name}
+            </span>
+            {source.kind && (
+              <span className="rf-kind" title={KIND_MEANING[source.kind]}>
+                {KIND_LABELS[source.kind]}
               </span>
             )}
-            {source.name}
-          </span>
-          {source.kind && (
-            <span className="rf-kind" title={KIND_MEANING[source.kind]}>
-              {KIND_LABELS[source.kind]}
-            </span>
+            <span className={STATE_CLASS[source.state]}>{stateLabel(source)}</span>
+          </div>
+          <p className={failing ? 'rs-problem' : 'r-meta'}>{sourceSentence(source)}</p>
+          <p className="r-meta">{countsLine(source)}</p>
+          {/* Closed, the row says what the last test found; opened, the same words stand beside the test button. */}
+          {note && !open && (
+            <p className={note.ok ? 'rf-testnote' : 'rs-problem'} aria-live="polite">
+              {note.text}
+            </p>
           )}
-          <span className={STATE_CLASS[source.state]}>{stateLabel(source)}</span>
         </div>
-        <p className={failing ? 'rs-problem' : 'r-meta'}>{sourceSentence(source)}</p>
-        <p className="r-meta">{countsLine(source)}</p>
-        {note && (
-          <p className={note.ok ? 'rf-testnote' : 'rs-problem'} aria-live="polite">
-            {note.text}
-          </p>
-        )}
+        <div className="rs-actions">
+          {/* A failing source is the one case where a test is wanted at once, so it is one press away. */}
+          {failing && !open && (
+            <Button variant="secondary" size="sm" disabled={note?.testing === true} onClick={() => onAction('test', source)}>
+              Test again
+            </Button>
+          )}
+          <Switch label={`${source.name} on or off`} checked={source.enabled} onChange={(next) => onToggle(source, next)} />
+          <IconButton
+            label={`Details of ${source.name}`}
+            icon={<IconExpand size={16} className="rf-row__arrow" />}
+            size="sm"
+            aria-expanded={open}
+            aria-controls={open ? editorId : undefined}
+            onClick={toggleOpen}
+          />
+        </div>
       </div>
-      <div className="rs-actions">
-        <Switch label={`${source.name} on or off`} checked={source.enabled} onChange={(next) => onToggle(source, next)} />
-        <Menu
-          label={`Actions for ${source.name}`}
-          items={items.map((item) => ({ id: item.id, label: item.label, onSelect: () => onAction(item.id, source) }))}
-          trigger={<IconButton label={`Actions for ${source.name}`} icon={<IconMore size={16} />} size="sm" />}
+      {open && (
+        <SourceEditor
+          key={opening}
+          id={editorId}
+          source={source}
+          areas={areas}
+          note={note}
+          onTest={() => onAction('test', source)}
+          onRemove={() => onAction('remove', source)}
+          onCancel={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false)
+            onChanged()
+          }}
         />
-      </div>
+      )}
     </li>
   )
 }

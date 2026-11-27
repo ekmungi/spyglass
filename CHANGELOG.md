@@ -24,6 +24,12 @@ protection. Every plain defect is fixed, and the limits that remain are listed i
 this release". Use an assistant only with pages, feeds and files that you trust.
 
 ### Added
+- **A source row opens in place.** On **Following**, the three dots at the end of a source's row are
+  replaced by a down arrow. It opens the row where it stands and shows the name, the address, the
+  kind and the areas the source is read for. Name, kind and areas are saved together with one
+  **Save**; **Cancel** closes the row unchanged. **Test now** writes what came back beside its
+  button, **Remove source…** asks first, and a failing source has **Test again** on its row. The
+  four separate small windows for areas, kind and name are gone.
 - **A box for the path to Claude Code and Antigravity.** On **Settings**, **AI engines**, the row of
   each of these two programs has a box that shows where the program is, a **Browse** button and the
   switch. A program Spyglass found by itself is shown in grey. When it is not found, the badge reads

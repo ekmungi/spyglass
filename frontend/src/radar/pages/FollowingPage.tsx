@@ -87,9 +87,9 @@ export default function FollowingPage() {
   }
 
   const onSourceAction = (action: SourceAction, source: FollowingSource) => {
-    if (action === 'general') void changes.makeGeneral(source)
-    else if (action === 'test') void changes.test(source)
-    else sourceDialog.showLater({ action, source })
+    if (action === 'test') void changes.test(source)
+    // Removing asks first, in a window that hands focus back to the button it was opened from.
+    else sourceDialog.show({ action, source })
   }
 
   const areaChoices = (view?.areas ?? []).map((area) => ({ key: area.key, label: area.label }))
@@ -158,6 +158,8 @@ export default function FollowingPage() {
               onFindSources={findSourcesFor}
               onToggle={(source, enabled) => void changes.toggle(source, enabled)}
               onSourceAction={onSourceAction}
+              areaChoices={areaChoices}
+              onSourceChanged={following.reload}
             />
           ))}
           <SourceGroup
@@ -170,6 +172,8 @@ export default function FollowingPage() {
             notes={changes.notes}
             onToggle={(source, enabled) => void changes.toggle(source, enabled)}
             onAction={onSourceAction}
+            areaChoices={areaChoices}
+            onSourceChanged={following.reload}
           />
           <SourceGroup
             id="following-unassigned"
@@ -180,6 +184,8 @@ export default function FollowingPage() {
             notes={changes.notes}
             onToggle={(source, enabled) => void changes.toggle(source, enabled)}
             onAction={onSourceAction}
+            areaChoices={areaChoices}
+            onSourceChanged={following.reload}
           />
           {collectors.data && <FromYou collectors={collectors.data.collectors} note={view.sent_by_you ? 'Set up' : 'Not set up'} />}
           {earlier && (
@@ -224,7 +230,6 @@ export default function FollowingPage() {
           key={`source-${sourceDialog.key}`}
           open={sourceDialog.open}
           request={sourceDialog.value}
-          areas={areaChoices}
           onClose={sourceDialog.close}
           returnFocus={sourceDialog.returnFocus}
           onDone={(message) => {

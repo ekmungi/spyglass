@@ -17,17 +17,21 @@ export interface SourceGroupProps {
   notes: Readonly<Record<number, TestNote>>
   onToggle: (source: FollowingSource, enabled: boolean) => void
   onAction: (action: SourceAction, source: FollowingSource) => void
+  /** The reader's areas, for the choice inside an opened source row. */
+  areaChoices: ReadonlyArray<{ key: string; label: string }>
+  /** Called after a source row stored a change. */
+  onSourceChanged: () => void
 }
 
 /** A box with a sentence about it and its sources, one row each; nothing at all when it holds none. */
-export function SourceGroup({ id, title, intro, emptyText, sources, busy, notes, onToggle, onAction }: SourceGroupProps) {
+export function SourceGroup({ id, title, intro, emptyText, sources, busy, notes, onToggle, onAction, areaChoices, onSourceChanged }: SourceGroupProps) {
   if (sources.length === 0 && !emptyText) return null
   return (
     <SectionRow id={id} title={title} note={sources.length > 0 ? `${sources.length}` : undefined} defaultOpen>
       <p className="rf-description">{sources.length === 0 ? emptyText : intro}</p>
       <ul className="r-rows">
         {sources.map((source) => (
-          <SourceRow key={source.id} source={source} busy={busy.has(source.id)} note={notes[source.id]} onToggle={onToggle} onAction={onAction} />
+          <SourceRow key={source.id} source={source} areas={areaChoices} busy={busy.has(source.id)} note={notes[source.id]} onToggle={onToggle} onAction={onAction} onChanged={onSourceChanged} />
         ))}
       </ul>
     </SectionRow>
