@@ -44,7 +44,7 @@ HIDDEN = "A changed value holds an invisible character, so this row was not writ
 WRONG_FORM = "A changed value is not in the right form, so this row was not written."
 NO_NAME = "Give the row a name first."
 NO_ADDRESS = "Give the address of a site or feed first."
-NO_HOST = "That is not the address of a site: it names no site."
+NO_SITE_NAMED = "That is not the address of a site: it names no site."
 _TEXT_KEYS = frozenset({"statement", "label", "description", "name"})
 
 
@@ -309,7 +309,7 @@ def added_args(template: dict, values: Any) -> tuple[str, dict]:
     if not url:
         raise EditRefused(NO_ADDRESS)
     if host_of(url) is None:  # no host, a host without a dot, or a space in it: not an address
-        raise EditRefused(NO_HOST)
+        raise EditRefused(NO_SITE_NAMED)
     if "://" not in url:
         url = f"https://{url}"
     problem = address_problem(url)
