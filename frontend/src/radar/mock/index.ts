@@ -6,7 +6,8 @@ import { answerFor, sseStream } from './answers'
 import { buildBrief, localDay } from './brief'
 import { buildPapers, buildStatus, buildTodayStatus, ENGINES, EXAMPLES, groupWatch, PROFILE, SOURCES } from './catalog'
 import { keyPointsFor, readerFor } from './readers'
-import { claudeRoute, privacyRoute, projectsRoute, resetClaudeMock } from './claude'
+import { claudeRoute, privacyRoute, resetClaudeMock } from './claude'
+import { projectsRoute } from './projects'
 import { filingRoute, resetFilingMock } from './filing'
 import { followingRoute, resetFollowingMock } from './following'
 import { filingSummaryMock } from './filingRun'
@@ -285,7 +286,7 @@ async function route(method: string, path: string, params: URLSearchParams, body
   }
   if ((parts[0] === 'items' && parts[2] === 'file') || parts[0] === 'filing') return filingRoute(method, parts, id, body)
   if (parts[0] === 'items' && parts[2] === 'claude') return claudeRoute(method, id, parts[3] ?? '', body)
-  if (parts[0] === 'projects') return projectsRoute(method, body)
+  if (parts[0] === 'projects') return projectsRoute(method, parts, body)
   if (parts[0] === 'plugins') return pluginsRoute(method, parts, body)
   if (parts[0] === 'agents') return agentsRoute(method, parts, body, form)
   if (method === 'GET' && path === '/privacy/outbound') {

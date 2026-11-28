@@ -45,21 +45,92 @@ export interface FiledInfo {
 
 /* ---------- Projects the assistant may mention ---------- */
 
-/** One project of the reader's vault; `description` is the only thing about it the AI may see. */
+/** One project the reader keeps; the AI sees its name and its description, and nothing else about it. */
 export interface ProjectRow {
   name: string
   description: string
+  /** True for every kept project; the project pickers list these. */
   in_vault: boolean
+  /** True when the project is a folder of the projects folder; false when the reader typed it. */
+  from_folder?: boolean
+  /** True when that folder held a note named like itself when the project was kept. */
+  has_note?: boolean
+  /** True when the project came from the folder and its folder is gone. */
+  missing?: boolean
 }
 
-/** GET /projects. */
+/** What a projects folder holds: several projects, or it is one project itself. */
+export type FolderHolds = 'several' | 'one'
+
+/** GET /projects, and the answer to PUT /projects and PUT /projects/review. */
 export interface ProjectsResponse {
   projects: ProjectRow[]
+  /** The projects folder the reader chose, or null. */
+  folder?: string | null
+  holds?: FolderHolds | null
+  /** False when the folder cannot be read now; the projects are kept all the same. */
+  folder_found?: boolean
+  /** How many folders the projects folder holds; null when it cannot be read. */
+  inside?: number | null
+  /** How many folders the reader left unticked. */
+  ignored?: number
+  /** Folders that appeared since the last review; not projects until the reader ticks them. */
+  new?: string[]
 }
 
-/** PUT /projects body: the projects the reader chose to describe. */
+/** PUT /projects body: the kept projects as the reader edited them. */
 export interface ProjectsBody {
   projects: { name: string; description: string }[]
+  /** True forgets the projects folder; the projects stay. */
+  clear_folder?: boolean
+}
+
+/** One row of the review screen: a folder as a possible project. */
+export interface ReviewRow {
+  name: string
+  description: string
+  /** The number of files directly inside the folder. */
+  files: number
+  has_note: boolean
+  /** True when the description shown is the first paragraph of the folder's own note. */
+  from_note: boolean
+  ticked: boolean
+  /** True for a folder that appeared since the last review. */
+  new: boolean
+}
+
+/** POST /projects/read: the review screen for one folder. Nothing is stored by reading. */
+export interface ProjectsReview {
+  folder: string
+  /** The folder's own name. */
+  name: string
+  /** What the screen opens on: the fixed signs, or the reader's earlier answer for this folder. */
+  holds: FolderHolds | 'unclear'
+  /** What the fixed signs alone say. */
+  signs: FolderHolds | 'unclear'
+  /** One sentence saying which sign decided. */
+  reason: string
+  first_time: boolean
+  several: ReviewRow[]
+  one: ReviewRow
+  /** True when the folder holds more folders than are listed. */
+  truncated: boolean
+  /** True when the signs are unclear and an AI engine could look at the names. */
+  can_ask: boolean
+}
+
+/** PUT /projects/review body: what the reader kept on the review screen. */
+export interface ReviewBody {
+  folder: string
+  holds: FolderHolds
+  kept: { name: string; description: string }[]
+  ignored: string[]
+}
+
+/** POST /projects/ask: what the reader's AI engine thinks an unclear folder holds. */
+export interface FolderAnswer {
+  holds: FolderHolds
+  reason: string
 }
 
 /* ---------- Privacy overview ---------- */

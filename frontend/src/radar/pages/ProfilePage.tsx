@@ -68,7 +68,7 @@ export default function ProfilePage() {
   const recalled = saved ? recallDraft(saved.version) : null
   const current = edits ?? recalled ?? saved
   const dirty = current !== null && saved !== null && !sameProfile(current, saved)
-  // The project lines are loaded and saved through their own call, but the same Save bar covers them.
+  // The projects are loaded and saved through their own call, but the same Save bar covers them.
   const projects = useProjectsDraft()
   const changed = dirty || projects.dirty
   const [showErrors, setShowErrors] = useState(false)
@@ -126,7 +126,7 @@ export default function ProfilePage() {
 
   // The projects count is read from the saved rows: it says what the assistant sees now.
   const counts: Partial<Record<ProfileTabKey, string>> = {
-    ...(projects.sharedCount !== null && { projects: `${projects.sharedCount} shared` }),
+    ...(projects.count !== null && { projects: String(projects.count) }),
   }
   const tabs: TabItem[] = PROFILE_TABS.map(({ key, label }) => ({ key, label, count: counts[key] }))
 
@@ -190,7 +190,7 @@ export default function ProfilePage() {
     load.reload()
   }
 
-  /** Save the project lines, when they changed. Returns the error message, or null when they were saved. */
+  /** Save the projects, when they changed. Returns the error message, or null when they were saved. */
   const saveProjectsPart = async (): Promise<string | null> => {
     try {
       await projects.save()
@@ -223,7 +223,7 @@ export default function ProfilePage() {
     } else if (dirty) {
       setOutcome({ ok: true, message: 'Saved. Changes apply to items collected from now on.' })
     } else {
-      setOutcome({ ok: true, message: 'Saved. The assistant may now mention the projects you described.' })
+      setOutcome({ ok: true, message: 'Saved. The assistant may now mention the projects on your list.' })
     }
   }
 

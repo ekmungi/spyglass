@@ -49,19 +49,28 @@ describe('sample Claude Code answers', () => {
 })
 
 describe('sample projects', () => {
-  it('lists projects with a line and whether they are in the vault', async () => {
+  it('lists the kept projects, with no folder chosen yet', async () => {
     const { json } = await call('GET', '/projects')
     const projects = json?.projects as { name: string; description: string; in_vault: boolean }[]
     expect(projects.length).toBeGreaterThan(2)
-    expect(projects.some((project) => !project.in_vault)).toBe(true)
-    expect(Object.keys(projects[0]).sort()).toEqual(['description', 'in_vault', 'name'])
+    expect(projects.every((project) => project.in_vault)).toBe(true)
+    expect(json?.folder).toBeNull()
   })
 
-  it('keeps the lines it is sent and blanks the rest', async () => {
+  it('keeps exactly the projects it is sent', async () => {
     const { json } = await call('PUT', '/projects', { projects: [{ name: 'Agent harness', description: 'Tools for coding agents.' }] })
     const projects = json?.projects as { name: string; description: string }[]
-    expect(projects.find((project) => project.name === 'Agent harness')?.description).toBe('Tools for coding agents.')
-    expect(projects.find((project) => project.name === 'Imaging AI')?.description).toBe('')
+    expect(projects).toHaveLength(1)
+    expect(projects[0].description).toBe('Tools for coding agents.')
+  })
+
+  it('reads a folder without storing it, and stores what a review keeps', async () => {
+    const read = await call('POST', '/projects/read', { folder: 'C:/Notes/Projects' })
+    expect(read.json?.holds).toBe('several')
+    expect((await call('GET', '/projects')).json?.folder).toBeNull()
+    const kept = await call('PUT', '/projects/review', { folder: 'C:/Notes/Projects', holds: 'several', kept: [{ name: 'Garden redesign', description: 'Beds' }], ignored: ['Templates'] })
+    expect(kept.json?.folder).toBe('C:/Notes/Projects')
+    expect((kept.json?.projects as { name: string; from_folder: boolean }[]).some((project) => project.name === 'Garden redesign' && project.from_folder)).toBe(true)
   })
 })
 

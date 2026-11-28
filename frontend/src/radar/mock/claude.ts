@@ -1,7 +1,8 @@
-// Sample-mode answers for "Open in Claude Code", the projects the assistant may mention and the
-// privacy overview, so all three can be clicked through with ?mock=1 and no backend.
-import type { ClaudeRequest, PrivacyOutbound, ProjectRow } from '../api/types'
+// Sample-mode answers for "Open in Claude Code" and the privacy overview, so both can be clicked
+// through with ?mock=1 and no backend. The sample projects are in ./projects.
+import type { ClaudeRequest, PrivacyOutbound } from '../api/types'
 import { sampleSettings } from '../pages/sources/legacyMock'
+import { resetProjectsMock, sampleProjects } from './projects'
 import { mockState, patchItem } from './store'
 
 /** The notes vault named in sample previews. */
@@ -9,18 +10,9 @@ const SAMPLE_VAULT = 'C:/Notes/Vault'
 /** How long after "Open" the sample Claude Code session reports where it filed the item. */
 const FILED_AFTER_MS = 6000
 
-const SEED_PROJECTS: ProjectRow[] = [
-  { name: 'Imaging AI', description: 'Notes on AI methods for medical imaging.', in_vault: true },
-  { name: 'Agent harness', description: '', in_vault: true },
-  { name: 'Regulation notes', description: 'Reading on how AI systems are validated and regulated.', in_vault: true },
-  { name: 'Old prototype', description: 'An archived idea about report drafting.', in_vault: false },
-]
-
-let projects: ProjectRow[] = SEED_PROJECTS
-
-/** Forget the edits made to the sample project list (tests, and a fresh visit to sample mode). */
+/** Forget what the sample Claude Code session did (tests, and a fresh visit to sample mode). */
 export function resetClaudeMock(): void {
-  projects = SEED_PROJECTS
+  resetProjectsMock()
 }
 
 /** A JSON Response with the given status. */
@@ -43,7 +35,7 @@ function previewText(headline: string, url: string, why: string | null, request:
 /** The project the reader named in their own note, when there is one. */
 function hintFrom(note: string | null | undefined): { name: string; source: 'note' } | null {
   const text = (note ?? '').toLowerCase()
-  const found = projects.find((project) => project.in_vault && text.includes(project.name.toLowerCase()))
+  const found = sampleProjects().find((project) => project.in_vault && text.includes(project.name.toLowerCase()))
   return found ? { name: found.name, source: 'note' } : null
 }
 
@@ -66,26 +58,13 @@ export function claudeRoute(method: string, id: number, action: string, body: Re
     if (request.intent === 'file') {
       // The reader's own session reports back later; the sample does so after a few seconds.
       setTimeout(() => {
-        const project = request.project || projects.find((entry) => entry.in_vault)?.name || null
+        const project = request.project || sampleProjects().find((entry) => entry.in_vault)?.name || null
         patchItem(id, { filed: { path: `${project ?? 'Inbox'}/Resources/${item.headline.slice(0, 40)}.md`, project, at: new Date().toISOString() } })
       }, FILED_AFTER_MS)
     }
     return json({ opened: true })
   }
   return null
-}
-
-/** GET and PUT /projects. */
-export function projectsRoute(method: string, body: Record<string, unknown>): Response | null {
-  if (method === 'GET') return json({ projects })
-  if (method !== 'PUT') return null
-  const sent = (body.projects as { name: string; description: string }[] | undefined) ?? []
-  const keptInVault = projects.filter((row) => row.in_vault).map((row) => ({ ...row, description: sent.find((entry) => entry.name === row.name)?.description ?? '' }))
-  const strayKept = sent
-    .filter((entry) => projects.some((row) => row.name === entry.name && !row.in_vault))
-    .map((entry) => ({ name: entry.name, description: entry.description, in_vault: false }))
-  projects = [...keptInVault, ...strayKept]
-  return json({ projects })
 }
 
 /** GET /privacy/outbound: sample destinations, and the four switches as the sample settings hold them. */

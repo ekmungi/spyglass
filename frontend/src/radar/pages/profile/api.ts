@@ -11,8 +11,8 @@ export type ProfileReply = ProfileResponse
 /** Load the profile and the example titles Spyglass derived from the reader's history. */
 export const loadProfile = (signal?: AbortSignal): Promise<ProfileReply> => getProfile(signal)
 
-/** The vault projects and the one line the AI may see for each (null when this service has no projects endpoint). */
-export { loadProjects, saveProjects } from '../../api/projects'
+/** The kept projects and their folder (null when this service has no projects address). */
+export { loadProjects, loadProjectsOverview, saveProjects } from '../../api/projects'
 
 /** Replace the profile; the server bumps `version` and returns the stored document. */
 export const saveProfile = (profile: Profile): Promise<ProfileReply> => putProfile(profile)

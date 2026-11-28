@@ -1,29 +1,29 @@
-// ProjectsSection: "Your projects" on the Profile page. The assistant may tell the reader that an item
-// could help a project, but it only ever sees the name and the one line written here; a project with
-// no line stays private, so the list shows only the projects that have a line until the reader asks for
-// the others. The page holds the lines (useProjectsDraft) and its one Save bar saves them.
+// ProjectsSection: "Your projects" on the Profile page. The reader lets Spyglass read one folder, adds projects
+// by hand, or both. The assistant may tell the reader that an item could help a project, and it only ever
+// sees the name and the description of the projects kept here. The page holds the list (useProjectsDraft)
+// and its one Save bar saves edits to it; the review screen of a folder stores its own result at once.
 import { useState } from 'react'
-import { useStayListed } from '../../hooks/useStayListed'
-import { Button, SectionRow, Skeleton } from '../../ui'
-import { MAX_DESCRIPTION } from './projectsDraft'
-import { isShared, type ProjectsDraft } from './useProjectsDraft'
+import type { ProjectRow, ProjectsReview as Review } from '../../api/types'
+import { Button, IconAdd, SectionRow, Skeleton, toast } from '../../ui'
+import { ProjectsFolder } from './ProjectsFolder'
+import { ProjectsReview } from './ProjectsReview'
+import { MAX_DESCRIPTION, MAX_NAME } from './projectsDraft'
+import type { ProjectsDraft } from './useProjectsDraft'
 
 export interface ProjectsSectionProps {
   /** The projects as the page holds them: loaded rows, unsaved edits and the edit function. */
   projects: ProjectsDraft
 }
 
-/** The Your projects section: the rows and their lines; saving is the page's job. */
+/** "1 project" or "3 projects". */
+const countLabel = (count: number) => (count === 1 ? '1 project' : `${count} projects`)
+
+/** The Your projects section: the folder, the kept projects and their descriptions; saving is the page's job. */
 export function ProjectsSection({ projects }: ProjectsSectionProps) {
-  const { load, saved, current, sharedCount, edit } = projects
-  const [showAll, setShowAll] = useState(false)
-  // The projects the reader typed into during this visit. They stay listed while the list is folded, so a
-  // row does not vanish under the cursor when its line is emptied, until the reader folds or unfolds the list.
-  const touched = useStayListed<string>()
-  const listedWhenFolded = current.filter((row) => isShared(row) || touched.pinned.has(row.name))
-  const others = current.length - listedWhenFolded.length
-  // Unfolded, the fold button stays while any row has no line, even when the reader typed into each of them.
-  const offerFold = showAll ? current.some((row) => !isShared(row)) : others > 0
+  const { load, saved, current, edit } = projects
+  const [review, setReview] = useState<Review | null>(null)
+
+  const change = (index: number, patch: Partial<ProjectRow>) => edit((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
 
   let body
   if (load.error && !load.data) {
@@ -41,78 +41,86 @@ export function ProjectsSection({ projects }: ProjectsSectionProps) {
     )
   } else if (saved === null) {
     body = <p className="r-meta rpr-empty">Projects are not available in this copy of Spyglass yet.</p>
-  } else if (current.length === 0) {
-    body = <p className="r-meta rpr-empty">No projects were found in your vault yet.</p>
   } else {
-    const listed = showAll ? current : listedWhenFolded
     body = (
       <>
-        {!showAll && !current.some(isShared) && <p className="r-meta rpr-empty">No project has a line yet, so the AI sees none of them.</p>}
-        <ul className="r-rows">
-          {current.map((row, index) =>
-            listed.includes(row) ? (
-              <li key={row.name} className="rpr-row">
+        <ProjectsFolder projects={projects} onReview={setReview} />
+        {current.length === 0 ? (
+          <p className="r-meta rpr-empty">
+            No projects yet. Choose a folder, and Spyglass shows the folders inside it for you to tick. Or add your projects by hand, without sharing any
+            folder.
+          </p>
+        ) : (
+          <ul className="r-rows">
+            {current.map((row, index) => (
+              <li key={index} className="rpr-row">
                 <div className="rpr-project">
-                  <span className="rpr-project__name">{row.name}</span>
-                  <div className="rpr-project__line">
-                    <label htmlFor={`project-line-${index}`} className="r-sr-only">
-                      One line about {row.name}
-                    </label>
+                  {row.from_folder ? (
+                    <span className="rpr-project__name">{row.name}</span>
+                  ) : (
                     <input
-                      id={`project-line-${index}`}
                       className="r-input"
+                      value={row.name}
+                      maxLength={MAX_NAME}
+                      placeholder="Name of the project"
+                      aria-label="Name of the project"
+                      onChange={(event) => change(index, { name: event.target.value })}
+                    />
+                  )}
+                  <div className="rpr-project__line">
+                    <textarea
+                      className="r-textarea"
+                      rows={2}
                       value={row.description}
                       maxLength={MAX_DESCRIPTION}
-                      placeholder="One line the AI may see. Leave empty to keep this project private."
-                      onChange={(event) => {
-                        const value = event.target.value
-                        touched.pin(row.name, true)
-                        edit((rows) => rows.map((entry, i) => (i === index ? { ...entry, description: value } : entry)))
-                      }}
+                      placeholder="What is this project about? The AI sees this text."
+                      aria-label={`About ${row.name || 'this project'}`}
+                      onChange={(event) => change(index, { description: event.target.value })}
                     />
-                    {!row.in_vault && <span className="r-meta">no longer in your vault</span>}
+                    {!row.description.trim() && <span className="r-meta">No description yet, so Spyglass can match stories to this project by its name only.</span>}
+                    {row.missing && <span className="r-meta">Its folder was not found in your projects folder.</span>}
                   </div>
-                  {!row.in_vault && (
-                    <Button variant="quiet" size="sm" aria-label={`Remove ${row.name} from the list`} onClick={() => edit((rows) => rows.filter((_, i) => i !== index))}>
-                      Remove
-                    </Button>
-                  )}
+                  <Button variant="quiet" size="sm" aria-label={`Take ${row.name || 'this project'} off your projects`} onClick={() => edit((rows) => rows.filter((_, i) => i !== index))}>
+                    Remove
+                  </Button>
                 </div>
               </li>
-            ) : null,
-          )}
-        </ul>
-        {offerFold && (
-          <Button
-            variant="quiet"
-            size="sm"
-            className="rpr-more"
-            onClick={() => {
-              setShowAll((all) => !all)
-              touched.release()
-            }}
-          >
-            {showAll ? 'Show shared only' : `Show ${others} more`}
-          </Button>
+            ))}
+          </ul>
         )}
+        <Button
+          variant="quiet"
+          size="sm"
+          className="rpr-more"
+          icon={<IconAdd size={14} />}
+          onClick={() => edit((rows) => [...rows, { name: '', description: '', in_vault: true, from_folder: false }])}
+        >
+          Add a project
+        </Button>
       </>
     )
   }
 
   // The count says what the assistant sees now, so it is read from the saved rows, not from the edits.
   return (
-    <SectionRow
-      id="profile-projects"
-      title="Your projects"
-      note={saved !== null && saved.length > 0 ? `${sharedCount} of ${saved.length} shared with the AI` : 'Optional'}
-      defaultOpen
-      keepOpen={projects.dirty}
-    >
+    <SectionRow id="profile-projects" title="Your projects" note={saved !== null && saved.length > 0 ? countLabel(saved.length) : 'Optional'} defaultOpen keepOpen={projects.dirty}>
       <p className="rpr-lede r-meta">
-        The assistant can tell you when an item could help one of these projects. Only projects you describe here are ever mentioned to the AI, and
-        only their name and your one line.
+        The assistant can tell you when an item could help one of your projects. Let Spyglass read a folder, add projects by hand, or do both. The AI
+        sees the name and the description of the projects listed here, and nothing else.
       </p>
       {body}
+      {review && (
+        <ProjectsReview
+          key={review.folder}
+          review={review}
+          onClose={() => setReview(null)}
+          onKept={(overview) => {
+            projects.replace(overview)
+            setReview(null)
+            toast(`Kept. ${countLabel(overview.projects.length)} on your list.`)
+          }}
+        />
+      )}
     </SectionRow>
   )
 }

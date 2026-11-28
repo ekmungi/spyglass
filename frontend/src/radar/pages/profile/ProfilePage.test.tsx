@@ -9,7 +9,7 @@ import { parseProfileReply, type ProfileReply } from './api'
 import { forgetDraft } from './draftMemory'
 import { countErrors, validateProfile } from './validate'
 
-const api = vi.hoisted(() => ({ loadProfile: vi.fn(), saveProfile: vi.fn(), loadProjects: vi.fn(), saveProjects: vi.fn() }))
+const api = vi.hoisted(() => ({ loadProfile: vi.fn(), saveProfile: vi.fn(), loadProjectsOverview: vi.fn(), saveProjects: vi.fn() }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 
 function reply(version = 3): ProfileReply {
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   forgetDraft()
   api.loadProfile.mockResolvedValue(reply())
-  api.loadProjects.mockResolvedValue(null)
+  api.loadProjectsOverview.mockResolvedValue(null)
 })
 
 const tab = (name: string | RegExp) => screen.getByRole('tab', { name })
@@ -196,24 +196,27 @@ describe('ProfilePage', () => {
 })
 
 const FIVE_PROJECTS = [
-  { name: 'Imaging AI', description: 'Notes on AI methods for medical imaging.', in_vault: true },
-  { name: 'Agent harness', description: 'Tools for coding agents.', in_vault: true },
-  { name: 'Garden', description: '', in_vault: true },
-  { name: 'Taxes', description: '', in_vault: true },
-  { name: 'Reading list', description: '', in_vault: true },
+  { name: 'Imaging AI', description: 'Notes on AI methods for medical imaging.', in_vault: true, from_folder: false },
+  { name: 'Agent harness', description: 'Tools for coding agents.', in_vault: true, from_folder: false },
+  { name: 'Garden', description: '', in_vault: true, from_folder: false },
+  { name: 'Taxes', description: '', in_vault: true, from_folder: false },
+  { name: 'Reading list', description: '', in_vault: true, from_folder: false },
 ]
+
+/** What the service answers for a list of kept projects with no folder chosen. */
+const overview = (projects: unknown[]) => ({ projects, folder: null, holds: null, folder_found: false, inside: null, ignored: 0, new: [] })
 
 describe('ProfilePage tabs', () => {
   it('shows one strip with a tab for each part of the profile, with a count on Your projects', async () => {
-    api.loadProjects.mockResolvedValue(FIVE_PROJECTS)
+    api.loadProjectsOverview.mockResolvedValue(overview(FIVE_PROJECTS))
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
-    await waitFor(() => expect(tab(/^Your projects/)).toHaveTextContent('2 shared'))
+    await waitFor(() => expect(tab(/^Your projects/)).toHaveTextContent('5'))
     const strip = screen.getByRole('tablist', { name: 'Profile' })
     const labels = within(strip)
       .getAllByRole('tab')
       .map((entry) => entry.textContent)
-    expect(labels).toEqual(['About you', 'Your projects 2 shared', 'Leave out', 'Learned'])
+    expect(labels).toEqual(['About you', 'Your projects 5', 'Leave out', 'Learned'])
     expect(tab('About you')).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -258,70 +261,64 @@ describe('ProfilePage tabs', () => {
     expect(api.saveProfile).not.toHaveBeenCalled()
   })
 
-  it('keeps the unsaved projects lines when the reader moves between tabs, and counts only the saved ones', async () => {
-    api.loadProjects.mockResolvedValue(FIVE_PROJECTS)
+  it('keeps the unsaved edits to the projects when the reader moves between tabs, and counts only the saved ones', async () => {
+    api.loadProjectsOverview.mockResolvedValue(overview(FIVE_PROJECTS))
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.click(tab(/^Your projects/))
-    fireEvent.click(await screen.findByRole('button', { name: 'Show 3 more' }))
-    fireEvent.change(screen.getByLabelText('One line about Garden'), { target: { value: 'My vegetable beds.' } })
+    fireEvent.change(await screen.findByLabelText('About Garden'), { target: { value: 'My vegetable beds.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add a project' }))
     fireEvent.click(tab(/^Leave out/))
     fireEvent.click(tab(/^Your projects/))
-    expect(screen.getByLabelText('One line about Garden')).toHaveValue('My vegetable beds.')
-    // The assistant still sees two projects until the line is saved.
-    expect(tab(/^Your projects/)).toHaveTextContent('2 shared')
-    expect(screen.getByText('2 of 5 shared with the AI')).toBeVisible()
+    expect(screen.getByLabelText('About Garden')).toHaveValue('My vegetable beds.')
+    // The assistant still sees five projects until the new one is saved.
+    expect(tab(/^Your projects/)).toHaveTextContent('5')
+    expect(screen.getByText('5 projects')).toBeVisible()
   })
 
-  it('lists only the projects that have a line, and offers the others on request', async () => {
-    api.loadProjects.mockResolvedValue(FIVE_PROJECTS)
+  it('lists every kept project, and says that one without a description is matched by its name', async () => {
+    api.loadProjectsOverview.mockResolvedValue(overview(FIVE_PROJECTS))
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.click(tab(/^Your projects/))
-    expect(await screen.findByText('2 of 5 shared with the AI')).toBeVisible()
-    expect(screen.getByLabelText('One line about Imaging AI')).toBeVisible()
-    expect(screen.queryByLabelText('One line about Garden')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show 3 more' }))
-    expect(screen.getByLabelText('One line about Garden')).toBeVisible()
-    expect(screen.getByLabelText('One line about Reading list')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Show shared only' }))
-    expect(screen.queryByLabelText('One line about Garden')).not.toBeInTheDocument()
+    expect(await screen.findByText('5 projects')).toBeVisible()
+    expect(screen.getByLabelText('About Imaging AI')).toBeVisible()
+    expect(screen.getByLabelText('About Reading list')).toBeVisible()
+    expect(screen.getAllByText(/No description yet, so Spyglass can match stories to this project by its name only\./)).toHaveLength(3)
   })
 
-  it('says so when no project has a line yet', async () => {
-    api.loadProjects.mockResolvedValue(FIVE_PROJECTS.map((row) => ({ ...row, description: '' })))
+  it('says so when there are no projects yet', async () => {
+    api.loadProjectsOverview.mockResolvedValue(overview([]))
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.click(tab(/^Your projects/))
-    expect(await screen.findByText('No project has a line yet, so the AI sees none of them.')).toBeVisible()
-    expect(screen.getByText('0 of 5 shared with the AI')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Show 5 more' })).toBeVisible()
+    expect(await screen.findByText(/No projects yet\. Choose a folder/)).toBeVisible()
+    expect(screen.getByText('Optional')).toBeVisible()
   })
 })
 
 describe('ProfilePage projects and the one Save bar', () => {
-  /** Open Your projects, list every project and write a line about Garden. */
+  /** Open Your projects and say what Garden is about. */
   async function writeGardenLine() {
     fireEvent.click(tab(/^Your projects/))
-    fireEvent.click(await screen.findByRole('button', { name: 'Show 3 more' }))
-    fireEvent.change(screen.getByLabelText('One line about Garden'), { target: { value: 'My vegetable beds.' } })
+    fireEvent.change(await screen.findByLabelText('About Garden'), { target: { value: 'My vegetable beds.' } })
   }
 
   beforeEach(() => {
-    api.loadProjects.mockResolvedValue(FIVE_PROJECTS)
-    api.saveProjects.mockImplementation(async (rows: unknown) => rows)
+    api.loadProjectsOverview.mockResolvedValue(overview(FIVE_PROJECTS))
+    api.saveProjects.mockImplementation(async (rows: unknown[]) => overview(rows))
   })
 
   it('has one Save bar on the Your projects tab, with no separate Save for the projects', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.click(tab(/^Your projects/))
-    await screen.findByText('2 of 5 shared with the AI')
+    await screen.findByText('5 projects')
     expect(screen.queryByRole('button', { name: 'Save projects' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Discard changes' })).toHaveLength(1)
   })
 
-  it('saves a projects line typed on its tab when Save profile is pressed on another tab', async () => {
+  it('saves a description typed on the projects tab when Save profile is pressed on another tab', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     await writeGardenLine()
@@ -330,7 +327,7 @@ describe('ProfilePage projects and the one Save bar', () => {
     expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
     await waitFor(() => expect(api.saveProjects).toHaveBeenCalledTimes(1))
-    expect(api.saveProjects.mock.calls[0][0]).toContainEqual({ name: 'Garden', description: 'My vegetable beds.', in_vault: true })
+    expect(api.saveProjects.mock.calls[0][0]).toContainEqual(expect.objectContaining({ name: 'Garden', description: 'My vegetable beds.' }))
     // The profile itself did not change, so it is not sent again.
     expect(api.saveProfile).not.toHaveBeenCalled()
     expect(await screen.findByText(/^Saved\./)).toBeInTheDocument()
@@ -340,21 +337,34 @@ describe('ProfilePage projects and the one Save bar', () => {
   it('changes the counts only after the save, not while the reader types', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
-    await writeGardenLine()
-    expect(tab(/^Your projects/)).toHaveTextContent('2 shared')
-    expect(screen.getByText('2 of 5 shared with the AI')).toBeVisible()
+    fireEvent.click(tab(/^Your projects/))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a project' }))
+    const names = screen.getAllByLabelText('Name of the project')
+    fireEvent.change(names[names.length - 1], { target: { value: 'Balcony solar' } })
+    expect(tab(/^Your projects/)).toHaveTextContent('5')
+    expect(screen.getByText('5 projects')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
-    await waitFor(() => expect(tab(/^Your projects/)).toHaveTextContent('3 shared'))
-    expect(screen.getByText('3 of 5 shared with the AI')).toBeVisible()
+    await waitFor(() => expect(tab(/^Your projects/)).toHaveTextContent('6'))
+    expect(screen.getByText('6 projects')).toBeVisible()
   })
 
-  it('discards the projects lines together with the profile edits', async () => {
+  it('does not save a project without a name, and says why', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    fireEvent.click(tab(/^Your projects/))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a project' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    expect(await screen.findByText(/Your projects were not saved\. Give every project a name/)).toBeInTheDocument()
+    expect(api.saveProjects).not.toHaveBeenCalled()
+  })
+
+  it('discards the edits to the projects together with the profile edits', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.change(statementBox(), { target: { value: 'Changed.' } })
     await writeGardenLine()
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
-    expect(screen.getByLabelText('One line about Garden')).toHaveValue('')
+    expect(screen.getByLabelText('About Garden')).toHaveValue('')
     fireEvent.click(tab('About you'))
     expect(statementBox()).toHaveValue('Someone who follows AI closely and builds with AI agents, and wants a short daily picture of AI and the fields they care about.')
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled()
@@ -371,7 +381,7 @@ describe('ProfilePage projects and the one Save bar', () => {
     expect(await screen.findByText(/Your projects were not saved\. Could not read the vault\./)).toBeInTheDocument()
     expect(screen.getByText(/Your profile was saved\./)).toBeInTheDocument()
     expect(api.saveProfile).toHaveBeenCalledTimes(1)
-    expect(screen.getByLabelText('One line about Garden')).toHaveValue('My vegetable beds.')
+    expect(screen.getByLabelText('About Garden')).toHaveValue('My vegetable beds.')
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled()
   })
 
@@ -384,7 +394,7 @@ describe('ProfilePage projects and the one Save bar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
     expect(await screen.findByText(/Your profile was not saved\. The profile could not be stored\./)).toBeInTheDocument()
     expect(screen.getByText(/Your projects were saved\./)).toBeInTheDocument()
-    await waitFor(() => expect(tab(/^Your projects/)).toHaveTextContent('3 shared'))
+    await waitFor(() => expect(api.saveProjects).toHaveBeenCalledTimes(1))
     fireEvent.click(tab('About you'))
     expect(statementBox()).toHaveValue('Kept.')
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled()
@@ -493,10 +503,10 @@ describe('ProfilePage projects and the one Save bar', () => {
     expect(screen.queryByRole('button', { name: 'Discard and reload' })).toBeNull()
   })
 
-  it('warns before the tab is closed while only a projects line is unsaved', async () => {
+  it('warns before the tab is closed while only a project is unsaved', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
-    await screen.findByText('2 of 5 shared with the AI')
+    await screen.findByText('5 projects')
     const clean = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(clean)
     expect(clean.defaultPrevented).toBe(false)

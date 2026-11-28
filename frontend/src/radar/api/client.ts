@@ -29,6 +29,7 @@ import type {
   EngineUpdate,
   FeedPage,
   FeedQuery,
+  FolderAnswer,
   ItemDetail,
   PapersResponse,
   PrivacyOutbound,
@@ -37,6 +38,8 @@ import type {
   ProjectRow,
   ProjectsBody,
   ProjectsResponse,
+  ProjectsReview,
+  ReviewBody,
   RadarItem,
   RadarStatus,
   RelatedResponse,
@@ -283,12 +286,22 @@ export const openInClaude = (id: number, body: ClaudeRequest) => request<ClaudeO
 
 /* ---------- projects the assistant may mention ---------- */
 
-/** The reader's vault projects with the one line the AI may see for each. */
-export const getProjects = async (signal?: AbortSignal): Promise<ProjectRow[]> =>
-  (await request<ProjectsResponse | null>('GET', '/projects', undefined, signal))?.projects ?? []
-/** Save the descriptions; projects not listed (or with an empty line) stay private. */
-export const putProjects = async (body: ProjectsBody): Promise<ProjectRow[]> =>
-  (await request<ProjectsResponse | null>('PUT', '/projects', body))?.projects ?? []
+/** The reader's kept projects with the folder they may come from. */
+export const getProjectsOverview = async (signal?: AbortSignal): Promise<ProjectsResponse> =>
+  (await request<ProjectsResponse | null>('GET', '/projects', undefined, signal)) ?? { projects: [] }
+/** The kept projects alone, for the project pickers. */
+export const getProjects = async (signal?: AbortSignal): Promise<ProjectRow[]> => (await getProjectsOverview(signal)).projects ?? []
+/** Save the kept projects as the reader edited them. */
+export const putProjects = async (body: ProjectsBody): Promise<ProjectsResponse> =>
+  (await request<ProjectsResponse | null>('PUT', '/projects', body)) ?? { projects: [] }
+/** Read a folder by fixed rules and get the review screen for it; nothing is stored. */
+export const readProjectsFolder = (folder: string) => request<ProjectsReview>('POST', '/projects/read', { folder })
+/** Store what the reader kept on the review screen. */
+export const putProjectsReview = (body: ReviewBody) => request<ProjectsResponse>('PUT', '/projects/review', body)
+/** Ask the reader's AI engine what an unclear folder holds; only names are sent. */
+export const askAboutFolder = (folder: string) => request<FolderAnswer>('POST', '/projects/ask', { folder })
+/** Ask the service to show the window for choosing a folder; `path` is null when the reader closed it. */
+export const pickFolder = (purpose: 'projects' | 'notes' | 'claude') => request<{ path: string | null }>('POST', '/desktop/pick-folder', { purpose })
 
 /* ---------- privacy ---------- */
 
