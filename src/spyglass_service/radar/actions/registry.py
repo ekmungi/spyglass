@@ -134,6 +134,22 @@ def _plain_validation(exc: ValidationError) -> str:
     return f"The input {where} is not valid: {message}." if where else f"The input is not valid: {message}."
 
 
+def input_problem(name: str, args: dict | None) -> str | None:
+    """Why `args` are not inputs the action `name` takes, as a plain sentence, or None when they are.
+
+    Nothing is run and nothing is recorded: this is the same check `run_action` makes first, for a
+    caller that must know before it writes anything.
+    """
+    action = _ACTIONS.get(name)
+    if action is None:
+        return f"There is no action called {short(name)}."
+    try:
+        action.input_model.model_validate(args or {})
+    except ValidationError as exc:
+        return _plain_validation(exc)
+    return None
+
+
 def _recordable(action: Action, args: Any) -> dict:
     """The inputs as they are recorded: only the fields the action declares, the rest as a count.
 

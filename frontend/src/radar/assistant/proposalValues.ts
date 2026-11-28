@@ -5,8 +5,17 @@ import type { AgentProposal, AreasValue, DetailChip, FieldValue, ProposalChoice,
 /** The values the reader has typed into one item's fields, by the field's key. */
 export type ItemValues = Record<string, FieldValue>
 
-/** The rows the reader is filling in for one group: each row is the text of its fields by key. */
-export type OwnRows = Array<Record<string, string>>
+/**
+ * One row the reader is filling in: the text of its fields by key, and an id that stays with the row
+ * while rows above it come and go, so a box never takes over another row's text.
+ */
+export interface OwnRow {
+  id: number
+  text: Record<string, string>
+}
+
+/** The rows the reader is filling in for one group, in the order they are shown. */
+export type OwnRows = OwnRow[]
 
 /** Whether two field values are the same (they are small plain data, so their JSON text is compared). */
 export function sameValue(a: FieldValue, b: FieldValue): boolean {
@@ -30,23 +39,45 @@ export function itemEdits(item: ProposalItem, values: ItemValues | undefined): R
   return out
 }
 
-/** Whether a row of the reader's own counts: its first field (the name or the address) holds text. */
-export function isFilled(row: Record<string, string>, firstKey: string): boolean {
-  return (row[firstKey] ?? '').trim() !== ''
+/**
+ * Whether a row of the reader's own counts: any of its fields holds text. A row without its name or
+ * address is still sent, so the service says what is missing instead of the text being dropped unseen.
+ */
+export function isFilled(row: OwnRow): boolean {
+  return Object.values(row.text).some((text) => text.trim() !== '')
 }
 
-/** A group's rows with exactly one empty row at the end, so there is always a place to type. */
-export function withEmptyRow(rows: OwnRows, firstKey: string): OwnRows {
-  const filled = rows.filter((row) => isFilled(row, firstKey))
-  return [...filled, {}]
+/**
+ * A group's rows with exactly one empty row at the end, so there is always a place to type. Only
+ * empty rows after the last filled one are dropped, and the first of them is the one that stays:
+ * a row the reader has just emptied keeps its place and its box.
+ */
+export function withEmptyRow(rows: OwnRows): OwnRows {
+  const last = rows.reduce((found, row, at) => (isFilled(row) ? at : found), -1)
+  const spare = rows[last + 1] ?? { id: rows.reduce((highest, row) => Math.max(highest, row.id), -1) + 1, text: {} }
+  return [...rows.slice(0, last + 1), spare]
 }
 
 /** How many rows of the reader's own are filled in, over all groups. */
 export function countOwnRows(proposal: AgentProposal, rows: Record<number, OwnRows>): number {
-  return proposal.groups.reduce((total, group, position) => {
-    const firstKey = group.add?.fields[0]?.key
-    return firstKey ? total + (rows[position] ?? []).filter((row) => isFilled(row, firstKey)).length : total
-  }, 0)
+  return proposal.groups.reduce((total, group, position) => (group.add ? total + (rows[position] ?? []).filter(isFilled).length : total), 0)
+}
+
+/**
+ * Whether a chosen item holds a text longer than its field takes. The service would refuse the whole
+ * press for it, so the button waits until the reader shortens the text or switches the row off.
+ */
+export function overLimit(proposal: AgentProposal, chosen: ReadonlySet<number>, values: Record<number, ItemValues>): boolean {
+  return proposal.groups.some((group) =>
+    group.items.some(
+      (item) =>
+        chosen.has(item.index) &&
+        (item.fields ?? []).some((field) => {
+          const value = values[item.index]?.[field.key] ?? field.value
+          return field.limit !== undefined && typeof value === 'string' && value.length > field.limit
+        }),
+    ),
+  )
 }
 
 /**
@@ -81,11 +112,10 @@ export function buildChoice(
       const changed = itemEdits(item, values[item.index])
       if (Object.keys(changed).length > 0) edits[String(item.index)] = changed
     }
-    const firstKey = group.add?.fields[0]?.key
-    if (!firstKey) return
+    if (!group.add) return
     for (const row of rows[position] ?? []) {
-      if (!isFilled(row, firstKey)) continue
-      const typed = Object.fromEntries(Object.entries(row).filter(([, text]) => text.trim() !== ''))
+      if (!isFilled(row)) continue
+      const typed = Object.fromEntries(Object.entries(row.text).filter(([, text]) => text.trim() !== ''))
       added.push({ group: position, values: typed })
     }
   })

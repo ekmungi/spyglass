@@ -479,6 +479,27 @@ describe('PageAgentPanel proposals', () => {
     expect(screen.getByText('The feeds are in the list.')).toBeInTheDocument()
   })
 
+  it('keeps the proposal open when the service wrote nothing, and applies it on the second press', async () => {
+    let presses = 0
+    serveAgents({
+      thread: aThread('sources', [aMessage({ proposal: aProposal() })]),
+      apply: () => {
+        presses += 1
+        return presses === 1
+          ? { applied: false, steps: [aStep({ label: 'Did not add the feed', detail: 'Give the address of a site or feed first.', ok: false, refused: true })], message: 'Nothing was written.' }
+          : { applied: true, steps: [aStep({ label: 'Added 2 feeds' })], message: 'The feeds are in the list.' }
+      },
+    })
+    render(<PageAgentPanel page="sources" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to watch list (2)' }))
+    expect(await screen.findByText('Give the address of a site or feed first.')).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Add to watch list (2)' })
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(await screen.findByText('Added 2 feeds')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add to watch list/ })).toBeNull()
+  })
+
   it('shows an already applied proposal locked with its applied steps and no button', async () => {
     withProposal({ applied: true, applied_steps: [aStep({ label: 'Added 1 feed', detail: 'FDA press announcements' })] })
     render(<PageAgentPanel page="sources" />)

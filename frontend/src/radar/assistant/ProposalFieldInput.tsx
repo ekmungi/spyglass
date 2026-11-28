@@ -29,14 +29,16 @@ function Mini({ pressed, disabled, onClick, children }: { pressed: boolean; disa
 /** The long text: a box that grows with its words, its length against the limit, and "Reset". */
 function LongText({ field, value, disabled, name, onChange }: ProposalFieldInputProps) {
   const text = value as string
-  const over = field.limit !== undefined && text.length > field.limit
+  const excess = field.limit !== undefined ? text.length - field.limit : 0
+  const over = excess > 0
   return (
     <div className="r-prop__long">
-      <textarea className="r-input r-prop__in r-prop__in--long" aria-label={name} value={text} disabled={disabled} rows={5} onChange={(event) => onChange(event.target.value)} />
+      <textarea className="r-input r-prop__in r-prop__in--long" aria-label={name} aria-invalid={over || undefined} value={text} disabled={disabled} rows={5} onChange={(event) => onChange(event.target.value)} />
       <div className="r-prop__under">
         {field.limit !== undefined && (
-          <span className={over ? 'r-prop__count r-prop__count--over' : 'r-prop__count'}>
-            {text.length.toLocaleString('en')} of {field.limit.toLocaleString('en')} characters
+          // Said in words as well as in colour, and announced when it changes to "too many".
+          <span className={over ? 'r-prop__count r-prop__count--over' : 'r-prop__count'} role={over ? 'status' : undefined}>
+            {`${text.length.toLocaleString('en')} of ${field.limit.toLocaleString('en')} characters${over ? `, ${excess.toLocaleString('en')} too many` : ''}`}
           </span>
         )}
         {!disabled && !sameValue(text, field.value) && (

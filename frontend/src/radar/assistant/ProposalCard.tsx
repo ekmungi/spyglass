@@ -1,15 +1,17 @@
 // ProposalCard: the agent's proposal as groups of items. An item without fields is a chip that
 // switches on or off, with an arrow that unfolds what it would write. An item with fields is a row
 // whose values the reader changes in place, and a group can end with an empty row for something of
-// the reader's own. The button counts what is chosen, and one press writes it as it stands. Once
-// applied, everything is locked and the steps that were carried out are shown, with no button.
+// the reader's own. The button counts what is chosen, and one press writes it as it stands. When the
+// service cannot take a value the reader changed or typed, nothing is written: the card says which
+// value and why, and stays open for a second press. Once applied, everything is locked and the steps
+// that were carried out are shown, with no button.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/errors'
 import { Button } from '../ui'
 import type { AgentProposal, ApplyResult, FieldValue, ProposalChoice, ProposalGroup, ProposalItem } from './agentApi'
 import { ProposalChip } from './ProposalChip'
 import { ProposalOwnRow, ProposalRow } from './ProposalRow'
-import { buildChoice, countOwnRows, standingChoice, withEmptyRow, type ItemValues, type OwnRows } from './proposalValues'
+import { buildChoice, countOwnRows, overLimit, standingChoice, withEmptyRow, type ItemValues, type OwnRows } from './proposalValues'
 import { StepList } from './StepList'
 
 /** The words on a source that Spyglass has not tested in this conversation. */
@@ -61,8 +63,11 @@ export function ProposalCard({
   // Set at once, so a second press in the same tick finds the first request already on its way.
   const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  // The service's answer to a press that wrote nothing because it could not take one of the reader's values.
+  const [refusal, setRefusal] = useState<ApplyResult | null>(null)
   const locked = proposal.applied || replaced
   const count = chosen.size + countOwnRows(proposal, rows)
+  const tooLong = overLimit(proposal, chosen, values)
 
   // Tell the conversation how this proposal stands, so the next message the reader sends carries it.
   useEffect(() => {
@@ -85,10 +90,10 @@ export function ProposalCard({
   }
 
   /** Keep what the reader typed into one row of their own, with one empty row left at the end. */
-  const typeInto = (group: number, firstKey: string, at: number, key: string, text: string) => {
+  const typeInto = (group: number, id: number, key: string, text: string) => {
     setRows((current) => {
-      const now = withEmptyRow(current[group] ?? [], firstKey)
-      return { ...current, [group]: withEmptyRow(now.map((row, index) => (index === at ? { ...row, [key]: text } : row)), firstKey) }
+      const now = withEmptyRow(current[group] ?? [])
+      return { ...current, [group]: withEmptyRow(now.map((row) => (row.id === id ? { ...row, text: { ...row.text, [key]: text } } : row))) }
     })
   }
 
@@ -98,7 +103,8 @@ export function ProposalCard({
     setBusy(true)
     setError(null)
     try {
-      await onApply(buildChoice(proposal, chosen, values, rows))
+      const result = await onApply(buildChoice(proposal, chosen, values, rows))
+      setRefusal(result.applied ? null : result)
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -119,7 +125,6 @@ export function ProposalCard({
         const shown = group.items.filter((item) => !folded.includes(item))
         const chips = shown.filter((item) => !isRow(item))
         const add = group.add
-        const firstKey = add?.fields[0]?.key
         return (
           <div key={`${group.label}-${position}`}>
             <p className="r-prop__kind">{group.label}</p>
@@ -149,10 +154,9 @@ export function ProposalCard({
               </ul>
             )}
             {add &&
-              firstKey &&
               !locked &&
-              withEmptyRow(rows[position] ?? [], firstKey).map((own, at) => (
-                <ProposalOwnRow key={at} add={add} row={own} disabled={busy} onChange={(key, text) => typeInto(position, firstKey, at, key, text)} />
+              withEmptyRow(rows[position] ?? []).map((own) => (
+                <ProposalOwnRow key={own.id} add={add} row={own.text} disabled={busy} onChange={(key, text) => typeInto(position, own.id, key, text)} />
               ))}
           </div>
         )
@@ -167,9 +171,15 @@ export function ProposalCard({
         </>
       ) : (
         <>
-          <Button size="sm" variant="primary" disabled={busy || count === 0} onClick={() => void apply()}>
+          <Button size="sm" variant="primary" disabled={busy || count === 0 || tooLong} onClick={() => void apply()}>
             {`${proposal.button} (${count})`}
           </Button>
+          {refusal && (
+            <div role="alert">
+              <p className="r-msg__error">{refusal.message}</p>
+              <StepList steps={refusal.steps} label="Not written" />
+            </div>
+          )}
           {error && (
             <p className="r-msg__error" role="alert">
               {error}

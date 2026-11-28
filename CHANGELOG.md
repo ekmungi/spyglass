@@ -42,6 +42,12 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   name, its kind and the areas it is read for. A group can end with an empty row for an area, a
   line to leave out or a source of your own. One press writes what the proposal holds at that
   moment. An address is never open to change; a source of your own is tested before it is added.
+  When a value you changed or typed cannot be taken, for example a text that is too long or a
+  source without its address, nothing is written: the proposal says which value and why, and
+  stays open, so you correct the value and press again. The button waits while the text about
+  you is over its limit, and the count says how many characters are too many. A row of your own
+  keeps what you type into it in any order, and clearing one row leaves the others where they
+  are. A line break typed into a box is read as a space.
 - **The assistants ask once.** The Profile assistant sends one message that says what the profile
   is for and asks for everything at once. Your answer leads straight to the proposal, and what
   it could not learn is named beside the proposal instead of asked in a further round. The
@@ -348,6 +354,13 @@ profile. A folder that was empty gets nothing from it.
   `GET /agents/threads/{id}`, `POST /agents/threads/{id}/attachments`,
   `POST /agents/threads/{id}/messages` (a stream) and `POST /agents/proposals/{id}/apply`. A new
   `POST /api/feeds/builtin` adds Hacker News or community papers.
+- Every address under `/agents` answers the Spyglass page alone. A browser request from any other
+  page is refused, also one from a page served on another port of this computer, which could
+  otherwise write through a proposal and read the conversations. A request without the browser's
+  mark, such as a script, still passes.
+- An apply that cannot take one of the reader's own values answers `{"applied": false, ...}` with
+  one step for each such value and writes nothing. A privacy switch in a proposal is a chip and
+  no longer a row with a switch, because an assistant can only switch a protection on.
 - The actions live in one registry, `radar/actions/`, with a name, an inputs schema and a summary
   for each. A page agent runs only the names on its own list, and the tool server lists the whole
   registry. A table records every change (time, who, action, inputs without anything that looks like a

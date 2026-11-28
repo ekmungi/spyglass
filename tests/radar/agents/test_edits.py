@@ -2,8 +2,9 @@
 
 A proposal shows the values the reader may change as fields, written by Spyglass from the stored
 action and its inputs. Applying takes the chosen indexes, the changed values and the rows the reader
-filled in. Only a value Spyglass named as a field can be changed, a changed value is checked like the
-same entry made by hand, and a refused value stops only its own row.
+filled in. Only a value Spyglass named as a field can be changed, and a changed value is checked like the
+same entry made by hand. A value of the reader's that cannot be taken stops the whole press before
+anything is written, and the proposal stays open, so the reader corrects the value and presses again.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -18,6 +19,7 @@ from spyglass_service.radar.actions import feed_actions
 from spyglass_service.radar.actions.registry import ActionContext, run_action
 from spyglass_service.radar.agents import edits, feed_checks
 from spyglass_service.radar.agents.conversations import thread_view
+from spyglass_service.radar.agents.applying import NOT_WRITTEN
 from spyglass_service.radar.agents.proposals import ProposalChoiceError, apply_proposal
 from spyglass_service.radar.models import AgentProposal
 from spyglass_service.radar.profile import get_profile
@@ -148,16 +150,22 @@ def test_apply_writes_what_the_field_holds_and_the_conversation_shows_it(db, set
     assert stored["groups"][0]["items"][0]["fields"][0]["value"] == "I design battery cells."
 
 
-def test_a_value_spyglass_did_not_name_as_a_field_stops_only_its_own_row(db, settings):
+def stored_proposal(db, proposal_id: int) -> AgentProposal:
+    """The stored row of a proposal."""
+    with Session(db) as session:
+        return session.get(AgentProposal, proposal_id)
+
+
+def test_a_value_spyglass_did_not_name_as_a_field_writes_nothing(db, settings):
     shown = offer(db, settings, [
         ("About you", [item("profile_set_statement", {"statement": "I build batteries."})]),
         ("Leave out", [item("profile_add_avoid", {"text": "Celebrity news"})])])
     result = apply_proposal(db, settings, None, shown["id"], [0, 1],
                             edits={1: {"text": "Everything else"}})
-    assert [s["ok"] for s in result["steps"]] == [True, False]
-    assert result["steps"][1]["detail"] == edits.NOT_A_FIELD
+    assert result["applied"] is False and result["message"] == NOT_WRITTEN
+    assert [(s["ok"], s["detail"]) for s in result["steps"]] == [(False, edits.NOT_A_FIELD)]
     profile = profile_of(db)
-    assert profile["statement"] == "I build batteries." and profile.get("avoid") == []
+    assert profile.get("statement", "") == "" and profile.get("avoid", []) == []
 
 
 def test_a_changed_value_is_checked_like_the_same_entry_made_by_hand(db, settings):
@@ -172,9 +180,85 @@ def test_a_changed_value_with_an_invisible_character_is_refused(db, settings):
     shown = offer(db, settings, [
         ("About you", [item("profile_set_statement", {"statement": "I build batteries."})])])
     result = apply_proposal(db, settings, None, shown["id"], [0],
-                            edits={0: {"statement": "I build​ batteries."}})
+                            edits={0: {"statement": "I build\u200b batteries."}})
     assert result["steps"][0]["ok"] is False and result["steps"][0]["detail"] == edits.HIDDEN
     assert profile_of(db).get("statement", "") == ""
+
+
+def test_a_refused_value_leaves_the_proposal_open_and_the_corrected_one_is_written(db, settings):
+    shown = offer(db, settings, [
+        ("About you", [item("profile_set_statement", {"statement": "I build batteries."})]),
+        ("Leave out", [item("profile_add_avoid", {"text": "Celebrity news"})])])
+    first = apply_proposal(db, settings, None, shown["id"], [0, 1], edits={0: {"statement": "x" * 2001}})
+    # Nothing is written, not even the row the reader left as it was, and the proposal is not used up.
+    assert first["applied"] is False and len(first["steps"]) == 1
+    assert profile_of(db).get("avoid", []) == [] and profile_of(db).get("statement", "") == ""
+    assert stored_proposal(db, shown["id"]).applied is False
+    second = apply_proposal(db, settings, None, shown["id"], [0, 1],
+                            edits={0: {"statement": "I design battery cells."}})
+    assert second["applied"] is True and [s["ok"] for s in second["steps"]] == [True, True]
+    assert profile_of(db)["statement"] == "I design battery cells."
+    assert profile_of(db)["avoid"] == ["Celebrity news"]
+
+
+def test_more_details_than_an_area_takes_can_be_corrected(db, settings):
+    chosen = [f"D{i}" for i in range(8)]
+    shown = offer(db, settings, [("Areas", [item(
+        "profile_add_section", {"label": "Cells", "details": chosen})])], agent="sources")
+    too_many = [f"D{i}" for i in range(21)]
+    first = apply_proposal(db, settings, None, shown["id"], [0], edits={0: {"details": too_many}})
+    assert first["applied"] is False and profile_of(db).get("sections", []) == []
+    second = apply_proposal(db, settings, None, shown["id"], [0], edits={0: {"details": too_many[:20]}})
+    assert second["applied"] is True and second["steps"][0]["ok"] is True
+    assert len(profile_of(db)["topics"]) == 20
+
+
+def test_an_own_row_that_cannot_be_taken_writes_nothing_and_can_be_corrected(db, settings):
+    shown = offer(db, settings, [
+        ("Leave out", [item("profile_add_avoid", {"text": "Celebrity news"})])])
+    first = apply_proposal(db, settings, None, shown["id"], [0],
+                           added=[{"group": 0, "values": {"text": "x" * 201}}])
+    assert first["applied"] is False and profile_of(db).get("avoid", []) == []
+    second = apply_proposal(db, settings, None, shown["id"], [0],
+                            added=[{"group": 0, "values": {"text": "Stock tips"}}])
+    assert second["applied"] is True
+    assert profile_of(db)["avoid"] == ["Celebrity news", "Stock tips"]
+
+
+def test_a_number_box_left_empty_is_refused_before_anything_is_written(db, settings):
+    shown = offer(db, settings, [("Brief", [item(
+        "settings_set", {"group": "brief", "values": {"radar_collect_hours": 4}})])], agent="settings")
+    assert field(shown["groups"][0]["items"][0], "value")["kind"] == "number"
+    result = apply_proposal(db, settings, None, shown["id"], [0], edits={0: {"value": None}})
+    assert result["applied"] is False and result["steps"][0]["detail"] == edits.WRONG_FORM
+    assert stored_proposal(db, shown["id"]).applied is False
+
+
+def test_a_change_to_a_row_that_is_switched_off_is_ignored(db, settings):
+    shown = offer(db, settings, [
+        ("About you", [item("profile_set_statement", {"statement": "I build batteries."})]),
+        ("Leave out", [item("profile_add_avoid", {"text": "Celebrity news"})])])
+    result = apply_proposal(db, settings, None, shown["id"], [1], edits={0: {"statement": "x" * 2001}})
+    assert result["applied"] is True and profile_of(db)["avoid"] == ["Celebrity news"]
+
+
+def test_a_privacy_switch_is_a_chip_because_it_can_only_be_switched_on(db, settings):
+    shown = offer(db, settings, [("Privacy", [item(
+        "settings_set", {"group": "privacy", "values": {"privacy_send_examples": False}})])],
+        agent="settings")
+    assert "fields" not in shown["groups"][0]["items"][0]
+    # A value sent for it all the same is refused before anything is written.
+    result = apply_proposal(db, settings, None, shown["id"], [0], edits={0: {"value": True}})
+    assert result["applied"] is False and result["steps"][0]["detail"] == edits.NOT_A_FIELD
+
+
+def test_a_line_break_typed_into_the_text_about_the_reader_is_taken_as_a_space(db, settings):
+    typed = "I build batteries.\nI follow the EU rules.\r\n\tAnd recycling."
+    shown = offer(db, settings, [
+        ("About you", [item("profile_set_statement", {"statement": "I build batteries."})])])
+    result = apply_proposal(db, settings, None, shown["id"], [0], edits={0: {"statement": typed}})
+    assert result["applied"] is True and result["steps"][0]["ok"] is True
+    assert profile_of(db)["statement"] == "I build batteries. I follow the EU rules. And recycling."
 
 
 def test_an_edit_for_an_index_outside_the_proposal_changes_nothing(db, settings):
@@ -360,15 +444,17 @@ def test_only_a_plain_host_is_listed_among_the_sites_that_could_not_be_read():
     assert not any("leaked" in site.lower() or "\u0430" in site for site in listed)
 
 
-def test_a_change_of_the_wrong_form_is_refused_for_its_row_and_never_an_error(db, settings, net, area):
+def test_a_change_of_the_wrong_form_is_refused_and_never_an_error(db, settings, net, area):
     shown = offer(db, settings, [("Battery rules", [
         item("sources_add_feed", {"url": GOOD, "name": "First", "areas": ["rules"]}),
         item("sources_add_feed", {"url": OWN, "name": "Second", "areas": ["rules"]})])],
         agent="sources", before=[calls(("sources_test_feed", {"url": GOOD}), ("sources_test_feed", {"url": OWN}))])
     result = apply_proposal(db, settings, None, shown["id"], [0, 1],
                             edits={1: {"kind": []}}, added=[{"group": 0, "values": {"url": {"x": 1}}}])
-    assert [s["ok"] for s in result["steps"]] == [True, False, False]
-    assert result["steps"][1]["detail"] == edits.WRONG_FORM
+    assert result["applied"] is False
+    assert [(s["ok"], s["detail"]) for s in result["steps"]] == [(False, edits.WRONG_FORM)] * 2
+    with Session(db) as session:
+        assert session.exec(select(Feed)).all() == []
 
 
 def test_a_removal_shows_no_field_and_takes_no_change(db, settings, area):

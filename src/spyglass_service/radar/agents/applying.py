@@ -4,8 +4,9 @@ Applying needs the conversation the proposal was made in, with the same token, a
 second apply, also one at the same moment, changes nothing and returns the first result. Each call
 goes through `run_action` with the agent's own list as `allowed`, so the checks of the action itself
 decide what is written. A change of a field is read by `edits.merged_args` and a filled-in row by
-`edits.added_args`; one that is refused stops only its own row. Afterwards the stored proposal holds
-what was written, so the conversation shows it.
+`edits.added_args`. Every value of the reader's own is checked before anything runs: when one cannot
+be taken, nothing is written and the proposal stays open, so the reader corrects it and presses
+again. Afterwards the stored proposal holds what was written, so the conversation shows it.
 """
 
 import threading
@@ -14,7 +15,12 @@ from typing import Any
 from sqlalchemy import Engine as DbEngine
 from sqlmodel import Session, select
 
-from spyglass_service.radar.actions.registry import ActionContext, ActionResult, run_action
+from spyglass_service.radar.actions.registry import (
+    ActionContext,
+    ActionResult,
+    input_problem,
+    run_action,
+)
 from spyglass_service.radar.agents import edits as edit_rules
 from spyglass_service.radar.agents.chips import item_detail, item_label
 from spyglass_service.radar.agents.definitions import actor_for, get_agent
@@ -29,6 +35,9 @@ TARGET_CHANGED = ("What this item pointed at has changed since it was offered, s
 # Only the newest proposal of a conversation can be applied, so that an earlier one and the one
 # that took its place are never both written.
 REPLACED = "A newer proposal in this conversation replaced this one. Use the newer one."
+# Said when a value the reader changed or typed cannot be taken; the steps beside it say which and why.
+NOT_WRITTEN = ("Nothing was written, because a value you changed or added cannot be taken. "
+               "Correct it and press again.")
 # The most rows of the reader's own one apply takes.
 MAX_ADDED = 20
 # The action a filled-in row of each kind runs.
@@ -154,6 +163,42 @@ def changed_args(item: dict, change: object) -> dict:
         raise edit_rules.EditRefused(edit_rules.WRONG_FORM) from exc
 
 
+def reader_refusals(items: list[dict], chosen: list[int], changes: dict[int, dict],
+                    rows: list[tuple[int, dict, Any]]) -> list[dict]:
+    """The steps for the reader's own values that cannot be taken; empty when all of them can.
+
+    The change of each chosen item and each filled-in row is read as an apply reads it and then
+    checked against the inputs its action takes, without running anything. An apply that finds one
+    writes nothing, so the reader is never left with a proposal that is used up and a value that
+    was not written.
+    """
+    steps = []
+    for index in chosen:
+        if index not in changes:
+            continue
+        item = items[index]
+        args = item.get("args") or {}
+        try:
+            args = changed_args(item, changes[index])
+            problem = input_problem(item["action"], args)
+        except edit_rules.EditRefused as exc:
+            problem = str(exc)
+        if problem:
+            steps.append(step_for(item["action"], args, ActionResult(False, None, problem, True)))
+    for _group, template, values in rows:
+        action, args = ADD_ACTIONS[template["kind"]], None
+        try:
+            action, args = edit_rules.added_args(template, values)
+            problem = input_problem(action, args)
+        except edit_rules.EditRefused as exc:
+            problem = str(exc)
+        except (TypeError, ValueError):  # a value of a form no check foresaw: refused, never an error
+            problem = edit_rules.WRONG_FORM
+        if problem:
+            steps.append(step_for(action, args, ActionResult(False, None, problem, True)))
+    return steps
+
+
 def _run_item(ctx: ActionContext, item: dict, change: dict | None, actor: str,
               allowed: frozenset[str]) -> tuple[dict, dict | None]:
     """Run one chosen item, with the reader's change when there is one.
@@ -228,7 +273,9 @@ def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int
     `edits` holds the reader's changes of fields by item index; a change for an item that was not
     chosen is ignored. `added` holds rows the reader filled in, each `{"group": n, "values": {...}}`.
     The result is `{"applied": True, "steps": [...], "message": ...}`: first the chosen items in
-    order, then the rows that were run, then the rows that were refused. Raises ProposalNotFound for
+    order, then the rows that were run, then the rows that were refused. When a value the reader
+    changed or typed cannot be taken, nothing is written and the result is `{"applied": False, ...}`
+    with one step for each such value; the proposal stays open. Raises ProposalNotFound for
     an unknown proposal, or one whose conversation was replaced, and ProposalChoiceError for an
     index, a change or a row outside it (before anything runs). An item whose number now points at
     something else than when it was offered is not run; its step says why.
@@ -250,6 +297,9 @@ def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int
             chosen = chosen_indexes(list(selected), len(items))
             changes, rows = field_changes(edits, len(items)), own_rows(added, groups)
             thread_id = row.thread_id
+        refused = reader_refusals(items, chosen, changes, rows)
+        if refused:
+            return {"applied": False, "steps": refused, "message": NOT_WRITTEN}
         ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
         who = actor or actor_for(agent)
         steps, rewritten = [], {}

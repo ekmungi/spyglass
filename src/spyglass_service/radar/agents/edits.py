@@ -7,6 +7,7 @@ in for a group that takes one (`add_template`). Nothing here runs an action: the
 go through `run_action`, which checks them as it checks the same entry made by hand on the page.
 """
 
+import re
 from typing import Any
 
 from spyglass_service.radar import areas
@@ -14,6 +15,7 @@ from spyglass_service.radar.actions.area_actions import MAX_NEW_DETAILS
 from spyglass_service.radar.actions.profile_actions import MAX_STATEMENT
 from spyglass_service.radar.actions.registry import ActionContext
 from spyglass_service.radar.actions.settings_actions import GROUPS as SETTING_GROUPS
+from spyglass_service.radar.actions.settings_actions import PROTECTED_VALUE
 from spyglass_service.radar.agents.addresses import (
     MAX_ADDRESS,
     USERINFO,
@@ -46,10 +48,19 @@ NO_NAME = "Give the row a name first."
 NO_ADDRESS = "Give the address of a site or feed first."
 NO_SITE_NAMED = "That is not the address of a site: it names no site."
 _TEXT_KEYS = frozenset({"statement", "label", "description", "name"})
+# A line break or a tab the reader typed into a box. Every text here is stored as one paragraph, so
+# a run of them is read as one space; left in, it would count as an invisible character.
+_BREAKS = re.compile(r"[\r\n\t]+")
 
 
 class EditRefused(ValueError):
     """A change or a filled-in row cannot be taken; the message is a plain sentence for the reader."""
+
+
+def _one_paragraph(values: dict) -> dict:
+    """`values` with the line breaks and tabs of each text read as one space; nothing else changes."""
+    return {key: _BREAKS.sub(" ", value) if isinstance(value, str) else value
+            for key, value in values.items()}
 
 
 def _line(key: str, label: str, value: object, limit: int) -> dict:
@@ -114,13 +125,15 @@ def _setting_field(ctx: ActionContext | None, args: dict) -> list[dict]:
     """The one value of a setting, with the value it has now; nothing when there is not exactly one.
 
     Only a setting an assistant may change gets a row. Any other name, a key or a password among
-    them, gets none, so its present value is never read, shown or stored with the proposal.
+    them, gets none, so its present value is never read, shown or stored with the proposal. A
+    privacy switch gets none either: an assistant can only switch its protection on, so there is
+    one value to offer and nothing for the reader to change in it.
     """
     values = args.get("values")
     if not isinstance(values, dict) or len(values) != 1:
         return []
     (name, value), = values.items()
-    if name not in SETTING_GROUPS.get(str(args.get("group")), ()):
+    if name not in SETTING_GROUPS.get(str(args.get("group")), ()) or name in PROTECTED_VALUE:
         return []
     kind = "switch" if isinstance(value, bool) else "number" if isinstance(value, int | float) else "line"
     if kind == "line" and not isinstance(value, str):
@@ -202,6 +215,7 @@ def merged_args(action: str, args: dict, edit: object) -> dict:
         allowed &= set(args)
     if set(edit) - allowed:
         raise EditRefused(NOT_A_FIELD)
+    edit = _one_paragraph(edit)
     if holds_hidden(edit):
         raise EditRefused(HIDDEN)
     out = dict(args)
@@ -293,6 +307,7 @@ def added_args(template: dict, values: Any) -> tuple[str, dict]:
     view = add_view(template)
     if view is None or not isinstance(values, dict) or set(values) - {f["key"] for f in view["fields"]}:
         raise EditRefused(NOT_A_FIELD)
+    values = _one_paragraph(values)
     if holds_hidden(values):
         raise EditRefused(HIDDEN)
     if template["kind"] == "area":
