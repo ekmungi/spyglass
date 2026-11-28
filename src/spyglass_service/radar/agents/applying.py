@@ -68,14 +68,14 @@ def _in_range(index: object, count: int) -> bool:
     return isinstance(index, int) and not isinstance(index, bool) and 0 <= index < count
 
 
-def _chosen(selected: list[int], count: int) -> list[int]:
+def chosen_indexes(selected: list[int], count: int) -> list[int]:
     """The chosen indexes, once each and in the proposal's order; raises for one that is not in it."""
     if any(not _in_range(i, count) for i in selected):
         raise ProposalChoiceError("That choice is not part of this proposal.")
     return sorted(set(selected))
 
 
-def _changes(edits: dict | None, count: int) -> dict[int, dict]:
+def field_changes(edits: dict | None, count: int) -> dict[int, dict]:
     """The reader's changes by item index; raises for an index that is not in the proposal."""
     edits = edits or {}
     if any(not _in_range(i, count) for i in edits):
@@ -83,7 +83,7 @@ def _changes(edits: dict | None, count: int) -> dict[int, dict]:
     return dict(edits)
 
 
-def _rows(added: list[dict] | None, groups: list[dict]) -> list[tuple[int, dict, Any]]:
+def own_rows(added: list[dict] | None, groups: list[dict]) -> list[tuple[int, dict, Any]]:
     """The reader's own rows as (group index, the group's template, the values typed).
 
     Raises ProposalChoiceError for more rows than one apply takes, and for a row whose group is not
@@ -137,6 +137,23 @@ def _rewritten(ctx: ActionContext, item: dict, args: dict) -> dict:
     return out
 
 
+def changed_args(item: dict, change: object) -> dict:
+    """The inputs of a stored item with the reader's change of its fields; nothing is run.
+
+    Raises EditRefused, with the sentence for the reader, for a value the row did not show as a
+    field (a removal shows none) and for a value in a form its field does not have.
+    """
+    shown = {field.get("key") for field in item.get("fields") or [] if isinstance(field, dict)}
+    if not isinstance(change, dict) or set(change) - shown:
+        raise edit_rules.EditRefused(edit_rules.NOT_A_FIELD)
+    try:
+        return edit_rules.merged_args(item["action"], item.get("args") or {}, change)
+    except edit_rules.EditRefused:
+        raise
+    except (TypeError, ValueError) as exc:  # a value of a form no check foresaw: refused, never an error
+        raise edit_rules.EditRefused(edit_rules.WRONG_FORM) from exc
+
+
 def _run_item(ctx: ActionContext, item: dict, change: dict | None, actor: str,
               allowed: frozenset[str]) -> tuple[dict, dict | None]:
     """Run one chosen item, with the reader's change when there is one.
@@ -148,16 +165,10 @@ def _run_item(ctx: ActionContext, item: dict, change: dict | None, actor: str,
         return step_for(action, args, ActionResult(False, None, TARGET_CHANGED)), None
     if change is None:
         return step_for(action, args, run_action(ctx, action, args, actor=actor, allowed=allowed)), None
-    shown = {field.get("key") for field in item.get("fields") or [] if isinstance(field, dict)}
     try:
-        if not isinstance(change, dict) or set(change) - shown:
-            # Only a value the row showed as a field can be changed (a removal shows none).
-            raise edit_rules.EditRefused(edit_rules.NOT_A_FIELD)
-        merged = edit_rules.merged_args(action, args, change)
+        merged = changed_args(item, change)
     except edit_rules.EditRefused as exc:
         return step_for(action, args, ActionResult(False, None, str(exc))), None
-    except (TypeError, ValueError):  # a value of a form no check foresaw: refused, never an error
-        return step_for(action, args, ActionResult(False, None, edit_rules.WRONG_FORM)), None
     result = run_action(ctx, action, merged, actor=actor, allowed=allowed)
     return step_for(action, merged, result), _rewritten(ctx, item, merged) if result.ok else None
 
@@ -236,8 +247,8 @@ def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int
             if was_replaced(session, row):
                 raise ProposalChoiceError(REPLACED)
             items, groups = stored_items(row), loads(row.groups, [])
-            chosen = _chosen(list(selected), len(items))
-            changes, rows = _changes(edits, len(items)), _rows(added, groups)
+            chosen = chosen_indexes(list(selected), len(items))
+            changes, rows = field_changes(edits, len(items)), own_rows(added, groups)
             thread_id = row.thread_id
         ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
         who = actor or actor_for(agent)

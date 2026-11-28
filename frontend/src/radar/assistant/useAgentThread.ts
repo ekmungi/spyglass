@@ -11,6 +11,7 @@ import {
   type AgentName,
   type AgentThread,
   type ApplyResult,
+  type OpenChoice,
   type ProposalChoice,
 } from './agentApi'
 import { streamAgentMessage, type AgentStreamEvent } from './agentStream'
@@ -64,7 +65,8 @@ export interface AgentConversation {
   /** True once the service said no AI engine is set up (a 409 on sending). */
   noEngine: boolean
   streaming: boolean
-  send: (content: string, attachments: AgentAttachment[]) => void
+  /** Send a message; `open` is how the newest proposal stands when the reader changed it without applying it. */
+  send: (content: string, attachments: AgentAttachment[], open?: OpenChoice) => void
   stop: () => void
   startNew: () => void
   reload: () => void
@@ -138,7 +140,7 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
   }, [noEngine])
 
   const send = useCallback(
-    (content: string, attachments: AgentAttachment[]) => {
+    (content: string, attachments: AgentAttachment[], open?: OpenChoice) => {
       if (!thread || !agent || busyRef.current) return
       busyRef.current = true
       const mine = ++generation.current
@@ -155,7 +157,7 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
       let wrote = false
       streamAgentMessage(
         thread.id,
-        { content, attachment_ids: attachments.map((file) => file.id) },
+        { content, attachment_ids: attachments.map((file) => file.id), ...(open ? { open_proposal: open } : {}) },
         (event) => {
           // Any event means the answer was accepted, so an earlier "no engine" no longer holds.
           setNoEngine(false)

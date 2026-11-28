@@ -71,6 +71,7 @@ class AgentMessageIn(BaseModel):
 
     content: str = Field(default="", max_length=20_000)
     attachment_ids: list[int] = Field(default_factory=list, max_length=10)
+    open_proposal: "OpenChoiceIn | None" = None
 
 
 class AddedRowIn(BaseModel):
@@ -97,6 +98,16 @@ class ApplyIn(BaseModel):
     added: list[AddedRowIn] = Field(default_factory=list, max_length=20)
 
 
+class OpenChoiceIn(ApplyIn):
+    """How the conversation's open proposal stands in the reader's window when a message is sent:
+    the proposal's id and the choice as an apply would send it. Nothing of it is written."""
+
+    id: int = Field(ge=1)
+
+
+AgentMessageIn.model_rebuild()
+
+
 def _edits_by_index(edits: dict[str, dict[str, Any]]) -> dict[int, dict[str, Any]]:
     """The changes keyed by item index; an index that is not a whole number answers 422."""
     if not all(key.isascii() and key.isdecimal() and len(key) <= MAX_INDEX_DIGITS for key in edits):
@@ -110,6 +121,18 @@ def _refuse_too_large(body: "ApplyIn") -> None:
                           default=str))
     if size > MAX_CHOICE_CHARS:
         raise HTTPException(status_code=413, detail="That choice is too large to apply.")
+
+
+def _open_choice(sent: OpenChoiceIn | None) -> dict | None:
+    """The reader's standing choice in the form the agents read, or None when none was sent.
+
+    Answers 413 for one that is too large and 422 for a change whose index is not a whole number.
+    """
+    if sent is None:
+        return None
+    _refuse_too_large(sent)
+    return {"id": sent.id, "selected": sent.selected, "edits": _edits_by_index(sent.edits),
+            "added": [row.model_dump() for row in sent.added]}
 
 
 def _db(request: Request):
@@ -187,6 +210,7 @@ async def post_message(thread_id: int, body: AgentMessageIn, request: Request) -
     if not content and not body.attachment_ids:
         raise HTTPException(status_code=422, detail="Write a message.")
     _require_thread(request, thread_id)
+    open_choice = _open_choice(body.open_proposal)
     db, settings, state = _db(request), request.app.state.settings, request.app.state
     try:
         attachment_details(_data_dir(request), thread_id, body.attachment_ids)
@@ -196,7 +220,8 @@ async def post_message(thread_id: int, body: AgentMessageIn, request: Request) -
         # Listing the engines can probe local servers, so it must not run on the event loop.
         await run_in_threadpool(require_assistant_engine, db, settings)
     try:
-        events = run_agent_turn(db, settings, state, thread_id, content, body.attachment_ids)
+        events = run_agent_turn(db, settings, state, thread_id, content, body.attachment_ids,
+                                open_choice=open_choice)
     except AgentThreadNotFound as exc:
         raise HTTPException(status_code=404, detail=NO_THREAD) from exc
     except attachments.AttachmentError as exc:

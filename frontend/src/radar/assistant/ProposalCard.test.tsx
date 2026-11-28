@@ -315,6 +315,37 @@ describe('a row says everything it would write', () => {
   })
 })
 
+describe('how a proposal stands for the next message', () => {
+  const area = {
+    index: 0,
+    label: 'Add the area Cell chemistry',
+    detail: null,
+    selected: true,
+    fields: [{ key: 'label', label: 'Name', kind: 'line', value: 'Cell chemistry', limit: 200 }],
+  }
+  const line = { index: 1, label: 'Leave out sports results', detail: null, selected: false }
+
+  it('reports nothing while the proposal is as offered, and the choice after each change', () => {
+    const onChoice = vi.fn()
+    render(<ProposalCard proposal={proposal([area, line])} onApply={vi.fn()} onChoice={onChoice} />)
+    expect(onChoice).toHaveBeenLastCalledWith(1, null)
+    fireEvent.change(screen.getByRole('textbox', { name: /Name of/ }), { target: { value: 'Cells' } })
+    expect(onChoice).toHaveBeenLastCalledWith(1, { selected: [0], edits: { '0': { label: 'Cells' } }, added: [] })
+    fireEvent.click(screen.getByRole('button', { name: /^Leave out sports results/ }))
+    expect(onChoice).toHaveBeenLastCalledWith(1, { selected: [0, 1], edits: { '0': { label: 'Cells' } }, added: [] })
+    // Back to the offered state: nothing to report again.
+    fireEvent.click(screen.getByRole('button', { name: /^Leave out sports results/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: /Name of/ }), { target: { value: 'Cell chemistry' } })
+    expect(onChoice).toHaveBeenLastCalledWith(1, null)
+  })
+
+  it('reports nothing for a proposal that a newer one replaced', () => {
+    const onChoice = vi.fn()
+    render(<ProposalCard proposal={proposal([{ ...area, selected: false }, line])} replaced onApply={vi.fn()} onChoice={onChoice} />)
+    expect(onChoice).toHaveBeenLastCalledWith(1, null)
+  })
+})
+
 describe('an earlier proposal that a newer one replaced', () => {
   const area = {
     index: 0,

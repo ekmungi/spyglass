@@ -46,11 +46,14 @@ export function AgentMessageView({
   message,
   replaced = false,
   onApply,
+  onChoice,
 }: {
   message: UiAgentMessage
   /** True when a later message of the conversation carries a newer proposal. */
   replaced?: boolean
   onApply: (messageKey: string, proposalId: number, choice: ProposalChoice) => Promise<ApplyResult>
+  /** Told how the message's proposal stands after each change the reader makes in it. */
+  onChoice?: (proposalId: number, choice: ProposalChoice | null) => void
 }) {
   if (message.role === 'user') {
     return (
@@ -88,6 +91,7 @@ export function AgentMessageView({
           replaced={replaced}
           after={<AfterAreas proposal={proposal} />}
           onApply={(choice) => onApply(message.key, proposal.id, choice)}
+          onChoice={onChoice}
         />
       )}
       {message.status === 'error' && (

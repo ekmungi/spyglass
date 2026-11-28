@@ -208,6 +208,12 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   while a proposal is still open, the assistant answers with one new proposal that holds the earlier
   items you still want and the new ones. The earlier proposal is marked as replaced and can no longer
   be applied, so the two are never both written.
+- **Your changes in an open proposal carry over.** What you changed in a proposal without
+  pressing its button (a reworded text, an item switched on or off, a row of your own) goes to
+  the assistant with your next message, so a new proposal starts from your version and not from
+  the assistant's first draft. Nothing of it is written until you press the button. An open
+  draft of the text about you also reaches the assistant whole now; before, it saw only the
+  first 200 characters of its own draft.
 - **Buttons use standard words.** About fifty buttons, links and menu entries that were sentences or
   used unusual words now use short standard ones, with the verb first. Examples: "Put the draft back"
   is **Reset**, "Yes, delete it" is **Delete**, "Reload and drop my edits" is **Discard and reload**,

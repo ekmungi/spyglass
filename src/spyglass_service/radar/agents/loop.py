@@ -60,6 +60,7 @@ from spyglass_service.radar.agents.rules import (  # noqa: F401 -- the sentences
     WRONG_TYPES,
     Caution,
 )
+from spyglass_service.radar.agents.standing import standing_choice
 from spyglass_service.radar.assist import threads
 from spyglass_service.radar.assist.context import trim_history
 from spyglass_service.radar.assist.engines.base import DELTA, DONE, ERROR, PING
@@ -327,25 +328,27 @@ def _start(db: DbEngine, settings: Any, thread_id: int, content: str, engine: An
 
 def run_agent_turn(db: DbEngine, settings: Any, app_state: Any, thread_id: int, content: str,
                    attachment_ids: list[int] | None = None, *, engine: Any = None,
-                   model: str | None = None) -> Iterator[dict]:
+                   model: str | None = None, open_choice: dict | None = None) -> Iterator[dict]:
     """Store the reader's message, run the agent's rounds, store the answer; yield the stream's events.
 
     `engine` replaces the configured engine (the stand-in, for tests and evaluations); without it,
     `app_state.agent_engine` is used when set, and otherwise the default engine. Raises
     AgentThreadNotFound for a conversation that is not a page agent's, and AttachmentError for a
     file not attached to it, both before anything is stored or yielded. A turn whose conversation
-    is replaced while it runs stores nothing more.
+    is replaced while it runs stores nothing more. `open_choice` is how the conversation's open
+    proposal stands in the reader's window (`standing`); the model is told it for this turn only.
     """
     if engine is None:
         engine = getattr(app_state, "agent_engine", None)
     transport = getattr(app_state, "assist_transport", None)
     start = _start(db, settings, thread_id, content, engine, model, transport)
     attachments = attachment_details(settings_data_dir(settings), thread_id, attachment_ids or [])
-    return _turn_events(db, settings, app_state, start, thread_id, content, attachments)
+    return _turn_events(db, settings, app_state, start, thread_id, content, attachments, open_choice)
 
 
 def _turn_events(db: DbEngine, settings: Any, app_state: Any, start: _Start, thread_id: int,
-                 content: str, attachments: list[dict]) -> Iterator[dict]:
+                 content: str, attachments: list[dict],
+                 open_choice: dict | None = None) -> Iterator[dict]:
     """The generator behind `run_agent_turn`; nothing runs until the first event is asked for."""
     agent, token = start.agent, start.token
     if store_user_message(db, thread_id, content, attachments, start.engine_id, start.model,
@@ -370,8 +373,14 @@ def _turn_events(db: DbEngine, settings: Any, app_state: Any, start: _Start, thr
             turn.caution.raise_to(OUTSIDE)
             turn.save_level()
         system = prompt.build_system(agent, state)
-        messages = trim_history([*prompt.history(start.prior),
-                                 {"role": "user", "content": prompt.user_turn(content, attachments)}])
+        asked = prompt.user_turn(content, attachments)
+        stands = standing_choice(db, thread_id, token, open_choice)
+        if stands is not None:
+            # An address the reader typed into a row of their own counts as written by them, so
+            # a new proposal may keep that row.
+            turn.caution.written = turn.caution.written | addresses_written(stands.addresses)
+            asked = f"{asked}\n\n{stands.note}"
+        messages = trim_history([*prompt.history(start.prior), {"role": "user", "content": asked}])
         yield from turn.run(system, messages)
     except Exception:  # noqa: BLE001 -- any failure reaches the reader as a short sentence
         logger.exception("The %s agent's turn failed", agent.name)

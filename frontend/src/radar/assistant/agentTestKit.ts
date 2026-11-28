@@ -1,7 +1,7 @@
 // Helpers for the page-agent tests: builders for the shapes of the agent contract and a fake service
 // that answers the agent addresses. Not used by the app itself.
 import { setFetchForTesting } from '../api/transport'
-import type { AgentAttachment, AgentMessage, AgentProposal, AgentStep, AgentThread, ApplyResult } from './agentApi'
+import type { AgentAttachment, AgentMessage, AgentProposal, AgentStep, AgentThread, ApplyResult, OpenChoice } from './agentApi'
 
 /** A JSON answer. */
 export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -59,7 +59,7 @@ export interface FakeAgents {
   /** Every request the panel made, as "METHOD path". */
   calls: string[]
   /** The parsed body of the last message sent. */
-  lastMessage: () => { content: string; attachment_ids: number[] } | null
+  lastMessage: () => { content: string; attachment_ids: number[]; open_proposal?: OpenChoice } | null
 }
 
 export interface FakeAgentsOptions {
@@ -80,7 +80,7 @@ export interface FakeAgentsOptions {
 /** Install a fake service for the agent addresses; other addresses answer 404. */
 export function serveAgents(options: FakeAgentsOptions = {}): FakeAgents {
   const calls: string[] = []
-  let last: { content: string; attachment_ids: number[] } | null = null
+  let last: { content: string; attachment_ids: number[]; open_proposal?: OpenChoice } | null = null
   setFetchForTesting(async (url, init) => {
     const method = init?.method ?? 'GET'
     calls.push(`${method} ${url.replace('/api/radar', '')}`)

@@ -3,13 +3,13 @@
 // whose values the reader changes in place, and a group can end with an empty row for something of
 // the reader's own. The button counts what is chosen, and one press writes it as it stands. Once
 // applied, everything is locked and the steps that were carried out are shown, with no button.
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/errors'
 import { Button } from '../ui'
 import type { AgentProposal, ApplyResult, FieldValue, ProposalChoice, ProposalGroup, ProposalItem } from './agentApi'
 import { ProposalChip } from './ProposalChip'
 import { ProposalOwnRow, ProposalRow } from './ProposalRow'
-import { buildChoice, countOwnRows, withEmptyRow, type ItemValues, type OwnRows } from './proposalValues'
+import { buildChoice, countOwnRows, standingChoice, withEmptyRow, type ItemValues, type OwnRows } from './proposalValues'
 import { StepList } from './StepList'
 
 /** The words on a source that Spyglass has not tested in this conversation. */
@@ -41,6 +41,7 @@ export function ProposalCard({
   after,
   replaced = false,
   onApply,
+  onChoice,
 }: {
   proposal: AgentProposal
   /** True when the conversation holds a newer proposal: this one is closed and can only be read. */
@@ -50,6 +51,8 @@ export function ProposalCard({
   /** What follows an applied proposal, such as the button that leads on to the next thing to do. */
   after?: ReactNode
   onApply: (choice: ProposalChoice) => Promise<ApplyResult>
+  /** Told after each change how the proposal stands: the reader's choice when it differs from what was offered, otherwise null. */
+  onChoice?: (proposalId: number, choice: ProposalChoice | null) => void
 }) {
   const [chosen, setChosen] = useState<Set<number>>(() => suggested(proposal))
   const [values, setValues] = useState<Record<number, ItemValues>>({})
@@ -60,6 +63,11 @@ export function ProposalCard({
   const [error, setError] = useState<string | null>(null)
   const locked = proposal.applied || replaced
   const count = chosen.size + countOwnRows(proposal, rows)
+
+  // Tell the conversation how this proposal stands, so the next message the reader sends carries it.
+  useEffect(() => {
+    onChoice?.(proposal.id, locked ? null : standingChoice(proposal, chosen, values, rows))
+  }, [onChoice, proposal, locked, chosen, values, rows])
 
   const toggle = (index: number) => {
     setChosen((current) => {

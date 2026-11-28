@@ -3,12 +3,12 @@
 // for and that it changes this page only, shows the one conversation of the page's agent with its
 // steps and proposals, and takes a message with an attached file. A page without an agent gets one
 // sentence instead.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, IconButton, IconClosePanel, IconMore, Menu, Skeleton } from '../ui'
 import { MAX_AGENT_CHARS, MESSAGE_TOO_LONG } from '../api/limits'
 import { useResource } from '../hooks/useResource'
 import { getSetup } from '../today/setupApi'
-import type { AgentAttachment } from './agentApi'
+import type { AgentAttachment, OpenChoice, ProposalChoice } from './agentApi'
 import { AgentMessageView, FilePill } from './AgentMessageView'
 import { ResizeHandle } from './AssistantPanel'
 import { useAssistState } from './assistStore'
@@ -125,8 +125,17 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
     if (element) element.scrollTop = element.scrollHeight
   }, [conversation.messages.length, last?.content, last?.steps.length])
 
+  // How the reader left a proposal they have not applied (switches, changed values, own rows). It is
+  // kept outside the state, because it matters only at the moment a message is sent.
+  const standing = useRef<OpenChoice | null>(null)
+  const noteChoice = useCallback((proposalId: number, choice: ProposalChoice | null) => {
+    if (choice) standing.current = { id: proposalId, ...choice }
+    else if (standing.current?.id === proposalId) standing.current = null
+  }, [])
+
   /** Begin a new conversation: stop the running answer and forget the files of the old one. */
   const startNew = () => {
+    standing.current = null
     setFiles([])
     setRefusal(null)
     conversation.startNew()
@@ -141,7 +150,10 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
       setRefusal(MESSAGE_TOO_LONG)
       return false
     }
-    conversation.send(content, files)
+    // The reader's changes in the newest proposal go with the message, so the assistant builds on them.
+    const open = conversation.messages.findLast((message) => message.proposal)?.proposal
+    const stands = open && !open.applied && standing.current?.id === open.id ? standing.current : undefined
+    conversation.send(content, files, stands)
     setFiles([])
     setRefusal(null)
     return true
@@ -216,7 +228,7 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
     // Only the newest proposal can be applied; an earlier one that was not applied is shown as replaced.
     const newest = conversation.messages.findLast((message) => message.proposal)?.proposal?.id
     body = conversation.messages.map((message) => (
-      <AgentMessageView key={message.key} message={message} replaced={Boolean(message.proposal) && message.proposal?.id !== newest} onApply={conversation.apply} />
+      <AgentMessageView key={message.key} message={message} replaced={Boolean(message.proposal) && message.proposal?.id !== newest} onApply={conversation.apply} onChoice={noteChoice} />
     ))
   }
 

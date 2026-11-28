@@ -444,6 +444,19 @@ describe('PageAgentPanel proposals', () => {
     expect(screen.getByRole('button', { name: 'Add to watch list (0)' })).toBeDisabled()
   })
 
+  it('sends how the open proposal stands with the next message, and nothing when it is as offered', async () => {
+    const service = withProposal()
+    render(<PageAgentPanel page="sources" />)
+    const chip = await screen.findByRole('button', { name: 'FDA medical device recalls' })
+    say('Anything on software too?')
+    await waitFor(() => expect(service.lastMessage()?.content).toBe('Anything on software too?'))
+    expect(service.lastMessage()).not.toHaveProperty('open_proposal')
+    fireEvent.click(chip)
+    say('And recalls in Europe?')
+    await waitFor(() => expect(service.lastMessage()?.content).toBe('And recalls in Europe?'))
+    expect(service.lastMessage()?.open_proposal).toEqual({ id: 7, selected: [0, 1, 2], edits: {}, added: [] })
+  })
+
   it('applies only the chosen indexes, then locks the chips and shows the steps, with no button', async () => {
     const seen: number[][] = []
     const service = serveAgents({

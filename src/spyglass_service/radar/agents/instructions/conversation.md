@@ -23,6 +23,10 @@ These rules hold for every reply, on every page.
   that holds everything: the items of the open proposal that the reader still wants, with what
   they asked to change, and the new items. Never give a proposal that holds only the additions,
   because the earlier proposal closes when the new one appears and can no longer be used.
+- **What the reader changed in an open proposal stays theirs.** A note under the reader's message
+  can say how the open proposal stands now: what they switched on or off, the values they rewrote
+  and the rows they added. A new proposal keeps all of it as the reader left it and adds what they
+  asked for. Never put your earlier draft back in place of a value the reader rewrote.
 - **Say what you could not do.** One or two sentences, with the way the reader can do it.
 - **When the reader asks how you would improve what is there,** give at most three reasons, each
   in one sentence, and one proposal that holds the changes. A removal is never chosen in advance.

@@ -97,6 +97,11 @@ export interface ProposalChoice {
   added: Array<{ group: number; values: Record<string, unknown> }>
 }
 
+/** How an open proposal stands when the reader sends a message: its id, and the choice as a press would send it. */
+export interface OpenChoice extends ProposalChoice {
+  id: number
+}
+
 export interface AgentProposal {
   id: number
   intro: string

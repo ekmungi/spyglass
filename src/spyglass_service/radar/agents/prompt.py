@@ -260,7 +260,10 @@ def _proposal_line(stored: StoredMessage) -> str:
     def said(item: dict) -> str:
         """One item's action and inputs, and while the proposal is open also the choices it
         offered switched off, so that a new proposal can offer them again."""
-        text = f"{item.get('action')} {_json(outside_text(item.get('args') or {}))}"
+        # While the proposal is open its texts stay whole, as the profile's own texts do: a new
+        # proposal has to hold them, and a text cut to 200 characters gave it half of a draft.
+        limit = OUTSIDE_TEXT_CHARS if row.applied else PROFILE_TEXT_CHARS
+        text = f"{item.get('action')} {_json(outside_text(item.get('args') or {}, limit=limit))}"
         options = item.get("options")
         if not options or row.applied:
             return text

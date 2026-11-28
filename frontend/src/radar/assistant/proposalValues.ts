@@ -49,6 +49,23 @@ export function countOwnRows(proposal: AgentProposal, rows: Record<number, OwnRo
   }, 0)
 }
 
+/**
+ * The reader's choice when it differs from the proposal as it was offered, otherwise null. It differs
+ * once an item is switched on or off, a value of a chosen item is changed, or a row of the reader's
+ * own is filled in.
+ */
+export function standingChoice(
+  proposal: AgentProposal,
+  chosen: ReadonlySet<number>,
+  values: Record<number, ItemValues>,
+  rows: Record<number, OwnRows>,
+): ProposalChoice | null {
+  const choice = buildChoice(proposal, chosen, values, rows)
+  const offered = proposal.groups.flatMap((group) => group.items.filter((item) => item.selected).map((item) => item.index))
+  const sameItems = offered.length === chosen.size && offered.every((index) => chosen.has(index))
+  return sameItems && Object.keys(choice.edits).length === 0 && choice.added.length === 0 ? null : choice
+}
+
 /** What one press sends: the chosen indexes, the changed values of chosen items, and the filled-in rows. */
 export function buildChoice(
   proposal: AgentProposal,

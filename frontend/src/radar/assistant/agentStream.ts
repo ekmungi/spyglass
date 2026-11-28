@@ -3,7 +3,7 @@
 import { ApiError, httpError, transportError } from '../api/errors'
 import { createSseParser } from '../api/stream'
 import { apiFetch } from '../api/transport'
-import type { AgentProposal, AgentStep } from './agentApi'
+import type { AgentProposal, AgentStep, OpenChoice } from './agentApi'
 import { cleanProposal, cleanStep } from './agentShapes'
 
 export type AgentStreamEvent =
@@ -16,6 +16,8 @@ export type AgentStreamEvent =
 export interface AgentSendBody {
   content: string
   attachment_ids: number[]
+  /** The reader's changes in the newest proposal that they have not applied, so the assistant builds on them. */
+  open_proposal?: OpenChoice
 }
 
 /** 'done' when the answer finished, 'error' when the service sent an error sentence, 'aborted' when stopped. */
