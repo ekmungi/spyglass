@@ -9,6 +9,7 @@ from spyglass_service.radar.project_scan import (
     MAX_LISTED,
     ScanError,
     first_paragraph,
+    note_description,
     names_inside,
     scan_folder,
 )
@@ -33,7 +34,7 @@ def test_most_folders_with_their_own_note_mean_several_projects(tmp_path):
     })
     scan = scan_folder(root)
     assert scan.holds == "several"
-    assert scan.reason == "2 of the 3 folders inside hold a note with their own name."
+    assert scan.reason == "2 of the 3 folders inside hold their own project note."
     assert [c.name for c in scan.folders] == ["Garden", "Kitchen", "Templates"]
     garden, kitchen, templates = scan.folders
     assert (garden.description, garden.files, garden.has_note) == ("A new plan for the beds.", 2, True)
@@ -58,7 +59,7 @@ def test_a_folder_with_its_own_note_is_one_project(tmp_path):
         "Chapters": {"one.md": "x"}, "Figures": {}})
     scan = scan_folder(root)
     assert scan.holds == "one"
-    assert scan.reason == "This folder holds a note with its own name, Thesis.md."
+    assert scan.reason == "This folder holds its own project note, Thesis.md."
     assert scan.own.name == "Thesis"
     assert scan.own.description == "Water use in small farms. Second line."
     assert scan.own.has_note is True
@@ -75,7 +76,7 @@ def test_folders_without_notes_are_unclear(tmp_path):
     root = make(tmp_path / "Mixed", {"Chapters": {"a.md": "x"}, "Figures": {"b.png": "x"}})
     scan = scan_folder(root)
     assert scan.holds == "unclear"
-    assert scan.reason == "None of the 2 folders inside holds a note with its own name."
+    assert scan.reason == "None of the 2 folders inside holds its own project note."
 
 
 def test_an_empty_folder_is_unclear(tmp_path):
@@ -161,3 +162,38 @@ def test_names_inside_lists_names_one_level_deep_only(tmp_path):
     root = make(tmp_path / "Mixed", {
         "Chapters": {"secret.md": "x"}, ".git": {}, "notes.md": "x", "plan.docx": "x", ".hidden": "x"})
     assert names_inside(root) == {"name": "Mixed", "folders": ["Chapters"], "files": ["notes.md", "plan.docx"]}
+
+
+def test_a_note_named_readme_or_the_like_is_a_project_note_too(tmp_path):
+    root = make(tmp_path / "Code", {
+        "Parser": {"README.md": "# Parser\n\nTurns text into a tree."},
+        "Viewer": {"index.md": "Shows the tree.", "about.md": "Not this one."},
+        "Scratch": {"notes.md": "x"},
+    })
+    scan = scan_folder(root)
+    assert scan.holds == "several"
+    assert scan.reason == "2 of the 3 folders inside hold their own project note."
+    parser, scratch, viewer = scan.folders
+    assert (parser.note, parser.has_note, parser.description) == ("README.md", False, "Turns text into a tree.")
+    assert (viewer.note, viewer.description) == ("index.md", "Shows the tree.")
+    assert (scratch.note, scratch.has_note, scratch.description) == (None, False, "")
+
+
+def test_the_note_named_like_the_folder_wins_over_a_readme(tmp_path):
+    root = make(tmp_path / "Thesis", {"README.md": "From the readme.", "thesis.md": "From the own note.", "Chapters": {}})
+    scan = scan_folder(root)
+    assert (scan.holds, scan.own.note, scan.own.has_note, scan.own.description) == ("one", "thesis.md", True, "From the own note.")
+    assert scan.reason == "This folder holds its own project note, thesis.md."
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("---\ndescription: From the property.\n---\n\nFrom the paragraph.", "From the property."),
+    ("---\nSummary: \"A quoted: summary\"\ndescription: ''\n---\nParagraph.", "A quoted: summary"),
+    ("---\nabout: >\n  Folded over\n  two lines.\n---\nParagraph.", "Folded over two lines."),
+    ("---\ndescription: [a, list]\ntype: project\n---\nParagraph.", "Paragraph."),
+    ("---\ntype: project\n---\n\nParagraph.", "Paragraph."),
+    ("---\n: not: valid: yaml: [\n---\nParagraph.", "Paragraph."),
+    ("No properties at all.", "No properties at all."),
+])
+def test_a_description_property_wins_over_the_first_paragraph(text, expected):
+    assert note_description(text) == expected

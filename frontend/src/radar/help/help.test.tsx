@@ -147,7 +147,7 @@ describe('steps on the rebuilt pages', () => {
     expect(profile).toContain('{{Save profile}}')
     expect(profile).toContain('{{Your projects}} tab')
     expect(profile).not.toContain('{{Save projects}}')
-    expect(profile).toContain('saves the project lines too')
+    expect(profile).toContain('saves the changes you made in the list of projects too')
     expect(profile).toContain('{{About you}} tab')
     expect(profile).toContain('{{Leave out}} tab')
     expect(profile).not.toMatch(/Sections|Topics/)

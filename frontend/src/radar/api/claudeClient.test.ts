@@ -59,14 +59,25 @@ describe('projects calls', () => {
     expect(seen).toEqual({ url: '/api/radar/projects', method: 'PUT', body: { projects: [{ name: 'A', description: 'a' }] } })
   })
 
-  it('sends only the projects that have a line, trimmed, so the rest stay private', async () => {
+  it('sends every kept project, trimmed, also one without a description, and leaves out a row without a name', async () => {
     const seen = serve({ projects: [] })
     await saveProjects([
-      { name: 'A', description: '  Real-time detection.  ', in_vault: true },
+      { name: ' A ', description: '  Real-time detection.  ', in_vault: true },
       { name: 'B', description: '   ', in_vault: true },
-      { name: 'C', description: '', in_vault: false },
+      { name: '  ', description: 'No name', in_vault: true },
     ])
-    expect(seen.body).toEqual({ projects: [{ name: 'A', description: 'Real-time detection.' }] })
+    expect(seen.body).toEqual({
+      projects: [
+        { name: 'A', description: 'Real-time detection.' },
+        { name: 'B', description: '' },
+      ],
+    })
+  })
+
+  it('forgets the projects folder only when it is asked to', async () => {
+    const seen = serve({ projects: [] })
+    await saveProjects([{ name: 'A', description: '', in_vault: true }], true)
+    expect(seen.body).toEqual({ projects: [{ name: 'A', description: '' }], clear_folder: true })
   })
 
   it('reads a missing endpoint (404) as null instead of failing', async () => {

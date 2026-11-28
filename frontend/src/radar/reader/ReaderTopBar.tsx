@@ -21,6 +21,7 @@ import { useItemState } from '../state/itemState'
 import { Button, IconAdd, IconAsk, IconBack, IconButton, IconMore, IconOpenOriginal, IconOtherSources, IconRemove, Menu, type MenuItem } from '../ui'
 import { CopyLinkButton } from './CopyLinkButton'
 import { ReadingNav } from './ReadingNav'
+import { SaveNoteButton } from './SaveNoteButton'
 
 export interface ReaderTopBarProps {
   detail: ItemDetail
@@ -141,6 +142,7 @@ function BarActions({ detail, showPdf, onTogglePdf }: ReaderTopBarProps) {
         <VoteButtons itemId={detail.id} vote={state.vote} always tipBelow />
         <Separator />
         <SaveButton id={detail.id} base={detail.state} size="md" tooltipSide="bottom" />
+        <SaveNoteButton itemId={detail.id} saved={detail.saved_note} />
         {filingOn && <FileButton itemId={detail.id} filing={detail.filing} filed={detail.filed} />}
         {!assist.open.reader && (
           <>

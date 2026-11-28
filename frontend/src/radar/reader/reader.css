@@ -539,3 +539,17 @@
     font-size: calc(28px * var(--type-scale, 1));
   }
 }
+
+/* The small window of "Save note": the file's name and the related project. */
+.r-savenote {
+  display: grid;
+  gap: var(--space-3);
+}
+.r-savenote p {
+  margin: 0;
+}
+.r-savenote__file {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

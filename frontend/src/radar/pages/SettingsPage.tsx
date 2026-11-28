@@ -1,4 +1,4 @@
-// Settings page: eight tabs (General, AI engines, Plugins and tools, Appearance, Bringing things in, Vault and filing, Privacy and usage,
+// Settings page: eight tabs (General, AI engines, Plugins and tools, Appearance, Bringing things in, Saved notes (was Vault and filing, Privacy and usage,
 // Danger zone).
 // Each tab shows its own parts: AI engines (and which AI judges), privacy, the daily brief schedule, the vault folders, filing,
 // the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
@@ -15,6 +15,7 @@ import { DangerZoneSection } from './settings/DangerZoneSection'
 import { DesktopSection } from './settings/DesktopSection'
 import { EnginesSection } from './settings/EnginesSection'
 import { FilingSection } from './settings/FilingSection'
+import { NotesSection } from './settings/NotesSection'
 import { PartsSection } from './settings/PartsSection'
 import { PluginsSection } from './settings/PluginsSection'
 import { PrivacySection } from './settings/PrivacySection'
@@ -147,8 +148,8 @@ export default function SettingsPage() {
         onChange={() => setTyped(true)}
       >
         <Fragment key={rebuilt}>
-          {(tab === 'general' || tab === 'vault') && settingsLoading}
-          {(tab === 'general' || tab === 'vault' || tab === 'engines') && settingsError}
+          {tab === 'general' && settingsLoading}
+          {(tab === 'general' || tab === 'engines') && settingsError}
 
           <Part {...at('general')} holdsInput>
             {values && <BriefSection settings={values} onSaved={merge} />}
@@ -172,6 +173,12 @@ export default function SettingsPage() {
               settings={values}
               onSettingsSaved={merge}
             />
+            {values && (
+              <>
+                <VaultSection settings={values} onSaved={merge} />
+                <FilingSection settings={values} onSaved={merge} />
+              </>
+            )}
           </Part>
 
           <Part {...at('plugins')} holdsInput>
@@ -187,12 +194,7 @@ export default function SettingsPage() {
           </Part>
 
           <Part {...at('vault')} holdsInput>
-            {values && (
-              <>
-                <VaultSection settings={values} onSaved={merge} />
-                <FilingSection settings={values} onSaved={merge} />
-              </>
-            )}
+            <NotesSection />
           </Part>
 
           <Part {...at('privacy')}>

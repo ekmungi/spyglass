@@ -71,7 +71,7 @@ const review = (extra: Partial<ProjectsReview> = {}): ProjectsReview => ({
   name: 'Projects',
   holds: 'several',
   signs: 'several',
-  reason: '2 of the 3 folders inside hold a note with their own name.',
+  reason: '2 of the 3 folders inside hold their own project note.',
   first_time: true,
   several: [row('Garden', 'A new plan for the beds.'), row('Kitchen', 'Plans for the kitchen.'), row('Templates', '', { files: 1 })],
   one: row('Projects', ''),
@@ -261,8 +261,8 @@ describe('ProjectsSection: the review screen', () => {
 
   it('says what Spyglass concluded and why, and proposes every folder ticked the first time', async () => {
     const screenOf = await open(review())
-    expect(screenOf.getByText(/Spyglass thinks this folder holds several projects\. 2 of the 3 folders inside hold a note with their own name\./)).toBeInTheDocument()
-    expect(screenOf.getByText(/It opened none of your other documents\./)).toBeInTheDocument()
+    expect(screenOf.getByText(/Spyglass thinks this folder holds several projects\. 2 of the 3 folders inside hold their own project note\./)).toBeInTheDocument()
+    expect(screenOf.getByText(/its project note: a note named like the folder, or named README, index, about, overview or project\. It opened none of your other documents\./)).toBeInTheDocument()
     expect(screenOf.getByRole('button', { name: 'Several projects' })).toHaveAttribute('aria-pressed', 'true')
     expect(screenOf.getAllByRole('checkbox').every((box) => (box as HTMLInputElement).checked)).toBe(true)
     expect(screenOf.getByLabelText('About Garden')).toHaveValue('A new plan for the beds.')
@@ -319,8 +319,8 @@ describe('ProjectsSection: the review screen', () => {
   })
 
   it('opens on one project when the signs say so', async () => {
-    const screenOf = await open(review({ holds: 'one', signs: 'one', reason: 'This folder holds a note with its own name, Thesis.md.', name: 'Thesis', one: row('Thesis', 'Water use in small farms.') }))
-    expect(screenOf.getByText(/Spyglass thinks this folder is one project\. This folder holds a note with its own name, Thesis\.md\./)).toBeInTheDocument()
+    const screenOf = await open(review({ holds: 'one', signs: 'one', reason: 'This folder holds its own project note, Thesis.md.', name: 'Thesis', one: row('Thesis', 'Water use in small farms.') }))
+    expect(screenOf.getByText(/Spyglass thinks this folder is one project\. This folder holds its own project note, Thesis\.md\./)).toBeInTheDocument()
     expect(screenOf.getByRole('button', { name: 'One project' })).toHaveAttribute('aria-pressed', 'true')
     expect(screenOf.getByLabelText('About Thesis')).toHaveValue('Water use in small farms.')
     expect(screenOf.getByText('From the note Thesis.md in this folder')).toBeInTheDocument()
@@ -337,7 +337,7 @@ describe('ProjectsSection: the review screen', () => {
   })
 
   it('asks the reader in the unclear case, and keeps nothing until they answer', async () => {
-    const unclear = review({ holds: 'unclear', signs: 'unclear', reason: 'None of the 3 folders inside holds a note with its own name.' })
+    const unclear = review({ holds: 'unclear', signs: 'unclear', reason: 'None of the 3 folders inside holds its own project note.' })
     const screenOf = await open(unclear)
     expect(screenOf.getByText(/Spyglass could not tell whether this folder is one project or holds several\./)).toBeInTheDocument()
     expect(screenOf.getByText('Is this folder one project, or does it hold several?')).toBeInTheDocument()
@@ -352,7 +352,7 @@ describe('ProjectsSection: the review screen', () => {
 
   it('asks the assistant on request, says what is sent, and lets the reader change the answer', async () => {
     client.askAboutFolder.mockResolvedValue({ holds: 'one', reason: 'Chapters and figures are parts of one thesis.' })
-    const screenOf = await open(review({ holds: 'unclear', signs: 'unclear', reason: 'None of the 3 folders inside holds a note with its own name.', can_ask: true }))
+    const screenOf = await open(review({ holds: 'unclear', signs: 'unclear', reason: 'None of the 3 folders inside holds its own project note.', can_ask: true }))
     expect(screenOf.getByText('This sends the names of the files and folders in this folder to your AI engine. No file is opened.')).toBeInTheDocument()
     expect(client.askAboutFolder).not.toHaveBeenCalled()
     fireEvent.click(screenOf.getByRole('button', { name: 'Ask the assistant' }))
@@ -374,6 +374,11 @@ describe('ProjectsSection: the review screen', () => {
     fireEvent.click(screenOf.getByRole('button', { name: 'Keep 3 projects' }))
     expect(await screenOf.findByText('At most 100 projects can be kept.')).toBeInTheDocument()
     expect(dialog()).toBeInTheDocument()
+  })
+
+  it('names the note a description came from when it is not named like the folder', async () => {
+    const screenOf = await open(review({ several: [row('Parser', 'Turns text into a tree.', { note: 'README.md', has_note: false })] }))
+    expect(screenOf.getByText('From the note README.md in this folder')).toBeInTheDocument()
   })
 
   it('says when the folder holds more folders than are listed', async () => {

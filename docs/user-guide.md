@@ -204,9 +204,9 @@ you follow and for nothing else, and the assistants never create one.
 (up to 2,000 characters); the Profile assistant drafts it from what you tell it. Your areas and their details
 are not on this page but on **Following**, and a profile with no area says "Still missing: at least one
 area of interest" with an **Open Following** button. A profile is complete when it has a text about you
-and at least one area. **Your projects** shows how many projects have a line the assistant may see
-("2 shared"). That count comes from what is saved, so it changes only after you save. One **Save profile**
-bar at the bottom serves every tab. It saves the project lines together with the rest, and **Discard
+and at least one area. **Your projects** holds the projects the assistant may mention, and its tab shows
+how many there are. That count comes from what is saved, so it changes only after you save. One **Save profile**
+bar at the bottom serves every tab. It saves your changes to the list of projects together with the rest, and **Discard
 changes** undoes everything you have not saved. If a tab holds something that cannot be saved, the page
 opens that tab and says what to fix. If the profile was changed elsewhere since you opened the page, by an
 assistant or by a save that the service refused, Spyglass takes the stored profile in and keeps what you
@@ -324,9 +324,42 @@ There are three steps, and each needs your click.
    then write the notes one at a time, and each item leaves the queue as it is filed. **See the
    request** shows the exact text sent to Claude Code first.
 
-Spyglass never writes into your notes vault itself. To choose the vault, open **Settings**, then
-the **Vault and filing** tab, and set **Vault folder**: Claude Code is opened in it. If you do not use a notes
-folder, ignore this step; Saved is enough.
+Spyglass writes nothing into that folder itself. To choose it, open **Settings**, then the **AI
+engines** tab, open the row **Claude Code folder** below the engines, and set **Folder in which Claude
+Code is opened**. If you do not use Claude Code for your notes, ignore this step.
+
+**Your projects.** Open **Profile** and the tab **Your projects**. You can let Spyglass read one
+folder, add projects by hand, or do both. Press **Browse** and choose the folder that holds your
+projects. Spyglass then lists the names directly inside that folder and inside each of its folders,
+and goes no deeper. The only file it opens is a folder's project note: a note named like the folder,
+or named README, index, about, overview or project. From that note it suggests a description: a
+property named `description`, `summary` or `about`, or else the first paragraph. No AI model takes
+part in any of this.
+
+The screen **Which of these are projects?** then says what Spyglass concluded and why. When more
+than half of the folders hold their own project note, it proposes each folder as a project. When the
+folder you chose holds its own project note, or holds no folders, it proposes the folder itself as
+one project. The switch **This folder holds: Several projects / One project** changes that with one
+press. Tick the folders that are projects, reword a description where you want, and press **Keep**.
+Nothing is stored before that. The folders you leave unticked are ignored. A folder that appears
+later is marked **New** and is not a project until you tick it.
+
+When Spyglass cannot tell, it says so and asks you. If an AI engine is set up, the button **Ask the
+assistant** sends the names of the files and folders in that folder, and nothing else, to your AI
+engine, and sets the switch from its answer. You can still change it.
+
+The assistant and the judging see the name and the description of the projects on this list, and
+nothing else. A project without a description is matched by its name only. **Add a project** adds
+one by hand, with no folder shared.
+
+**Save a story as a note.** Open **Settings**, the tab **Saved notes**, press **Browse** and choose
+the folder for saved notes. From then on **Save note** in the bar above an open story writes that
+story as one new note file into the folder: the title, the address, the date, the summary, why it
+matters to you, your own note on the story and the related project, which you choose in a small
+window. The file is named with the date and the title. Spyglass never changes or deletes a file of
+yours, and it writes only new notes, only into this folder. Saving the same story again writes a
+second file. The project is written as a link, `[[Name]]`, when your project has a note named like
+its folder, and as plain text otherwise. Until you choose a folder, **Save note** is switched off.
 
 **If Claude Code says it cannot find the item.** Claude Code finds Spyglass through the file
 `.mcp.json` in your vault folder, which Spyglass writes when it starts (unless you switched that
@@ -353,7 +386,7 @@ and update its notes. Restart Spyglass after you change them.
 
 Open **Settings** and choose the **Appearance** tab. The page has eight tabs on one strip, at the
 same width as **Profile** and **Following**: **General**, **AI engines**, **Plugins and tools**,
-**Appearance**, **Bringing things in**, **Vault and filing**, **Privacy and usage** and **Danger zone**. Text boxes and menus on these pages
+**Appearance**, **Bringing things in**, **Saved notes**, **Privacy and usage** and **Danger zone**. Text boxes and menus on these pages
 share one text size and one shade. On **Appearance**, every change applies at once and is remembered
 on the device you made it on. Other parts save with their own button, and report success or failure
 beside it.

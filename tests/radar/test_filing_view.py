@@ -16,6 +16,8 @@ from spyglass_service.radar.filing_view import (
 )
 from spyglass_service.radar.models import Assessment, ItemExtra, dumps
 
+from .projects_support import keep_projects
+
 NOW = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
 
 
@@ -31,6 +33,7 @@ def env(tmp_path):
     (tmp_path / "vault" / "01 PROJECTS" / "Beta").mkdir(parents=True)
     engine = create_db_engine(tmp_path / "t.db")
     init_db(engine)
+    keep_projects(engine, "Beta")
     with Session(engine) as session:
         for n in (1, 2, 3):
             item = Item(source="rss", external_id=f"e{n}", title=f"Title {n}", url=f"https://x.example/{n}")

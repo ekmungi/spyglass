@@ -8,6 +8,7 @@ import { buildPapers, buildStatus, buildTodayStatus, ENGINES, EXAMPLES, groupWat
 import { keyPointsFor, readerFor } from './readers'
 import { claudeRoute, privacyRoute, resetClaudeMock } from './claude'
 import { projectsRoute } from './projects'
+import { itemNoteRoute, notesFolderRoute, resetNotesMock } from './notes'
 import { filingRoute, resetFilingMock } from './filing'
 import { followingRoute, resetFollowingMock } from './following'
 import { filingSummaryMock } from './filingRun'
@@ -34,6 +35,7 @@ export function resetMockState(): void {
   resetStore()
   resetImportMock()
   resetClaudeMock()
+  resetNotesMock()
   resetFilingMock()
   resetFeedMock()
   resetPluginsMock()
@@ -287,6 +289,8 @@ async function route(method: string, path: string, params: URLSearchParams, body
   if ((parts[0] === 'items' && parts[2] === 'file') || parts[0] === 'filing') return filingRoute(method, parts, id, body)
   if (parts[0] === 'items' && parts[2] === 'claude') return claudeRoute(method, id, parts[3] ?? '', body)
   if (parts[0] === 'projects') return projectsRoute(method, parts, body)
+  if (parts[0] === 'notes' && parts[1] === 'folder') return notesFolderRoute(method, body)
+  if (parts[0] === 'items' && parts[2] === 'note') return itemNoteRoute(method, id, body)
   if (parts[0] === 'plugins') return pluginsRoute(method, parts, body)
   if (parts[0] === 'agents') return agentsRoute(method, parts, body, form)
   if (method === 'GET' && path === '/privacy/outbound') {

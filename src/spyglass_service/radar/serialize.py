@@ -106,6 +106,8 @@ def radar_items(session: Session, item_ids: Iterable[int]) -> list[dict]:
                 "signal": signal_text(extra),
                 # Where the reader's own Claude session filed the item ({path, project, at}).
                 "filed": extra.get("filed") if isinstance(extra.get("filed"), dict) else None,
+                # The last note Spyglass saved for the item ({name, project, at}).
+                "saved_note": extra.get("note") if isinstance(extra.get("note"), dict) else None,
                 # "waiting" while the item is in the "To file" queue, else None.
                 "filing": "waiting" if item_id in queued else None,
                 "state": _state_dict(states.get(item_id)),

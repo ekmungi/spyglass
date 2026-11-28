@@ -43,6 +43,38 @@ export interface FiledInfo {
   at: string
 }
 
+/* ---------- Saved notes ---------- */
+
+/** The folder Spyglass writes saved notes into (GET and PUT /notes/folder). */
+export interface NotesFolder {
+  folder: string | null
+  /** False when no folder is chosen or the chosen one cannot be found now. */
+  found: boolean
+}
+
+/** The last note Spyglass saved for a story. */
+export interface SavedNoteInfo {
+  name: string
+  project: string | null
+  at: string
+}
+
+/** GET /items/{id}/note: what "Save note" would do for a story. Nothing is written by asking. */
+export interface NotePreview extends NotesFolder {
+  /** The name the file would get; null without a usable folder. */
+  name: string | null
+  /** The kept project the reader's own note on the story names, or null. */
+  project_hint: string | null
+  saved: SavedNoteInfo | null
+}
+
+/** POST /items/{id}/note: the file that was written. */
+export interface SavedNote {
+  name: string
+  path: string
+  project: string | null
+}
+
 /* ---------- Projects the assistant may mention ---------- */
 
 /** One project the reader keeps; the AI sees its name and its description, and nothing else about it. */
@@ -91,8 +123,11 @@ export interface ReviewRow {
   description: string
   /** The number of files directly inside the folder. */
   files: number
+  /** True when the folder holds a note named like itself. */
   has_note: boolean
-  /** True when the description shown is the first paragraph of the folder's own note. */
+  /** The file name of the folder's project note (named like the folder, or README, index and the like); null without one. */
+  note?: string | null
+  /** True when the description shown was taken from the folder's project note. */
   from_note: boolean
   ticked: boolean
   /** True for a folder that appeared since the last review. */

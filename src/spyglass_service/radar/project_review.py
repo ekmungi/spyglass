@@ -22,7 +22,7 @@ def _row(candidate: Candidate, stored: dict | None, *, ticked: bool, new: bool) 
     """
     kept_text = stored["description"] if stored and stored["description"] else ""
     return {"name": candidate.name, "description": kept_text or candidate.description,
-            "files": candidate.files, "has_note": candidate.has_note,
+            "files": candidate.files, "has_note": candidate.has_note, "note": candidate.note,
             "from_note": bool(candidate.description) and not kept_text,
             "ticked": ticked, "new": new}
 

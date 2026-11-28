@@ -1,10 +1,12 @@
 """Read a projects folder by fixed rules: which folders it holds and what each is about.
 
 No AI model takes part. The scan lists the names directly inside the chosen folder and directly
-inside each of its folders, and goes no deeper. The only file it ever opens is a note named like
-its own folder ("Garden/Garden.md"), of which it reads the first paragraph as a suggested
-description. Three signs, checked in a fixed order, say whether the folder holds several
-projects, is one project, or cannot be told (`Scan.holds`).
+inside each of its folders, and goes no deeper. The only file it ever opens is a folder's project
+note: the note named like the folder ("Garden/Garden.md") or, without one, a note named README,
+index, about, overview or project. From it the scan takes a suggested description: a property
+named description, summary or about, or else the first paragraph. Three signs, checked in a
+fixed order, say whether the folder holds several projects, is one project, or cannot be told
+(`Scan.holds`).
 """
 
 import logging
@@ -13,6 +15,8 @@ import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+
+import yaml
 
 from spyglass_service.radar.text_clean import clean_line
 
@@ -26,6 +30,10 @@ MAX_LISTED = 200
 NOTE_BYTES = 64 * 1024
 # The ending of a note file.
 NOTE_ENDING = ".md"
+# What a project note may be called when no note is named like its folder, in this order.
+NOTE_NAMES = ("readme", "index", "_index", "about", "overview", "project")
+# The properties of a note that hold a description, in this order.
+DESCRIPTION_KEYS = ("description", "summary", "about")
 # Most names of each kind handed to the AI check.
 MAX_NAMES = 100
 # Windows marks a file that the cloud service keeps online only; opening it would download it.
@@ -54,8 +62,10 @@ class Candidate:
     description: str
     # The number of files directly inside the folder.
     files: int
-    # Whether the folder holds a note named like itself.
+    # Whether the folder holds a note named like itself (a saved note can then link to it).
     has_note: bool
+    # The file name of the folder's project note, or None when it has none.
+    note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -141,10 +151,43 @@ def _entries(folder: Path) -> tuple[list[Path], list[Path]]:
     return sorted(folders, key=by_name), sorted(files, key=by_name)
 
 
-def _own_note(folder: Path, files: list[Path]) -> Path | None:
-    """The file directly inside `folder` named like it with the note ending, or None."""
-    wanted = (folder.name + NOTE_ENDING).casefold()
-    return next((f for f in files if f.name.casefold() == wanted), None)
+def _project_note(folder: Path, files: list[Path]) -> tuple[Path | None, bool]:
+    """The folder's project note and whether it is named like the folder; (None, False) without one.
+
+    The note named like the folder wins; otherwise the first of NOTE_NAMES that exists.
+    """
+    by_name = {f.name.casefold(): f for f in files}
+    own = by_name.get((folder.name + NOTE_ENDING).casefold())
+    if own is not None:
+        return own, True
+    for name in NOTE_NAMES:
+        found = by_name.get(name + NOTE_ENDING)
+        if found is not None:
+            return found, False
+    return None, False
+
+
+def _properties(text: str) -> dict:
+    """The properties block at the top of a note as a dict; {} when there is none or it is not valid."""
+    lines = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if not lines or lines[0].strip() != "---":
+        return {}
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() in ("---", "..."))
+        data = yaml.safe_load("\n".join(lines[1:end]))
+    except (StopIteration, yaml.YAMLError, RecursionError):
+        return {}
+    return {str(k).casefold(): v for k, v in data.items()} if isinstance(data, dict) else {}
+
+
+def note_description(text: str) -> str:
+    """The description a project note gives: a description property, or else its first paragraph."""
+    properties = _properties(text)
+    for key in DESCRIPTION_KEYS:
+        value = properties.get(key)
+        if isinstance(value, str) and value.strip():
+            return clean_line(value, DESCRIPTION_MAX)
+    return first_paragraph(text)
 
 
 def _note_text(note: Path) -> str:
@@ -171,10 +214,10 @@ def _candidate(folder: Path, files: list[Path] | None = None) -> Candidate:
         except OSError:
             logger.warning("a folder inside the projects folder could not be listed")
             files = []
-    note = _own_note(folder, files)
-    description = first_paragraph(_note_text(note)) if note else ""
+    note, own = _project_note(folder, files)
+    description = note_description(_note_text(note)) if note else ""
     return Candidate(name=folder.name, description=description, files=len(files),
-                     has_note=note is not None)
+                     has_note=own, note=note.name if note else None)
 
 
 def checked_folder(text: object) -> Path:
@@ -195,20 +238,20 @@ def checked_folder(text: object) -> Path:
     return path
 
 
-def _verdict(root: Path, own: Candidate, total: int, with_note: int, empty: bool) -> tuple[str, str]:
+def _verdict(own: Candidate, total: int, with_note: int, empty: bool) -> tuple[str, str]:
     """Which of the three signs decides, as (holds, reason)."""
     if total and with_note * 2 > total:
-        return SEVERAL, f"{with_note} of the {total} folders inside hold a note with their own name."
-    if own.has_note:
-        return ONE, f"This folder holds a note with its own name, {root.name}{NOTE_ENDING}."
+        return SEVERAL, f"{with_note} of the {total} folders inside hold their own project note."
+    if own.note:
+        return ONE, f"This folder holds its own project note, {own.note}."
     if empty:
         return UNCLEAR, "This folder is empty."
     if not total:
         return ONE, "This folder holds no folders."
     if with_note:
-        return UNCLEAR, f"Only {with_note} of the {total} folders inside hold a note with their own name."
+        return UNCLEAR, f"Only {with_note} of the {total} folders inside hold their own project note."
     count = "The one folder inside does not hold" if total == 1 else f"None of the {total} folders inside holds"
-    return UNCLEAR, f"{count} a note with its own name."
+    return UNCLEAR, f"{count} its own project note."
 
 
 def scan_folder(folder: object) -> Scan:
@@ -224,8 +267,8 @@ def scan_folder(folder: object) -> Scan:
         raise ScanError("Spyglass cannot read this folder.") from None
     own = _candidate(root, files)
     candidates = [_candidate(sub) for sub in folders]
-    with_note = sum(1 for c in candidates if c.has_note)
-    holds, reason = _verdict(root, own, len(candidates), with_note, empty=not folders and not files)
+    with_note = sum(1 for c in candidates if c.note)
+    holds, reason = _verdict(own, len(candidates), with_note, empty=not folders and not files)
     return Scan(folder=str(root), holds=holds, reason=reason, own=own,
                 folders=tuple(candidates[:MAX_LISTED]), truncated=len(candidates) > MAX_LISTED)
 

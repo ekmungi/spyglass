@@ -1,7 +1,7 @@
 // TypeScript shapes for every radar endpoint under /api/radar (items, briefs, assistant,
 // filing queue, profile, sources, watch, papers). Fields marked optional are ones the backend may omit.
 
-import type { FiledInfo } from './claudeTypes'
+import type { FiledInfo, SavedNoteInfo } from './claudeTypes'
 
 /* ---------- Items ---------- */
 
@@ -84,6 +84,8 @@ export interface RadarItem {
   note?: string | null
   /** Where the reader's own Claude Code session filed this item; absent or null until it has. */
   filed?: FiledInfo | null
+  /** The last note Spyglass saved for this item; absent or null until one was saved. */
+  saved_note?: SavedNoteInfo | null
   /** "waiting" while the item is in the To file queue; null or absent otherwise. */
   filing?: 'waiting' | null
 }

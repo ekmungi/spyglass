@@ -418,12 +418,19 @@ Items you send in are always read in full and never filtered out.
 These integrations are off or hidden until you set them up. Spyglass works fully without them.
 
 - **Open in Claude Code.** In the reader, this opens a Claude Code session to discuss an item or to
-  run your own request. It needs Claude Code installed and a folder set under **Settings**, Vault
-  folder.
+  run your own request. It needs Claude Code installed and a folder set under **Settings**, **AI
+  engines**, **Claude Code folder**.
+- **Your projects.** On **Profile**, **Your projects**, choose the folder that holds your projects
+  or add projects by hand. Spyglass reads names one level deep and a project note where a folder has
+  one, by fixed rules and without an AI model, and you tick which folders are projects. The assistant
+  sees only the name and the description of the projects you keep.
+- **Save a story as a note.** **Save note** on a story writes one new note file into the folder you
+  chose under **Settings**, **Saved notes**. Spyglass never changes or deletes a file of yours, and it
+  writes only new notes, only into that folder. No other program is needed.
 - **Filing into a notes vault.** **File in vault** adds an item to a queue inside Spyglass. Nothing
   is written at that moment. **File now** opens one Claude Code session in your notes folder, where
   your own Claude Code filing skills show a table of where each item will go and file the items
-  after your approval. Spyglass never writes into the folder itself. Filing stays hidden until the
+  after your approval. Spyglass writes nothing into that folder itself. Filing stays hidden until the
   folder and the names of your own filing plugin and skills are set (`SPYGLASS_VAULT_PATH`,
   `SPYGLASS_RADAR_FILING_PLUGIN`, `SPYGLASS_RADAR_FILING_INGEST_SKILL`,
   `SPYGLASS_RADAR_FILING_MANAGE_SKILL`). Filing runs only when you click **File now**. A background

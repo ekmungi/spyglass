@@ -24,6 +24,18 @@ protection. Every plain defect is fixed, and the limits that remain are listed i
 this release". Use an assistant only with pages, feeds and files that you trust.
 
 ### Added
+- **Your projects are found in a folder, or typed by hand.** On **Profile**, **Your projects**, you
+  can choose the folder that holds your projects. Spyglass lists the names one level inside it and
+  reads a folder's project note (a note named like the folder, or named README, index, about,
+  overview or project) for a description, by fixed rules and without an AI model. A screen says what
+  it concluded and why, whether the folder holds several projects or is one project, and you tick
+  the folders that are projects. A project can also be added by hand, with no folder shared. When
+  the signs are unclear, Spyglass asks you, and a button asks the assistant, which is sent only the
+  names of the files and folders.
+- **Save a story as a note.** **Save note** in the bar above a story writes it as one new note file
+  into the folder you choose on the new **Settings** tab **Saved notes**: the title, the address,
+  the summary, why it matters, your own note and the related project. Spyglass never changes or
+  deletes a file of yours, and it writes only new notes, only into that folder.
 - **You change a proposal in the chat before you accept it.** The text about you sits in a box
   you can type in, with its length and a way back to the assistant's draft. A proposed area is a
   row with its name, its description and its details, and a proposed source is a row with its
@@ -200,6 +212,14 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   page and the help item about the AI now point to their topics.
 
 ### Changed
+- **The assistant sees every project you keep.** Before, a project was shown to the AI only when you
+  had written a line about it. Now the projects on your list are shown by name and description, and
+  a project without a description by its name alone. Projects no longer come from the vault's
+  projects folder: after the upgrade the list holds the projects you had described, and the folder
+  box is empty until you choose a folder.
+- **The Settings tab "Vault and filing" is now "Saved notes".** The folder in which Claude Code is
+  opened and the filing set-up moved to the **AI engines** tab, as closed rows below the engines.
+  The project pickers of filing list the projects you keep.
 - **A detail in a proposal can be reworded.** A double click on a detail's chip, or the F2 key, turns
   the chip into a small box. Enter keeps the new words and switches the detail on, Escape keeps the old
   ones, and an emptied box removes the detail. Every value of a proposal that you can change now

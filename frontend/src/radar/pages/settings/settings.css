@@ -301,3 +301,23 @@
   max-width: 64ch;
   margin: var(--space-3) 0;
 }
+
+/* Saved notes: the example of a note, behind a line that opens. */
+.rst-example {
+  margin-top: var(--space-3);
+}
+.rst-example > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--accent);
+}
+.rst-example pre {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

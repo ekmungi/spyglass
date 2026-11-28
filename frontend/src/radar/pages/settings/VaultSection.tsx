@@ -1,6 +1,8 @@
-// VaultSection: where the reader's notes vault is. Claude Code is opened in it to file the queue.
-// Spyglass itself never writes into the vault.
+// VaultSection: the folder in which Claude Code is opened to file the queue, on the AI engines tab.
+// Spyglass itself writes nothing into this folder; its own notes go to the folder for saved notes.
 import { useId, useState, type FormEvent } from 'react'
+import { pickFolder } from '../../api/client'
+import { errorMessage } from '../../api/errors'
 import { useFilingConfigured } from '../../state/filingConfigured'
 import { Button, SectionRow } from '../../ui'
 import { patchSettings, type SettingsValues } from './api'
@@ -13,12 +15,13 @@ export interface VaultSectionProps {
   onSaved: (stored: SettingsValues) => void
 }
 
-/** The "Vault" group; saves on its own. */
+/** The "Claude Code folder" group; saves on its own. */
 export function VaultSection({ settings, onSaved }: VaultSectionProps) {
   // The sentences about the filing queue are shown only where filing is set up.
   const filingOn = useFilingConfigured()
   const [values, setValues] = useState<VaultValues>({ vault: String(settings.vault_path ?? '') })
   const [showErrors, setShowErrors] = useState(false)
+  const [browseError, setBrowseError] = useState<string | null>(null)
   const save = useSaveState()
   const vaultId = useId()
   const errors = validateVault(values)
@@ -27,6 +30,7 @@ export function VaultSection({ settings, onSaved }: VaultSectionProps) {
 
   const edit = (patch: Partial<VaultValues>) => {
     setValues((current) => ({ ...current, ...patch }))
+    setBrowseError(null)
     save.reset()
   }
 
@@ -39,29 +43,46 @@ export function VaultSection({ settings, onSaved }: VaultSectionProps) {
     })
   }
 
+  /** Put the folder the reader chose in the window into the box; Save then stores it. */
+  const browse = async () => {
+    try {
+      const { path } = await pickFolder('claude')
+      if (path) edit({ vault: path })
+    } catch (cause) {
+      setBrowseError(errorMessage(cause))
+    }
+  }
+
   return (
-    <SectionRow id="settings-vault" title="Vault" note="Spyglass never writes into your vault" defaultOpen keepOpen={unsaved}>
+    <SectionRow id="settings-vault" title="Claude Code folder" note="Where Claude Code is opened" keepOpen={unsaved}>
       <p className="r-meta">
-        Spyglass never writes into the vault itself.
-        {filingOn && ' File in vault adds an item to a queue. File now opens one Claude Code session in the vault, where your own vault skills file the items after your yes.'}
+        Spyglass itself writes nothing into this folder.
+        {filingOn && ' File in vault adds an item to a queue. File now opens one Claude Code session in this folder, where your own skills file the items after your yes.'}
       </p>
       <form onSubmit={submit} noValidate>
         <div className="r-field">
-          <label htmlFor={vaultId}>Vault folder</label>
-          <input
-            id={vaultId}
-            className="r-input"
-            value={values.vault}
-            placeholder="The folder your notes live in"
-            aria-invalid={shown.vault ? true : undefined}
-            onChange={(event) => edit({ vault: event.target.value })}
-          />
-          <span className="r-meta">Claude Code is opened in this folder.</span>
+          <label htmlFor={vaultId}>Folder in which Claude Code is opened</label>
+          <div className="rst-inline-field">
+            <input
+              id={vaultId}
+              className="r-input rst-path"
+              value={values.vault}
+              placeholder="The folder your notes live in"
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={shown.vault ? true : undefined}
+              onChange={(event) => edit({ vault: event.target.value })}
+            />
+            <Button size="sm" onClick={() => void browse()}>
+              Browse
+            </Button>
+          </div>
           {shown.vault && <span className="r-error-text">{shown.vault}</span>}
+          {browseError && <span className="r-error-text">{browseError}</span>}
         </div>
         <div className="rst-actions">
           <Button type="submit" variant="secondary" disabled={save.status === 'saving'}>
-            Save vault settings
+            Save folder
           </Button>
           <SaveNote state={save} />
         </div>

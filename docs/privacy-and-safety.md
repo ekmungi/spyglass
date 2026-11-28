@@ -131,7 +131,21 @@ The rules are written into the code in a few central places, and tests check eac
   Both act after Codex has begun a step, so they limit the damage and do not prevent it. None of
   this has been tried with a real Codex installation, so switch Codex on only if you accept that
   it may read your files while it reads text from the web.
-- **Filing into your vault.** Spyglass never writes into your notes vault. **File in vault** only
+- **Your projects folder.** When you choose a folder on **Profile**, **Your projects**, Spyglass
+  lists the names directly inside it and inside each of its folders, and goes no deeper. The only
+  file it opens is a folder's project note (a note named like the folder, or named README, index,
+  about, overview or project), of which it reads the properties and the first paragraph. Links to
+  other places are left out, and a note that your cloud service keeps online only is not opened.
+  All of this runs on your computer, by fixed rules. An AI model sees the name and the description
+  of the projects you keep, and nothing else. The one exception is the button **Ask the
+  assistant**, which appears only when Spyglass cannot tell whether a folder is one project or
+  holds several: it sends the folder's own name and the names of the files and folders directly
+  inside it to your AI engine, and no file contents and no path.
+- **Saved notes.** **Save note** writes one new note file into the folder you chose under
+  **Settings**, **Saved notes**. Spyglass builds the file's name itself, creates the file only
+  when no file of that name exists, and never changes or deletes a file of yours. It writes notes
+  into no other folder. Saving a note sends nothing to an AI model.
+- **Filing into your vault.** Spyglass writes nothing into the folder in which Claude Code is opened. **File in vault** only
   adds an item to a queue inside Spyglass. **File now** opens one Claude Code session of your own
   in the vault, with a short fixed request that holds a count and no article text or titles. The
   session reads the queue through the Spyglass tools, where every headline, summary, key point,

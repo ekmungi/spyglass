@@ -18,6 +18,8 @@ from spyglass_service.radar import filing_plan, filing_questions, filing_queue
 from spyglass_service.radar.api import filing as filing_api
 from spyglass_service.radar.models import Assessment, ItemExtra, dumps
 
+from .projects_support import keep_projects
+
 
 @pytest.fixture
 def client(tmp_path):
@@ -28,6 +30,7 @@ def client(tmp_path):
     (vault / "03 RESOURCES" / "N1.md").write_text("x", encoding="utf-8")
     engine = create_db_engine(tmp_path / "t.db")
     init_db(engine)
+    keep_projects(engine, "Beta")
     with Session(engine) as session:
         for n in (1, 2):
             item = Item(source="rss", external_id=f"e{n}", title=f"T{n}", url=f"https://x.example/{n}")

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
 import * as client from '../../api/client'
 import { resetFilingConfigured, setFilingConfigured } from '../../state/filingConfigured'
+import { resetNotesFolder } from '../../state/notesFolder'
 import SettingsPage from '../SettingsPage'
 import type { EngineRow } from './api'
 import { validateBrief, validateVault } from './validateSettings'
@@ -32,6 +33,9 @@ vi.mock('../../api/client', async (importOriginal) => ({
   getAutostart: vi.fn().mockResolvedValue({ available: false, enabled: false }),
   // The "Parts not installed" note asks which optional parts are missing; most tests have none missing.
   getCapabilities: vi.fn().mockResolvedValue({ pdf_reading: 'full', local_ai: true, missing: [] }),
+  // The Saved notes part asks for its folder, and Browse asks the desktop app for a window.
+  getNotesFolder: vi.fn().mockResolvedValue({ folder: null, found: false }),
+  pickFolder: vi.fn().mockResolvedValue({ path: null }),
 }))
 
 const SECRET = 'sk-test-secret-1234567890'
@@ -101,6 +105,7 @@ beforeEach(() => {
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme')
   resetFilingConfigured()
+  resetNotesFolder()
 })
 
 describe('AI engines', () => {
@@ -221,7 +226,7 @@ describe('AI engines', () => {
   })
 })
 
-describe('Daily brief and Vault', () => {
+describe('Daily brief, the Claude Code folder and Saved notes', () => {
   it('saves the brief schedule', async () => {
     render(<SettingsPage />)
     const time = await screen.findByLabelText('Brief time')
@@ -243,45 +248,66 @@ describe('Daily brief and Vault', () => {
     expect(api.patchSettings).not.toHaveBeenCalled()
   })
 
-  it('has no folder-for-saved-notes field, and explains the queue in three plain sentences', async () => {
+  it('has the Claude Code folder on the AI engines tab, and explains the queue in plain sentences', async () => {
     render(<SettingsPage />)
-    openTab('Vault and filing')
-    expect(await screen.findByLabelText('Vault folder')).toHaveValue('C:/Vault')
+    openTab('AI engines')
+    expect(await screen.findByLabelText('Folder in which Claude Code is opened')).toHaveValue('C:/Vault')
     expect(screen.queryByLabelText('Folder for saved notes')).not.toBeInTheDocument()
-    expect(screen.getByText(/Spyglass never writes into the vault itself\. File in vault adds an item to a queue\. File now opens one Claude Code session in the vault, where your own vault skills file the items after your yes\./)).toBeInTheDocument()
+    expect(screen.getByText(/Spyglass itself writes nothing into this folder\. File in vault adds an item to a queue\. File now opens one Claude Code session in this folder, where your own skills file the items after your yes\./)).toBeInTheDocument()
   })
 
-  it('where filing is not set up, explains it in one place and leaves the queue out of the Vault group', async () => {
+  it('where filing is not set up, explains it in one place and leaves the queue out of the Claude Code folder', async () => {
     setFilingConfigured(false)
     render(<SettingsPage />)
-    openTab('Vault and filing')
-    expect(await screen.findByLabelText('Vault folder')).toHaveValue('C:/Vault')
+    openTab('AI engines')
+    expect(await screen.findByLabelText('Folder in which Claude Code is opened')).toHaveValue('C:/Vault')
     expect(screen.getByText(/Filing into a notes vault is an optional integration\./)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^Off/)).not.toBeInTheDocument()
     expect(screen.queryByText(/File in vault adds an item to a queue/)).not.toBeInTheDocument()
-    expect(screen.getByText('Spyglass never writes into the vault itself.')).toBeInTheDocument()
+    expect(screen.getByText('Spyglass itself writes nothing into this folder.')).toBeInTheDocument()
   })
 
-  it('saves the vault folder alone and reports a failure in words', async () => {
+  it('saves the Claude Code folder alone and reports a failure in words', async () => {
     render(<SettingsPage />)
-    openTab('Vault and filing')
-    fireEvent.change(await screen.findByLabelText('Vault folder'), { target: { value: 'D:/Notes' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save vault settings' }))
+    openTab('AI engines')
+    fireEvent.change(await screen.findByLabelText('Folder in which Claude Code is opened'), { target: { value: 'D:/Notes' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save folder' }))
     await waitFor(() => expect(api.patchSettings).toHaveBeenCalledWith({ vault_path: 'D:/Notes' }))
     expect(await screen.findByText('Saved.', { selector: '.rst-ok' })).toBeInTheDocument()
 
     api.patchSettings.mockRejectedValueOnce(new ApiError('Spyglass hit an error while doing this. Try again; if it repeats, check the service log.', { status: 500, kind: 'http', path: '/api/settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save vault settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save folder' }))
     expect(await screen.findByText(/Spyglass hit an error/)).toBeInTheDocument()
   })
 
-  it('does not save an empty vault folder', async () => {
+  it('does not save an empty Claude Code folder', async () => {
     render(<SettingsPage />)
-    openTab('Vault and filing')
-    fireEvent.change(await screen.findByLabelText('Vault folder'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save vault settings' }))
-    expect(await screen.findByText('Enter the folder your vault lives in.')).toBeInTheDocument()
+    openTab('AI engines')
+    fireEvent.change(await screen.findByLabelText('Folder in which Claude Code is opened'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save folder' }))
+    expect(await screen.findByText('Enter the folder in which Claude Code is opened.')).toBeInTheDocument()
     expect(api.patchSettings).not.toHaveBeenCalled()
+  })
+
+  it('puts the folder the reader chose in the window into the Claude Code folder box', async () => {
+    vi.mocked(client.pickFolder).mockResolvedValue({ path: 'D:/Chosen' })
+    render(<SettingsPage />)
+    openTab('AI engines')
+    fireEvent.click(await screen.findByRole('button', { name: 'Claude Code folder' }))
+    const box = await screen.findByLabelText('Folder in which Claude Code is opened')
+    fireEvent.click(within(box.closest('form') as HTMLElement).getByRole('button', { name: 'Browse' }))
+    await waitFor(() => expect(box).toHaveValue('D:/Chosen'))
+    expect(client.pickFolder).toHaveBeenCalledWith('claude')
+    expect(api.patchSettings).not.toHaveBeenCalled()
+  })
+
+  it('has one folder on the tab Saved notes, and never says vault there', async () => {
+    render(<SettingsPage />)
+    openTab('Saved notes')
+    expect(await screen.findByLabelText('Folder for saved notes')).toHaveValue('')
+    expect(screen.getByText(/It never changes or deletes a file of yours, and it writes only new notes, only into this folder\./)).toBeInTheDocument()
+    expect(await screen.findByText('Until you choose a folder, the button "Save note" on a story is switched off.')).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel').textContent).not.toMatch(/vault/i)
   })
 
   it('shows an error with a retry when the settings cannot be loaded', async () => {
@@ -330,7 +356,7 @@ describe('Settings tabs', () => {
       'Plugins and tools',
       'Appearance',
       'Bringing things in',
-      'Vault and filing',
+      'Saved notes',
       'Privacy and usage',
       'Danger zone',
     ])
@@ -343,11 +369,11 @@ describe('Settings tabs', () => {
     render(<SettingsPage />)
     await waitFor(() => expect(partsOnScreen()).toEqual(['brief', 'desktop', 'parts']))
     const expected: Array<[string, string[]]> = [
-      ['AI engines', ['engines']],
+      ['AI engines', ['engines', 'vault', 'filing']],
       ['Plugins and tools', ['plugins']],
       ['Appearance', ['appearance']],
       ['Bringing things in', ['extension', 'bring-in']],
-      ['Vault and filing', ['vault', 'filing']],
+      ['Saved notes', ['notes']],
       ['Privacy and usage', ['privacy', 'usage']],
       ['Danger zone', ['danger']],
     ]
@@ -363,7 +389,7 @@ describe('Settings tabs', () => {
   it('leaves a tab that has not been opened out of the document, and a part with nothing to keep when its tab is left', async () => {
     render(<SettingsPage />)
     await screen.findByLabelText('Brief time')
-    for (const name of ['engines', 'plugins', 'appearance', 'extension', 'bring-in', 'vault', 'filing', 'privacy', 'usage', 'danger']) expect(partNamed(name)).toBeNull()
+    for (const name of ['engines', 'plugins', 'appearance', 'extension', 'bring-in', 'vault', 'filing', 'notes', 'privacy', 'usage', 'danger']) expect(partNamed(name)).toBeNull()
     openTab('Privacy and usage')
     expect(partNamed('privacy')).not.toBeNull()
     openTab('General')
@@ -395,7 +421,9 @@ describe('Settings tabs', () => {
     ['plugin-slack', 'Plugins and tools'],
     ['plugin-raindrop', 'Plugins and tools'],
     ['extension', 'Bringing things in'],
-    ['vault', 'Vault and filing'],
+    ['vault', 'AI engines'],
+    ['filing', 'AI engines'],
+    ['notes', 'Saved notes'],
     ['usage', 'Privacy and usage'],
     ['appearance', 'Appearance'],
     ['desktop', 'General'],
@@ -410,11 +438,11 @@ describe('Settings tabs', () => {
     render(<SettingsPage />)
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
     act(() => {
-      window.location.hash = '#/settings?section=vault'
+      window.location.hash = '#/settings?section=notes'
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Vault and filing' })).toHaveAttribute('aria-selected', 'true'))
-    expect(partsOnScreen()).toEqual(['vault', 'filing'])
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Saved notes' })).toHaveAttribute('aria-selected', 'true'))
+    expect(partsOnScreen()).toEqual(['notes'])
   })
 
   it('opens General when the address names no part, or one that does not exist', () => {
@@ -423,24 +451,22 @@ describe('Settings tabs', () => {
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('keeps what was typed and not yet saved in the Daily brief, the Vault, and an engine key, when the reader comes back', async () => {
+  it('keeps what was typed and not yet saved in the Daily brief, the Claude Code folder, and an engine key, when the reader comes back', async () => {
     render(<SettingsPage />)
     fireEvent.change(await screen.findByLabelText('Brief time'), { target: { value: '07:45' } })
     openTab('AI engines')
     await showEveryEngine()
     fireEvent.change(await screen.findByLabelText('API key for OpenAI'), { target: { value: SECRET } })
-    openTab('Vault and filing')
-    fireEvent.change(await screen.findByLabelText('Vault folder'), { target: { value: 'D:/Unsaved' } })
+    fireEvent.change(await screen.findByLabelText('Folder in which Claude Code is opened'), { target: { value: 'D:/Unsaved' } })
     // On another tab the parts are hidden: they are not on screen, yet the typed text is still held.
     openTab('Privacy and usage')
     expect(partsOnScreen()).toEqual(['privacy', 'usage'])
-    expect(screen.getByLabelText('Vault folder')).not.toBeVisible()
+    expect(screen.getByLabelText('Folder in which Claude Code is opened')).not.toBeVisible()
     openTab('General')
     expect(screen.getByLabelText('Brief time')).toHaveValue('07:45')
     openTab('AI engines')
     expect(screen.getByLabelText('API key for OpenAI')).toHaveValue(SECRET)
-    openTab('Vault and filing')
-    expect(screen.getByLabelText('Vault folder')).toHaveValue('D:/Unsaved')
+    expect(screen.getByLabelText('Folder in which Claude Code is opened')).toHaveValue('D:/Unsaved')
     expect(api.patchSettings).not.toHaveBeenCalled()
   })
 
@@ -474,7 +500,7 @@ describe('Settings sections as rows that open', () => {
       ['Plugins and tools', 'Plugins and tools'],
       ['Appearance', 'Appearance'],
       ['Bringing things in', 'Browser extension (recommended)', 'Without installing anything'],
-      ['Vault and filing', 'Vault', 'Filing'],
+      ['Saved notes', 'Saved notes'],
       ['Privacy and usage', 'Privacy', 'Usage'],
     ]
     for (const [tab, first, second] of expected) {
@@ -484,13 +510,14 @@ describe('Settings sections as rows that open', () => {
     }
   })
 
-  it('leaves the AI engines tab and the Danger zone as they were, with no row that opens', async () => {
+  it('keeps the engines as they were on the AI engines tab, with the Claude Code folder and Filing as closed rows below them', async () => {
     render(<SettingsPage />)
     openTab('AI engines')
     await showEveryEngine()
-    // Rows of tabs left earlier stay in the page, hidden; none is on show here.
+    // Rows of tabs left earlier stay in the page, hidden; they do not count here.
     const shownRows = () => Array.from(document.querySelectorAll('.r-srow')).filter((node) => !node.closest('[hidden]'))
-    expect(shownRows()).toHaveLength(0)
+    expect(shownRows()).toHaveLength(2)
+    expect([isOpen('Claude Code folder'), isOpen('Filing')]).toEqual([false, false])
     expect(screen.getByRole('heading', { name: 'AI engines' }).closest('.r-section-heading')).not.toBeNull()
     openTab('Danger zone')
     expect(screen.getByRole('heading', { name: 'Danger zone' }).closest('.r-section-heading')).not.toBeNull()
@@ -515,7 +542,7 @@ describe('Settings sections as rows that open', () => {
     try {
       render(<SettingsPage />)
       await waitFor(() => expect(isOpen('Filing')).toBe(true))
-      expect(screen.getByRole('tab', { name: 'Vault and filing' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'AI engines' })).toHaveAttribute('aria-selected', 'true')
       await waitFor(() => expect(scroll).toHaveBeenCalled())
       expect(scroll.mock.contexts.at(-1)).toBe(row('Filing').closest('section'))
     } finally {
@@ -525,14 +552,14 @@ describe('Settings sections as rows that open', () => {
 
   it('opens a row the reader had folded when a link followed while the page is open points into it', async () => {
     render(<SettingsPage />)
-    openTab('Vault and filing')
-    fireEvent.click(await screen.findByRole('button', { name: 'Vault' }))
-    expect(isOpen('Vault')).toBe(false)
+    openTab('AI engines')
+    await screen.findByRole('button', { name: 'Claude Code folder' })
+    expect(isOpen('Claude Code folder')).toBe(false)
     act(() => {
       window.location.hash = '#/settings?section=vault'
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
-    await waitFor(() => expect(isOpen('Vault')).toBe(true))
+    await waitFor(() => expect(isOpen('Claude Code folder')).toBe(true))
   })
 
   it('opens the Plugins and tools row for a link to one connector, even when it was folded', async () => {
@@ -562,15 +589,16 @@ describe('Settings sections as rows that open', () => {
     expect(isOpen('Daily brief')).toBe(false)
   })
 
-  it('holds the Vault row open after a failed save, because the failure must stay in sight', async () => {
+  it('holds the Claude Code folder row open after a failed save, because the failure must stay in sight', async () => {
     api.patchSettings.mockRejectedValueOnce(new ApiError('Spyglass hit an error while doing this. Try again; if it repeats, check the service log.', { status: 500, kind: 'http', path: '/api/settings' }))
     render(<SettingsPage />)
-    openTab('Vault and filing')
-    fireEvent.change(await screen.findByLabelText('Vault folder'), { target: { value: 'D:/Notes' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save vault settings' }))
+    openTab('AI engines')
+    fireEvent.click(await screen.findByRole('button', { name: 'Claude Code folder' }))
+    fireEvent.change(await screen.findByLabelText('Folder in which Claude Code is opened'), { target: { value: 'D:/Notes' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save folder' }))
     expect(await screen.findByText(/Spyglass hit an error/)).toBeVisible()
-    fireEvent.click(row('Vault'))
-    expect(isOpen('Vault')).toBe(true)
+    fireEvent.click(row('Claude Code folder'))
+    expect(isOpen('Claude Code folder')).toBe(true)
   })
 
   it('opens the Usage row when the usage cannot be read, so the error is not hidden', async () => {

@@ -100,8 +100,8 @@ export function ProjectsReview({ review, onClose, onKept }: ProjectsReviewProps)
     <Dialog open onClose={onClose} title="Which of these are projects?" footer={footer}>
       <div className="rpr-review">
         <p className="r-meta rpr-review__lead">
-          {conclusion(review.signs)} {review.reason} Spyglass read the names in <b>{review.name}</b> and, where a folder has one, the note named like
-          the folder. It opened none of your other documents.
+          {conclusion(review.signs)} {review.reason} Spyglass read the names in <b>{review.name}</b> and, where a folder has one, its project note: a
+          note named like the folder, or named README, index, about, overview or project. It opened none of your other documents.
         </p>
         {!review.first_time && hasNew && (
           <p className="r-meta rpr-review__lead">Your earlier choices are kept. A new folder is not a project until you tick it.</p>
@@ -173,7 +173,7 @@ export function ProjectsReview({ review, onClose, onKept }: ProjectsReviewProps)
                       aria-label={`About ${row.name}`}
                       onChange={(event) => editRow(index, { description: event.target.value })}
                     />
-                    {found.from_note && row.description === found.description && <span className="r-meta">From the note {row.name}.md in this folder</span>}
+                    {found.from_note && row.description === found.description && <span className="r-meta">From the note {found.note ?? `${row.name}.md`} in this folder</span>}
                   </span>
                 </li>
               )
@@ -203,7 +203,7 @@ export function ProjectsReview({ review, onClose, onKept }: ProjectsReviewProps)
                     aria-label={`About ${review.one.name}`}
                     onChange={(event) => setOneText(event.target.value)}
                   />
-                  {review.one.from_note && oneText === review.one.description && <span className="r-meta">From the note {review.one.name}.md in this folder</span>}
+                  {review.one.from_note && oneText === review.one.description && <span className="r-meta">From the note {review.one.note ?? `${review.one.name}.md`} in this folder</span>}
                 </span>
               </li>
             </ul>

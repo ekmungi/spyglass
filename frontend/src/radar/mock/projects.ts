@@ -45,7 +45,7 @@ function sampleReview(folder: string): ProjectsReview {
   const several: ReviewRow[] = SAMPLE_FOLDERS.map(([name, note, files]) => {
     const stored = kept.get(name.toLowerCase())
     const text = unclear ? '' : note
-    return { name, description: stored?.description || text, files, has_note: Boolean(text), from_note: Boolean(text) && !stored?.description, ticked: true, new: false }
+    return { name, description: stored?.description || text, files, has_note: Boolean(text), note: text ? `${name}.md` : null, from_note: Boolean(text) && !stored?.description, ticked: true, new: false }
   })
   const name = folder.split(/[\\/]/).filter(Boolean).pop() ?? 'Projects'
   return {
@@ -53,7 +53,7 @@ function sampleReview(folder: string): ProjectsReview {
     name,
     holds: unclear ? 'unclear' : 'several',
     signs: unclear ? 'unclear' : 'several',
-    reason: unclear ? 'None of the 4 folders inside holds a note with its own name.' : '2 of the 4 folders inside hold a note with their own name.',
+    reason: unclear ? 'None of the 4 folders inside holds its own project note.' : '2 of the 4 folders inside hold their own project note.',
     first_time: state.folder !== folder,
     several,
     one: { name, description: '', files: 3, has_note: false, from_note: false, ticked: true, new: false },

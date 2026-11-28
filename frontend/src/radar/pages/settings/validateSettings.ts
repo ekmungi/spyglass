@@ -39,6 +39,6 @@ export interface VaultValues {
 /** What is wrong with the vault field: Claude Code cannot be opened in a folder that is not named. */
 export function validateVault(values: VaultValues): Partial<Record<keyof VaultValues, string>> {
   const errors: Partial<Record<keyof VaultValues, string>> = {}
-  if (!values.vault.trim()) errors.vault = 'Enter the folder your vault lives in.'
+  if (!values.vault.trim()) errors.vault = 'Enter the folder in which Claude Code is opened.'
   return errors
 }

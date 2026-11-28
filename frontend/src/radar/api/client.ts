@@ -31,6 +31,8 @@ import type {
   FeedQuery,
   FolderAnswer,
   ItemDetail,
+  NotePreview,
+  NotesFolder,
   PapersResponse,
   PrivacyOutbound,
   Profile,
@@ -43,6 +45,7 @@ import type {
   RadarItem,
   RadarStatus,
   RelatedResponse,
+  SavedNote,
   SignalBody,
   SourcesResponse,
   ThreadWithMessages,
@@ -302,6 +305,17 @@ export const putProjectsReview = (body: ReviewBody) => request<ProjectsResponse>
 export const askAboutFolder = (folder: string) => request<FolderAnswer>('POST', '/projects/ask', { folder })
 /** Ask the service to show the window for choosing a folder; `path` is null when the reader closed it. */
 export const pickFolder = (purpose: 'projects' | 'notes' | 'claude') => request<{ path: string | null }>('POST', '/desktop/pick-folder', { purpose })
+
+/* ---------- saved notes ---------- */
+
+/** The folder Spyglass writes saved notes into, and whether it exists now. */
+export const getNotesFolder = (signal?: AbortSignal) => request<NotesFolder>('GET', '/notes/folder', undefined, signal)
+/** Choose the folder for saved notes; an empty folder forgets it. */
+export const putNotesFolder = (folder: string) => request<NotesFolder>('PUT', '/notes/folder', { folder })
+/** What "Save note" would do for a story; nothing is written. */
+export const getNotePreview = (id: number, signal?: AbortSignal) => request<NotePreview>('GET', `/items/${id}/note`, undefined, signal)
+/** Write one new note file for a story; `project` names a kept project or is left out. */
+export const saveNote = (id: number, project?: string) => request<SavedNote>('POST', `/items/${id}/note`, project ? { project } : {})
 
 /* ---------- privacy ---------- */
 

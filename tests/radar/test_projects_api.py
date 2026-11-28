@@ -89,7 +89,8 @@ def test_reading_a_folder_gives_the_review_screen_and_stores_nothing(client, tmp
     assert res.status_code == 200
     body = res.json()
     assert (body["holds"], body["signs"], body["first_time"], body["can_ask"]) == ("several", "several", True, False)
-    assert body["reason"] == "2 of the 3 folders inside hold a note with their own name."
+    assert body["reason"] == "2 of the 3 folders inside hold their own project note."
+    assert body["several"][0]["note"] == "Garden.md" and body["several"][2]["note"] is None
     assert [r["name"] for r in body["several"]] == ["Garden", "Kitchen", "Templates"]
     assert client.get(BASE).json()["folder"] is None
 
