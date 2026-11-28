@@ -413,7 +413,7 @@
   color: inherit;
 }
 
-/* A chip in the Not of interest list: one button, the name struck through and "Take back". */
+/* A chip in the Not of interest list: one button, the name struck through and "Restore". */
 .rw-chip .rw-chip__take {
   display: inline-flex;
   align-items: center;
@@ -427,7 +427,7 @@
   font-weight: 500;
 }
 
-/* Under the suggestions: how many are undecided, and "Hide the rest for good". */
+/* Under the suggestions: how many are undecided, and "Dismiss all". */
 .rw-foot {
   display: flex;
   align-items: center;

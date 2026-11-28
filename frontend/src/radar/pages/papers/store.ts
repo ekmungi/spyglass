@@ -12,7 +12,7 @@ export interface PapersSnapshot {
   error: string | null
   /** The service's sentence about a degraded or empty search, shown above the results. */
   notice: string | null
-  /** Paper URL -> id of the feed item created by "Add to my feed". */
+  /** Paper URL -> id of the feed item created by "Add to feed". */
   added: Readonly<Record<string, number>>
 }
 

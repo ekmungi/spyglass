@@ -71,7 +71,7 @@ listed in [Privacy and safety](#privacy-and-safety).
 - **Ask about the whole Feed.** The assistant also answers questions across the Feed, with numbered
   citations that link to the items it used.
 - **Missed** is a tab of the Feed. It shows the top and notable items of the last seven days that
-  you have not opened, saved or filed. In the reader, **More** has **Show related in the Feed**,
+  you have not opened, saved or filed. In the reader, **More** has **Show related in Feed**,
   which lists the items close in meaning to the one you are reading.
 - **An assistant on every page.** A button at the top right of each page opens an assistant. On
   Profile, Following and Settings it is an agent for that page: it asks you once, or reads a link or

@@ -42,7 +42,7 @@ export function FileButton({ itemId, filing, filed }: FileButtonProps) {
             items={[
               {
                 id: 'remove',
-                label: 'Remove from the queue',
+                label: 'Remove from queue',
                 onSelect: () => {
                   setTouched(true)
                   void unqueueItem(itemId)

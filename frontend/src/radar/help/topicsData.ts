@@ -108,7 +108,7 @@ export const DATA_KEPT: HelpTopic = {
     },
   ],
   links: [
-    { label: 'Open the Danger zone', target: { name: 'settings', section: 'danger' } },
+    { label: 'Open Danger zone', target: { name: 'settings', section: 'danger' } },
     { label: 'Open Privacy and usage', target: { name: 'settings', section: 'privacy' } },
   ],
   related: ['what-leaves-your-computer', 'how-reading-an-item-works'],

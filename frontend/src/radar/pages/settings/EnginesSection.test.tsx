@@ -119,7 +119,7 @@ describe('the engines in three groups', () => {
     expect(namesIn('API Keys (Pay as you go)')).toEqual(['OpenRouter', 'Claude API', 'OpenAI API', 'Google Gemini API'])
     expect(namesIn('Cloud AI Subscriptions')).toEqual(['Claude Code', 'Antigravity', 'Codex CLI'])
     expect(namesIn('Local Servers')).toEqual(['LM Studio', 'Ollama'])
-    expect(within(group('Local Servers')).getByRole('button', { name: 'Add a custom server' })).toBeInTheDocument()
+    expect(within(group('Local Servers')).getByRole('button', { name: 'Add custom server' })).toBeInTheDocument()
   })
 
   it('moves an engine that is set up to the top of its group', () => {

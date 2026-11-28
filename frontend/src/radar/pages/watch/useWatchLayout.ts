@@ -13,7 +13,7 @@ import { layoutRegister, registerWithStatuses, withStatuses, type LayoutGroup, t
 /** The two looks a followed name can have. */
 type FollowedLook = 'active' | 'muted'
 
-// "Hide the rest for good" can hide every suggestion at once, so its Undo stays on screen longer than
+// "Dismiss all" can hide every suggestion at once, so its Undo stays on screen longer than
 // the usual message (4.2 seconds).
 const HIDE_REST_TOAST_MS = 10_000
 

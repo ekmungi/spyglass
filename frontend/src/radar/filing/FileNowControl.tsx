@@ -9,7 +9,7 @@ import type { ClaudePreview } from '../api/types'
 import { OPENED_TOAST } from '../claude/ClaudeCodeDialog'
 import { Button, toast } from '../ui'
 
-/** File now and See the request; shown only while something waits. */
+/** File now and View request; shown only while something waits. */
 export function FileNowControl() {
   const [opening, setOpening] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -53,7 +53,7 @@ export function FileNowControl() {
           {opening ? 'Opening…' : 'File now'}
         </Button>
         <Button variant="quiet" size="sm" aria-expanded={seeing} onClick={() => void seeRequest()}>
-          See the request
+          View request
         </Button>
       </div>
       {seeing && preview && (

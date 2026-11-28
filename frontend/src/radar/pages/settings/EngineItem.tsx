@@ -72,7 +72,7 @@ export function EngineItem({ engine, onChange, onRemoved, use = NO_USE }: Engine
       {engine.custom && (
         <div className="rst-card__hint">
           <Button variant="quiet" size="sm" onClick={remove} disabled={save.status === 'saving'}>
-            {confirmingRemove ? 'Click again to remove it and its key' : 'Remove this server'}
+            {confirmingRemove ? 'Confirm removal' : 'Remove server'}
           </Button>
         </div>
       )}

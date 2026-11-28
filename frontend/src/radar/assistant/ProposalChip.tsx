@@ -37,7 +37,7 @@ export function ProposalChip({ item, pressed, disabled, startOpen, onToggle }: P
         className="r-prop__more"
         aria-expanded={open}
         aria-controls={detailId}
-        aria-label={`What “${item.label}” would write`}
+        aria-label={`Details of ${item.label}`}
         onClick={() => setOpen((now) => !now)}
       >
         <IconExpand size={14} />

@@ -26,7 +26,7 @@ function Mini({ pressed, disabled, onClick, children }: { pressed: boolean; disa
   )
 }
 
-/** The long text: a box that grows with its words, its length against the limit, and "Put the draft back". */
+/** The long text: a box that grows with its words, its length against the limit, and "Reset". */
 function LongText({ field, value, disabled, name, onChange }: ProposalFieldInputProps) {
   const text = value as string
   const over = field.limit !== undefined && text.length > field.limit
@@ -41,7 +41,7 @@ function LongText({ field, value, disabled, name, onChange }: ProposalFieldInput
         )}
         {!disabled && !sameValue(text, field.value) && (
           <button type="button" className="r-prop__back" onClick={() => onChange(field.value)}>
-            Put the draft back
+            Reset
           </button>
         )}
       </div>

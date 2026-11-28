@@ -24,13 +24,13 @@ export interface GroupHeadingProps {
 function groupMenu({ paused, first, last, onAction }: Pick<GroupHeadingProps, 'paused' | 'first' | 'last' | 'onAction'>): MenuItem[] {
   return [
     paused
-      ? { id: 'resume', label: 'Watch this group again', onSelect: () => onAction('resume') }
-      : { id: 'pause', label: 'Pause this group', onSelect: () => onAction('pause') },
+      ? { id: 'resume', label: 'Resume group', onSelect: () => onAction('resume') }
+      : { id: 'pause', label: 'Pause group', onSelect: () => onAction('pause') },
     { id: 'up', label: 'Move up', disabled: first, onSelect: () => onAction('up') },
     { id: 'down', label: 'Move down', disabled: last, onSelect: () => onAction('down') },
     { id: 'rename', label: 'Rename group…', onSelect: () => onAction('rename') },
     { id: 'move', label: 'Move all to another group…', onSelect: () => onAction('move') },
-    { id: 'remove', label: 'Remove this group…', onSelect: () => onAction('remove') },
+    { id: 'remove', label: 'Remove group…', onSelect: () => onAction('remove') },
   ]
 }
 

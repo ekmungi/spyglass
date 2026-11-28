@@ -35,7 +35,7 @@ export const aProposal = (over: Partial<AgentProposal> = {}): AgentProposal => (
     },
     { label: 'Subjects to watch', items: [{ index: 2, label: '510(k) clearance', detail: 'A search on the topic', selected: true }] },
   ],
-  button: 'Add to the watch list',
+  button: 'Add to watch list',
   applied: false,
   applied_steps: [],
   ...over,

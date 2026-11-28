@@ -182,7 +182,7 @@ export const READING_ITEM: HelpTopic = {
       text: 'Where filing is set up, File in vault puts the item in a queue and writes nothing yet. A filing run then starts a Claude Code session on this computer, in your notes folder, with the note-writing skills you configured. File now opens it in view and waits for your yes. A background mode chosen in Settings, under Vault and filing, runs a hidden session instead, either filing first and asking afterwards or proposing a plan first.',
     },
   ],
-  links: [{ label: 'Open the Feed', target: { name: 'feed', params: {} } }],
+  links: [{ label: 'Open Feed', target: { name: 'feed', params: {} } }],
   related: ['where-your-data-is-kept', 'which-ai-does-what'],
   keywords: ['reader', 'fetch', 'paywall', 'save', 'file', 'vault', 'ask', 'article'],
 }

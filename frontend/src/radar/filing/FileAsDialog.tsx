@@ -69,7 +69,7 @@ export function FileAsDialog({ itemId, changing = false, onClose }: FileAsDialog
             Cancel
           </Button>
           <Button variant="primary" onClick={confirm}>
-            {changing ? 'Save changes' : 'Add to the queue'}
+            {changing ? 'Save changes' : 'Add to queue'}
           </Button>
         </>
       }

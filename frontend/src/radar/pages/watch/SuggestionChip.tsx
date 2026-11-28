@@ -58,7 +58,7 @@ export function SuggestionChip({ entity, busy, onChange }: SuggestionChipProps) 
         {look === 'rejected' && (
           <IconButton
             className="rw-chip__x"
-            label={`Take back ${entity.name}`}
+            label={`Restore ${entity.name}`}
             icon={<IconUndo size={14} />}
             size="sm"
             tooltip={false}

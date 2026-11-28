@@ -12,7 +12,7 @@ export const READING_GROUP: HelpGroup = {
       purpose: 'Go through the short, finite list of what matters today.',
       steps: [
         'Open {{Today}}. Click an item to open it in the reader.',
-        'For an earlier day, press {{Earlier briefs}} and choose a date. {{Go to the latest}} returns to today.',
+        'For an earlier day, press {{Earlier briefs}} and choose a date. {{Go to latest}} returns to today.',
       ],
       next: 'Spyglass composes one brief per publishing day from what passed your filters; the brief ends at "You are caught up."',
       target: { name: 'today' },
@@ -93,7 +93,7 @@ export const TUNING_GROUP: HelpGroup = {
         'Press {{Save profile}}, on any tab. It saves the project lines too, together with the rest of the profile.',
         'Your areas of interest and their details are not on this page: add and change them on the Following page.',
       ],
-      next: 'Changes to the profile take effect from the next collection onward. If the profile was changed elsewhere since you opened the page, Spyglass takes the stored profile in and keeps what you typed on top of it, so Save works; {{Reload and drop my edits}} drops what you typed, on purpose.',
+      next: 'Changes to the profile take effect from the next collection onward. If the profile was changed elsewhere since you opened the page, Spyglass takes the stored profile in and keeps what you typed on top of it, so Save works; {{Discard and reload}} drops what you typed, on purpose.',
       target: { name: 'profile' },
       keywords: ['interests', 'about you', 'projects', 'leave out'],
     },
@@ -125,7 +125,7 @@ export const SETTINGS_GROUP: HelpGroup = {
       steps: [
         'Open {{Settings}}, then the {{Danger zone}} tab.',
         'Choose {{Reset my data}} to keep your AI engines, keys and settings, or {{Reset everything}} to delete those too.',
-        'A red box repeats what will be deleted. Press {{Yes, delete it}}, or {{Cancel}} to stop.',
+        'A red box repeats what will be deleted. Press {{Delete}}, or {{Cancel}} to stop.',
         'When it is done, note the backup file named on the screen, then press {{Go to Today}}.',
       ],
       next: 'Spyglass first copies its database into the backups folder under a name that starts with before-reset, then deletes inside one step; if the copy fails, nothing is deleted.',

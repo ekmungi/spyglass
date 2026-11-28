@@ -124,7 +124,7 @@ describe('the block "No assistant is set up yet" on the Settings page', () => {
     const box = await screen.findByLabelText('Message the assistant')
     fireEvent.change(box, { target: { value: 'hello' } })
     fireEvent.keyDown(box, { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('button', { name: 'Go to AI engines' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open AI engines' }))
     await waitFor(() => expect(screen.getByRole('tab', { name: 'AI engines' })).toHaveAttribute('aria-selected', 'true'))
   })
 })

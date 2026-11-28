@@ -1,5 +1,5 @@
 // Tests for the suggestions on the Watch page: one row of chips per profile section with counts, watch
-// and undo in place, the cross that marks a name not of interest, "Hide the rest for good", and the
+// and undo in place, the cross that marks a name not of interest, "Dismiss all", and the
 // collapsed Not of interest list that takes a name back.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -115,7 +115,7 @@ describe('Suggested', () => {
     fireEvent.click(within(health).getByRole('button', { name: 'Not of interest: Oura' }))
     await waitFor(() => expect(api.changeEntry).toHaveBeenCalledWith(21, { status: 'rejected' }))
     expect(pill(within(health).getByRole('button', { name: 'Oura, named in 9 items, not of interest' }))).toHaveClass('rw-chip--rej')
-    expect(within(health).getByRole('button', { name: 'Take back Oura' })).toBeInTheDocument()
+    expect(within(health).getByRole('button', { name: 'Restore Oura' })).toBeInTheDocument()
     expect(await screen.findByText('Oura will not be suggested again.')).toBeInTheDocument()
     // It joins the Not of interest list at once, after the name rejected on an earlier visit.
     expect(screen.getByText('Not of interest (2)')).toBeInTheDocument()
@@ -133,7 +133,7 @@ describe('Suggested', () => {
     expect(screen.getByText('Not of interest (0)')).toBeInTheDocument()
     fireEvent.click(within(health).getByRole('button', { name: 'Not of interest: Oura' }))
     const list = (await screen.findByText('Not of interest (1)')).closest('section') as HTMLElement
-    expect(within(list).getByRole('button', { name: 'Take back Oura' })).toBeInTheDocument()
+    expect(within(list).getByRole('button', { name: 'Restore Oura' })).toBeInTheDocument()
     expect(within(list).queryByText(/^Nothing yet/)).not.toBeInTheDocument()
     expect(pill(within(health).getByRole('button', { name: 'Oura, named in 9 items, not of interest' }))).toHaveClass('rw-chip--rej')
   })
@@ -144,12 +144,12 @@ describe('Suggested', () => {
     fireEvent.click(within(health).getByRole('button', { name: 'Not of interest: Oura' }))
     await screen.findByText('Oura will not be suggested again.')
     const list = screen.getByText('Not of interest (2)').closest('section') as HTMLElement
-    fireEvent.click(within(list).getByRole('button', { name: 'Take back Oura' }))
+    fireEvent.click(within(list).getByRole('button', { name: 'Restore Oura' }))
     await waitFor(() => expect(api.changeEntry).toHaveBeenLastCalledWith(21, { status: 'suggested' }))
     expect(await screen.findByText('Oura is a suggestion again.')).toBeInTheDocument()
     expect(within(health).getByRole('button', { name: 'Not of interest: Oura' })).toBeInTheDocument()
     expect(screen.getByText('Not of interest (1)')).toBeInTheDocument()
-    expect(within(list).queryByRole('button', { name: 'Take back Oura' })).not.toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: 'Restore Oura' })).not.toBeInTheDocument()
   })
 
   it('does not undo a cross once the name has been watched since', async () => {
@@ -188,11 +188,11 @@ describe('Suggested', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Not of interest: Oura' }))
     await screen.findByText('Oura will not be suggested again.')
 
-    fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
     await waitFor(() => expect(api.setSuggestionStatus).toHaveBeenCalledWith([22, 23, 24], 'rejected'))
     expect(await screen.findByText('3 names will not be suggested again.')).toBeInTheDocument()
     expect(pill(within(section).getByRole('button', { name: 'Novartis, named in 24 items, not of interest' }))).toHaveClass('rw-chip--rej')
-    expect(within(section).getByRole('button', { name: 'Hide the rest for good' })).toBeDisabled()
+    expect(within(section).getByRole('button', { name: 'Dismiss all' })).toBeDisabled()
     expect(within(section).getByText('0 undecided · 1 now watched, in their group on your next visit')).toBeInTheDocument()
 
     fireEvent.click(undoOf('3 names will not be suggested again.'))
@@ -209,7 +209,7 @@ describe('Suggested', () => {
     const section = await suggestedSection()
     expect(within(section).queryByText('Legacy Co')).not.toBeInTheDocument()
     expect(within(section).getByText('5 undecided')).toBeInTheDocument()
-    fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
     await waitFor(() => expect(api.setSuggestionStatus).toHaveBeenCalledWith([20, 21, 22, 23, 24], 'rejected'))
   })
 
@@ -217,14 +217,14 @@ describe('Suggested', () => {
     renderPage()
     const section = await suggestedSection()
     expect(screen.getByText('Not of interest (1)')).toBeInTheDocument()
-    fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
     await screen.findByText('5 names will not be suggested again.')
     const list = screen.getByRole('region', { name: 'Not of interest (6)' })
     const names = within(list)
       .getAllByRole('button')
       .map((node) => node.getAttribute('aria-label'))
     // The names of earlier visits first, then the ones struck on this visit in the order of the rows.
-    expect(names).toEqual(['Take back Old News Corp', 'Take back NHS England', 'Take back Oura', 'Take back Novartis', 'Take back Aidoc', 'Take back Stray Org'])
+    expect(names).toEqual(['Restore Old News Corp', 'Restore NHS England', 'Restore Oura', 'Restore Novartis', 'Restore Aidoc', 'Restore Stray Org'])
   })
 
   it('leaves out a name whose take-back is still on its way when the rest is hidden', async () => {
@@ -235,17 +235,17 @@ describe('Suggested', () => {
     const section = await suggestedSection()
     fireEvent.click(within(section).getByRole('button', { name: 'Not of interest: Oura' }))
     await screen.findByText('Oura will not be suggested again.')
-    fireEvent.click(within(section).getByRole('button', { name: 'Take back Oura' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Restore Oura' }))
     expect(pill(within(section).getByRole('button', { name: 'Oura, named in 9 items' }))).toHaveAttribute('aria-busy', 'true')
 
-    fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
     await waitFor(() => expect(api.setSuggestionStatus).toHaveBeenCalledWith([20, 22, 23, 24], 'rejected'))
   })
 
   it("does not undo hiding a name that was taken back and watched since, and leaves the service's answer alone", async () => {
     renderPage()
     const section = await suggestedSection()
-    fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
     await screen.findByText('5 names will not be suggested again.')
     fireEvent.click(within(section).getByRole('button', { name: 'Novartis, named in 24 items, not of interest' }))
     await screen.findByText('Novartis is a suggestion again.')
@@ -264,7 +264,7 @@ describe('Suggested', () => {
     api.setSuggestionStatus.mockResolvedValue({ ...suggestionRegister(), changed: [22] })
     renderPage()
     const section = await suggestedSection()
-    fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
     expect(await screen.findByText('1 name will not be suggested again.')).toBeInTheDocument()
     expect(pill(within(section).getByRole('button', { name: 'Novartis, named in 24 items, not of interest' }))).toHaveClass('rw-chip--rej')
     expect(within(section).getByRole('button', { name: 'Not of interest: Aidoc' })).toBeInTheDocument()
@@ -298,12 +298,12 @@ describe('Suggested', () => {
     expect(screen.getByRole('button', { name: 'NHS England, named in 15 items' })).toBeInTheDocument()
   })
 
-  it('keeps the message of "Hide the rest for good" for ten seconds, longer than the others', async () => {
+  it('keeps the message of "Dismiss all" for ten seconds, longer than the others', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       renderPage()
       const section = await suggestedSection()
-      fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+      fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
       await screen.findByText('5 names will not be suggested again.')
       act(() => vi.advanceTimersByTime(9000))
       expect(screen.getByText('5 names will not be suggested again.')).toBeInTheDocument()
@@ -318,7 +318,7 @@ describe('Suggested', () => {
     api.setSuggestionStatus.mockRejectedValue(new ApiError('Spyglass is not reachable.', { status: 0, kind: 'network', path: '/watch/suggestions/status' }))
     renderPage()
     const section = await suggestedSection()
-    fireEvent.click(within(section).getByRole('button', { name: 'Hide the rest for good' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Dismiss all' }))
     expect(await screen.findByText('Spyglass is not reachable.')).toBeInTheDocument()
     expect(within(section).getByRole('button', { name: 'Not of interest: Novartis' })).toBeInTheDocument()
     expect(within(section).getByText('5 undecided')).toBeInTheDocument()
@@ -370,12 +370,12 @@ describe('Not of interest', () => {
   it('lists the names rejected on earlier visits and takes one back, with Undo', async () => {
     renderPage()
     const list = (await screen.findByText('Not of interest (1)')).closest('section') as HTMLElement
-    expect(within(list).getByText('These are never suggested again. Take a name back to allow it.')).toBeInTheDocument()
-    fireEvent.click(within(list).getByRole('button', { name: 'Take back Old News Corp' }))
+    expect(within(list).getByText('These are never suggested again. Restore a name to allow it.')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: 'Restore Old News Corp' }))
     await waitFor(() => expect(api.changeEntry).toHaveBeenCalledWith(30, { status: 'suggested' }))
     expect(await screen.findByText('Old News Corp is a suggestion again.')).toBeInTheDocument()
     expect(screen.getByText('Not of interest (0)')).toBeInTheDocument()
-    expect(within(list).queryByRole('button', { name: 'Take back Old News Corp' })).not.toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: 'Restore Old News Corp' })).not.toBeInTheDocument()
 
     fireEvent.click(undoOf('Old News Corp is a suggestion again.'))
     await waitFor(() => expect(api.changeEntry).toHaveBeenLastCalledWith(30, { status: 'rejected' }))

@@ -12,7 +12,7 @@ export interface CustomServerProps {
   onAdded: (engine: EngineRow) => void
 }
 
-/** A dashed card with "Add a custom server", which opens a two-field form inside the card. */
+/** A dashed card with "Add custom server", which opens a two-field form inside the card. */
 export function CustomServer({ existingIds, onAdded }: CustomServerProps) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -44,7 +44,7 @@ export function CustomServer({ existingIds, onAdded }: CustomServerProps) {
           <IconAdd size={16} />
         </span>
         <Button variant="quiet" size="sm" className="rst-card__add" aria-expanded={open} aria-controls={open ? formId : undefined} onClick={() => setOpen(!open)}>
-          Add a custom server
+          Add custom server
         </Button>
       </div>
       {open && (

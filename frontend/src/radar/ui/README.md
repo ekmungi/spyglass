@@ -55,7 +55,7 @@ Theme: `<html data-theme="light|dark">` forces a theme; no attribute follows the
 | `Tabs` | `<Tabs label="Views" tabs={[{ key: 'missed', label: 'Missed', count: 12 }]} value={v} onChange={setV} />`; a strip of text tabs that never wraps and scrolls sideways (an arrow button shows at each end that hides tabs, the mouse wheel over it scrolls it, and the chosen tab is kept in view); the arrow keys move the selection; a tab may carry `count` and `alert` (a red mark read out as its text); `quiet` is the lighter second strip. |
 | `Select` | `<Select label="Kind" value={v} onChange={setV} options={[{ value: '', label: 'All kinds' }]} />`; styled native select; supports `groups`; `hideLabel` keeps the label for screen readers only. |
 | `Dialog` | `<Dialog open={open} onClose={close} title="Add a link" footer={<Button …/>}>…</Dialog>`; modal, Esc closes, focus returns to the opener. |
-| `Toast` | `toast('Saved for later')` or `toast('Could not save', { tone: 'error', action: { label: 'Retry', onClick } })`; `<ToastViewport />` is mounted once by the app shell. |
+| `Toast` | `toast('Saved for later')` or `toast('Could not save', { tone: 'error', action: { label: 'Try again', onClick } })`; `<ToastViewport />` is mounted once by the app shell. |
 | `EmptyState` | `<EmptyState title="No sources yet" body="…" action={<Button …/>} />`; every empty screen gets one, and it says what to do next. |
 | `SectionRow` | `<SectionRow id="area-health" title="AI in healthcare" note="4 sources" actions={<Menu … />}>…</SectionRow>`; a bordered row that opens in place and remembers open or closed; `actions` puts a menu beside the heading, outside the toggle button, so it works while the row is closed. |
 | `SectionHeading` | `<SectionHeading note="3 picked from 96">Top stories</SectionHeading>`; a semi-bold heading on a tinted bar; `as="h3"` for nested. |
@@ -105,7 +105,7 @@ default, 18 in bars and the rail, 20 for emphasis. Icons take `currentColor`. Ne
 | Open the original | `IconOpenOriginal` | `ExternalLink` |
 | A link that leaves Spyglass | `IconExternal` | `ArrowUpRight` |
 | More like this / less like this | `IconMoreLikeThis` / `IconLessLikeThis` | `ThumbsUp` / `ThumbsDown` |
-| Copy the link | `IconCopyLink` | `Link` |
+| Copy link | `IconCopyLink` | `Link` |
 | The other sources of a story | `IconOtherSources` | `Layers` |
 | More actions | `IconMore` | `Ellipsis` |
 | Close, dismiss | `IconClose` | `X` |

@@ -1,5 +1,5 @@
 // HelpTaskCard: one how-to task as a compact row that opens in place and shows its purpose,
-// numbered steps, what Spyglass does next, and a "Take me there" button.
+// numbered steps, what Spyglass does next, and a "Open page" button.
 import { navigate } from '../router'
 import { Button, IconExpand } from '../ui'
 import { splitStep } from './tasks'
@@ -36,7 +36,7 @@ export function HelpTaskCard({ task, open, onToggle }: { task: HelpTask; open: b
             {task.next}
           </p>
           <Button variant="secondary" size="sm" onClick={() => navigate(task.target)}>
-            Take me there
+            Open page
           </Button>
           <TopicLinks ids={task.readMore ?? []} lead="Read more. " />
         </div>

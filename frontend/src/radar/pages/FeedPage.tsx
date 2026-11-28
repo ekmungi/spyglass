@@ -75,7 +75,7 @@ export function FeedPage({ params, active = true }: { params: Record<string, str
   // The strip carries the profile's own sections. With no profile, or one without a section, there is
   // no strip: the built-in AI sections belong to no reader.
   const sections = useProfileSections()
-  // An address with `related` (a link from the reader's "Show related in the Feed") searches by meaning:
+  // An address with `related` (a link from the reader's "Show related in Feed") searches by meaning:
   // the box then holds that text, and typing replaces it in the address instead of using `q`.
   const textKey = params.related !== undefined ? 'related' : 'q'
   const [search, setSearch] = useState(params[textKey] ?? '')

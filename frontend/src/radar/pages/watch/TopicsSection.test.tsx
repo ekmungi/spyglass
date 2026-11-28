@@ -99,7 +99,7 @@ describe('TopicsSection', () => {
   it('stops following and undoes it by creating the subject again with the same settings', async () => {
     renderSection()
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Polyp detection' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Stop following' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unfollow' }))
     await waitFor(() => expect(api.deleteTrack).toHaveBeenCalledWith(7))
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() =>

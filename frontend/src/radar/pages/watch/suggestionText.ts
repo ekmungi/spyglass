@@ -33,7 +33,7 @@ export function decidedText(entity: WatchEntry, to: WatchStatus): string {
   return entity.status === 'active' ? `No longer watching ${entity.name}.` : `${entity.name} is a suggestion again.`
 }
 
-/** The toast after "Hide the rest for good". */
+/** The toast after "Dismiss all". */
 export function hiddenText(count: number): string {
   return `${count} ${count === 1 ? 'name' : 'names'} will not be suggested again.`
 }

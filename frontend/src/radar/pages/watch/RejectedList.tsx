@@ -25,18 +25,18 @@ export function RejectedList({ rejected, rows, change }: RejectedListProps) {
     <SectionRow id="watch-rejected" title={`Not of interest (${shown.length})`}>
       {shown.length > 0 ? (
         <>
-          <p className="r-meta rw-fold__lead">These are never suggested again. Take a name back to allow it.</p>
+          <p className="r-meta rw-fold__lead">These are never suggested again. Restore a name to allow it.</p>
           <div className="rw-chips">
             {shown.map((entity) => (
               <span key={entity.id} className="rw-chip rw-chip--rej">
                 <button
                   type="button"
                   className="rw-chip__main rw-chip__take"
-                  aria-label={`Take back ${entity.name}`}
+                  aria-label={`Restore ${entity.name}`}
                   onClick={() => change(entity, 'suggested', decidedText(entity, 'suggested'))}
                 >
                   <span className="rw-chip__name">{entity.name}</span>
-                  <span className="rw-chip__back">Take back</span>
+                  <span className="rw-chip__back">Restore</span>
                 </button>
               </span>
             ))}

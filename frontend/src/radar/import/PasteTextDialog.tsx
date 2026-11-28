@@ -52,7 +52,7 @@ export function PasteTextDialog({ open, onClose, onBack, onAdded }: ImportDialog
             Back
           </Button>
           <Button variant="primary" type="submit" form="r-paste-text" disabled={busy}>
-            {busy ? 'Adding…' : 'Add the text'}
+            {busy ? 'Adding…' : 'Add text'}
           </Button>
         </>
       }

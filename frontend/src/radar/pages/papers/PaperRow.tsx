@@ -9,10 +9,10 @@ import { formatAuthors } from './authors'
 
 export interface PaperRowProps {
   paper: PaperResult
-  /** The feed item this paper is (already, or after "Add to my feed"), or null when it is not in the feed. */
+  /** The feed item this paper is (already, or after "Add to feed"), or null when it is not in the feed. */
   itemId: number | null
   adding: boolean
-  /** A plain-language reason the last "Add to my feed" failed. */
+  /** A plain-language reason the last "Add to feed" failed. */
   addError: string | null
   onAdd: (paper: PaperResult) => void
 }
@@ -60,7 +60,7 @@ export function PaperRow({ paper, itemId, adding, addError, onAdd }: PaperRowPro
         )}
         {itemId === null ? (
           <Button variant="quiet" size="sm" disabled={adding} onClick={() => onAdd(paper)}>
-            {adding ? 'Adding…' : 'Add to my feed'}
+            {adding ? 'Adding…' : 'Add to feed'}
           </Button>
         ) : (
           <span className="r-meta rpp-added">{paper.item_id === null ? 'Added to your feed' : 'In your feed'}</span>

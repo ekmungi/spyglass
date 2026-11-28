@@ -1,4 +1,4 @@
-// AiSettingsLink: the "Open the AI settings" link shown beside a refusal that says no AI engine is
+// AiSettingsLink: the "Open AI engines" link shown beside a refusal that says no AI engine is
 // set up. Shared by the Discover pane and the watch review panel.
 import { buildHash, navigate, type Route } from '../../router'
 
@@ -16,7 +16,7 @@ export function AiSettingsLink({ onLeave }: { onLeave?: () => void }) {
         navigate(AI_SETTINGS)
       }}
     >
-      Open the AI settings
+      Open AI engines
     </a>
   )
 }

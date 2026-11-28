@@ -119,7 +119,7 @@ describe('File as…', () => {
     fireEvent.keyDown(note, { key: 'Enter', ctrlKey: true, isComposing: true })
     expect(screen.getByRole('dialog', { name: 'File as…' })).toBeInTheDocument()
     expect(writes()).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the queue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to queue' }))
     await waitFor(() => expect(writes()).toEqual([{ method: 'POST', path: '/items/101/file', body: { kind: 'resource', note: TWO_LINES } }]))
   })
 
@@ -154,12 +154,12 @@ describe('File as…', () => {
 })
 
 describe('waiting and filed', () => {
-  it('a queued item offers Remove from the queue and Change…', async () => {
+  it('a queued item offers Remove from queue and Change…', async () => {
     render(<FileButton itemId={101} filing="waiting" filed={null} />)
     fireEvent.click(screen.getByRole('button', { name: 'Waiting to be filed' }))
-    expect(screen.getByRole('menuitem', { name: 'Remove from the queue' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Remove from queue' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Change…' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from the queue' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from queue' }))
     expect(await screen.findByRole('button', { name: 'File in vault' })).toBeInTheDocument()
     expect(writes()).toEqual([{ method: 'DELETE', path: '/items/101/file', body: undefined }])
   })

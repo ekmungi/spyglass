@@ -70,7 +70,7 @@ export async function optimistic(id: number, patch: Patch, request: () => Promis
     setOverride(id, previous)
     toast(`${failure} ${errorMessage(error)}`, {
       tone: 'error',
-      action: { label: 'Retry', onClick: () => void optimistic(id, patch, request, failure) },
+      action: { label: 'Try again', onClick: () => void optimistic(id, patch, request, failure) },
     })
     return false
   }

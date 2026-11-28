@@ -3,7 +3,7 @@
 .rpr-panel {
   padding-top: var(--space-6);
 }
-/* "Show the other N projects" under the list. */
+/* "Show N more" under the list. */
 .rpr-more {
   margin-top: var(--space-2);
 }

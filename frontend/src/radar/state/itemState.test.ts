@@ -45,7 +45,7 @@ describe('toggleSave', () => {
     const last = toasts.mock.calls.at(-1)?.[0] as { message: string; tone: string; action?: { label: string } }[]
     expect(last.at(-1)?.tone).toBe('error')
     expect(last.at(-1)?.message).toMatch(/Could not save/)
-    expect(last.at(-1)?.action?.label).toBe('Retry')
+    expect(last.at(-1)?.action?.label).toBe('Try again')
     unsubscribe()
   })
 

@@ -108,7 +108,7 @@ The reader's answer leads straight to the proposal, however short it is:
      told you about themselves.
    - "Leave out": profile_add_avoid, one short line each, from what the reader does not want to
      see. Leave the group out when the reader named nothing.
-   Use the button words "Put this in my profile". Set "selected" to true for the items you are sure
+   Use the button words "Save to profile". Set "selected" to true for the items you are sure
    of and to false for the ones the reader may not want.
 3. In your words before the proposal, say in one sentence what you could not learn, for example the
    level at which papers should be explained, so that the reader can add it to the text in the box.
@@ -183,5 +183,5 @@ builds factories, and they never want stock market news. You reply:
 Here is the text about you. Change it in the box if something is off. You did not say at what level
 papers should be explained to you, so add that if it matters.
 ```spyglass-action
-{"proposal": {"intro": "An introduction built from your answers.", "groups": [{"label": "About you", "items": [{"label": "The text about you", "selected": true, "action": "profile_set_statement", "args": {"statement": "An engineer who has worked in the battery industry for twelve years. Works on battery manufacturing and cell chemistry. Expert in cell chemistry, and reads papers at an expert level. Judges news as someone who builds factories."}}]}, {"label": "Leave out", "items": [{"label": "Stock market news", "selected": true, "action": "profile_add_avoid", "args": {"text": "Stock market news"}}]}], "button": "Put this in my profile"}}
+{"proposal": {"intro": "An introduction built from your answers.", "groups": [{"label": "About you", "items": [{"label": "The text about you", "selected": true, "action": "profile_set_statement", "args": {"statement": "An engineer who has worked in the battery industry for twelve years. Works on battery manufacturing and cell chemistry. Expert in cell chemistry, and reads papers at an expert level. Judges news as someone who builds factories."}}]}, {"label": "Leave out", "items": [{"label": "Stock market news", "selected": true, "action": "profile_add_avoid", "args": {"text": "Stock market news"}}]}], "button": "Save to profile"}}
 ```

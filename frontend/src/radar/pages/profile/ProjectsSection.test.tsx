@@ -49,7 +49,7 @@ beforeEach(() => {
 })
 
 const line = (name: string) => screen.getByLabelText(`One line about ${name}`)
-const showOthers = () => fireEvent.click(screen.getByRole('button', { name: /^Show the other/ }))
+const showOthers = () => fireEvent.click(screen.getByRole('button', { name: /^Show \d+ more$/ }))
 
 describe('ProjectsSection', () => {
   it('explains what the AI sees and lists each project with its name and line', async () => {
@@ -152,7 +152,7 @@ describe('ProjectsSection folding', () => {
     expect(screen.getByText('2 of 3 shared with the AI')).toBeInTheDocument()
     expect(screen.getByText('Old prototype')).toBeInTheDocument()
     expect(screen.queryByText('Agent harness')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Show the other project' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show 1 more' })).toBeInTheDocument()
   })
 
   it('shows every project on request and folds back to the shared ones', async () => {
@@ -160,7 +160,7 @@ describe('ProjectsSection folding', () => {
     await screen.findByText('Imaging AI')
     showOthers()
     expect(screen.getByText('Agent harness')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the shared projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show shared only' }))
     expect(screen.queryByText('Agent harness')).not.toBeInTheDocument()
   })
 
@@ -170,7 +170,7 @@ describe('ProjectsSection folding', () => {
     await screen.findByText('Imaging AI')
     showOthers()
     fireEvent.change(line('Agent harness'), { target: { value: 'Tools' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the shared projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show shared only' }))
     expect(line('Agent harness')).toHaveValue('Tools')
     expect(screen.queryByText('Garden')).not.toBeInTheDocument()
     fireEvent.change(line('Agent harness'), { target: { value: '' } })
@@ -184,7 +184,7 @@ describe('ProjectsSection folding', () => {
     showOthers()
     fireEvent.change(line('Agent harness'), { target: { value: 'x' } })
     fireEvent.change(line('Agent harness'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the shared projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show shared only' }))
     expect(screen.queryByText('Agent harness')).not.toBeInTheDocument()
     expect(screen.queryByText('Garden')).not.toBeInTheDocument()
   })
@@ -198,7 +198,7 @@ describe('ProjectsSection folding', () => {
       fireEvent.change(line(name), { target: { value: 'x' } })
       fireEvent.change(line(name), { target: { value: '' } })
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the shared projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show shared only' }))
     expect(screen.queryByText('Agent harness')).not.toBeInTheDocument()
     expect(screen.queryByText('Garden')).not.toBeInTheDocument()
   })
@@ -208,7 +208,7 @@ describe('ProjectsSection folding', () => {
     render(<Page />)
     expect(await screen.findByText('No project has a line yet, so the AI sees none of them.')).toBeInTheDocument()
     expect(screen.getByText('0 of 3 shared with the AI')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show the other 3 projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show 3 more' }))
     expect(screen.queryByText('No project has a line yet, so the AI sees none of them.')).not.toBeInTheDocument()
     expect(line('Imaging AI')).toHaveValue('')
   })

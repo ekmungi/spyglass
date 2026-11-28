@@ -211,7 +211,7 @@ describe('ImportPage confirming a page', () => {
     expect(screen.queryByText(/This page was sent by/)).toBeNull()
   })
 
-  it('adds the page, then offers Open in Spyglass and Close this window', async () => {
+  it('adds the page, then offers Open in Spyglass and Close window', async () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     const closeSpy = vi.spyOn(window, 'close').mockImplementation(() => undefined)
     render(<ImportPage token={TOKEN} />)
@@ -221,7 +221,7 @@ describe('ImportPage confirming a page', () => {
     expect(api.acceptStagedImport).toHaveBeenCalledWith(TOKEN)
     fireEvent.click(screen.getByRole('button', { name: 'Open in Spyglass' }))
     expect(openSpy).toHaveBeenCalledWith(expect.stringMatching(/#\/item\/42$/), '_blank', 'noopener')
-    fireEvent.click(screen.getByRole('button', { name: 'Close this window' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close window' }))
     expect(closeSpy).toHaveBeenCalled()
   })
 

@@ -200,6 +200,13 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   page and the help item about the AI now point to their topics.
 
 ### Changed
+- **Buttons use standard words.** About fifty buttons, links and menu entries that were sentences or
+  used unusual words now use short standard ones, with the verb first. Examples: "Put the draft back"
+  is **Reset**, "Yes, delete it" is **Delete**, "Reload and drop my edits" is **Discard and reload**,
+  "Take back" is **Restore**, "Hide the rest for good" is **Dismiss all**, "Stop following" is
+  **Unfollow**, "Take me there" is **Open page**, "Strike" and "Keep" are **Exclude** and **Include**,
+  and every "Retry" is **Try again**. The button under an assistant's proposal follows the same rule,
+  for example **Add areas**, **Add sources**, **Save to profile** and **Apply changes**.
 - **Words.** The word "section" is now "area" (or "area of interest") and the word "topic" is now
   "detail" wherever you read them: the Feed's tabs and filters, the reader, the tooltips, the empty
   states, the assistants' panels, the Settings pages, the Help and the sample content. A followed search

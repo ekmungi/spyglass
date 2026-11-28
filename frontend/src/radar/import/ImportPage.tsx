@@ -44,7 +44,7 @@ function useIncomingPage(listening: boolean, onPage: (page: PageMessage, origin:
   }, [listening])
 }
 
-/** Close this window when a script opened it; otherwise there is nothing to close. */
+/** Close window when a script opened it; otherwise there is nothing to close. */
 function closeWindow(): void {
   window.close()
 }
@@ -174,7 +174,7 @@ export function ImportPage({ token, error }: { token?: string; error?: string })
         <p className="rim-lede">Added. It will be judged in the next collection.</p>
         <div className="rim-actions">
           <Button variant="primary" onClick={open}>Open in Spyglass</Button>
-          <Button variant="quiet" onClick={closeWindow}>Close this window</Button>
+          <Button variant="quiet" onClick={closeWindow}>Close window</Button>
         </div>
       </div>
     )
@@ -183,7 +183,7 @@ export function ImportPage({ token, error }: { token?: string; error?: string })
       <div role="status">
         <p className="rim-lede">Discarded. Nothing was added.</p>
         <div className="rim-actions">
-          <Button variant="quiet" onClick={closeWindow}>Close this window</Button>
+          <Button variant="quiet" onClick={closeWindow}>Close window</Button>
         </div>
       </div>
     )

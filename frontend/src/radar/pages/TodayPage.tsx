@@ -141,7 +141,7 @@ export function TodayPage({ day, active = true }: { day?: string; active?: boole
       <EmptyState
         title="No brief for that day"
         body="Spyglass did not compose a brief on that day."
-        action={<Button onClick={() => navigate({ name: 'today' })}>Go to the latest brief</Button>}
+        action={<Button onClick={() => navigate({ name: 'today' })}>Go to latest brief</Button>}
       />
     )
   } else body = <EmptyBrief onComposed={onComposed} />

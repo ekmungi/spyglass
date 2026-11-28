@@ -49,7 +49,7 @@ engine and the step before them is done. A source counts only when it serves one
    has none, and a short group of general outlets. It looks each one up and tests it before it offers
    it, which can take a few minutes. Each row shows the name of a source, its kind and the checks
    that passed, and you can change its name, its kind and the areas it is read for. Sources that
-   work but that the assistant does not recommend are folded under **More that passed the test**,
+   work but that the assistant does not recommend are folded under **More tested sources**,
    and the sites it could not read are listed at the end. A site that has no feed is named in the answer and is not offered. Switch the sources
    you want on and press the button under the list. You can also add a source yourself with **Add
    source** on the Following page. The step lists its two parts, your areas and the sources for them,
@@ -122,7 +122,7 @@ Newest first, the list is split by day: a heading reads "Today", "Yesterday", th
 date ("Tuesday 10 November"), with how many items that day holds. The heading of the day you are
 reading stays pinned under the bars as a tinted bar as you scroll. The headings are left out of the
 lists that are ordered by something other than time: items close in meaning, which you reach with
-**Show related in the Feed** in the reader's **More** menu, the items an assistant answer cited, and
+**Show related in Feed** in the reader's **More** menu, the items an assistant answer cited, and
 **Missed**. A line above such a list says what it is, and **Clear** returns to the whole Feed.
 
 **Missed.** If you were away for a few days, press **Missed** in the Feed. It lists the top and
@@ -169,7 +169,7 @@ which opens the assistant with that request.
 
 **Adding.** **Add area** opens a dialog with a name and "What you want to know about it", and the buttons
 **Add** and **Add and find sources**. **Add source** takes the address of a site or feed, finds the feed
-(**Find**, or **Try the address as a feed**), shows the name, asks "What is it for?" (tick areas, or
+(**Find**, or **Test as feed**), shows the name, asks "What is it for?" (tick areas, or
 **General (every area)**) and the kind, and adds it with **Add source**. Under **Or choose a ready-made
 source** it also offers Hacker News and community papers (Hugging Face), which start as general outlets.
 Removing one of these two removes only the source; the items it already collected stay.
@@ -204,7 +204,7 @@ bar at the bottom serves every tab. It saves the project lines together with the
 changes** undoes everything you have not saved. If a tab holds something that cannot be saved, the page
 opens that tab and says what to fix. If the profile was changed elsewhere since you opened the page, by an
 assistant or by a save that the service refused, Spyglass takes the stored profile in and keeps what you
-typed on top of it, so **Save profile** then works. **Reload and drop my edits**, shown after a refused
+typed on top of it, so **Save profile** then works. **Discard and reload**, shown after a refused
 save, drops what you typed on purpose. **Learned** only lists the titles that your saves, votes and links taught
 Spyglass. Changing the profile or the areas changes how everything is judged from the next collection
 onward. Edit them whenever your focus changes.
@@ -239,20 +239,20 @@ is in **Paused**, with the name of its group beside it, and a watched name is in
 **Paused** list is closed at first; open it and click a name to watch it again.
 
 Move your pointer over a chip, or tab to it, and a small button with three dots appears. Its menu
-holds **Details**, **Move to another group**, **See its items in the Feed** and **Remove**. **Details**
+holds **Details**, **Move to another group**, **Show in Feed** and **Remove**. **Details**
 shows why the name is on the list, its other spellings and its three latest items. **Remove**
 deletes the name, which pausing never does.
 
 **Groups.** You choose the order of the groups. The menu beside a group's name has **Move up** and
-**Move down**, and also **Pause this group**, **Rename group**, **Move all to another group** and
-**Remove this group**. Once you have moved a group, a new group goes last; until then every group,
+**Move down**, and also **Pause group**, **Rename group**, **Move all to another group** and
+**Remove group**. Once you have moved a group, a new group goes last; until then every group,
 a new one included, is in alphabetical order. Each group shows how many items it brought in this
 week ("6 items this week").
 
-**Pause this group** turns every name in the group's row grey where it is, as a click on each chip
+**Pause group** turns every name in the group's row grey where it is, as a click on each chip
 would, and nothing moves until your next visit. A message such as "Paused all 3 names in Labs."
 offers **Undo**, which watches again exactly the names the pause changed. When every name in the
-row is grey, the same menu offers **Watch this group again**, which watches the names in the row
+row is grey, the same menu offers **Resume group**, which watches the names in the row
 again, also with **Undo**. Names that were already in **Paused** when you opened the page stay
 paused.
 
@@ -270,14 +270,14 @@ starting.
 - **Click the cross** on a chip to say it is not of interest. The chip is struck through and stays
   until the next visit, and Spyglass never suggests that name again. Click the struck chip to take
   it back.
-- **Hide the rest for good** says the same for every suggestion you have not decided on, with one
+- **Dismiss all** says the same for every suggestion you have not decided on, with one
   **Undo** for all of them. That message stays for ten seconds.
 
 Names that a search for a subject found (see below) wait in their own row, "From your search", for
 30 days.
 
 **Not of interest.** This row, closed at first, shows every name you have marked not of interest. A name you
-strike on this visit joins it at once, while its chip stays struck in its row. Press **Take back**
+strike on this visit joins it at once, while its chip stays struck in its row. Press **Restore**
 on a name to allow it to be suggested again.
 
 To find who matters for a subject, press **Add**, then **Find who matters for a subject**. Spyglass
@@ -368,7 +368,7 @@ and your other settings, so **Today** shows "Set up Spyglass" with the AI step a
 **Reset everything** also deletes your settings, the engines you added and every key that Spyglass
 saved in the Windows credential store, and returns Spyglass to the state of its first start. A key that
 comes from the environment of your computer is not Spyglass's to remove; it stays, and the result says
-so. Pressing either button only opens a red box that repeats what will be deleted; **Yes, delete it**
+so. Pressing either button only opens a red box that repeats what will be deleted; **Delete**
 does it, and **Cancel** or Escape closes the box. Before anything is deleted Spyglass makes a backup
 of its database, named `before-reset-` and the time, in the `backups` folder of the data folder, and
 tells you the name. That file is never deleted, and if the backup cannot be made nothing is deleted. A
@@ -667,7 +667,7 @@ under the panel's title says so.
   of a row switches it on or off. A group can end with an empty row for an area, a line or a source
   of your own. Everything else is a chip. A chip
   that is on is part of the proposal. Press a chip to switch it off or on, then press the button
-  under the list, for example **Put this in my profile (2)**. Spyglass writes only the chips left on,
+  under the list, for example **Save to profile (2)**. Spyglass writes only the chips left on,
   and lists each step it took: what it did, and what it was about. A step it could not do says why.
   A proposal can be used once. Spyglass writes the whole text of a chip itself from the action it
   stands for, so a chip shows everything that choosing it does: the name, what it is for, its kind

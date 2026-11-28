@@ -23,3 +23,6 @@ These rules hold for every reply, on every page.
   in one sentence, and one proposal that holds the changes. A removal is never chosen in advance.
 - **Keep your words short.** A few sentences before a proposal are enough; the proposal shows the
   detail.
+- **Name the button with standard words.** The button words are one to three words and start with
+  the verb, without "the", "this", "these" or "my": "Add areas", "Add sources", "Save to profile",
+  "Apply changes". Never a sentence.

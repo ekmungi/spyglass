@@ -106,12 +106,12 @@ export function AssistantPanel({ surface }: { surface: Surface }) {
   /** Retry with the engine chosen now, so switching engine after a failure takes effect. */
   const retry = (key: string) => conversation.retry(key, { engine: engines.choice?.engine, model: engines.choice?.model ?? undefined })
 
-  /** Open the engine menu (used by "Choose another engine" after a no-credit failure). */
+  /** Open the engine menu (used by "Change engine" after a no-credit failure). */
   const openEngineList = () => {
     const control = engineRef.current?.querySelector('button')
     if (!control) return
     control.focus()
-    // Called from the click on "Choose another engine", so the menu is closed and this opens it.
+    // Called from the click on "Change engine", so the menu is closed and this opens it.
     if (control.getAttribute('aria-expanded') === 'false') control.click()
   }
 

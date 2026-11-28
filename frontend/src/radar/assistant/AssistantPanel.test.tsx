@@ -54,7 +54,7 @@ describe('AssistantPanel', () => {
     fireEvent.change(box, { target: { value: 'please fail now' } })
     fireEvent.keyDown(box, { key: 'Enter' })
     expect(await screen.findByText('The engine stopped responding (sample error).', {}, { timeout: 8000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   }, 15000)
 
   /** Serve the sample app, but answer every message with the given stream error. */
@@ -80,7 +80,7 @@ describe('AssistantPanel', () => {
     failWith('Provider returned error 402: this account has no credit left for openrouter')
     await ask()
     expect(await screen.findByText("This engine's account has no credit left.", {}, { timeout: 6000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Choose another engine' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change engine' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open Settings' })).toBeInTheDocument()
     const alert = screen.getByText("This engine's account has no credit left.").closest('[role="alert"]') as HTMLElement
     const details = within(alert).getByText('Details').closest('details') as HTMLElement
@@ -101,7 +101,7 @@ describe('AssistantPanel', () => {
     await screen.findByText("This engine's account has no credit left.", {}, { timeout: 6000 })
     const control = screen.getByRole('button', { name: /AI engine/ })
     const focus = vi.spyOn(control, 'focus')
-    fireEvent.click(screen.getByRole('button', { name: 'Choose another engine' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change engine' }))
     expect(focus).toHaveBeenCalled()
     // The menu is open, so the reader can pick another engine at once.
     expect(control).toHaveAttribute('aria-expanded', 'true')
@@ -114,7 +114,7 @@ describe('AssistantPanel', () => {
     failWith('The engine stopped responding.')
     await ask()
     expect(await screen.findByText('The engine stopped responding.', {}, { timeout: 6000 })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Choose another engine' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Change engine' })).toBeNull()
   }, 15000)
 
   it('preselects the first available engine when the saved one is unavailable', async () => {

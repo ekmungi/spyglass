@@ -110,7 +110,7 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, returnFocu
               }}
             />
             <Button type="submit" variant="secondary" disabled={finding || !address.trim()}>
-              {finding ? 'Looking…' : 'Find'}
+              {finding ? 'Finding…' : 'Find'}
             </Button>
           </div>
         </form>
@@ -119,7 +119,7 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, returnFocu
           {findProblem && <p className="r-error-text">{findProblem}</p>}
           {canTryAddress && (
             <Button variant="quiet" size="sm" onClick={finder.tryAddress}>
-              Try the address as a feed
+              Test as feed
             </Button>
           )}
           {choices.length > 0 && (

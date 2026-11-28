@@ -51,7 +51,7 @@ function sampleProposal(agent: string): AgentProposal {
     id,
     intro: 'These are example names, to show the shape of the answer. Select what you want.',
     groups,
-    button: agent === 'sources' ? 'Add to my sources' : 'Put this in my profile',
+    button: agent === 'sources' ? 'Add sources' : 'Save to profile',
     applied: false,
     applied_steps: [],
   }

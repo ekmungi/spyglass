@@ -101,7 +101,7 @@ export interface AgentProposal {
   id: number
   intro: string
   groups: ProposalGroup[]
-  /** The button's words without the count, such as "Add to the watch list". */
+  /** The button's words without the count, such as "Add to watch list". */
   button: string
   applied: boolean
   applied_steps: AgentStep[]

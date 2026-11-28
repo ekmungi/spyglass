@@ -48,7 +48,7 @@ describe('a chip with a tag and checks', () => {
 describe('a chip with more to read', () => {
   const text = 'text: A researcher and product manager with many years in healthcare technology.'
   const about = { index: 0, label: 'Write the text about you', detail: text, selected: true }
-  const more = (label: string) => screen.getByRole('button', { name: `What “${label}” would write` })
+  const more = (label: string) => screen.getByRole('button', { name: `Details of ${label}` })
 
   it('shows the words of the only item of a group unfolded, and folds them away at a click on the arrow', () => {
     render(<ProposalCard proposal={proposal([about])} onApply={vi.fn()} />)
@@ -90,7 +90,7 @@ describe('a chip without them', () => {
     expect(chip.querySelector('.r-prop__tag')).toBeNull()
     expect(chip.querySelector('.r-prop__checks')).toBeNull()
     // Nothing more to read, so no arrow beside it.
-    expect(screen.queryByRole('button', { name: /would write/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Details of/ })).toBeNull()
   })
 
   it('ignores a tag that is not text and checks that are not a list of text', () => {
@@ -120,7 +120,7 @@ describe('a row the reader can change', () => {
     ],
   }
   const withAdd = (items: Array<Record<string, unknown>>, add: Record<string, unknown>): AgentProposal => {
-    const clean = cleanProposal({ id: 2, intro: '', button: 'Add these areas', applied: false, applied_steps: [], groups: [{ label: 'Areas', items, add }] })
+    const clean = cleanProposal({ id: 2, intro: '', button: 'Add areas', applied: false, applied_steps: [], groups: [{ label: 'Areas', items, add }] })
     if (!clean) throw new Error('the test proposal was refused')
     return clean
   }
@@ -140,7 +140,7 @@ describe('a row the reader can change', () => {
     const box = screen.getByRole('textbox', { name: 'About you of Write the text about you' })
     expect(box).toHaveValue('I build batteries.')
     expect(screen.getByText('18 of 2,000 characters')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Put the draft back' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
     fireEvent.change(box, { target: { value: 'I design battery cells.' } })
     expect(screen.getByText('23 of 2,000 characters')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Add the sources (1)' }))
@@ -152,7 +152,7 @@ describe('a row the reader can change', () => {
     render(<ProposalCard proposal={proposal([statement])} onApply={onApply} />)
     const box = screen.getByRole('textbox', { name: 'About you of Write the text about you' })
     fireEvent.change(box, { target: { value: 'Something else.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Put the draft back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(box).toHaveValue('I build batteries.')
     fireEvent.click(screen.getByRole('button', { name: 'Add the sources (1)' }))
     await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [0], edits: {}, added: [] }))
@@ -186,12 +186,12 @@ describe('a row the reader can change', () => {
   it('counts a row of the reader once it has a name, and sends it with its group', async () => {
     const onApply = vi.fn().mockResolvedValue(answer)
     render(<ProposalCard proposal={withAdd([area], areaRow)} onApply={onApply} />)
-    expect(screen.getByRole('button', { name: 'Add these areas (1)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add areas (1)' })).toBeEnabled()
     fireEvent.change(screen.getByRole('textbox', { name: 'Add an area of your own' }), { target: { value: 'Battery recycling' } })
-    expect(screen.getByRole('button', { name: 'Add these areas (2)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add areas (2)' })).toBeEnabled()
     // A second empty row appears, so another area can follow.
     expect(screen.getAllByRole('textbox', { name: 'Add an area of your own' })).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Add these areas (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add areas (2)' }))
     await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [1], edits: {}, added: [{ group: 0, values: { label: 'Battery recycling' } }] }))
   })
 
@@ -206,7 +206,7 @@ describe('a row the reader can change', () => {
       fields: [{ key: 'name', label: 'Name', kind: 'line', value: name, limit: 200 }],
     })
     render(<ProposalCard proposal={proposal([source(0, 'agency', true), source(1, 'journal', false), source(2, 'trade', false)])} onApply={vi.fn()} />)
-    const fold = screen.getByText('More that passed the test (2)').closest('details') as HTMLElement
+    const fold = screen.getByText('More tested sources (2)').closest('details') as HTMLElement
     expect(fold).not.toHaveAttribute('open')
     expect(within(fold).getAllByRole('checkbox', { hidden: true })).toHaveLength(2)
     expect(screen.getByText('agency.example')).toBeInTheDocument()
@@ -235,7 +235,7 @@ describe('what a proposal says besides its items', () => {
     const clean = cleanProposal({
       id: 3,
       intro: '',
-      button: 'Add to my sources',
+      button: 'Add sources',
       applied: false,
       applied_steps: [],
       groups: [
@@ -254,15 +254,15 @@ describe('what a proposal says besides its items', () => {
     expect(screen.getByText('Spyglass found no feed it can read at the address that was tried.')).toBeInTheDocument()
     // The malformed entry is dropped, and the list adds nothing to the count.
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Add to my sources (1)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add sources (1)' })).toBeEnabled()
   })
 
   it('shows what follows an applied proposal under its steps, and nothing before it is applied', () => {
-    const after = <button type="button">Find sources for these areas</button>
+    const after = <button type="button">Find sources</button>
     const { rerender } = render(<ProposalCard proposal={withUnread()} after={after} onApply={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Find sources for these areas' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Find sources' })).toBeNull()
     rerender(<ProposalCard proposal={{ ...withUnread(), applied: true }} after={after} onApply={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Find sources for these areas' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Find sources' })).toBeInTheDocument()
   })
 })
 

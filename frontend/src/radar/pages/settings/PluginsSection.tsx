@@ -14,7 +14,7 @@ export interface PluginsSectionProps {
   focus?: string
 }
 
-/** The tab: the list of plug-ins, a connector's form open under its row, and the switched-off "Add a plug-in". */
+/** The tab: the list of plug-ins, a connector's form open under its row, and the switched-off "Add plug-in". */
 export function PluginsSection({ focus }: PluginsSectionProps) {
   const plugins = useLoad<PluginRow[]>((signal) => loadPlugins(signal))
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(focus ? [focus] : []))
@@ -64,7 +64,7 @@ export function PluginsSection({ focus }: PluginsSectionProps) {
       )}
       <div className="rpl-add">
         <Button variant="secondary" icon={<IconAdd />} disabled>
-          Add a plug-in
+          Add plug-in
         </Button>
         <span className="r-meta">{ADD_PLUGIN_NOTE}</span>
       </div>

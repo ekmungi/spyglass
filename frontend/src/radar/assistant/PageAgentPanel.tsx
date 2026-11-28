@@ -249,7 +249,7 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
               action={
                 // Already on Settings: show its AI engines tab; elsewhere: go to Settings.
                 page === 'settings' ? (
-                  <Button onClick={() => openAiEngines('settings')}>Go to AI engines</Button>
+                  <Button onClick={() => openAiEngines('settings')}>Open AI engines</Button>
                 ) : (
                   <Button onClick={() => openAiEngines(page)}>Open Settings</Button>
                 )

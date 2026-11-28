@@ -44,7 +44,7 @@ describe('EngineMenu control', () => {
     const props = setup({ engines: [ENGINES[2]], choice: null })
     expect(screen.queryByRole('button', { name: /AI engine/ })).toBeNull()
     expect(screen.getByText('No AI engine is set up.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Set one up' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
     expect(props.onSetUp).toHaveBeenCalled()
   })
 

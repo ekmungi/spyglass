@@ -1,5 +1,5 @@
 // ResetBlock: one reset of the Danger zone. A first click opens a red box that repeats what will be deleted;
-// only "Yes, delete it" calls the service. While it runs the box cannot be clicked twice, and afterwards the
+// only "Delete" calls the service. While it runs the box cannot be clicked twice, and afterwards the
 // block shows what was removed (ResetDone). Escape and Cancel close the box; the focus moves into it.
 import { useEffect, useRef, useState } from 'react'
 import { clearResourceCache } from '../../hooks/useResource'
@@ -41,7 +41,7 @@ export function ResetBlock({ kind, locked, onEngaged, onDone }: ResetBlockProps)
   const opener = useRef<HTMLButtonElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const close = useRef<HTMLButtonElement>(null)
-  // Set the moment "Yes, delete it" is clicked, before React redraws, so a second click can never send a second reset.
+  // Set the moment "Delete" is clicked, before React redraws, so a second click can never send a second reset.
   const sending = useRef(false)
   const giveFocusBack = useRef(false)
   const titleId = `reset-${kind.scope}-title`
@@ -153,7 +153,7 @@ export function ResetBlock({ kind, locked, onEngaged, onDone }: ResetBlockProps)
               )}
               <p className="rst-actions">
                 <Button className="rst-danger-btn" disabled={step.name === 'working'} onClick={() => void confirm()}>
-                  Yes, delete it
+                  Delete
                 </Button>
                 <Button ref={cancel} disabled={step.name === 'working'} onClick={closeBox}>
                   Cancel

@@ -90,9 +90,9 @@ describe('EngineItem custom server', () => {
     show({ ...base, id: 'custom-lab', label: 'Lab server', kind: 'custom', custom: true, base_url: 'http://10.0.0.5:8000/v1' }, vi.fn(), onRemoved)
     const card = screen.getByText('Lab server', { selector: '.rst-name' }).closest('.rst-card') as HTMLElement
     expect(card.querySelector('.rst-tile')).toHaveTextContent('LS')
-    fireEvent.click(within(card).getByRole('button', { name: 'Remove this server' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Remove server' }))
     expect(api.removeEngine).not.toHaveBeenCalled()
-    fireEvent.click(within(card).getByRole('button', { name: 'Click again to remove it and its key' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Confirm removal' }))
     await waitFor(() => expect(onRemoved).toHaveBeenCalledWith('custom-lab'))
   })
 })

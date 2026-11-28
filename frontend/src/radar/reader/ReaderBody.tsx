@@ -59,7 +59,7 @@ function Unavailable({ detail, onRefreshed }: { detail: ItemDetail; onRefreshed:
       {failed && <BringInHint url={detail.url} showOpen={false} />}
       <div className="r-reader-unavailable__actions">
         <Button variant="secondary" icon={<IconRetry size={14} />} onClick={retry} disabled={busy}>
-          {busy ? 'Trying again…' : failed ? 'Retry' : 'Make a readable copy'}
+          {busy ? 'Trying again…' : failed ? 'Try again' : 'Make a readable copy'}
         </Button>
         {original ? (
           <Button variant="quiet" icon={<IconOpenOriginal size={14} />} onClick={() => openExternal(original)}>

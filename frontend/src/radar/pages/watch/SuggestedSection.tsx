@@ -66,7 +66,7 @@ export function SuggestedSection({ rows, busyIds, change, changeMany }: Suggeste
       <div className="rw-foot">
         <span className="r-meta">{countLine(names)}</span>
         <Button variant="quiet" size="sm" disabled={undecided.length === 0} onClick={() => changeMany(undecided, 'rejected', hiddenText)}>
-          Hide the rest for good
+          Dismiss all
         </Button>
       </div>
     </SectionRow>

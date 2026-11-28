@@ -113,7 +113,7 @@ export function ProposalCard({
             {folded.length > 0 && (
               <details className="r-prop__fold">
                 <summary>
-                  {folded.every((item) => !item.checks?.includes(UNTESTED)) ? 'More that passed the test' : 'More sources'} ({folded.length})
+                  {folded.every((item) => !item.checks?.includes(UNTESTED)) ? 'More tested sources' : 'More sources'} ({folded.length})
                 </summary>
                 {folded.map(row)}
               </details>
@@ -145,7 +145,7 @@ export function ProposalCard({
       })}
       {locked ? (
         <>
-          <StepList steps={proposal.applied_steps} label="What was put in" />
+          <StepList steps={proposal.applied_steps} label="Changes made" />
           {note && <p className="r-prop__note">{note}</p>}
           {after}
         </>

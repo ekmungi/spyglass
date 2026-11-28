@@ -148,7 +148,7 @@ def test_the_following_file_offers_details_every_working_source_and_two_reviews(
     flat = " ".join(load_instructions(AGENTS["sources"]).split())
     for words in ("Ask no question first", "An area of interest is a broad field you want to follow",
                   'into the item\'s "options"', "never ask about them and never require one",
-                  "Put every feed that worked into the proposal", "More that passed the test",
+                  "Put every feed that worked into the proposal", "More tested sources",
                   "Never list further sources in your words", "at most 40 actions",
                   "### When the reader asks how you would improve the areas", "sources_area_stories",
                   "### When the reader asks how you would improve the sources"):

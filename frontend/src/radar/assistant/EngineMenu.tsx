@@ -82,7 +82,7 @@ export function EngineMenu(props: EngineMenuProps) {
       <p className="r-engine-menu r-engine-menu--none">
         <span>No AI engine is set up.</span>
         <Button variant="quiet" size="sm" onClick={onSetUp}>
-          Set one up
+          Set up
         </Button>
       </p>
     )

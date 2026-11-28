@@ -69,12 +69,12 @@ describe('PluginsSection', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(8)
   })
 
-  it('gives the heading no note and shows the fixed line and the switched-off Add a plug-in', async () => {
+  it('gives the heading no note and shows the fixed line and the switched-off Add plug-in', async () => {
     render(<PluginsSection />)
     const heading = await screen.findByRole('heading', { name: 'Plugins and tools' })
     expect(heading).toHaveTextContent(/^Plugins and tools$/)
     expect(screen.getByText(/Your sources themselves, such as a news site or a journal, are on the Following page\. One plug-in serves many sources/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add a plug-in' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add plug-in' })).toBeDisabled()
     expect(screen.getByText('Later: a plug-in from outside, such as a connector for PubMed or arXiv, or a search service with your own key.')).toBeInTheDocument()
   })
 

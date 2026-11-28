@@ -130,7 +130,7 @@ export async function queueItem(id: number, choice: FilingChoice = {}, options: 
     setOverride(id, previous)
     toast(`Could not add this to the filing queue. ${errorMessage(error)}`, {
       tone: 'error',
-      action: { label: 'Retry', onClick: () => void queueItem(id, choice, options) },
+      action: { label: 'Try again', onClick: () => void queueItem(id, choice, options) },
     })
     return false
   }
@@ -149,7 +149,7 @@ export async function unqueueItem(id: number, options: { quiet?: boolean } = {})
     setOverride(id, previous)
     toast(`Could not remove this from the filing queue. ${errorMessage(error)}`, {
       tone: 'error',
-      action: { label: 'Retry', onClick: () => void unqueueItem(id, options) },
+      action: { label: 'Try again', onClick: () => void unqueueItem(id, options) },
     })
     return false
   }

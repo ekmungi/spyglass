@@ -19,7 +19,7 @@ export function NoSectionsNote({ onLeave }: { onLeave?: () => void }) {
           navigate(FOLLOWING)
         }}
       >
-        Open the Following page
+        Open Following
       </a>
     </p>
   )

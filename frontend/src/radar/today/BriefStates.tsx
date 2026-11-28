@@ -20,7 +20,7 @@ export function CaughtUp({ filteredOut }: { filteredOut: number }) {
             navigate(feedRoute)
           }}
         >
-          {filteredOut > 0 ? 'See everything in the Feed' : 'Open the Feed'}
+          {filteredOut > 0 ? 'Show all in Feed' : 'Open Feed'}
         </a>
       </p>
     </footer>

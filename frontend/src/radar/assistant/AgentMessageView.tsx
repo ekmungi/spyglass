@@ -26,7 +26,7 @@ export function FilePill({ name, onRemove }: { name: string; onRemove?: () => vo
 
 /** The action that adds an area; an applied proposal that ran it is followed by the search for sources. */
 const ADD_AREA = 'profile_add_section'
-export const FIND_SOURCES_FOR_AREAS = 'Find sources for these areas'
+export const FIND_SOURCES_FOR_AREAS = 'Find sources'
 
 /**
  * The button under an applied proposal that added at least one area. It starts the search for sources

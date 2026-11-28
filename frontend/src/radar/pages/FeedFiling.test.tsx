@@ -1,5 +1,5 @@
 // Tests for the Feed's To file filter and view: the count on the chip, the Waiting group, File now
-// (success, no vault set, an empty queue) and See the request. The sample service stands in for the
+// (success, no vault set, an empty queue) and View request. The sample service stands in for the
 // real one; a wrapper records the calls and can make the service refuse.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -85,7 +85,7 @@ describe('the To file filter', () => {
     await waitFor(() => expect(screen.getAllByText(/Waiting to be filed/)).toHaveLength(2))
     expect(calls).toContain('GET /feed')
     expect(await screen.findByRole('button', { name: 'File now' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'See the request' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'View request' })).toBeInTheDocument()
   })
 
   it('says "1 item" for a queue of one', async () => {
@@ -135,17 +135,17 @@ describe('File now', () => {
   })
 })
 
-describe('See the request', () => {
+describe('View request', () => {
   it('shows the exact text and the vault without opening anything, and hides it again', async () => {
     await queue(101, 102)
     render(<FeedPage params={{ filing: 'waiting' }} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'See the request' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'View request' }))
     const box = await screen.findByLabelText('The request sent to Claude Code')
     expect(box).toHaveTextContent('2 items are waiting to be filed in this vault.')
     expect(box).toHaveTextContent('spyglass-file')
     expect(screen.getByText(/Opens in /)).toBeInTheDocument()
     expect(calls).not.toContain('POST /filing/open')
-    fireEvent.click(screen.getByRole('button', { name: 'See the request' }))
+    fireEvent.click(screen.getByRole('button', { name: 'View request' }))
     expect(screen.queryByLabelText('The request sent to Claude Code')).not.toBeInTheDocument()
   })
 })

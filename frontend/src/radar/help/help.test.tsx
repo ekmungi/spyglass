@@ -1,5 +1,5 @@
 // Tests for the How to page: the task data is well-formed, every target parses in the router,
-// search filters, a deep link opens its task, Take me there navigates, and the rail has Help.
+// search filters, a deep link opens its task, Open page navigates, and the rail has Help.
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HelpPage, NOT_SET_UP } from '../pages/HelpPage'
@@ -52,7 +52,7 @@ describe('task data', () => {
     }
   })
 
-  it('has a Take me there target that survives a round trip through the router', () => {
+  it('has a Open page target that survives a round trip through the router', () => {
     for (const task of HELP_TASKS) expect(parseHash(buildHash(task.target)), task.id).toEqual(task.target)
   })
 
@@ -154,7 +154,7 @@ describe('steps on the rebuilt pages', () => {
     expect(profile).toContain('Following')
     const next = findTask('edit-your-profile')?.next ?? ''
     expect(next).toContain('keeps what you typed')
-    expect(next).toContain('{{Reload and drop my edits}}')
+    expect(next).toContain('{{Discard and reload}}')
   })
 
   it('send the reader to the Following page, where areas, sources and the box of links sent in are', () => {
@@ -258,16 +258,16 @@ describe('HelpPage', () => {
     expect(screen.getByText(/What Spyglass does next/)).toBeInTheDocument()
   })
 
-  it('opens a task on click and Take me there navigates to its screen', () => {
+  it('opens a task on click and Open page navigates to its screen', () => {
     render(<HelpPage />)
     fireEvent.click(screen.getByRole('button', { name: /Follow a paper search/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Take me there' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open page' }))
     expect(currentRoute()).toEqual({ name: 'following' })
   })
 
   it('takes the Saved task to the Feed with the Saved filter on', () => {
     render(<HelpPage task="save-for-later" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Take me there' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open page' }))
     expect(currentRoute()).toEqual({ name: 'feed', params: { saved: 'true' } })
   })
 })

@@ -65,7 +65,7 @@ export function Masthead({ brief, days, latestDay, onAsk, askRef, unopenedDays =
               navigate({ name: 'today' })
             }}
           >
-            Go to the latest
+            Go to latest
           </a>
         </p>
       )}

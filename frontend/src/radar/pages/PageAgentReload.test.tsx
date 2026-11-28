@@ -107,7 +107,7 @@ describe('the Following page beside its assistant', () => {
     const more = aView()
     more.unassigned = [...more.unassigned, aSource({ id: 20, name: 'Environment | The Guardian' })]
     followingApi.loadFollowing.mockResolvedValue(more)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the watch list (2)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to watch list (2)' }))
     expect(await screen.findByText('2 areas · 5 sources')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Not yet assigned' })).getByText('Environment | The Guardian')).toBeInTheDocument()
   })

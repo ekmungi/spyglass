@@ -51,7 +51,7 @@ export function MessageView({
   onChooseEngine?: () => void
   /** Opens "Open in Claude Code" with "File into a project"; offered under an answer about the reader's projects. */
   onFileItem?: () => void
-  /** Present for the conversation about the feed: citations become links, with "Show these in the Feed". */
+  /** Present for the conversation about the feed: citations become links, with "Show in Feed". */
   feed?: FeedCitations
 }) {
   if (message.role === 'user') {
@@ -86,7 +86,7 @@ export function MessageView({
           <div className="r-msg__nocredit-actions">
             {onChooseEngine && (
               <Button variant="quiet" size="sm" onClick={onChooseEngine}>
-                Choose another engine
+                Change engine
               </Button>
             )}
             <Button variant="quiet" size="sm" onClick={() => navigate({ name: 'settings' })}>
@@ -116,7 +116,7 @@ export function MessageView({
           )}
           {feed && cited.length > 0 && (
             <Button variant="quiet" size="sm" onClick={() => feed.showInFeed(cited)}>
-              Show these in the Feed
+              Show in Feed
             </Button>
           )}
           {message.content && isDraft && (
@@ -131,7 +131,7 @@ export function MessageView({
           )}
           {(message.status === 'error' || message.status === 'stopped') && message.request && (
             <Button variant="quiet" size="sm" onClick={() => onRetry(message.key)}>
-              Retry
+              Try again
             </Button>
           )}
         </div>

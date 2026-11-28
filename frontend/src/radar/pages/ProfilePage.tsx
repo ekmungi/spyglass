@@ -324,7 +324,7 @@ export default function ProfilePage() {
         </div>
         {stale && (
           <Button variant="secondary" disabled={saving} onClick={reloadStale}>
-            Reload and drop my edits
+            Discard and reload
           </Button>
         )}
         <Button variant="quiet" disabled={!changed || saving} onClick={discard}>

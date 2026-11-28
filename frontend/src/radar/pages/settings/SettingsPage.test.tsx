@@ -176,16 +176,16 @@ describe('AI engines', () => {
   it('adds a custom server and removes one after a second click', async () => {
     render(<SettingsPage />)
     openTab('AI engines')
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a custom server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add custom server' }))
     fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'Office Box' } })
     fireEvent.change(screen.getByLabelText('Server address'), { target: { value: 'http://10.0.0.9:8000/v1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add server' }))
     await waitFor(() => expect(api.configureEngine).toHaveBeenCalledWith('custom-office-box', { base_url: 'http://10.0.0.9:8000/v1', label: 'Office Box' }))
 
     api.removeEngine.mockResolvedValue(null)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove this server' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove server' })[0])
     expect(api.removeEngine).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: /Click again to remove/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirm removal/ }))
     await waitFor(() => expect(api.removeEngine).toHaveBeenCalledWith('custom-lab'))
   })
 
@@ -659,7 +659,7 @@ describe('The list of AI engines', () => {
     expect(await screen.findByText('Lab box', { selector: '.rst-name' })).toBeInTheDocument()
     expect(within(cardOf('Lab box')).getByLabelText('Server address for Lab box')).toHaveValue('http://10.0.0.5/v1')
     expect(within(cardOf('Lab box')).getByText('The server did not answer.')).toBeInTheDocument()
-    expect(within(cardOf('Lab box')).getByRole('button', { name: 'Remove this server' })).toBeInTheDocument()
+    expect(within(cardOf('Lab box')).getByRole('button', { name: 'Remove server' })).toBeInTheDocument()
   })
 })
 

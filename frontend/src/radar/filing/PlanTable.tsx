@@ -115,17 +115,17 @@ export function PlanTable({ rows, onApproved }: PlanTableProps) {
                     {row.decision === 'approved' ? (
                       <span className="r-meta">Approved</span>
                     ) : (
-                      <Tooltip label={isStruck ? 'Keep' : 'Strike'}>
+                      <Tooltip label={isStruck ? 'Include' : 'Exclude'}>
                         <Button
                           variant="quiet"
                           size="sm"
                           className="r-filing__strike"
                           icon={isStruck ? <IconUndo size={14} /> : <IconRemove size={14} />}
                           aria-pressed={isStruck}
-                          aria-label={`${isStruck ? 'Keep' : 'Strike'} ${row.headline}`}
+                          aria-label={`${isStruck ? 'Include' : 'Exclude'} ${row.headline}`}
                           onClick={() => toggle(row.id)}
                         >
-                          <span className="r-filing__strike-text">{isStruck ? 'Keep' : 'Strike'}</span>
+                          <span className="r-filing__strike-text">{isStruck ? 'Include' : 'Exclude'}</span>
                         </Button>
                       </Tooltip>
                     )}

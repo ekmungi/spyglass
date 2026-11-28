@@ -92,7 +92,7 @@ export function ProjectsSection({ projects }: ProjectsSectionProps) {
               touched.release()
             }}
           >
-            {showAll ? 'Show only the shared projects' : others === 1 ? 'Show the other project' : `Show the other ${others} projects`}
+            {showAll ? 'Show shared only' : `Show ${others} more`}
           </Button>
         )}
       </>

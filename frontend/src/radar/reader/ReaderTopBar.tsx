@@ -1,7 +1,7 @@
 // ReaderTopBar: the reader's bar of icon buttons, from left to right: Back; previous and next story
 // with the count; the thumbs; Save; File in vault; the chat icon; open the original page; copy the
 // link; the other sources; narrower and wider text (and a paper's PDF/Text switch); and More with
-// "Open in Claude Code…", "Follow subjects from this article" and "Show related in the Feed".
+// "Open in Claude Code…", "Follow subjects from this article" and "Show related in Feed".
 // Back and the walk through the list are there before the item has loaded and when it fails to open.
 // Every tooltip opens downwards, because the bar sits at the top of the window.
 import { useState } from 'react'
@@ -132,7 +132,7 @@ function BarActions({ detail, showPdf, onTogglePdf }: ReaderTopBarProps) {
   const moreItems: MenuItem[] = [
     { id: 'claude', label: 'Open in Claude Code…', onSelect: () => openClaudeDialog({ itemId: detail.id }) },
     { id: 'follow', label: 'Follow subjects from this article', onSelect: () => setFollowing(true) },
-    { id: 'related', label: 'Show related in the Feed', onSelect: () => navigate({ name: 'feed', params: { related_item: String(detail.id) } }) },
+    { id: 'related', label: 'Show related in Feed', onSelect: () => navigate({ name: 'feed', params: { related_item: String(detail.id) } }) },
   ]
 
   return (
@@ -149,7 +149,7 @@ function BarActions({ detail, showPdf, onTogglePdf }: ReaderTopBarProps) {
           </>
         )}
         {(original || hasOtherSources) && <Separator />}
-        {original && <IconButton label="Open the original page" icon={<IconOpenOriginal size={18} />} onClick={() => openExternal(original)} tooltipSide="bottom" />}
+        {original && <IconButton label="Open original page" icon={<IconOpenOriginal size={18} />} onClick={() => openExternal(original)} tooltipSide="bottom" />}
         {original && <CopyLinkButton url={original} />}
         {hasOtherSources && <OtherSources detail={detail} />}
         <Separator />

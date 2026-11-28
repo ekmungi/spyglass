@@ -157,7 +157,7 @@ describe('WatchPage layout', () => {
     api.getWatch.mockResolvedValue({ categories: [], suggested: [], rejected: [], sections: [] })
     renderPage()
     expect(await screen.findByText('Nothing on your watch list yet')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Add something to watch' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to watch list' }))
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Find who matters for a subject/ })).toBeInTheDocument()
   })
 })
@@ -315,7 +315,7 @@ describe('Watching chips', () => {
   it("offers Details, Move to another group, See its items and Remove in a chip's menu", async () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'More actions for Alpha Scopes' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Details', 'Move to another group…', 'See its items in the Feed', 'Remove…'])
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Details', 'Move to another group…', 'Show in Feed', 'Remove…'])
   })
 
   it('shows the reason and the latest items in Details, above the form that edits the name', async () => {
@@ -366,10 +366,10 @@ describe('Watching chips', () => {
     expect(api.getWatch).toHaveBeenCalledTimes(1)
   })
 
-  it('opens the Feed searched for the name from "See its items in the Feed"', async () => {
+  it('opens the Feed searched for the name from "Show in Feed"', async () => {
     window.history.replaceState(null, '', '/#/watch')
     renderPage()
-    await chooseFromChipMenu('Alpha Scopes', 'See its items in the Feed')
+    await chooseFromChipMenu('Alpha Scopes', 'Show in Feed')
     expect(window.location.hash).toBe('#/feed?q=Alpha+Scopes')
   })
 })
@@ -416,7 +416,7 @@ describe('the Add dialog', () => {
     fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: 'agents' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }))
     expect(await within(dialog).findByText(reason)).toBeInTheDocument()
-    const link = within(dialog).getByRole('link', { name: 'Open the AI settings' })
+    const link = within(dialog).getByRole('link', { name: 'Open AI engines' })
     expect(link).toHaveAttribute('href', '#/settings?section=engines')
     fireEvent.click(link)
     expect(window.location.hash).toBe('#/settings?section=engines')

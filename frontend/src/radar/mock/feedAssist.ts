@@ -91,7 +91,7 @@ export function feedTurn(body: Pick<SendMessageBody, 'content' | 'action'>): { t
     return { text: `The items that matter most this week:\n\n${lines.join('\n')}`, retrieved }
   }
   const lines = shown.map((item) => `- ${item.headline} ${cite(item)}`)
-  return { text: `Your feed has ${picked.length} close ${picked.length === 1 ? 'item' : 'items'}. The nearest ${shown.length === 1 ? 'is' : 'are'}:\n\n${lines.join('\n')}\n\nUse "Show these in the Feed" below to see them as a list.`, retrieved }
+  return { text: `Your feed has ${picked.length} close ${picked.length === 1 ? 'item' : 'items'}. The nearest ${shown.length === 1 ? 'is' : 'are'}:\n\n${lines.join('\n')}\n\nUse "Show in Feed" below to see them as a list.`, retrieved }
 }
 
 /** Remember what a feed turn retrieved, and return everything the thread has retrieved so far. */

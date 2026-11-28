@@ -1,4 +1,4 @@
-// CopyLinkButton: the reader bar's "Copy the link". After a copy the icon becomes a tick and the
+// CopyLinkButton: the reader bar's "Copy link". After a copy the icon becomes a tick and the
 // tooltip shows "Link copied" for two seconds; a failed copy says so in a toast.
 import { useEffect, useState } from 'react'
 import { IconButton, IconCopyLink, IconSelected, toast } from '../ui'
@@ -31,7 +31,7 @@ export function CopyLinkButton({ url }: { url: string }) {
   return (
     <span className={`r-copylink${copied ? ' is-copied' : ''}`}>
       <IconButton
-        label={copied ? 'Link copied' : 'Copy the link'}
+        label={copied ? 'Link copied' : 'Copy link'}
         icon={copied ? <IconSelected size={18} /> : <IconCopyLink size={18} />}
         tooltipSide="bottom"
         onClick={() => void copy()}

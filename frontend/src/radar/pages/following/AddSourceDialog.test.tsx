@@ -117,7 +117,7 @@ describe('AddSourceDialog', () => {
     const dialog = open()
     await find(dialog)
     expect(await within(dialog).findByText('That page does not point to a feed.')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Try the address as a feed' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Test as feed' }))
     expect(await within(dialog).findByText(/Spyglass checks the address when you add it/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add source' }))
     await waitFor(() => expect(api.addSource).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://example.org/clinical' })))

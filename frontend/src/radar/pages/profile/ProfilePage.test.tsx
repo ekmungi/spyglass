@@ -263,7 +263,7 @@ describe('ProfilePage tabs', () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
     fireEvent.click(tab(/^Your projects/))
-    fireEvent.click(await screen.findByRole('button', { name: 'Show the other 3 projects' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 3 more' }))
     fireEvent.change(screen.getByLabelText('One line about Garden'), { target: { value: 'My vegetable beds.' } })
     fireEvent.click(tab(/^Leave out/))
     fireEvent.click(tab(/^Your projects/))
@@ -281,10 +281,10 @@ describe('ProfilePage tabs', () => {
     expect(await screen.findByText('2 of 5 shared with the AI')).toBeVisible()
     expect(screen.getByLabelText('One line about Imaging AI')).toBeVisible()
     expect(screen.queryByLabelText('One line about Garden')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show the other 3 projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show 3 more' }))
     expect(screen.getByLabelText('One line about Garden')).toBeVisible()
     expect(screen.getByLabelText('One line about Reading list')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Show only the shared projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show shared only' }))
     expect(screen.queryByLabelText('One line about Garden')).not.toBeInTheDocument()
   })
 
@@ -295,7 +295,7 @@ describe('ProfilePage tabs', () => {
     fireEvent.click(tab(/^Your projects/))
     expect(await screen.findByText('No project has a line yet, so the AI sees none of them.')).toBeVisible()
     expect(screen.getByText('0 of 5 shared with the AI')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Show the other 5 projects' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show 5 more' })).toBeVisible()
   })
 })
 
@@ -303,7 +303,7 @@ describe('ProfilePage projects and the one Save bar', () => {
   /** Open Your projects, list every project and write a line about Garden. */
   async function writeGardenLine() {
     fireEvent.click(tab(/^Your projects/))
-    fireEvent.click(await screen.findByRole('button', { name: 'Show the other 3 projects' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 3 more' }))
     fireEvent.change(screen.getByLabelText('One line about Garden'), { target: { value: 'My vegetable beds.' } })
   }
 
@@ -476,9 +476,9 @@ describe('ProfilePage projects and the one Save bar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
     await screen.findByText(/changed elsewhere, so it was not saved/)
     await waitFor(() => expect(statementBox()).toHaveValue('My typed text.'))
-    fireEvent.click(screen.getByRole('button', { name: 'Reload and drop my edits' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard and reload' }))
     await waitFor(() => expect(statementBox()).toHaveValue('Written elsewhere.'))
-    expect(screen.queryByRole('button', { name: 'Reload and drop my edits' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Discard and reload' })).toBeNull()
     expect(screen.queryByText(/not saved/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled()
   })
@@ -490,7 +490,7 @@ describe('ProfilePage projects and the one Save bar', () => {
     fireEvent.change(statementBox(), { target: { value: 'Kept.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
     await screen.findByText(/Your profile was not saved/)
-    expect(screen.queryByRole('button', { name: 'Reload and drop my edits' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Discard and reload' })).toBeNull()
   })
 
   it('warns before the tab is closed while only a projects line is unsaved', async () => {

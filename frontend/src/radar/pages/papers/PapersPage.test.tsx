@@ -83,7 +83,7 @@ describe('PapersPage', () => {
     render(<PapersPage />)
     fireEvent.change(searchBox(), { target: { value: 'polyps' } })
     fireEvent.click(screen.getByRole('button', { name: 'Find papers' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to my feed' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to feed' }))
     await waitFor(() => expect(api.captureLink).toHaveBeenCalledWith({ url: 'https://arxiv.org/abs/2610.00001' }))
     expect(await screen.findByText('Added to your feed')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '#/item/77')
@@ -95,9 +95,9 @@ describe('PapersPage', () => {
     render(<PapersPage />)
     fireEvent.change(searchBox(), { target: { value: 'polyps' } })
     fireEvent.click(screen.getByRole('button', { name: 'Find papers' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to my feed' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to feed' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Spyglass could not fetch that page.')
-    expect(screen.getByRole('button', { name: 'Add to my feed' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add to feed' })).toBeEnabled()
   })
 
   it('keeps the last result when the reader leaves the page and comes back', async () => {

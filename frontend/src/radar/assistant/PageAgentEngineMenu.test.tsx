@@ -59,14 +59,14 @@ describe('the engine menu in the header of a page assistant', () => {
 
   it('says that no engine is set up and leads to Settings, AI engines', async () => {
     renderPanel('profile', { engines: () => [ENGINES[2]] })
-    fireEvent.click(await screen.findByRole('button', { name: 'Set one up' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up' }))
     expect(window.location.hash).toBe('#/settings?section=engines')
   })
 
   it('asks Settings to show its AI engines tab when the page is Settings itself', async () => {
     window.history.replaceState(null, '', '/#/settings')
     renderPanel('settings', { engines: () => [ENGINES[2]] })
-    fireEvent.click(await screen.findByRole('button', { name: 'Set one up' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up' }))
     expect(getPageAgentState().settingsTab?.tab).toBe('engines')
   })
 

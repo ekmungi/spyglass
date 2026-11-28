@@ -59,7 +59,7 @@ describe('GroupHeading week count', () => {
 describe('GroupHeading menu', () => {
   it('offers pause, Move up and Move down, and the renaming and removing actions', () => {
     renderHeading()
-    expect(menuLabels()).toEqual(['Pause this group', 'Move up', 'Move down', 'Rename group…', 'Move all to another group…', 'Remove this group…'])
+    expect(menuLabels()).toEqual(['Pause group', 'Move up', 'Move down', 'Rename group…', 'Move all to another group…', 'Remove group…'])
   })
 
   it('sends up and down', () => {
@@ -83,8 +83,8 @@ describe('GroupHeading menu', () => {
 
   it('offers to watch the group again when none of its names is watched now', () => {
     const onAction = renderHeading({}, { paused: true })
-    expect(menuLabels()[0]).toBe('Watch this group again')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Watch this group again' }))
+    expect(menuLabels()[0]).toBe('Resume group')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Resume group' }))
     expect(onAction).toHaveBeenCalledWith('resume')
   })
 })

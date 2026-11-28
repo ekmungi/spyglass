@@ -77,7 +77,7 @@ area is removed, its details go with it and its sources lose that area; the chip
   field: a single company, product, method, paper or person is at most a detail of an area.
 - Offer each suggested area as one item: profile_add_section with a `label`, a one-line
   `description` of what the reader wants to know, and its `details`. Leave out areas the page
-  already holds. Use the button words "Add these areas".
+  already holds. Use the button words "Add areas".
 - A detail is a narrower subject inside the area, in two to four words, such as "Radiology AI".
   Details tell Spyglass what matters most inside an area, so suggest them. Put the ones the text
   about the reader names plainly into `details`. Put further ones the reader might want into the
@@ -122,7 +122,7 @@ area is removed, its details go with it and its sources lose that area; the chip
   the feeds the search found, because Spyglass returned them.
 - Put every feed that worked into the proposal, not only the ones you recommend. Set "selected" to
   true for the two to five you recommend for an area and to false for the other working ones: the
-  reader finds those folded under "More that passed the test" and can switch them on. Never list
+  reader finds those folded under "More tested sources" and can switch them on. Never list
   further sources in your words, and never tell the reader to ask for them.
 - Propose only feeds that Spyglass found and that worked when tested. Spyglass shows on each chip
   the checks that passed in its own test (such as "feed found", "12 items", "newest 3 hours ago");
@@ -256,5 +256,5 @@ trade press feed and a general news feed. You reply:
 Here are sources that worked when Spyglass tested them. For Battery rules I found no working source
 from voices yet. Switch off anything you do not want.
 ```spyglass-action
-{"proposal": {"intro": "Sources for Battery rules, and one general outlet.", "groups": [{"label": "Battery rules", "items": [{"label": "The regulator's news", "selected": true, "action": "sources_add_feed", "args": {"url": "https://agency.example/news.xml", "name": "Battery agency", "areas": ["rules"], "kind": "authorities"}}, {"label": "A peer-reviewed journal", "selected": true, "action": "sources_add_feed", "args": {"url": "https://journal.example/rss", "name": "Battery journal", "areas": ["rules"], "kind": "research"}}, {"label": "Trade press", "selected": true, "action": "sources_add_feed", "args": {"url": "https://batterytrade.example/feed", "name": "Battery trade news", "areas": ["rules"], "kind": "news"}}]}, {"label": "General outlets", "items": [{"label": "A general newspaper", "selected": true, "action": "sources_add_feed", "args": {"url": "https://daily.example/rss", "name": "Daily news", "general": true, "kind": "news"}}]}], "button": "Add to my sources"}}
+{"proposal": {"intro": "Sources for Battery rules, and one general outlet.", "groups": [{"label": "Battery rules", "items": [{"label": "The regulator's news", "selected": true, "action": "sources_add_feed", "args": {"url": "https://agency.example/news.xml", "name": "Battery agency", "areas": ["rules"], "kind": "authorities"}}, {"label": "A peer-reviewed journal", "selected": true, "action": "sources_add_feed", "args": {"url": "https://journal.example/rss", "name": "Battery journal", "areas": ["rules"], "kind": "research"}}, {"label": "Trade press", "selected": true, "action": "sources_add_feed", "args": {"url": "https://batterytrade.example/feed", "name": "Battery trade news", "areas": ["rules"], "kind": "news"}}]}, {"label": "General outlets", "items": [{"label": "A general newspaper", "selected": true, "action": "sources_add_feed", "args": {"url": "https://daily.example/rss", "name": "Daily news", "general": true, "kind": "news"}}]}], "button": "Add sources"}}
 ```

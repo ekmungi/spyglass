@@ -55,7 +55,7 @@ describe('Watch page in sample mode', () => {
     const first = render(<WatchPage />)
     const suggested = await screen.findByRole('region', { name: 'Suggested this month' }, { timeout: 4000 })
     fireEvent.click(within(suggested).getByRole('button', { name: 'Not of interest: Quill Robotics' }))
-    const takeBack = within(suggested).getByRole('button', { name: 'Take back Quill Robotics' })
+    const takeBack = within(suggested).getByRole('button', { name: 'Restore Quill Robotics' })
     await waitFor(() => expect(takeBack.closest('.rw-chip')).not.toHaveAttribute('aria-busy'), { timeout: 4000 })
     expect(screen.getByText('Not of interest (2)')).toBeInTheDocument()
     first.unmount()

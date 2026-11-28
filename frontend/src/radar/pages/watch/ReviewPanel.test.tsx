@@ -95,7 +95,7 @@ describe('Review with AI', () => {
     )
     expect(await screen.findByText('Paused 1, removed 1')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: 'Undo removal' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(api.restoreWatchGroup).toHaveBeenCalledWith(removed))
   })
 
@@ -117,7 +117,7 @@ describe('Review with AI', () => {
         merge_groups: [{ from: 'Regulators', to: 'Agencies' }],
       }),
     )
-    expect(screen.queryByRole('button', { name: 'Undo removal' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
   })
 
   it('says when the review is the basic one and when nothing needs changing', async () => {
@@ -148,7 +148,7 @@ describe('Review with AI', () => {
     renderPage()
     const panel = await openReview()
     expect(await within(panel).findByText(reason)).toBeInTheDocument()
-    const link = within(panel).getByRole('link', { name: 'Open the AI settings' })
+    const link = within(panel).getByRole('link', { name: 'Open AI engines' })
     expect(link).toHaveAttribute('href', '#/settings?section=engines')
     fireEvent.click(link)
     expect(window.location.hash).toBe('#/settings?section=engines')
@@ -160,7 +160,7 @@ describe('Review with AI', () => {
     renderPage()
     const panel = await openReview()
     expect(await within(panel).findByRole('alert')).toBeInTheDocument()
-    expect(within(panel).queryByRole('link', { name: 'Open the AI settings' })).toBeNull()
+    expect(within(panel).queryByRole('link', { name: 'Open AI engines' })).toBeNull()
   })
 
   it('keeps the panel open and shows the refusal when applying fails', async () => {

@@ -43,7 +43,7 @@ export function FileDialog({ open, onClose, onBack, onAdded }: ImportDialogProps
             Back
           </Button>
           <Button variant="primary" type="submit" form="r-add-file" disabled={busy}>
-            {busy ? 'Adding…' : 'Add the file'}
+            {busy ? 'Adding…' : 'Add file'}
           </Button>
         </>
       }

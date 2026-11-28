@@ -70,7 +70,7 @@ const shownGroups = () =>
 describe('group actions', () => {
   it('pauses a group in place: the row and its chips stay and look paused, and Undo watches them again', async () => {
     renderPage()
-    await chooseFromGroupMenu('Imaging AI', 'Pause this group')
+    await chooseFromGroupMenu('Imaging AI', 'Pause group')
     await waitFor(() => expect(api.patchWatchGroup).toHaveBeenCalledWith({ category: 'Imaging AI', action: 'pause', ids: [1, 2] }))
     expect(await screen.findByText('Paused all 2 names in Imaging AI.')).toBeInTheDocument()
     // Nothing moves before the next visit: the row stays where it was, its chips grey, the Paused list as it was.
@@ -91,7 +91,7 @@ describe('group actions', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'Alpha Scopes' }))
     await screen.findByText(/^Paused Alpha Scopes\./)
     fireEvent.click(screen.getByRole('button', { name: 'Actions for the group Imaging AI' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause this group' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause group' }))
     await waitFor(() => expect(api.patchWatchGroup).toHaveBeenCalledWith({ category: 'Imaging AI', action: 'pause', ids: [2] }))
     await screen.findByText('Paused all 2 names in Imaging AI.')
 
@@ -102,7 +102,7 @@ describe('group actions', () => {
 
     // A late Undo does nothing to a name the reader has switched since.
     fireEvent.click(screen.getByRole('button', { name: 'Actions for the group Imaging AI' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause this group' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause group' }))
     await screen.findByText('Paused all 2 names in Imaging AI.')
     fireEvent.click(within(group).getByRole('button', { name: 'Zeta Vision' }))
     await screen.findByText(/^Watching Zeta Vision again\./)
@@ -122,8 +122,8 @@ describe('group actions', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'Zeta Vision' }))
     await waitFor(() => expect(within(group).queryAllByRole('button', { pressed: true })).toHaveLength(0))
     fireEvent.click(screen.getByRole('button', { name: 'Actions for the group Imaging AI' }))
-    expect(screen.queryByRole('menuitem', { name: 'Pause this group' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Watch this group again' }))
+    expect(screen.queryByRole('menuitem', { name: 'Pause group' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Resume group' }))
     // Beta Optics was paused before this visit and waits in the Paused list; it is not resumed.
     await waitFor(() => expect(api.patchWatchGroup).toHaveBeenCalledWith({ category: 'Imaging AI', action: 'resume', ids: [1, 2] }))
     expect(await screen.findByText('Watching all 2 names in Imaging AI again.')).toBeInTheDocument()
@@ -255,7 +255,7 @@ describe('group actions', () => {
     api.patchWatchGroup.mockResolvedValue({ ...after, removed })
     api.restoreWatchGroup.mockResolvedValue({ ...register(), restored: 2 })
     renderPage()
-    await chooseFromGroupMenu('Imaging AI', 'Remove this group…')
+    await chooseFromGroupMenu('Imaging AI', 'Remove group…')
     const dialog = screen.getByRole('dialog', { name: 'Remove Imaging AI?' })
     expect(within(dialog).getByText(/all 2 names in this group/)).toBeInTheDocument()
     expect(api.patchWatchGroup).not.toHaveBeenCalled()
@@ -273,7 +273,7 @@ describe('group actions', () => {
   it('puts the looks back and reports a failed group pause in a toast', async () => {
     api.patchWatchGroup.mockRejectedValue(new ApiError('Spyglass is not reachable.', { status: 0, kind: 'network', path: '/watch/groups' }))
     renderPage()
-    await chooseFromGroupMenu('Imaging AI', 'Pause this group')
+    await chooseFromGroupMenu('Imaging AI', 'Pause group')
     expect(await screen.findByText('Spyglass is not reachable.')).toBeInTheDocument()
     const group = screen.getByRole('group', { name: 'Imaging AI' })
     expect(within(group).getAllByRole('button', { pressed: true })).toHaveLength(2)

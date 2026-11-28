@@ -402,7 +402,7 @@ describe('PageAgentPanel without an AI engine', () => {
     await waitFor(() => expect(screen.queryByText('No assistant is set up yet')).toBeNull())
   })
 
-  it('says "Open Settings" on another page and "Go to AI engines" on the Settings page', async () => {
+  it('says "Open Settings" on another page and "Open AI engines" on the Settings page', async () => {
     serveAgents({ messages: refuse })
     const first = render(<PageAgentPanel page="sources" />)
     await screen.findByLabelText('Message the assistant')
@@ -412,7 +412,7 @@ describe('PageAgentPanel without an AI engine', () => {
     render(<PageAgentPanel page="settings" />)
     await screen.findByLabelText('Message the assistant')
     say('hello')
-    expect(await screen.findByRole('button', { name: 'Go to AI engines' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Open AI engines' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Open Settings' })).toBeNull()
   })
 })
@@ -428,7 +428,7 @@ describe('PageAgentPanel proposals', () => {
     expect(within(feeds).getByRole('button', { name: 'FDA press announcements' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(feeds).getByRole('button', { name: 'FDA medical device recalls' })).toHaveAttribute('aria-pressed', 'false')
     expect(within(screen.getByRole('group', { name: 'Subjects to watch' })).getByRole('button', { name: '510(k) clearance' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Add to the watch list (2)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add to watch list (2)' })).toBeEnabled()
   })
 
   it('switches a chip on and off and the count follows', async () => {
@@ -437,11 +437,11 @@ describe('PageAgentPanel proposals', () => {
     const chip = await screen.findByRole('button', { name: 'FDA medical device recalls' })
     fireEvent.click(chip)
     expect(chip).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Add to the watch list (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add to watch list (3)' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'FDA press announcements' }))
     fireEvent.click(screen.getByRole('button', { name: '510(k) clearance' }))
     fireEvent.click(chip)
-    expect(screen.getByRole('button', { name: 'Add to the watch list (0)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add to watch list (0)' })).toBeDisabled()
   })
 
   it('applies only the chosen indexes, then locks the chips and shows the steps, with no button', async () => {
@@ -456,11 +456,11 @@ describe('PageAgentPanel proposals', () => {
     render(<PageAgentPanel page="sources" />)
     fireEvent.click(await screen.findByRole('button', { name: 'FDA medical device recalls' }))
     fireEvent.click(screen.getByRole('button', { name: '510(k) clearance' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the watch list (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to watch list (2)' }))
     expect(await screen.findByText('Added 2 feeds')).toBeInTheDocument()
     expect(seen).toEqual([[0, 1]])
     expect(service.calls).toContain('POST /agents/proposals/7/apply')
-    expect(screen.queryByRole('button', { name: /Add to the watch list/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Add to watch list/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'FDA press announcements' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'FDA medical device recalls' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('The feeds are in the list.')).toBeInTheDocument()
@@ -470,14 +470,14 @@ describe('PageAgentPanel proposals', () => {
     withProposal({ applied: true, applied_steps: [aStep({ label: 'Added 1 feed', detail: 'FDA press announcements' })] })
     render(<PageAgentPanel page="sources" />)
     expect(await screen.findByText('Added 1 feed')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Add to the watch list/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Add to watch list/ })).toBeNull()
     for (const chip of within(screen.getByRole('group', { name: 'Feeds to read' })).getAllByRole('button')) expect(chip).toBeDisabled()
   })
 
   it('sends exactly one apply request when the button is pressed twice within one tick', async () => {
     const service = serveAgents({ thread: aThread('sources', [aMessage({ proposal: aProposal() })]) })
     render(<PageAgentPanel page="sources" />)
-    const button = await screen.findByRole('button', { name: 'Add to the watch list (2)' })
+    const button = await screen.findByRole('button', { name: 'Add to watch list (2)' })
     act(() => {
       button.click()
       button.click()
@@ -493,9 +493,9 @@ describe('PageAgentPanel proposals', () => {
       return json({ detail: 'That feed could not be added right now.' }, 422)
     })
     render(<PageAgentPanel page="sources" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the watch list (2)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to watch list (2)' }))
     expect(await screen.findByText('That feed could not be added right now.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add to the watch list (2)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add to watch list (2)' })).toBeEnabled()
   })
 })
 
@@ -536,11 +536,11 @@ describe('PageAgentPanel and the page beside it', () => {
       messages: () => sse([{ type: 'step', step: aStep() }, { type: 'done', message_id: 9 }]),
     })
     render(<PageAgentPanel page="sources" />)
-    await screen.findByRole('button', { name: 'Add to the watch list (2)' })
+    await screen.findByRole('button', { name: 'Add to watch list (2)' })
     say('add it')
     await waitFor(() => expect(notify).toHaveBeenCalledWith('sources'))
     notify.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the watch list (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to watch list (2)' }))
     await waitFor(() => expect(notify).toHaveBeenCalledWith('sources'))
   })
 

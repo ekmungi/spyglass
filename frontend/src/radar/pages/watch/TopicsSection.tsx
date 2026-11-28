@@ -76,7 +76,7 @@ export function TopicsSection({ refreshToken = 0, onFollow }: TopicsSectionProps
   const menuFor = (track: Track): MenuItem[] => [
     { id: 'edit', label: 'Edit', onSelect: () => setEditing(track) },
     { id: 'pause', label: track.active ? 'Pause' : 'Resume', hint: track.active ? 'Stop checking for now' : undefined, onSelect: () => void pauseOrResume(track) },
-    { id: 'stop', label: 'Stop following', onSelect: () => void stop(track) },
+    { id: 'stop', label: 'Unfollow', onSelect: () => void stop(track) },
   ]
 
   const tracks = data ?? []

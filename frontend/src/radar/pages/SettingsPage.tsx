@@ -61,7 +61,7 @@ export default function SettingsPage() {
   // An address that names a part (from a link on another page) opens the tab that holds it. This is
   // done while rendering, by comparing with the address seen last time, so no extra render is needed.
   const [seenSection, setSeenSection] = useState(section)
-  // The assistant's "Go to AI engines" asks for a tab; each request has its own token, so it works even
+  // The assistant's "Open AI engines" asks for a tab; each request has its own token, so it works even
   // when the address already names that tab and the reader has moved to another one.
   const tabRequest = usePageAgentState().settingsTab
   const [seenRequest, setSeenRequest] = useState(tabRequest?.token ?? 0)

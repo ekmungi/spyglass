@@ -223,21 +223,21 @@ describe('the icon bar', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     renderBar()
-    expect(tipOf(screen.getByRole('button', { name: 'Copy the link' }))).toBe('Copy the link')
-    fireEvent.click(screen.getByRole('button', { name: 'Copy the link' }))
+    expect(tipOf(screen.getByRole('button', { name: 'Copy link' }))).toBe('Copy link')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
     await act(async () => undefined)
     expect(writeText).toHaveBeenCalledWith('https://example.org/a')
     expect(tipOf(screen.getByRole('button', { name: 'Link copied' }))).toBe('Link copied')
     act(() => vi.advanceTimersByTime(1999))
     expect(tipOf(screen.getByRole('button', { name: 'Link copied' }))).toBe('Link copied')
     act(() => vi.advanceTimersByTime(1))
-    expect(tipOf(screen.getByRole('button', { name: 'Copy the link' }))).toBe('Copy the link')
+    expect(tipOf(screen.getByRole('button', { name: 'Copy link' }))).toBe('Copy link')
   })
 
   it('opens the original page from its icon button', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     renderBar()
-    fireEvent.click(screen.getByRole('button', { name: 'Open the original page' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open original page' }))
     expect(open).toHaveBeenCalledWith('https://example.org/a', '_blank', 'noopener,noreferrer')
   })
 
@@ -297,9 +297,9 @@ describe('the icon bar', () => {
 })
 
 describe('the More menu', () => {
-  it('holds exactly Open in Claude Code…, Follow subjects from this article and Show related in the Feed', () => {
+  it('holds exactly Open in Claude Code…, Follow subjects from this article and Show related in Feed', () => {
     renderBar()
-    expect(moreEntries()).toEqual(['Open in Claude Code…', 'Follow subjects from this article', 'Show related in the Feed'])
+    expect(moreEntries()).toEqual(['Open in Claude Code…', 'Follow subjects from this article', 'Show related in Feed'])
   })
 
   it('opens the Claude Code dialog for this item', () => {
@@ -319,11 +319,11 @@ describe('the More menu', () => {
     await waitFor(() => expect(api.suggestTracksForItem).toHaveBeenCalledWith(42, expect.anything()))
   })
 
-  it('opens the Feed on the neighbours of this item from Show related in the Feed', () => {
+  it('opens the Feed on the neighbours of this item from Show related in Feed', () => {
     window.history.replaceState(null, '', '/#/item/42')
     renderBar()
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Show related in the Feed' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show related in Feed' }))
     expect(window.location.hash).toBe('#/feed?related_item=42')
   })
 })

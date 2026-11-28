@@ -210,7 +210,7 @@
 
 /* The plan. It is a table when its column is at least 900px wide; below that each proposal is a
    compact block (container query on the wrapper, so the assistant panel narrowing the Feed counts):
-     headline .................. Strike
+     headline .................. Exclude
      resource note  Papers / Medicine
      20261112_Sample_Pap…Rules.md          [Project]
    A struck row dims and its text is crossed out, both as colour transitions. */
@@ -262,7 +262,7 @@
 .r-filing__none {
   color: var(--faint);
 }
-/* In the table the Strike button shows its word, so its tooltip is not needed. */
+/* In the table the Exclude button shows its word, so its tooltip is not needed. */
 .r-filing__c-act .r-tip__bubble {
   display: none;
 }
@@ -330,7 +330,7 @@
     grid-area: act;
     align-self: start;
   }
-  /* The Strike control becomes an icon with its tooltip. */
+  /* The Exclude control becomes an icon with its tooltip. */
   .r-filing__strike-text {
     display: none;
   }

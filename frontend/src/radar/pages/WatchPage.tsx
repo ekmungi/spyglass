@@ -217,7 +217,7 @@ export default function WatchPage() {
     replace(registerOf(result))
     setReviewing(false)
     toast(describeApplied(result.applied), {
-      action: result.removed.length > 0 ? { label: 'Undo removal', onClick: () => void restore(result.removed) } : undefined,
+      action: result.removed.length > 0 ? { label: 'Undo', onClick: () => void restore(result.removed) } : undefined,
     })
   }
 
@@ -228,7 +228,7 @@ export default function WatchPage() {
   const menuFor = (entry: WatchEntry, group: string): MenuItem[] => [
     { id: 'details', label: 'Details', onSelect: () => openDetails(entry, group) },
     { id: 'move', label: 'Move to another group…', onSelect: () => setDialog({ kind: 'move', entry, group }) },
-    { id: 'items', label: 'See its items in the Feed', onSelect: () => navigate({ name: 'feed', params: { q: entry.name } }) },
+    { id: 'items', label: 'Show in Feed', onSelect: () => navigate({ name: 'feed', params: { q: entry.name } }) },
     { id: 'remove', label: 'Remove…', onSelect: () => setDialog({ kind: 'remove', entry }) },
   ]
 
@@ -275,7 +275,7 @@ export default function WatchPage() {
         <EmptyState
           title="Nothing on your watch list yet"
           body="Use Add to find who matters for a subject, follow a subject, or add a name yourself."
-          action={<Button onClick={() => setAdding('choose')}>Add something to watch</Button>}
+          action={<Button onClick={() => setAdding('choose')}>Add to watch list</Button>}
         />
       )}
 

@@ -23,7 +23,7 @@ export function HelpPage({ task }: { task?: string }) {
   const [openId, setOpenId] = useState<string | null>(namedId)
   const named = findTask(task)
   const missing = named !== undefined && !isAvailable(named, filingOn) && filingState === false
-  // A new address (for example a Take me there link from elsewhere) opens the task it names.
+  // A new address (for example a Open page link from elsewhere) opens the task it names.
   const [seen, setSeen] = useState(task)
   if (seen !== task) {
     setSeen(task)

@@ -12,7 +12,7 @@ export interface HelpTask {
   steps: string[]
   /** One sentence on what Spyglass does next, stated as a mechanism. */
   next: string
-  /** The screen (and state, where the router allows) the "Take me there" button opens. */
+  /** The screen (and state, where the router allows) the "Open page" button opens. */
   target: Route
   /** Extra words the search also matches. */
   keywords?: string[]
