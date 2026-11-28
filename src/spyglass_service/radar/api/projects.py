@@ -8,6 +8,9 @@
 
 Reading a folder follows fixed rules and uses no AI model (`radar.project_scan`). Only
 /projects/ask sends anything to a model, and only for a folder whose signs are unclear.
+
+Every address here reads or writes on the reader's own disk, so each one is refused for a request
+that a browser marks as coming from any other origin, a page on another local port included.
 """
 
 import logging
@@ -18,14 +21,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session
 
 from spyglass_service.radar import project_ask, project_review, project_scan, projects, usage
-from spyglass_service.radar.api.same_site import refuse_cross_site
+from spyglass_service.radar.api.importer import same_origin_only
 from spyglass_service.radar.assist import threads
 from spyglass_service.radar.setup_state import setup_state
 from spyglass_service.request_guards import require_json
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-_GUARDS = [Depends(refuse_cross_site), Depends(require_json)]
+_GUARDS = [Depends(same_origin_only), Depends(require_json)]
 
 
 class ProjectEntry(BaseModel):
@@ -75,7 +78,7 @@ def _scan(folder: str) -> project_scan.Scan:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.get("/projects", dependencies=[Depends(refuse_cross_site)])
+@router.get("/projects", dependencies=[Depends(same_origin_only)])
 def get_projects(request: Request) -> dict:
     """The kept projects with the folder they may come from."""
     with Session(request.app.state.engine) as session:

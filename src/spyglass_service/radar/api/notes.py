@@ -6,6 +6,9 @@
   POST /items/{id}/note    {project?} -> {"name", "path", "project"}; writes one new file
 
 The service builds the file's name and path itself; a request cannot name a file or a folder.
+
+Every address here reads or writes on the reader's own disk, so each one is refused for a request
+that a browser marks as coming from any other origin, a page on another local port included.
 """
 
 import logging
@@ -15,12 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session
 
 from spyglass_service.radar import saved_notes
-from spyglass_service.radar.api.same_site import refuse_cross_site
+from spyglass_service.radar.api.importer import same_origin_only
 from spyglass_service.request_guards import require_json
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-_GUARDS = [Depends(refuse_cross_site), Depends(require_json)]
+_GUARDS = [Depends(same_origin_only), Depends(require_json)]
 
 
 class FolderBody(BaseModel):
@@ -44,7 +47,7 @@ def _refuse(exc: saved_notes.NoteError) -> HTTPException:
     return HTTPException(status_code=exc.status, detail=str(exc))
 
 
-@router.get("/notes/folder", dependencies=[Depends(refuse_cross_site)])
+@router.get("/notes/folder", dependencies=[Depends(same_origin_only)])
 def get_notes_folder(request: Request) -> dict:
     """The folder for saved notes and whether it exists now."""
     with Session(request.app.state.engine) as session:
@@ -61,7 +64,7 @@ def put_notes_folder(body: FolderBody, request: Request) -> dict:
             raise _refuse(exc) from exc
 
 
-@router.get("/items/{item_id}/note", dependencies=[Depends(refuse_cross_site)])
+@router.get("/items/{item_id}/note", dependencies=[Depends(same_origin_only)])
 def get_note_preview(item_id: int, request: Request) -> dict:
     """What "Save note" would write for this story; nothing is written."""
     with Session(request.app.state.engine) as session:

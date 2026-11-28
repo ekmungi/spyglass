@@ -290,3 +290,15 @@ def test_text_from_the_web_cannot_plant_active_content_in_a_note(env):
     # The reader's own note is theirs and is written as typed; the link to the story stays a link.
     assert "Useful for the Garden redesign.\nCheck the price." in body
     assert "[Read the story](https://example.org/soil-sensors)" in body
+
+
+def test_a_page_on_another_local_port_cannot_choose_the_folder_or_save_a_note(env, tmp_path):
+    engine, folder, item_id = env
+    client = client_for(engine, tmp_path)
+    headers = {"sec-fetch-site": "same-site"}
+    assert client.get("/api/radar/notes/folder", headers=headers).status_code == 403
+    assert client.put("/api/radar/notes/folder", json={"folder": str(folder)}, headers=headers).status_code == 403
+    assert client.get(f"/api/radar/items/{item_id}/note", headers=headers).status_code == 403
+    assert client.post(f"/api/radar/items/{item_id}/note", json={}, headers=headers).status_code == 403
+    assert client.get("/api/radar/notes/folder", headers={"sec-fetch-site": "same-origin"}).status_code == 200
+    assert list(folder.iterdir()) == []
