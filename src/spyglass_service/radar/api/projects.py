@@ -117,7 +117,7 @@ def put_review(body: ReviewBody, request: Request) -> dict:
         try:
             kept = project_review.checked_kept(scan, body.holds, [e.model_dump() for e in body.kept])
             projects.store_review(session, folder=scan.folder, holds=body.holds, kept=kept,
-                                  ignored=body.ignored)
+                                  ignored=body.ignored, listed=project_review.listed_keys(scan))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return project_review.overview(session)

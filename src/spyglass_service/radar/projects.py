@@ -35,6 +35,14 @@ FOLDER_MAX = 1024
 SHORT_NAME = 3
 
 
+def name_key(name: object) -> str:
+    """The key two names are compared by: the name as it would be stored, without regard to case.
+
+    A folder named with two spaces in a row is stored with one, so both must give the same key.
+    """
+    return clean_line(name, NAME_MAX + 1).casefold()
+
+
 def _entry(raw: object) -> dict | None:
     """A stored project as a clean dict, or None when it has no usable name."""
     if not isinstance(raw, dict) or not isinstance(raw.get("name"), str) or not raw["name"].strip():
@@ -90,7 +98,7 @@ def cleaned_projects(entries: object) -> list[dict]:
         if not name:
             raise ValueError("Each project needs a name.")
         if len(name) > NAME_MAX:
-            raise ValueError(f"A project name can be at most {NAME_MAX} characters.")
+            raise ValueError(f"The project name {clean_line(name, 40)} is longer than {NAME_MAX} characters.")
         if len(description) > DESCRIPTION_MAX:
             raise ValueError(f"A description can be at most {DESCRIPTION_MAX} characters.")
         if name.casefold() in names:
@@ -129,19 +137,22 @@ def save_project_directory(session: Session, entries: list[dict], *,
         ignored = [n for n in doc["ignored"] if n.casefold() not in names]
         if doc["holds"] == SEVERAL:
             ignored += [n for n in removed if n.casefold() not in {i.casefold() for i in ignored}]
-        doc = {**doc, "projects": kept, "ignored": ignored[:MAX_IGNORED]}
+        # When the list is full, the names ignored longest ago make room for the newest.
+        doc = {**doc, "projects": kept, "ignored": ignored[-MAX_IGNORED:]}
     _store(session, doc)
     return kept
 
 
 def store_review(session: Session, *, folder: str, holds: str, kept: list[dict],
-                 ignored: list[str]) -> None:
+                 ignored: list[str], listed: set[str] | None = None) -> None:
     """Store what the reader kept on the review screen.
 
     `kept` are the ticked rows ({"name", "description", "has_note"}) and `ignored` the names of
     the unticked ones. Projects typed by hand stay unless a kept row has their name, which then
     becomes a project from the folder. In the same folder a project from the folder that is not
     kept leaves the list; projects from another, earlier folder stay and count as typed by hand.
+    `listed` holds the keys of the folders the review showed when the folder has more than it
+    lists; a project from the folder that was not shown then stays as it is.
     Raises ValueError, storing nothing, when the result is not a valid list.
     """
     if holds not in (SEVERAL, ONE):
@@ -149,13 +160,22 @@ def store_review(session: Session, *, folder: str, holds: str, kept: list[dict],
     doc = load(session)
     same_folder = same_path(doc["folder"], folder)
     rows = [{**row, "from_folder": True} for row in kept]
-    names = {str(r.get("name", "")).strip().casefold() for r in rows}
-    stay = [{**p, "from_folder": False, "has_note": False} for p in doc["projects"]
-            if p["name"].casefold() not in names and not (same_folder and p["from_folder"])]
+    names = {name_key(r.get("name", "")) for r in rows}
+    stay: list[dict] = []
+    for project in doc["projects"]:
+        key = name_key(project["name"])
+        if key in names:
+            continue
+        if same_folder and project["from_folder"]:
+            # Shown and not kept: it leaves. Not shown, because the list was cut: it stays.
+            if holds == SEVERAL and listed is not None and key not in listed:
+                stay.append(project)
+            continue
+        stay.append({**project, "from_folder": False, "has_note": False})
     projects = cleaned_projects(stay + rows)
     left_out = [clean_line(n, NAME_MAX) for n in ignored if isinstance(n, str)]
     _store(session, {"folder": folder, "holds": holds, "projects": projects,
-                     "ignored": [n for n in left_out if n and n.casefold() not in names][:MAX_IGNORED]
+                     "ignored": [n for n in left_out if n and name_key(n) not in names][-MAX_IGNORED:]
                      if holds == SEVERAL else []})
 
 

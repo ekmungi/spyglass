@@ -254,7 +254,7 @@ def test_a_story_reports_its_saved_note_beside_the_readers_own_note(env):
 
 @pytest.mark.parametrize(("text", "expected"), [
     ("Plain words, 34% less: fine.", "Plain words, 34% less: fine."),
-    ("![x](https://evil.example/p.png)", "!\\[x\\](https://evil.example/p.png)"),
+    ("![x](https://evil.example/p.png)", "!\\[x\\](https\\://evil.example/p.png)"),
     ("![[Secret note]] and [[link|alias]]", "!\\[\\[Secret note\\]\\] and \\[\\[link\\|alias\\]\\]"),
     ("<img src=x onerror=alert(1)>", "\\<img src=x onerror=alert(1)>"),
     ("```dataviewjs\ncode\n```", "\\`\\`\\`dataviewjs\ncode\n\\`\\`\\`"),

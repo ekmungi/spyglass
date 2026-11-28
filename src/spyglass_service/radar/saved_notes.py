@@ -48,6 +48,11 @@ _LINK_BREAKERS = set("[]|#^")
 # Characters that start markup in a notes program wherever they stand: a backslash escape, code,
 # HTML, a link or an embed, a tag or a heading, a table, a code fence or strike-through, and math.
 _MARKUP = re.compile(r"([\\`<\[\]#|~$])")
+# What a notes program turns into a link as it stands: the start of an address ("https:", "mailto:",
+# "obsidian:"), "www." and the "@" of a mail address.
+_ADDRESS = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]{1,20}:(?=//)|\bmailto:|\bwww\.|@")
+# A percent sign that is followed by another one.
+_COMMENT = re.compile(r"%(?=%)")
 # A quote or a call-out starts with ">" at the beginning of a line.
 _LINE_QUOTE = re.compile(r"^(\s*)>", re.MULTILINE)
 
@@ -138,7 +143,11 @@ def plain_words(text: str) -> str:
     block, HTML, comment or math can come out of it.
     """
     escaped = _MARKUP.sub(r"\\\1", text)
-    return _LINE_QUOTE.sub(r"\1\\>", escaped).replace("%%", "%\\%")
+    escaped = _LINE_QUOTE.sub(r"\1\\>", escaped)
+    # A web address, a mail address or "www." would be turned into a link as it stands.
+    escaped = _ADDRESS.sub(lambda m: m.group(0).replace(":", "\\:").replace(".", "\\.").replace("@", "\\@"), escaped)
+    # Two percent signs open a hidden comment: no two may stand side by side.
+    return _COMMENT.sub("%\\\\", escaped)
 
 
 def _quoted(value: object) -> str:
@@ -178,7 +187,8 @@ def note_text(item: dict, *, user_note: str | None, project: dict | None, day: d
     head.append("---")
     parts = ["\n".join(head), f"# {plain_words(title)}"]
     if shown:
-        parts.append(f"Related project: {shown}.")
+        # A link is written as it is; a plain name is the name of a folder and is written as plain words.
+        parts.append(f"Related project: {shown if shown.startswith('[[') else plain_words(shown)}.")
     what = plain_words(clean_text(item.get("what"), TEXT_MAX))
     if what:
         parts.append(f"## Summary\n\n{what}")
@@ -261,17 +271,27 @@ def save_note(session: Session, item_id: int, project: object = None, today: dat
         raise NoteError("Spyglass cannot find the folder for saved notes. Choose it again in Settings.")
     folder = Path(state["folder"])
     day = today or datetime.now().date()
-    text = note_text(item, user_note=user_note, project=kept, day=day)
+    data = note_text(item, user_note=user_note, project=kept, day=day).encode("utf-8")
     for copy in range(1, MAX_COPIES + 1):
         target = folder / note_name(folder, item.get("title"), day, copy)
         try:
             # "x" fails when the file exists, so a note is never written over another file.
-            with open(target, "x", encoding="utf-8", newline="\n") as handle:
-                handle.write(text)
+            handle = open(target, "xb")  # noqa: SIM115 -- closed below; a failed write must remove the file
         except FileExistsError:
             continue
         except OSError:
+            logger.warning("a note could not be created in the folder for saved notes")
+            raise NoteError("Spyglass could not write the note into the folder for saved notes.") from None
+        try:
+            with handle:
+                handle.write(data)
+        except OSError:
+            # Only the file this call created a moment ago is removed, so no half-written note stays.
             logger.warning("a note could not be written into the folder for saved notes")
+            try:
+                target.unlink()
+            except OSError:
+                logger.warning("a half-written note could not be removed")
             raise NoteError("Spyglass could not write the note into the folder for saved notes.") from None
         return _remember(session, item_id, target, kept)
     raise NoteError("There are already many notes with this name. Rename or move some of them first.")

@@ -34,6 +34,8 @@ NOTE_ENDING = ".md"
 NOTE_NAMES = ("readme", "index", "_index", "about", "overview", "project")
 # The properties of a note that hold a description, in this order.
 DESCRIPTION_KEYS = ("description", "summary", "about")
+# Most folder names one listing returns for the Profile tab (names only, nothing is opened).
+MAX_FOLDER_NAMES = 5_000
 # Most names of each kind handed to the AI check.
 MAX_NAMES = 100
 # Windows marks a file that the cloud service keeps online only; opening it would download it.
@@ -119,7 +121,8 @@ def first_paragraph(text: str) -> str:
         if block and _NOT_TEXT.match(line):
             break
         block.append(line)
-    plain = _WIKI_LINK.sub(lambda m: m.group(2), " ".join(block))
+    # Cut before the patterns run: on a long run of brackets they would take seconds.
+    plain = _WIKI_LINK.sub(lambda m: m.group(2), " ".join(block)[: 4 * DESCRIPTION_MAX])
     plain = _MARKS.sub("", _LINK.sub(lambda m: m.group(1), plain))
     return clean_line(plain, DESCRIPTION_MAX)
 
@@ -132,16 +135,26 @@ def _is_link(path: Path) -> bool:
         return True
 
 
+def _plain_name(name: str) -> bool:
+    """False for a name that cannot be written as UTF-8 (a broken character pair on disk)."""
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _entries(folder: Path) -> tuple[list[Path], list[Path]]:
     """The visible folders and files directly inside `folder`, each sorted by name.
 
-    Names that start with a dot and links are left out. An entry that cannot be read is skipped.
+    Names that start with a dot, names that are not valid text and links are left out. An entry
+    that cannot be read is skipped.
     Raises OSError when the folder itself cannot be listed.
     """
     folders: list[Path] = []
     files: list[Path] = []
     for entry in folder.iterdir():
-        if entry.name.startswith(".") or _is_link(entry):
+        if entry.name.startswith(".") or not _plain_name(entry.name) or _is_link(entry):
             continue
         try:
             (folders if entry.is_dir() else files).append(entry)
@@ -175,7 +188,7 @@ def _properties(text: str) -> dict:
     try:
         end = next(i for i in range(1, len(lines)) if lines[i].strip() in ("---", "..."))
         data = yaml.safe_load("\n".join(lines[1:end]))
-    except (StopIteration, yaml.YAMLError, RecursionError):
+    except Exception:  # noqa: BLE001 -- a note is outside text: an invalid date or number in it means "no properties"
         return {}
     return {str(k).casefold(): v for k, v in data.items()} if isinstance(data, dict) else {}
 
@@ -218,6 +231,14 @@ def _candidate(folder: Path, files: list[Path] | None = None) -> Candidate:
     description = note_description(_note_text(note)) if note else ""
     return Candidate(name=folder.name, description=description, files=len(files),
                      has_note=own, note=note.name if note else None)
+
+
+def _has_project_note(folder: Path) -> bool:
+    """Whether a folder holds a project note; nothing is opened. An unreadable folder has none."""
+    try:
+        return _project_note(folder, _entries(folder)[1])[0] is not None
+    except OSError:
+        return False
 
 
 def checked_folder(text: object) -> Path:
@@ -266,21 +287,23 @@ def scan_folder(folder: object) -> Scan:
     except OSError:
         raise ScanError("Spyglass cannot read this folder.") from None
     own = _candidate(root, files)
-    candidates = [_candidate(sub) for sub in folders]
-    with_note = sum(1 for c in candidates if c.note)
-    holds, reason = _verdict(own, len(candidates), with_note, empty=not folders and not files)
+    # A note is opened only for the folders that are listed; the signs still count every folder.
+    candidates = [_candidate(sub) for sub in folders[:MAX_LISTED]]
+    with_note = (sum(1 for c in candidates if c.note)
+                 + sum(1 for sub in folders[MAX_LISTED:] if _has_project_note(sub)))
+    holds, reason = _verdict(own, len(folders), with_note, empty=not folders and not files)
     return Scan(folder=str(root), holds=holds, reason=reason, own=own,
-                folders=tuple(candidates[:MAX_LISTED]), truncated=len(candidates) > MAX_LISTED)
+                folders=tuple(candidates), truncated=len(folders) > MAX_LISTED)
 
 
 def folder_names(folder: object) -> list[str]:
-    """The names of the visible folders directly inside a folder, at most MAX_LISTED.
+    """The names of the visible folders directly inside a folder, at most MAX_FOLDER_NAMES.
 
     Raises ScanError like `scan_folder`. Nothing is opened.
     """
     root = checked_folder(folder)
     try:
-        return [p.name for p in _entries(root)[0][:MAX_LISTED]]
+        return [p.name for p in _entries(root)[0][:MAX_FOLDER_NAMES]]
     except OSError:
         raise ScanError("Spyglass cannot read this folder.") from None
 
