@@ -1,11 +1,14 @@
-"""The reader's project directory: which projects exist, and what each one is about.
+"""The reader's projects: which ones are kept, and what each one is about.
 
-Project names come from the vault's projects folder: the names of its immediate sub-folders, and
-nothing else (no note is ever opened). Descriptions come only from the reader, who types one line
-per project; they are stored in one document (RadarDoc key "projects", JSON in `body`):
-  [{"name": str, "description": str}]
-Only described projects are ever offered to an AI model (`described_projects`), so a project the
-reader keeps confidential stays out of every prompt by having no description.
+One document (RadarDoc key "projects", JSON in `body`) holds everything:
+  {"folder": str | None,            the projects folder the reader chose, if any
+   "holds": "several" | "one" | None,   what that folder holds, as the reader confirmed it
+   "projects": [{"name", "description", "from_folder", "has_note"}],   the kept projects
+   "ignored": [str]}                folders of the projects folder the reader left unticked
+A project is kept because the reader ticked it on the review screen or typed it by hand. Only kept
+projects are ever offered to an AI model (`described_projects`), by name and description. An
+earlier version stored a bare list of described projects; it is read as kept projects typed by hand.
+Reading the folder itself is `project_scan`; merging a scan with this document is `project_review`.
 """
 
 import logging
@@ -15,84 +18,68 @@ from pathlib import Path
 from sqlmodel import Session
 
 from spyglass_service.radar.models import RadarDoc, dumps, loads, utcnow
+from spyglass_service.radar.project_scan import DESCRIPTION_MAX, ONE, SEVERAL
 from spyglass_service.radar.text_clean import clean_line
 
 logger = logging.getLogger(__name__)
 
 DOC_KEY = "projects"
 NAME_MAX = 80
-DESCRIPTION_MAX = 200
+# Most projects the reader can keep; the list goes into prompts, so it stays short.
 MAX_ENTRIES = 100
-# Most project folders a listing returns; a vault with more is listed in part.
-MAX_LISTED = 200
+# Most folder names remembered as left unticked.
+MAX_IGNORED = 200
+# The longest path of a projects folder.
+FOLDER_MAX = 1024
 # Names this short ("AI", "UX") match a note only with their exact case.
 SHORT_NAME = 3
 
 
-def _projects_folder(vault: Path) -> Path | None:
-    """The vault's top-level folder whose name contains "projects" (any case), or None."""
-    try:
-        candidates = sorted(
-            (p for p in vault.iterdir()
-             if p.is_dir() and not p.name.startswith(".") and "projects" in p.name.lower()),
-            key=lambda p: p.name.lower())
-    except OSError:
-        logger.warning("could not list the vault folder")
+def _entry(raw: object) -> dict | None:
+    """A stored project as a clean dict, or None when it has no usable name."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("name"), str) or not raw["name"].strip():
         return None
-    return candidates[0] if candidates else None
+    return {"name": raw["name"], "description": str(raw.get("description") or ""),
+            "from_folder": raw.get("from_folder") is True, "has_note": raw.get("has_note") is True}
 
 
-def vault_project_names(settings) -> list[str]:
-    """Names of the projects folder's immediate sub-folders, sorted; [] when there is none."""
-    vault = getattr(settings, "vault_path", None)
-    if vault is None or not Path(vault).is_dir():
-        return []
-    folder = _projects_folder(Path(vault))
-    if folder is None:
-        return []
-    try:
-        names = [p.name for p in folder.iterdir() if p.is_dir() and not p.name.startswith(".")]
-    except OSError:
-        logger.warning("could not list the vault's projects folder")
-        return []
-    return sorted(names, key=str.lower)[:MAX_LISTED]
-
-
-def _stored(session: Session) -> list[dict]:
-    """The stored entries, each with a string name and description; [] when none or corrupt."""
+def load(session: Session) -> dict:
+    """The stored document in its current shape; an empty one when none is stored or it is corrupt."""
     row = session.get(RadarDoc, DOC_KEY)
-    raw = loads(row.body if row else None, [])
-    if not isinstance(raw, list):
-        return []
-    return [{"name": str(e["name"]), "description": str(e.get("description") or "")}
-            for e in raw if isinstance(e, dict) and isinstance(e.get("name"), str) and e["name"]]
+    raw = loads(row.body if row else None, None)
+    if isinstance(raw, list):  # the earlier shape: described projects only
+        raw = {"projects": raw}
+    if not isinstance(raw, dict):
+        raw = {}
+    entries = raw.get("projects") if isinstance(raw.get("projects"), list) else []
+    folder = raw.get("folder") if isinstance(raw.get("folder"), str) and raw["folder"].strip() else None
+    ignored = raw.get("ignored") if isinstance(raw.get("ignored"), list) else []
+    return {"folder": folder,
+            "holds": raw.get("holds") if folder and raw.get("holds") in (SEVERAL, ONE) else None,
+            "projects": [e for e in map(_entry, entries) if e],
+            "ignored": [n for n in ignored if isinstance(n, str) and n] if folder else []}
 
 
-def project_directory(session: Session, settings) -> list[dict]:
-    """Every vault project with its description, then stored projects no longer in the vault.
+def _store(session: Session, doc: dict) -> None:
+    """Write the document."""
+    row = session.get(RadarDoc, DOC_KEY) or RadarDoc(key=DOC_KEY, body="{}")
+    row.body = dumps(doc)
+    row.updated_at = utcnow()
+    session.add(row)
+    session.commit()
 
-    Each entry is {"name", "description", "in_vault"}.
+
+def cleaned_projects(entries: object) -> list[dict]:
+    """Entries as clean projects, or ValueError naming the first problem.
+
+    Names (at most 80 characters) and descriptions (at most 600) are cleaned to one plain line.
+    More than 100 entries, a missing or repeated name (whatever its case) or text over its limit
+    is refused.
     """
-    stored = {e["name"].casefold(): e for e in _stored(session)}
-    rows: list[dict] = []
-    seen: set[str] = set()
-    for name in vault_project_names(settings):
-        entry = stored.get(name.casefold())
-        rows.append({"name": name, "description": entry["description"] if entry else "",
-                     "in_vault": True})
-        seen.add(name.casefold())
-    for key, entry in stored.items():
-        if key not in seen:
-            rows.append({**entry, "in_vault": False})
-    return rows
-
-
-def _validated(entries: object) -> list[dict]:
-    """Cleaned entries with a description, or ValueError naming the first problem."""
     if not isinstance(entries, list):
         raise ValueError("The projects must be a list.")
     if len(entries) > MAX_ENTRIES:
-        raise ValueError(f"At most {MAX_ENTRIES} projects can be described.")
+        raise ValueError(f"At most {MAX_ENTRIES} projects can be kept.")
     out: list[dict] = []
     names: set[str] = set()
     for entry in entries:
@@ -109,36 +96,92 @@ def _validated(entries: object) -> list[dict]:
         if name.casefold() in names:
             raise ValueError(f"The project {name} is listed twice.")
         names.add(name.casefold())
-        if description:
-            out.append({"name": name, "description": description})
+        out.append({"name": name, "description": description,
+                    "from_folder": entry.get("from_folder") is True,
+                    "has_note": entry.get("has_note") is True})
     return out
 
 
-def save_project_directory(session: Session, entries: list[dict]) -> list[dict]:
-    """Replace the stored directory and return what was stored.
+def save_project_directory(session: Session, entries: list[dict], *,
+                           clear_folder: bool = False) -> list[dict]:
+    """Replace the kept projects with the list the reader edited, and return what was stored.
 
-    Names (at most 80 characters) and descriptions (at most 200) are cleaned to one plain line.
-    Entries without a description are not stored: the vault listing already supplies the name.
-    Raises ValueError, storing nothing, for more than 100 entries, a missing or repeated name or
-    text over its limit.
+    Whether a project came from the folder is taken from the stored document, never from the
+    request, so a new name is always a project typed by hand. A project from the folder that the
+    reader took off the list is remembered as ignored. `clear_folder` forgets the projects folder:
+    every project then counts as typed by hand. Raises ValueError, storing nothing, for a list
+    `cleaned_projects` refuses.
     """
-    cleaned = _validated(entries)
-    row = session.get(RadarDoc, DOC_KEY)
-    if row is None:
-        row = RadarDoc(key=DOC_KEY, body=dumps(cleaned))
-    row.body = dumps(cleaned)
-    row.updated_at = utcnow()
-    session.add(row)
-    session.commit()
-    return cleaned
+    cleaned = cleaned_projects(entries)
+    doc = load(session)
+    stored = {p["name"].casefold(): p for p in doc["projects"]}
+    kept: list[dict] = []
+    for entry in cleaned:
+        before = stored.get(entry["name"].casefold())
+        from_folder = bool(before and before["from_folder"]) and not clear_folder
+        kept.append({**entry, "from_folder": from_folder,
+                     "has_note": bool(before and before["has_note"]) and from_folder})
+    names = {p["name"].casefold() for p in kept}
+    removed = [p["name"] for p in doc["projects"] if p["from_folder"] and p["name"].casefold() not in names]
+    if clear_folder:
+        doc = {"folder": None, "holds": None, "projects": kept, "ignored": []}
+    else:
+        ignored = [n for n in doc["ignored"] if n.casefold() not in names]
+        if doc["holds"] == SEVERAL:
+            ignored += [n for n in removed if n.casefold() not in {i.casefold() for i in ignored}]
+        doc = {**doc, "projects": kept, "ignored": ignored[:MAX_IGNORED]}
+    _store(session, doc)
+    return kept
+
+
+def store_review(session: Session, *, folder: str, holds: str, kept: list[dict],
+                 ignored: list[str]) -> None:
+    """Store what the reader kept on the review screen.
+
+    `kept` are the ticked rows ({"name", "description", "has_note"}) and `ignored` the names of
+    the unticked ones. Projects typed by hand stay unless a kept row has their name, which then
+    becomes a project from the folder. In the same folder a project from the folder that is not
+    kept leaves the list; projects from another, earlier folder stay and count as typed by hand.
+    Raises ValueError, storing nothing, when the result is not a valid list.
+    """
+    if holds not in (SEVERAL, ONE):
+        raise ValueError("Say whether the folder holds several projects or is one project.")
+    doc = load(session)
+    same_folder = same_path(doc["folder"], folder)
+    rows = [{**row, "from_folder": True} for row in kept]
+    names = {str(r.get("name", "")).strip().casefold() for r in rows}
+    stay = [{**p, "from_folder": False, "has_note": False} for p in doc["projects"]
+            if p["name"].casefold() not in names and not (same_folder and p["from_folder"])]
+    projects = cleaned_projects(stay + rows)
+    left_out = [clean_line(n, NAME_MAX) for n in ignored if isinstance(n, str)]
+    _store(session, {"folder": folder, "holds": holds, "projects": projects,
+                     "ignored": [n for n in left_out if n and n.casefold() not in names][:MAX_IGNORED]
+                     if holds == SEVERAL else []})
+
+
+def same_path(a: str | None, b: str | None) -> bool:
+    """Whether two folder paths name the same folder (case and a closing slash aside)."""
+    if not a or not b:
+        return False
+    norm = lambda p: str(Path(p)).rstrip("\\/").casefold()  # noqa: E731 -- used twice on the next line
+    return norm(a) == norm(b)
+
+
+def project_directory(session: Session, settings: object = None) -> list[dict]:
+    """The kept projects, each {"name", "description", "from_folder", "has_note", "in_vault"}.
+
+    `settings` is not used any more; callers that still pass it keep working. "in_vault" is true
+    for every kept project: it is what the project pickers of the interface list.
+    """
+    return [{**p, "in_vault": True} for p in load(session)["projects"]]
 
 
 def described_projects(session: Session) -> list[dict]:
-    """The stored projects that have a description, as [{"name", "description"}].
+    """The kept projects as [{"name", "description"}]; a description may be empty.
 
     This is the only list of projects an AI model may be shown.
     """
-    return [e for e in _stored(session) if e["description"].strip()]
+    return [{"name": p["name"], "description": p["description"]} for p in load(session)["projects"]]
 
 
 def project_from_note(note: str | None, names: list[str]) -> str | None:

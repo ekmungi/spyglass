@@ -11,6 +11,7 @@ from spyglass_service.models import Item
 from spyglass_service.radar import filing_plan as fp
 from spyglass_service.radar import filing_queue
 from spyglass_service.radar.filed import record_filed
+from .projects_support import keep_projects
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
 
@@ -22,6 +23,7 @@ def env(tmp_path):
         (tmp_path / "vault" / "01 PROJECTS" / name).mkdir(parents=True)
     engine = create_db_engine(tmp_path / "t.db")
     init_db(engine)
+    keep_projects(engine, "Alpha Imaging", "Beta")
     settings = Settings(_env_file=None, data_dir=tmp_path / "data", vault_path=tmp_path / "vault")
     with Session(engine) as session:
         items = [Item(source="rss", external_id=f"e{n}", title=f"Title {n}",

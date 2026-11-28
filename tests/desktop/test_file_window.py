@@ -63,3 +63,24 @@ def test_the_part_of_the_script_before_the_window_is_valid_powershell():
                           env={**file_window.os.environ, "SPYGLASS_PICK_TITLE": "t",
                                "SPYGLASS_PICK_FILTER": "agy.exe|agy.exe"})
     assert done.returncode == 0 and done.stdout.decode().strip() == "ready", done.stderr.decode()
+
+
+def test_the_folder_window_hands_back_the_chosen_folder(monkeypatch):
+    monkeypatch.setattr(file_window.sys, "platform", "win32")
+    seen: dict = {}
+
+    def run(args, **kwargs):
+        seen.update(args=args, env=kwargs["env"])
+        return subprocess.CompletedProcess(args, 0, stdout="C:/Notes/Projects".encode(), stderr=b"")
+
+    assert file_window.pick_folder("Choose the folder that holds your projects", run=run) == "C:/Notes/Projects"
+    assert seen["env"]["SPYGLASS_PICK_TITLE"] == "Choose the folder that holds your projects"
+    assert "FolderBrowserDialog" in seen["args"][-1] and "your projects" not in seen["args"][-1]
+    closed = lambda args, **kw: subprocess.CompletedProcess(args, 0, stdout=b"", stderr=b"")  # noqa: E731
+    assert file_window.pick_folder("Choose", run=closed) is None
+
+
+def test_the_folder_window_is_offered_on_windows_only(monkeypatch):
+    monkeypatch.setattr(file_window.sys, "platform", "linux")
+    with pytest.raises(file_window.NoFileWindow):
+        file_window.pick_folder("Choose")

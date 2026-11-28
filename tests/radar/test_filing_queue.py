@@ -16,6 +16,7 @@ from spyglass_service.radar import filing_queue
 from spyglass_service.radar.filed import record_filed
 from spyglass_service.radar.models import Assessment, dumps
 from spyglass_service.radar.serialize import radar_items
+from .projects_support import keep_projects
 
 
 @pytest.fixture
@@ -145,6 +146,7 @@ def test_a_failed_filing_leaves_the_queue_row(engine, tmp_path):
 def test_check_project_accepts_listed_names_and_refuses_others(engine, tmp_path):
     vault = tmp_path / "vault"
     (vault / "01 PROJECTS" / "Imaging Radar").mkdir(parents=True)
+    keep_projects(engine, "Imaging Radar")
     settings = Settings(_env_file=None, data_dir=tmp_path / "data", vault_path=vault)
     with Session(engine) as session:
         assert filing_queue.check_project(session, settings, "imaging radar") == "Imaging Radar"

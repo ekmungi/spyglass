@@ -1,4 +1,4 @@
-"""Hand an item to the reader's own Claude Code, and keep the reader's project directory.
+"""Hand an item to the reader's own Claude Code.
 
 Endpoints (all under /api/radar):
   POST /items/{id}/claude/preview  {intent, project?, custom?, as_kind?} -> the exact request
@@ -6,8 +6,7 @@ Endpoints (all under /api/radar):
        and a project hint when the reader's own note names a project
   POST /items/{id}/claude/open     same body -> opens Claude Code in the vault with the request
        typed in (502 with the text to copy when the application cannot be opened)
-  GET  /projects                   -> {"projects": [{"name", "description", "in_vault"}]}
-  PUT  /projects                   {"projects": [{"name", "description"}]} -> the same shape
+The reader's projects have their own module (`api.projects`).
 """
 
 import logging
@@ -26,7 +25,6 @@ from spyglass_service.radar.claude_bridge import (
     open_request,
     preview_request,
 )
-from spyglass_service.radar.projects import project_directory, save_project_directory
 from spyglass_service.request_guards import require_json
 
 logger = logging.getLogger(__name__)
@@ -45,23 +43,6 @@ class BridgeBody(BaseModel):
     project: str | None = Field(default=None, max_length=400)
     custom: str | None = Field(default=None, max_length=4000)
     as_kind: Literal["resource", "to explore", "learning", "feature idea"] | None = None
-
-
-class ProjectEntry(BaseModel):
-    """One project and the reader's one-line description of it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(max_length=400)
-    description: str = Field(default="", max_length=2000)
-
-
-class ProjectsBody(BaseModel):
-    """The whole project directory, as the reader edited it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    projects: list[ProjectEntry] = Field(max_length=500)
 
 
 def _fields(body: BridgeBody) -> dict:
@@ -101,23 +82,3 @@ def open_in_claude(item_id: int, body: BridgeBody, request: Request) -> dict | J
         except OpenFailed as exc:
             return JSONResponse(status_code=502, content={
                 "error": "claude_desktop_unavailable", "text": exc.text})
-
-
-@router.get("/projects", dependencies=[Depends(refuse_cross_site)])
-def get_projects(request: Request) -> dict:
-    """The vault's project names merged with the reader's descriptions."""
-    state = request.app.state
-    with Session(state.engine) as session:
-        return {"projects": project_directory(session, state.settings)}
-
-
-@router.put("/projects", dependencies=[Depends(refuse_cross_site), Depends(require_json)])
-def put_projects(body: ProjectsBody, request: Request) -> dict:
-    """Replace the reader's project descriptions; returns the merged directory."""
-    state = request.app.state
-    with Session(state.engine) as session:
-        try:
-            save_project_directory(session, [e.model_dump() for e in body.projects])
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        return {"projects": project_directory(session, state.settings)}

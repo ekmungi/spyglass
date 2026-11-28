@@ -20,6 +20,7 @@ from spyglass_service.radar import filing_queue
 from spyglass_service.radar.api import filing as filing_api
 from spyglass_service.radar.api import items as items_api
 from spyglass_service.radar.models import Assessment, ItemExtra, Signal, dumps
+from .projects_support import keep_projects
 
 
 class StubState:
@@ -54,6 +55,7 @@ def make_app(tmp_path, *, vault: bool = True, opener=None, connected_port: int |
     if vault:
         vault_path = tmp_path / "vault"
         (vault_path / "01 PROJECTS" / "Imaging Radar").mkdir(parents=True)
+        keep_projects(engine, "Imaging Radar")
         if connected_port is not None:
             (vault_path / ".mcp.json").write_text(json.dumps({"mcpServers": {"spyglass": {
                 "type": "http", "url": f"http://127.0.0.1:{connected_port}/mcp/"}}}),

@@ -1,18 +1,21 @@
-"""Tests for the reader-controlled project directory (radar/projects.py)."""
+"""Tests for the reader's kept projects (radar/projects.py)."""
 
 import pytest
 from sqlmodel import Session
 
-from spyglass_service.config import Settings
 from spyglass_service.db import create_db_engine, init_db
-from spyglass_service.radar.models import RadarDoc, loads
+from spyglass_service.radar.models import RadarDoc, dumps, loads
 from spyglass_service.radar.projects import (
     DOC_KEY,
+    MAX_ENTRIES,
+    cleaned_projects,
     described_projects,
+    load,
     project_directory,
     project_from_note,
+    same_path,
     save_project_directory,
-    vault_project_names,
+    store_review,
 )
 
 
@@ -25,97 +28,150 @@ def db(tmp_path):
     engine.dispose()
 
 
-def make_vault(tmp_path, folders=("Alpha", "Beta Project", ".hidden")) -> Settings:
-    """A vault with a projects folder holding `folders`, plus notes that must never be read."""
-    vault = tmp_path / "vault"
-    projects = vault / "01 PROJECTS"
-    for name in folders:
-        (projects / name).mkdir(parents=True)
-    (projects / "Alpha" / "secret.md").write_text("confidential", encoding="utf-8")
-    (projects / "loose-note.md").write_text("not a folder", encoding="utf-8")
-    (vault / "02 AREAS" / "Other").mkdir(parents=True)
-    return Settings(_env_file=None, data_dir=tmp_path / "data", vault_path=vault)
+def put_doc(session: Session, body: object) -> None:
+    """Store a raw projects document."""
+    session.add(RadarDoc(key=DOC_KEY, body=dumps(body)))
+    session.commit()
 
 
-def test_vault_project_names_lists_folder_names_only(tmp_path):
-    assert vault_project_names(make_vault(tmp_path)) == ["Alpha", "Beta Project"]
-
-
-def test_vault_project_names_is_empty_without_a_vault_or_projects_folder(tmp_path):
-    assert vault_project_names(Settings(_env_file=None, data_dir=tmp_path, vault_path=None)) == []
-    bare = tmp_path / "bare"
-    (bare / "Notes").mkdir(parents=True)
-    assert vault_project_names(Settings(_env_file=None, data_dir=tmp_path, vault_path=bare)) == []
-    missing = Settings(_env_file=None, data_dir=tmp_path, vault_path=tmp_path / "nope")
-    assert vault_project_names(missing) == []
-
-
-def test_directory_merges_vault_names_with_stored_descriptions(tmp_path, db):
-    settings = make_vault(tmp_path)
+def test_an_empty_database_has_no_projects_and_no_folder(db):
     with Session(db) as session:
-        save_project_directory(session, [
-            {"name": "Alpha", "description": "Imaging research"},
-            {"name": "Gone", "description": "An old project whose folder was removed"},
-        ])
-        rows = project_directory(session, settings)
-    assert rows == [
-        {"name": "Alpha", "description": "Imaging research", "in_vault": True},
-        {"name": "Beta Project", "description": "", "in_vault": True},
-        {"name": "Gone", "description": "An old project whose folder was removed",
-         "in_vault": False},
-    ]
+        assert load(session) == {"folder": None, "holds": None, "projects": [], "ignored": []}
+        assert project_directory(session) == []
+        assert described_projects(session) == []
 
 
-def test_save_cleans_text_and_drops_entries_without_a_description(db):
+def test_the_earlier_list_is_read_as_projects_typed_by_hand(db):
     with Session(db) as session:
-        saved = save_project_directory(session, [
-            {"name": "  Alpha‮  ", "description": "line one\nline\ttwo\x07"},
-            {"name": "Beta", "description": "   "},
-        ])
-        stored = loads(session.get(RadarDoc, DOC_KEY).body, [])
-    assert saved == [{"name": "Alpha", "description": "line one line two"}]
-    assert stored == saved
+        put_doc(session, [{"name": "Alpha", "description": "Imaging research"}, {"description": "no name"}])
+        assert load(session)["projects"] == [
+            {"name": "Alpha", "description": "Imaging research", "from_folder": False, "has_note": False}]
+        assert described_projects(session) == [{"name": "Alpha", "description": "Imaging research"}]
+
+
+def test_a_corrupt_document_counts_as_empty(db):
+    with Session(db) as session:
+        session.add(RadarDoc(key=DOC_KEY, body="{not json"))
+        session.commit()
+        assert described_projects(session) == []
+        assert project_directory(session) == []
+
+
+def test_a_project_without_a_description_is_kept_and_shown_to_the_ai_by_name(db):
+    with Session(db) as session:
+        stored = save_project_directory(session, [
+            {"name": "  Alpha\n", "description": " Imaging\tresearch "}, {"name": "Beta"}])
+        assert stored == [
+            {"name": "Alpha", "description": "Imaging research", "from_folder": False, "has_note": False},
+            {"name": "Beta", "description": "", "from_folder": False, "has_note": False}]
+        assert described_projects(session) == [
+            {"name": "Alpha", "description": "Imaging research"}, {"name": "Beta", "description": ""}]
+        assert [p["in_vault"] for p in project_directory(session, object())] == [True, True]
 
 
 @pytest.mark.parametrize("entries", [
-    [{"name": "x" * 81, "description": "d"}],
-    [{"name": "ok", "description": "d" * 201}],
-    [{"name": "", "description": "d"}],
-    [{"name": "Same", "description": "a"}, {"name": "same", "description": "b"}],
-    [{"name": f"p{n}", "description": "d"} for n in range(101)],
-    [{"name": 3, "description": "d"}],
     "not a list",
+    [{"description": "no name"}],
+    [{"name": "   "}],
+    [{"name": "x" * 81}],
+    [{"name": "A", "description": "y" * 601}],
+    [{"name": "Alpha"}, {"name": "alpha"}],
+    [{"name": f"P{i}"} for i in range(MAX_ENTRIES + 1)],
 ])
-def test_save_refuses_invalid_directories(db, entries):
+def test_an_invalid_list_is_refused_and_nothing_is_stored(db, entries):
     with Session(db) as session:
         with pytest.raises(ValueError):
             save_project_directory(session, entries)
         assert session.get(RadarDoc, DOC_KEY) is None
 
 
-def test_described_projects_returns_only_entries_with_descriptions(db):
+def test_the_request_cannot_claim_that_a_project_came_from_the_folder(db):
     with Session(db) as session:
-        assert described_projects(session) == []
-        save_project_directory(session, [{"name": "Alpha", "description": "Imaging"},
-                                         {"name": "Beta", "description": ""}])
-        assert described_projects(session) == [{"name": "Alpha", "description": "Imaging"}]
+        stored = save_project_directory(session, [{"name": "Alpha", "from_folder": True, "has_note": True}])
+        assert stored[0]["from_folder"] is False and stored[0]["has_note"] is False
 
 
-def test_described_projects_survives_a_corrupt_document(db):
+def test_a_review_keeps_typed_projects_and_marks_the_kept_folders(db):
     with Session(db) as session:
-        session.add(RadarDoc(key=DOC_KEY, body="{broken"))
-        session.commit()
-        assert described_projects(session) == []
+        save_project_directory(session, [{"name": "By hand", "description": "Typed"},
+                                         {"name": "garden", "description": "Typed before"}])
+        store_review(session, folder="C:\\Work", holds="several",
+                     kept=[{"name": "Garden", "description": "From the note", "has_note": True}],
+                     ignored=["Templates", "Garden"])
+        doc = load(session)
+        assert doc["folder"] == "C:\\Work" and doc["holds"] == "several"
+        assert doc["ignored"] == ["Templates"]
+        assert doc["projects"] == [
+            {"name": "By hand", "description": "Typed", "from_folder": False, "has_note": False},
+            {"name": "Garden", "description": "From the note", "from_folder": True, "has_note": True}]
 
 
-@pytest.mark.parametrize("note, expected", [
-    ("useful for alpha later", "Alpha"),
-    ("see Beta Project and Alpha", "Beta Project"),  # the longest name that matches wins
+def test_a_second_review_of_the_same_folder_replaces_its_projects(db):
+    with Session(db) as session:
+        store_review(session, folder="C:\\Work", holds="several",
+                     kept=[{"name": "A"}, {"name": "B"}], ignored=[])
+        store_review(session, folder="c:\\work\\", holds="one", kept=[{"name": "Work"}], ignored=["A"])
+        doc = load(session)
+        assert [p["name"] for p in doc["projects"]] == ["Work"]
+        assert doc["holds"] == "one" and doc["ignored"] == []
+
+
+def test_projects_of_an_earlier_folder_stay_as_typed_by_hand(db):
+    with Session(db) as session:
+        store_review(session, folder="C:\\Old", holds="several", kept=[{"name": "A", "has_note": True}], ignored=[])
+        store_review(session, folder="C:\\New", holds="several", kept=[{"name": "B"}], ignored=[])
+        assert load(session)["projects"] == [
+            {"name": "A", "description": "", "from_folder": False, "has_note": False},
+            {"name": "B", "description": "", "from_folder": True, "has_note": False}]
+
+
+def test_a_review_needs_an_answer_and_a_valid_list(db):
+    with Session(db) as session:
+        with pytest.raises(ValueError, match="several projects or is one"):
+            store_review(session, folder="C:\\Work", holds="unclear", kept=[], ignored=[])
+        with pytest.raises(ValueError, match="listed twice"):
+            store_review(session, folder="C:\\Work", holds="several", kept=[{"name": "A"}, {"name": "a"}], ignored=[])
+        assert session.get(RadarDoc, DOC_KEY) is None
+
+
+def test_taking_a_folder_project_off_the_list_ignores_it(db):
+    with Session(db) as session:
+        store_review(session, folder="C:\\Work", holds="several",
+                     kept=[{"name": "A", "has_note": True}, {"name": "B"}], ignored=["C"])
+        stored = save_project_directory(session, [{"name": "a", "description": "Reworded"}, {"name": "New"}])
+        assert stored == [
+            {"name": "a", "description": "Reworded", "from_folder": True, "has_note": True},
+            {"name": "New", "description": "", "from_folder": False, "has_note": False}]
+        assert load(session)["ignored"] == ["C", "B"]
+
+
+def test_clearing_the_folder_keeps_the_projects_as_typed_by_hand(db):
+    with Session(db) as session:
+        store_review(session, folder="C:\\Work", holds="several", kept=[{"name": "A", "has_note": True}], ignored=["C"])
+        save_project_directory(session, [{"name": "A"}], clear_folder=True)
+        assert load(session) == {"folder": None, "holds": None, "ignored": [], "projects": [
+            {"name": "A", "description": "", "from_folder": False, "has_note": False}]}
+        assert loads(session.get(RadarDoc, DOC_KEY).body, None)["folder"] is None
+
+
+def test_cleaned_projects_keeps_the_flags_it_is_given():
+    assert cleaned_projects([{"name": "A", "from_folder": True, "has_note": True}]) == [
+        {"name": "A", "description": "", "from_folder": True, "has_note": True}]
+
+
+@pytest.mark.parametrize(("a", "b", "same"), [
+    ("C:\\Work", "c:\\work\\", True), ("C:\\Work", "C:\\Other", False), (None, "C:\\Work", False), ("", "", False)])
+def test_same_path(a, b, same):
+    assert same_path(a, b) is same
+
+
+@pytest.mark.parametrize(("note", "expected"), [
+    ("for the beta project, maybe", "Beta Project"),
+    ("Useful for Alpha.", "Alpha"),
     ("alphabet soup", None),
-    ("for the AI work", "AI"),
-    ("said ai once", None),  # a short name needs its exact case
-    ("", None),
+    ("an ai paper", None),
+    ("an AI paper", "AI"),
     (None, None),
 ])
 def test_project_from_note(note, expected):
-    assert project_from_note(note, ["Alpha", "Beta Project", "AI", "Beta"]) == expected
+    assert project_from_note(note, ["Alpha", "Beta", "Beta Project", "AI"]) == expected

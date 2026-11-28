@@ -45,11 +45,17 @@ def test_the_list_is_capped_by_count_and_by_characters(db, monkeypatch) -> None:
     assert len(block) - len(HEADER) <= context.PROJECTS_CHARS + 2
 
 
-def test_entries_without_a_name_or_description_are_skipped(db, monkeypatch) -> None:
+def test_a_project_without_a_description_is_listed_by_its_name(db, monkeypatch) -> None:
     _described(monkeypatch, [{"name": "", "description": "x"}, {"name": "Only", "description": " "},
                              {"name": "Kept", "description": "fine"}])
     system = context.build_system(db)
-    assert "- Kept: fine" in system and "- Only" not in system
+    assert "- Only\n- Kept: fine" in system and "- : x" not in system
+
+
+def test_a_long_description_is_cut_so_that_every_project_is_listed(db, monkeypatch) -> None:
+    _described(monkeypatch, [{"name": f"P{i}", "description": "word " * 120} for i in range(30)])
+    block = next(p for p in context.build_system(db).split("\n\n") if p.startswith(HEADER))
+    assert block.count("\n- P") == 30
 
 
 def test_the_projects_preset_exists_and_limits_itself() -> None:

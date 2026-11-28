@@ -16,6 +16,7 @@ from spyglass_service.radar.models import ItemState, RadarBrief, ReaderDoc, load
 from spyglass_service.radar.profile_defaults import load_profile
 from spyglass_service.radar.reader.text import plain_abstract
 from spyglass_service.radar.serialize import radar_items
+from spyglass_service.radar.text_clean import clean_line
 
 # Characters of article text sent with a thread. About 12k tokens: enough for a long article
 # while leaving room for the answer and history on every engine, including small local models.
@@ -27,10 +28,12 @@ HISTORY_BUDGET = 24_000
 SHORT_TEXT_WORDS = 150
 # Characters of the feed's own summary sent with an item.
 SUMMARY_CHARS = 2_000
-# The reader's described projects shown to the assistant: at most this many, and this many
+# The reader's kept projects shown to the assistant: at most this many, and this many
 # characters in all (about 1,000 tokens), so a long list cannot crowd out the article.
 PROJECTS_MAX = 40
 PROJECTS_CHARS = 4_000
+# The least room one project's line gets when many projects share the block.
+PROJECT_LINE_MIN = 100
 PROJECTS_HEADER = "The reader's projects (use these names exactly; never invent a project):"
 
 ROLE = (
@@ -183,28 +186,29 @@ def long_item_passages(db: DbEngine, item_id: int, question: str, index_provider
 
 
 def projects_block(session: Session) -> str:
-    """The reader's described projects as a prompt block, or "" when there are none.
+    """The reader's kept projects as a prompt block, or "" when there are none.
 
-    One line per project, `- name: description`, at most `PROJECTS_MAX` projects and
-    `PROJECTS_CHARS` characters. The list comes from `radar.projects.described_projects`, which
-    returns only projects the reader has described; a missing module counts as no projects.
+    One line per project, `- name: description`, or `- name` for a project without a description,
+    at most `PROJECTS_MAX` projects and `PROJECTS_CHARS` characters. A description is cut so that
+    every listed project gets a fair share of the block. The list comes from
+    `radar.projects.described_projects`, which returns only projects the reader keeps; a missing
+    module counts as no projects.
     """
     try:
         from spyglass_service.radar.projects import described_projects
     except ImportError:
         return ""
+    entries = described_projects(session)[:PROJECTS_MAX]
+    share = max(PROJECT_LINE_MIN, PROJECTS_CHARS // max(len(entries), 1))
     lines: list[str] = []
     used = 0
-    for entry in described_projects(session)[:PROJECTS_MAX]:
-        name = " ".join(str(entry.get("name") or "").split())
-        description = " ".join(str(entry.get("description") or "").split())
-        if not name or not description:
+    for entry in entries:
+        name = clean_line(entry.get("name"), share)
+        if not name:
             continue
-        line = f"- {name}: {description}"
+        description = clean_line(entry.get("description"), max(share - len(name) - 4, 1))
+        line = f"- {name}: {description}" if description else f"- {name}"
         if used + len(line) + 1 > PROJECTS_CHARS:
-            line = line[: max(0, PROJECTS_CHARS - used - 1)].rstrip()
-            if len(line) > len(name) + 4:
-                lines.append(line)
             break
         lines.append(line)
         used += len(line) + 1

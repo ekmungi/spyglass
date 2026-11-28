@@ -207,3 +207,37 @@ def test_pick_program_opens_the_file_window_and_hands_back_the_path(desktop, mon
     cross = client.post(f"{BASE}/pick-program", json={"engine": "antigravity"},
                         headers=FOREIGN)
     assert cross.status_code == 403
+
+
+def test_pick_folder_opens_the_folder_window_and_hands_back_the_path(desktop, monkeypatch) -> None:
+    from spyglass_service.desktop import file_window
+    from spyglass_service.radar.api import desktop as desktop_api
+
+    client, _ = desktop
+    asked: list = []
+
+    def pick(title):
+        asked.append(title)
+        return "C:/Notes/Projects"
+
+    monkeypatch.setattr(desktop_api, "pick_folder", pick)
+    reply = client.post(f"{BASE}/pick-folder", json={"purpose": "projects"})
+    assert reply.status_code == 200 and reply.json() == {"path": "C:/Notes/Projects"}
+    assert asked == ["Choose the folder that holds your projects"]
+    monkeypatch.setattr(desktop_api, "pick_folder", lambda title: None)
+    assert client.post(f"{BASE}/pick-folder", json={"purpose": "notes"}).json() == {"path": None}
+    assert client.post(f"{BASE}/pick-folder", json={"purpose": "anything"}).status_code == 422
+
+    def none(title):
+        raise file_window.NoFileWindow("Browse works on Windows only. Type the path in the box.")
+
+    monkeypatch.setattr(desktop_api, "pick_folder", none)
+    missing = client.post(f"{BASE}/pick-folder", json={"purpose": "claude"})
+    assert missing.status_code == 501 and "Type the path" in missing.json()["detail"]
+
+    def busy(title):
+        raise file_window.WindowAlreadyOpen("The window to choose a folder is already open.")
+
+    monkeypatch.setattr(desktop_api, "pick_folder", busy)
+    assert client.post(f"{BASE}/pick-folder", json={"purpose": "notes"}).status_code == 409
+    assert client.post(f"{BASE}/pick-folder", json={"purpose": "notes"}, headers=FOREIGN).status_code == 403

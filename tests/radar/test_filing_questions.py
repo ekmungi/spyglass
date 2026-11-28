@@ -13,6 +13,7 @@ from spyglass_service.radar import filing_questions as fq
 from spyglass_service.radar import filing_queue
 from spyglass_service.radar.filing_tables import FilingQuestion, plain_line
 from spyglass_service.radar.models import ItemExtra, dumps, loads
+from .projects_support import keep_projects
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
 
@@ -24,6 +25,7 @@ def env(tmp_path):
         (tmp_path / "vault" / "01 PROJECTS" / name).mkdir(parents=True)
     engine = create_db_engine(tmp_path / "t.db")
     init_db(engine)
+    keep_projects(engine, "Alpha Imaging", "Beta", "Gamma Lab")
     settings = Settings(_env_file=None, data_dir=tmp_path / "data", vault_path=tmp_path / "vault")
     with Session(engine) as session:
         items = [Item(source="rss", external_id=f"e{n}", title=f"Title {n}",
@@ -89,7 +91,7 @@ def test_options_are_checked_against_the_project_list(env, options, error):
 
 def test_more_than_three_distinct_projects_is_refused(env, tmp_path):
     engine, settings, (one, _two) = env
-    (tmp_path / "vault" / "01 PROJECTS" / "Delta").mkdir()
+    keep_projects(engine, "Alpha Imaging", "Beta", "Gamma Lab", "Delta")
     file_item(engine, one)
     result = fq.ask(engine, settings, one, ["Alpha Imaging", "Beta", "Gamma Lab", "Delta"], now=NOW)
     assert result["error"] == "invalid_options"

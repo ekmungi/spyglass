@@ -18,6 +18,7 @@ from spyglass_service.db import create_db_engine, init_db
 from spyglass_service.models import Item
 from spyglass_service.radar.api import bridge as bridge_api
 from spyglass_service.radar.models import Assessment, ItemState, Signal, dumps
+from .projects_support import keep_projects
 
 JSON = {"content-type": "application/json"}
 
@@ -55,6 +56,7 @@ def make_app(tmp_path, *, vault: bool = True, opener=None, connected_port: int |
         vault_path = tmp_path / "vault"
         (vault_path / "01 PROJECTS" / "Imaging Radar").mkdir(parents=True)
         (vault_path / "01 PROJECTS" / "Career").mkdir(parents=True)
+        keep_projects(engine, "Career", "Imaging Radar")
         if connected_port is not None:
             (vault_path / ".mcp.json").write_text(json.dumps({"mcpServers": {"spyglass": {
                 "type": "http", "url": f"http://127.0.0.1:{connected_port}/mcp/"}}}),
@@ -232,42 +234,3 @@ def test_cross_site_requests_are_refused(env):
     res = client.post(f"/api/radar/items/{item_id}/claude/open", json={"intent": "file"},
                       headers={"sec-fetch-site": "cross-site"})
     assert res.status_code == 403 and opener.urls == []
-
-
-def test_projects_directory_get_and_put(env):
-    _app, _engine, client, _opener, _item_id = env
-    res = client.get("/api/radar/projects")
-    assert res.status_code == 200
-    assert res.json() == {"projects": [
-        {"name": "Career", "description": "", "in_vault": True},
-        {"name": "Imaging Radar", "description": "", "in_vault": True},
-    ]}
-    put = client.put("/api/radar/projects", json={"projects": [
-        {"name": "Imaging Radar", "description": "Radiology AI research"},
-        {"name": "Side idea", "description": "Not a folder yet"},
-    ]})
-    assert put.status_code == 200
-    assert put.json()["projects"] == [
-        {"name": "Career", "description": "", "in_vault": True},
-        {"name": "Imaging Radar", "description": "Radiology AI research", "in_vault": True},
-        {"name": "Side idea", "description": "Not a folder yet", "in_vault": False},
-    ]
-    assert client.get("/api/radar/projects").json() == put.json()
-
-
-def test_projects_put_validation(env):
-    _app, _engine, client, _opener, _item_id = env
-    too_long = client.put("/api/radar/projects",
-                          json={"projects": [{"name": "x", "description": "d" * 201}]})
-    assert too_long.status_code == 422
-    repeated = client.put("/api/radar/projects", json={"projects": [
-        {"name": "A", "description": "a"}, {"name": "a", "description": "b"}]})
-    assert repeated.status_code == 422
-    assert client.put("/api/radar/projects", json={"wrong": []}).status_code == 422
-
-
-def test_projects_without_a_vault_is_the_stored_list_only(tmp_path):
-    app, engine = make_app(tmp_path, vault=False)
-    client = TestClient(app)
-    assert client.get("/api/radar/projects").json() == {"projects": []}
-    engine.dispose()
