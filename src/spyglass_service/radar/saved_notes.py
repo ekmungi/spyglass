@@ -5,6 +5,10 @@ the only folder Spyglass writes notes into. A note is always a new file directly
 file is created by a call that fails when the name exists, so nothing is ever changed, replaced
 or deleted. The service builds the file's name and its text itself; a request names only the
 story and, when the reader chose one, a kept project. Nothing is sent to an AI model.
+A story's title, summary, reason and key points come from the web or from an AI model, and a notes
+program renders the file, so that text is written as plain words (`plain_words`): it cannot form a
+link, an embedded picture or note, a tag, a code block or HTML. The reader's own note is theirs
+and is written as they typed it.
 After a save the story's ItemExtra data holds "note": {"name", "project", "at"}.
 """
 
@@ -41,6 +45,11 @@ _FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 # Characters that would break a wiki link.
 _LINK_BREAKERS = set("[]|#^")
+# Characters that start markup in a notes program wherever they stand: a backslash escape, code,
+# HTML, a link or an embed, a tag or a heading, a table, a code fence or strike-through, and math.
+_MARKUP = re.compile(r"([\\`<\[\]#|~$])")
+# A quote or a call-out starts with ">" at the beginning of a line.
+_LINE_QUOTE = re.compile(r"^(\s*)>", re.MULTILINE)
 
 
 class NoteError(ValueError):
@@ -122,6 +131,16 @@ def note_name(folder: Path, title: object, day: date, copy: int = 1) -> str:
     return f"{day.isoformat()} {title_part(title, min(TITLE_MAX, PATH_MAX - fixed))}{suffix}.md"
 
 
+def plain_words(text: str) -> str:
+    """Outside text with every character that starts markup escaped, so it shows as plain words.
+
+    A notes program then renders the text as it reads: no link, embed, tag, heading, table, code
+    block, HTML, comment or math can come out of it.
+    """
+    escaped = _MARKUP.sub(r"\\\1", text)
+    return _LINE_QUOTE.sub(r"\1\\>", escaped).replace("%%", "%\\%")
+
+
 def _quoted(value: object) -> str:
     """A value for the properties block: one line in double quotes, safe for any text."""
     return json.dumps(clean_line(value, 2_000), ensure_ascii=False)
@@ -157,23 +176,24 @@ def note_text(item: dict, *, user_note: str | None, project: dict | None, day: d
     if shown:
         head.append(f"project: {_quoted(shown)}")
     head.append("---")
-    parts = ["\n".join(head), f"# {title}"]
+    parts = ["\n".join(head), f"# {plain_words(title)}"]
     if shown:
         parts.append(f"Related project: {shown}.")
-    what = clean_text(item.get("what"), TEXT_MAX)
+    what = plain_words(clean_text(item.get("what"), TEXT_MAX))
     if what:
         parts.append(f"## Summary\n\n{what}")
-    why = clean_text(item.get("why"), TEXT_MAX)
+    why = plain_words(clean_text(item.get("why"), TEXT_MAX))
     if why:
         parts.append(f"## Why it matters\n\n{why}")
-    points = [clean_line(p, 1_000) for p in item.get("key_points") or [] if isinstance(p, str)]
+    points = [plain_words(clean_line(p, 1_000)) for p in item.get("key_points") or [] if isinstance(p, str)]
     if any(points):
         parts.append("## Key points\n\n" + "\n".join(f"- {p}" for p in points if p))
     mine = clean_text(user_note, TEXT_MAX)
     if mine:
         parts.append(f"## Your note\n\n{mine}")
     if address:
-        parts.append(f"[Read the story]({address.replace(')', '%29')})")
+        safe = address.replace("(", "%28").replace(")", "%29").replace("<", "%3C").replace(">", "%3E")
+        parts.append(f"[Read the story]({safe})")
     return "\n\n".join(parts) + "\n"
 
 

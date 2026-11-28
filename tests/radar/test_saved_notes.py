@@ -1,5 +1,6 @@
 """Tests for saved notes (radar/saved_notes.py) and their addresses (radar/api/notes.py)."""
 
+import re
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from spyglass_service.radar import saved_notes
 from spyglass_service.radar.api import notes as notes_api
 from spyglass_service.radar.models import Assessment, ItemExtra, ItemState, dumps, loads
 from spyglass_service.radar.projects import save_project_directory, store_review
-from spyglass_service.radar.saved_notes import NoteError, note_name, note_text, project_text, title_part
+from spyglass_service.radar.saved_notes import NoteError, note_name, note_text, plain_words, project_text, title_part
 
 DAY = date(2026, 11, 28)
 
@@ -249,3 +250,43 @@ def test_a_story_reports_its_saved_note_beside_the_readers_own_note(env):
         written = saved_notes.save_note(session, item_id, today=DAY)
         story = radar_items(session, [item_id])[0]
     assert story["saved_note"]["name"] == written["name"] and story["saved_note"]["project"] is None
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Plain words, 34% less: fine.", "Plain words, 34% less: fine."),
+    ("![x](https://evil.example/p.png)", "!\\[x\\](https://evil.example/p.png)"),
+    ("![[Secret note]] and [[link|alias]]", "!\\[\\[Secret note\\]\\] and \\[\\[link\\|alias\\]\\]"),
+    ("<img src=x onerror=alert(1)>", "\\<img src=x onerror=alert(1)>"),
+    ("```dataviewjs\ncode\n```", "\\`\\`\\`dataviewjs\ncode\n\\`\\`\\`"),
+    ("~~~js\ncode", "\\~\\~\\~js\ncode"),
+    ("#tag and # heading", "\\#tag and \\# heading"),
+    ("> [!danger] call-out\n  > nested", "\\> \\[!danger\\] call-out\n  \\> nested"),
+    ("a > b stays", "a > b stays"),
+    ("%%hidden%% and $x$ and a|b", "%\\%hidden%\\% and \\$x\\$ and a\\|b"),
+    ("back\\slash", "back\\\\slash"),
+])
+def test_plain_words_escapes_everything_that_starts_markup(text, expected):
+    assert plain_words(text) == expected
+
+
+def test_text_from_the_web_cannot_plant_active_content_in_a_note(env):
+    engine, folder, item_id = env
+    with Session(engine) as session:
+        item = session.get(Item, item_id)
+        item.title = "A title with ![[Embed]] and <b>html</b>"
+        row = session.exec(select(Assessment).where(Assessment.item_id == item_id)).first()
+        row.what = "Summary ![img](https://evil.example/t.png)\n```dataviewjs\ndv.x()\n```"
+        row.why = "> [!warning] fake call-out #tag"
+        row.key_points = dumps(["<script>alert(1)</script>", "[click](https://evil.example)"])
+        session.add(item)
+        session.add(row)
+        session.commit()
+        saved_notes.set_folder(session, str(folder))
+        written = saved_notes.save_note(session, item_id, today=DAY)
+    text = (folder / written["name"]).read_text(encoding="utf-8")
+    body = text.split("---", 2)[2]
+    for planted in ("![[", "![img]", "```", "<b>", "<script>", "[click](", "\n> [!", " #tag"):
+        assert not re.search(r"(?<!\\)" + re.escape(planted), body), planted
+    # The reader's own note is theirs and is written as typed; the link to the story stays a link.
+    assert "Useful for the Garden redesign.\nCheck the price." in body
+    assert "[Read the story](https://example.org/soil-sensors)" in body
