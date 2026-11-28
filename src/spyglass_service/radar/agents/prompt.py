@@ -257,8 +257,16 @@ def _proposal_line(stored: StoredMessage) -> str:
             return "not chosen"
         return "applied" if worked[index] else "failed"
 
-    listed = "; ".join(f"{n}. {item.get('action')} {_json(outside_text(item.get('args') or {}))}: "
-                       f"{state(n - 1)}" for n, item in enumerate(items, 1))
+    def said(item: dict) -> str:
+        """One item's action and inputs, and while the proposal is open also the choices it
+        offered switched off, so that a new proposal can offer them again."""
+        text = f"{item.get('action')} {_json(outside_text(item.get('args') or {}))}"
+        options = item.get("options")
+        if not options or row.applied:
+            return text
+        return f"{text} options {_json(outside_text(options))}"
+
+    listed = "; ".join(f"{n}. {said(item)}: {state(n - 1)}" for n, item in enumerate(items, 1))
     if not row.applied:
         return ("This answer offered a proposal; the reader has not chosen yet. Its items, as the "
                 "actions and inputs you gave:\n" + fence(listed))

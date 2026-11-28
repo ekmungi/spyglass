@@ -314,3 +314,28 @@ describe('a row says everything it would write', () => {
     expect(screen.queryByText(/^Add the feed/)).toBeNull()
   })
 })
+
+describe('an earlier proposal that a newer one replaced', () => {
+  const area = {
+    index: 0,
+    label: 'Add the area Cell chemistry',
+    detail: null,
+    selected: true,
+    fields: [{ key: 'label', label: 'Name', kind: 'line', value: 'Cell chemistry', limit: 200 }],
+  }
+
+  it('can be read but not changed or applied, and says that nothing of it was written', () => {
+    render(<ProposalCard proposal={proposal([area])} replaced onApply={vi.fn()} />)
+    expect(screen.getByText('Replaced by the newer proposal below. Nothing from this one was written.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /Name of/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Add the area Cell chemistry' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /\(\d+\)$/ })).toBeNull()
+  })
+
+  it('keeps the steps of a proposal that was applied before the newer one came', () => {
+    const done = { ...proposal([area]), applied: true, applied_steps: [{ action: 'add_section', label: 'Added an area', detail: 'Cell chemistry', ok: true, refused: false, writes: true }] }
+    render(<ProposalCard proposal={done} replaced onApply={vi.fn()} />)
+    expect(screen.queryByText(/Replaced by the newer proposal/)).toBeNull()
+    expect(screen.getByText('Added an area')).toBeInTheDocument()
+  })
+})

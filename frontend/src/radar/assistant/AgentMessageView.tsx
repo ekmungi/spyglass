@@ -44,9 +44,12 @@ function AfterAreas({ proposal }: { proposal: AgentProposal }) {
 /** One message of the conversation. */
 export function AgentMessageView({
   message,
+  replaced = false,
   onApply,
 }: {
   message: UiAgentMessage
+  /** True when a later message of the conversation carries a newer proposal. */
+  replaced?: boolean
   onApply: (messageKey: string, proposalId: number, choice: ProposalChoice) => Promise<ApplyResult>
 }) {
   if (message.role === 'user') {
@@ -82,6 +85,7 @@ export function AgentMessageView({
           key={proposal.id}
           proposal={proposal}
           note={message.appliedNote}
+          replaced={replaced}
           after={<AfterAreas proposal={proposal} />}
           onApply={(choice) => onApply(message.key, proposal.id, choice)}
         />

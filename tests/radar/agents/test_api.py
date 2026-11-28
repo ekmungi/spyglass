@@ -278,3 +278,26 @@ def test_the_router_is_mounted_in_the_radar_api():
     paths = {route.path for route in build_router().routes}
     assert "/api/radar/agents" in paths
     assert "/api/radar/agents/proposals/{proposal_id}/apply" in paths
+
+
+def test_a_newer_proposal_closes_the_earlier_one(db, settings):
+    def item(text: str) -> dict:
+        return {"label": text, "selected": True, "action": "profile_add_avoid", "args": {"text": text}}
+
+    client = make_client(db, settings, [proposal([item("Robotics")]),
+                                        proposal([item("Robotics"), item("Sports results")])])
+    tid = open_conversation(client)["id"]
+    ids = []
+    for words in ("Suggest.", "Add sports too."):
+        events = frames(client.post(f"{PREFIX}/agents/threads/{tid}/messages",
+                                    json={"content": words, "attachment_ids": []}))
+        ids.append(next(e["proposal"]["id"] for e in events if e["type"] == "proposal"))
+    # The earlier proposal can no longer be applied, so the two are never both written.
+    old = client.post(f"{PREFIX}/agents/proposals/{ids[0]}/apply", json={"selected": [0]})
+    assert old.status_code == 422 and "newer proposal" in old.json()["detail"]
+    with Session(db) as session:
+        assert get_profile(session) is None
+    new = client.post(f"{PREFIX}/agents/proposals/{ids[1]}/apply", json={"selected": [0, 1]})
+    assert new.status_code == 200 and [s["ok"] for s in new.json()["steps"]] == [True, True]
+    with Session(db) as session:
+        assert get_profile(session)["avoid"] == ["Robotics", "Sports results"]

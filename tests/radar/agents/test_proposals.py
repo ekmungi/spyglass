@@ -189,3 +189,19 @@ def test_a_failed_item_is_reported_in_the_message(db, settings):
     result = apply_proposal(db, settings, None, shown["id"], [0, 1])
     assert [s["ok"] for s in result["steps"]] == [True, False]
     assert result["message"].startswith("Made 1 change.") and "could not be made" in result["message"]
+
+
+def test_an_open_proposal_tells_the_model_the_choices_it_offered_switched_off():
+    from types import SimpleNamespace
+
+    from spyglass_service.radar.agents import prompt
+    from spyglass_service.radar.models import AgentProposal, dumps
+
+    row = AgentProposal(thread_id=1, agent="sources", groups=dumps([{"label": "Areas", "items": [
+        {"label": "x", "selected": True, "action": "profile_add_section", "args": {"label": "Cells"},
+         "options": {"details": ["Sodium-ion"]}}]}]))
+    line = prompt._proposal_line(SimpleNamespace(proposal=row))
+    # While the proposal is open, a new one must be able to offer the same choices again.
+    assert "has not chosen yet" in line and "options" in line and "Sodium-ion" in line
+    row.applied, row.selected, row.applied_steps = True, "[0]", dumps([{"ok": True}])
+    assert "options" not in prompt._proposal_line(SimpleNamespace(proposal=row))

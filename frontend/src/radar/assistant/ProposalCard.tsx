@@ -27,6 +27,9 @@ const isRow = (item: ProposalItem) => (item.fields?.length ?? 0) > 0
  * The source rows of a group that the agent found but did not recommend. They are kept under a folded
  * line, so a long list of working sources does not bury the recommended ones.
  */
+/** Said under an earlier proposal that was not applied, once a newer one stands below it. */
+export const REPLACED_NOTE = 'Replaced by the newer proposal below. Nothing from this one was written.'
+
 function foldedRows(group: ProposalGroup, locked: boolean): ProposalItem[] {
   return locked ? [] : group.items.filter((item) => isRow(item) && item.site && !item.selected)
 }
@@ -36,9 +39,12 @@ export function ProposalCard({
   proposal,
   note,
   after,
+  replaced = false,
   onApply,
 }: {
   proposal: AgentProposal
+  /** True when the conversation holds a newer proposal: this one is closed and can only be read. */
+  replaced?: boolean
   /** The sentence the service returned when this proposal was applied just now, if it was. */
   note?: string
   /** What follows an applied proposal, such as the button that leads on to the next thing to do. */
@@ -52,7 +58,7 @@ export function ProposalCard({
   // Set at once, so a second press in the same tick finds the first request already on its way.
   const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
-  const locked = proposal.applied
+  const locked = proposal.applied || replaced
   const count = chosen.size + countOwnRows(proposal, rows)
 
   const toggle = (index: number) => {
@@ -143,7 +149,9 @@ export function ProposalCard({
           </div>
         )
       })}
-      {locked ? (
+      {!proposal.applied && replaced ? (
+        <p className="r-prop__note">{REPLACED_NOTE}</p>
+      ) : locked ? (
         <>
           <StepList steps={proposal.applied_steps} label="Changes made" />
           {note && <p className="r-prop__note">{note}</p>}

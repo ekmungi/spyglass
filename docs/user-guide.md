@@ -44,7 +44,9 @@ engine and the step before them is done. A source counts only when it serves one
    seven areas, each as a row with a name, a one-line description and its details, which are the
    narrower subjects inside the area. You can change every one of them in the row, switch an area
    or a detail on or off, and add an area of your own in the last row. A click on a detail switches
-   it on or off, and a double click (or the F2 key) lets you change its words. Then press the button under
+   it on or off, and a double click (or the F2 key) lets you change its words. When you ask in the
+   chat for a change or for more, the assistant answers with one new proposal that holds everything,
+   and the earlier proposal closes: it stays readable, but only the newest one can be used. Then press the button under
    the list; a button under the result starts the search for sources. Once an area exists, the button reads **Find sources**. The
    assistant opens on another new conversation and proposes two to five sources for every area that
    has none, and a short group of general outlets. It looks each one up and tests it before it offers

@@ -59,7 +59,7 @@ def test_each_file_holds_the_shared_rules_of_conversation_once(name):
     flat = " ".join(text.split())
     for rule in ("Ask once, or not at all", "Never ask a second round of questions",
                  "Never offer to build from nothing what the page already holds",
-                 "Put everything into one proposal", "never tell the reader to ask again for more",
+                 "Put everything into one proposal", "One proposal is open at a time", "Never give a proposal that holds only the additions", "never tell the reader to ask again for more",
                  "at most three reasons"):
         assert rule in flat, rule
 

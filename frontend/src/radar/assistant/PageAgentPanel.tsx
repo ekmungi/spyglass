@@ -213,7 +213,11 @@ export function PageAgentPanel({ page }: { page: PanelPage }) {
       </div>
     )
   } else {
-    body = conversation.messages.map((message) => <AgentMessageView key={message.key} message={message} onApply={conversation.apply} />)
+    // Only the newest proposal can be applied; an earlier one that was not applied is shown as replaced.
+    const newest = conversation.messages.findLast((message) => message.proposal)?.proposal?.id
+    body = conversation.messages.map((message) => (
+      <AgentMessageView key={message.key} message={message} replaced={Boolean(message.proposal) && message.proposal?.id !== newest} onApply={conversation.apply} />
+    ))
   }
 
   return (

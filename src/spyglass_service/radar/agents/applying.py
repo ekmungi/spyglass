@@ -12,7 +12,7 @@ import threading
 from typing import Any
 
 from sqlalchemy import Engine as DbEngine
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from spyglass_service.radar.actions.registry import ActionContext, ActionResult, run_action
 from spyglass_service.radar.agents import edits as edit_rules
@@ -26,6 +26,9 @@ from spyglass_service.radar.source_ties import KIND_LABELS
 NOTHING_SELECTED = "Nothing was selected, so nothing was changed."
 TARGET_CHANGED = ("What this item pointed at has changed since it was offered, so nothing was done. "
                   "Ask again for a new proposal.")
+# Only the newest proposal of a conversation can be applied, so that an earlier one and the one
+# that took its place are never both written.
+REPLACED = "A newer proposal in this conversation replaced this one. Use the newer one."
 # The most rows of the reader's own one apply takes.
 MAX_ADDED = 20
 # The action a filled-in row of each kind runs.
@@ -198,6 +201,14 @@ def _stored_after(groups: list[dict], chosen: list[int], rewritten: dict[int, di
     return out, [moved[i] for i in chosen] + [row_index[n] for n in sorted(row_index)]
 
 
+def was_replaced(session: Session, row: AgentProposal) -> bool:
+    """Whether the same conversation holds a proposal made after `row`, which closes `row`."""
+    newer = select(AgentProposal.id).where(AgentProposal.thread_id == row.thread_id,
+                                           AgentProposal.thread_token == row.thread_token,
+                                           AgentProposal.id > row.id)
+    return session.exec(newer).first() is not None
+
+
 def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int,
                    selected: list[int], *, edits: dict | None = None, added: list[dict] | None = None,
                    actor: str | None = None) -> dict:
@@ -222,6 +233,8 @@ def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int
             thread = session.get(AssistThread, row.thread_id)
             if agent is None or thread is None or thread.agent_token != row.thread_token:
                 raise ProposalNotFound(proposal_id)
+            if was_replaced(session, row):
+                raise ProposalChoiceError(REPLACED)
             items, groups = stored_items(row), loads(row.groups, [])
             chosen = _chosen(list(selected), len(items))
             changes, rows = _changes(edits, len(items)), _rows(added, groups)

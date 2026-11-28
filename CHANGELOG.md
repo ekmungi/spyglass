@@ -204,6 +204,10 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   the chip into a small box. Enter keeps the new words and switches the detail on, Escape keeps the old
   ones, and an emptied box removes the detail. Every value of a proposal that you can change now
   shows the outline of a box, so the name of an area no longer looks like fixed text.
+- **A follow-up gives one new, whole proposal.** When you ask in the chat for a change or for more
+  while a proposal is still open, the assistant answers with one new proposal that holds the earlier
+  items you still want and the new ones. The earlier proposal is marked as replaced and can no longer
+  be applied, so the two are never both written.
 - **Buttons use standard words.** About fifty buttons, links and menu entries that were sentences or
   used unusual words now use short standard ones, with the verb first. Examples: "Put the draft back"
   is **Reset**, "Yes, delete it" is **Delete**, "Reload and drop my edits" is **Discard and reload**,
