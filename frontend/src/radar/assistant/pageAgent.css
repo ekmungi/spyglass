@@ -230,6 +230,11 @@
   font-size: var(--text-sm);
   color: var(--ink);
 }
+/* A box the reader can change always shows its outline, so that it reads as a box and not as plain
+   text. An applied proposal is switched off, and its values read as text again. */
+.r-prop__in:not(:disabled) {
+  border-color: var(--rule);
+}
 .r-prop__in:hover:not(:disabled),
 .r-prop__in:focus-visible,
 .r-prop__in--own,
@@ -468,4 +473,14 @@ textarea.r-prop__in {
 .r-engine-menu__error {
   margin: 0;
   font-size: var(--text-xs);
+}
+
+/* A detail chip while the reader changes its words: a box of the chip's own height and letter size. */
+.r-prop__in--chip {
+  width: auto;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: var(--text-xs);
+  border-radius: var(--radius-pill);
 }

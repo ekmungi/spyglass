@@ -200,6 +200,10 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   page and the help item about the AI now point to their topics.
 
 ### Changed
+- **A detail in a proposal can be reworded.** A double click on a detail's chip, or the F2 key, turns
+  the chip into a small box. Enter keeps the new words and switches the detail on, Escape keeps the old
+  ones, and an emptied box removes the detail. Every value of a proposal that you can change now
+  shows the outline of a box, so the name of an area no longer looks like fixed text.
 - **Buttons use standard words.** About fifty buttons, links and menu entries that were sentences or
   used unusual words now use short standard ones, with the verb first. Examples: "Put the draft back"
   is **Reset**, "Yes, delete it" is **Delete**, "Reload and drop my edits" is **Discard and reload**,

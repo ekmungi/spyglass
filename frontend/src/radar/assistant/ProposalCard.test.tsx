@@ -183,6 +183,43 @@ describe('a row the reader can change', () => {
     await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [1], edits: { '1': { details: ['Solid state', 'Dry electrodes'] } }, added: [] }))
   })
 
+  it('changes the words of a detail after a double click, switches it on and sends the new words', async () => {
+    const onApply = vi.fn().mockResolvedValue(answer)
+    render(<ProposalCard proposal={proposal([area])} onApply={onApply} />)
+    const details = screen.getByRole('group', { name: 'Details of Add the area Cell chemistry' })
+    expect(within(details).getByRole('button', { name: 'Solid state' })).toHaveAttribute('title', 'Click to switch on or off. Double-click to edit.')
+    fireEvent.doubleClick(within(details).getByRole('button', { name: 'Solid state' }))
+    const box = within(details).getByRole('textbox', { name: 'Edit the detail Solid state' })
+    expect(box).toHaveValue('Solid state')
+    fireEvent.change(box, { target: { value: '  Solid-state   cells ' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(within(details).queryByRole('textbox', { name: /Edit the detail/ })).toBeNull()
+    expect(within(details).getByRole('button', { name: 'Solid-state cells' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(details).queryByRole('button', { name: 'Solid state' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add the sources (1)' }))
+    await vi.waitFor(() => expect(onApply).toHaveBeenCalledWith({ selected: [1], edits: { '1': { details: ['Sodium-ion', 'Solid-state cells'] } }, added: [] }))
+  })
+
+  it('keeps the old words on Escape and when another detail has the new words, and drops a detail that was emptied', () => {
+    render(<ProposalCard proposal={proposal([area])} onApply={vi.fn()} />)
+    const details = screen.getByRole('group', { name: 'Details of Add the area Cell chemistry' })
+    const edit = (name: string, typed: string, key: string) => {
+      // F2 opens the same box as a double click, for a reader who uses the keyboard.
+      fireEvent.keyDown(within(details).getByRole('button', { name }), { key: 'F2' })
+      const box = within(details).getByRole('textbox', { name: `Edit the detail ${name}` })
+      fireEvent.change(box, { target: { value: typed } })
+      fireEvent.keyDown(box, { key })
+    }
+    edit('Solid state', 'Something else', 'Escape')
+    expect(within(details).getByRole('button', { name: 'Solid state' })).toHaveAttribute('aria-pressed', 'false')
+    edit('Solid state', 'sodium-ION', 'Enter')
+    expect(within(details).getByRole('button', { name: 'Solid state' })).toBeInTheDocument()
+    expect(within(details).getAllByRole('button')).toHaveLength(2)
+    edit('Solid state', '   ', 'Enter')
+    expect(within(details).queryByRole('button', { name: 'Solid state' })).toBeNull()
+    expect(within(details).getAllByRole('button')).toHaveLength(1)
+  })
+
   it('counts a row of the reader once it has a name, and sends it with its group', async () => {
     const onApply = vi.fn().mockResolvedValue(answer)
     render(<ProposalCard proposal={withAdd([area], areaRow)} onApply={onApply} />)

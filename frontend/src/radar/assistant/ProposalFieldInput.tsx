@@ -2,7 +2,7 @@
 // kind of field it is; this draws the matching control: a long text with its count and a way back to
 // the draft, a line, a short note, details as chips, one choice, the areas a source is read for, a
 // switch or a number.
-import { useState } from 'react'
+import { ProposalDetails } from './ProposalDetails'
 import type { AreasValue, DetailChip, FieldValue, ProposalField } from './agentApi'
 import { sameValue } from './proposalValues'
 
@@ -49,43 +49,6 @@ function LongText({ field, value, disabled, name, onChange }: ProposalFieldInput
   )
 }
 
-/** The details of an area: each a chip that switches on or off, and a small box that adds one. */
-function Details({ field, value, disabled, name, onChange }: ProposalFieldInputProps) {
-  const chips = value as DetailChip[]
-  const [text, setText] = useState('')
-  const add = () => {
-    const typed = text.trim().replace(/\s+/g, ' ')
-    if (!typed) return
-    const known = chips.findIndex((chip) => chip.name.toLowerCase() === typed.toLowerCase())
-    onChange(known >= 0 ? chips.map((chip, index) => (index === known ? { ...chip, on: true } : chip)) : [...chips, { name: typed, on: true }])
-    setText('')
-  }
-  return (
-    <div className="r-prop__minis" role="group" aria-label={name}>
-      {chips.map((chip, index) => (
-        <Mini key={chip.name} pressed={chip.on} disabled={disabled} onClick={() => onChange(chips.map((entry, at) => (at === index ? { ...entry, on: !entry.on } : entry)))}>
-          {chip.name}
-        </Mini>
-      ))}
-      {!disabled && (
-        <input
-          className="r-input r-prop__in r-prop__in--detail"
-          aria-label={`Add a detail to ${name}`}
-          placeholder="Add a detail"
-          value={text}
-          maxLength={field.limit}
-          onChange={(event) => setText(event.target.value)}
-          onBlur={add}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            add()
-          }}
-        />
-      )}
-    </div>
-  )
-}
 
 /** One choice among a few words; pressing the chosen one again takes it away. */
 function Choice({ field, value, disabled, name, onChange }: ProposalFieldInputProps) {
@@ -125,7 +88,7 @@ function Areas({ field, value, disabled, name, onChange }: ProposalFieldInputPro
 export function ProposalFieldInput(props: ProposalFieldInputProps) {
   const { field, value, disabled, name, onChange } = props
   if (field.kind === 'text') return <LongText {...props} />
-  if (field.kind === 'chips') return <Details {...props} />
+  if (field.kind === 'chips') return <ProposalDetails chips={value as DetailChip[]} limit={field.limit} disabled={disabled} name={name} onChange={onChange} />
   if (field.kind === 'choice') return <Choice {...props} />
   if (field.kind === 'areas') return <Areas {...props} />
   if (field.kind === 'switch') {
