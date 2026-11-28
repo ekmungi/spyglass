@@ -2,8 +2,10 @@
 
 The shapes and the stream follow the written contract the interface is built against. An answer
 streams as Server-Sent Events in the same framing as the assistant's (delta, step, proposal, error,
-done). Every address that changes something refuses requests started by another site and, for a
-JSON body, a body not declared as JSON.
+done). Every address, the ones that only read included, answers the Spyglass page alone: a request a
+browser started from any other page is refused, also one from a page on another port of this
+computer, because such a page could otherwise write through a proposal and read the conversations.
+A JSON body that is not declared as JSON is refused as well.
 """
 
 import asyncio
@@ -37,15 +39,14 @@ from spyglass_service.radar.agents.proposals import (
     apply_proposal,
 )
 from spyglass_service.radar.api.assist import _END, _frame, _pump
-from spyglass_service.radar.api.importer import _read_form, _TooLarge
-from spyglass_service.radar.api.same_site import refuse_cross_site
+from spyglass_service.radar.api.importer import _read_form, _TooLarge, same_origin_only
 from spyglass_service.radar.setup_state import require_assistant_engine
 from spyglass_service.request_guards import require_json
 
 router = APIRouter(prefix="/agents")
 
-GUARDS = [Depends(refuse_cross_site), Depends(require_json)]
-READ_GUARDS = [Depends(refuse_cross_site)]
+GUARDS = [Depends(same_origin_only), Depends(require_json)]
+READ_GUARDS = [Depends(same_origin_only)]
 NO_THREAD = "There is no such conversation."
 # The longest index a changed value may be keyed by (a proposal holds at most 60 items), and the
 # most text the changed values and own rows of one choice may hold together: room for the longest

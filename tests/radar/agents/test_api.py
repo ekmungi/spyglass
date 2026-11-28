@@ -19,6 +19,8 @@ from .conftest import block, calls, proposal
 
 PREFIX = "/api/radar"
 CROSS_SITE = {"Sec-Fetch-Site": "cross-site"}
+# What a browser sends for a page served from another port of this computer.
+ANOTHER_PORT = {"Origin": "http://localhost:8080", "Sec-Fetch-Site": "same-site"}
 
 
 def make_client(db, settings, replies: list[str] | None = None) -> TestClient:
@@ -249,6 +251,41 @@ def test_requests_started_by_another_site_are_refused(db, settings, method, path
     tid = open_conversation(client)["id"]
     response = getattr(client, method)(PREFIX + path.format(tid=tid), headers=CROSS_SITE, **kwargs)
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("method,path,kwargs", [
+    ("get", "/agents", {}),
+    ("post", "/agents/profile/thread", {"json": {}}),
+    ("post", "/agents/threads/{tid}/messages", {"json": {"content": "Hi", "attachment_ids": []}}),
+    ("post", "/agents/threads/{tid}/attachments", {"files": {"file": ("a.txt", b"x", "text/plain")}}),
+    ("post", "/agents/proposals/1/apply", {"json": {"selected": []}}),
+    ("get", "/agents/threads/{tid}", {}),
+])
+def test_a_page_on_another_port_of_this_computer_is_refused(db, settings, method, path, kwargs):
+    # A browser marks a request from a page on another local port "same-site": same host, other port.
+    client = make_client(db, settings, ["x"])
+    tid = open_conversation(client)["id"]
+    response = getattr(client, method)(PREFIX + path.format(tid=tid), headers=ANOTHER_PORT, **kwargs)
+    assert response.status_code == 403
+
+
+def test_another_local_page_cannot_write_through_a_proposal_or_read_a_conversation(db, settings):
+    client = make_client(db, settings, [proposal([{
+        "label": "Imaging", "selected": True, "action": "profile_add_avoid", "args": {"text": "Imaging"}}])])
+    tid = open_conversation(client)["id"]
+    events = frames(client.post(f"{PREFIX}/agents/threads/{tid}/messages",
+                                json={"content": "Suggest.", "attachment_ids": []}))
+    pid = next(e["proposal"]["id"] for e in events if e["type"] == "proposal")
+    planted = {"selected": [0], "added": [{"group": 0, "values": {"text": "Planted by another page"}}]}
+    assert client.post(f"{PREFIX}/agents/proposals/{pid}/apply", json=planted,
+                       headers=ANOTHER_PORT).status_code == 403
+    with Session(db) as session:
+        assert (get_profile(session) or {}).get("avoid", []) == []
+    assert client.get(f"{PREFIX}/agents/threads/{tid}", headers=ANOTHER_PORT).status_code == 403
+    # The Spyglass page itself, which a browser marks "same-origin", still applies it.
+    own = client.post(f"{PREFIX}/agents/proposals/{pid}/apply", json={"selected": [0]},
+                      headers={"Sec-Fetch-Site": "same-origin"})
+    assert own.status_code == 200 and own.json()["applied"] is True
 
 
 @pytest.mark.parametrize("path", ["/agents/profile/thread", "/agents/threads/{tid}/messages",
