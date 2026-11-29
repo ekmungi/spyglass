@@ -272,6 +272,13 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   page and the help item about the AI now point to their topics.
 
 ### Changed
+- **Only the Spyglass page and programs can call Spyglass.** Until now Spyglass treated every page
+  served from this computer, on any port, as its own page. A page of another program on your
+  computer could therefore change your profile, add sources and read your data. Now any page that
+  is not the Spyglass page is refused when it tries to change something, and your browser is not
+  told that such a page may read an answer. Nothing changes for the Obsidian plugin, the tray app,
+  Claude Code, the browser extension or the "Send to Spyglass" button. If you ran a page of your
+  own on another port against Spyglass, it must now call as a program, without a browser.
 - **The assistant sees every project you keep.** Before, a project was shown to the AI only when you
   had written a line about it. Now the projects on your list are shown by name and description, and
   a project without a description by its name alone. Projects no longer come from the vault's
@@ -412,6 +419,14 @@ profile. A folder that was empty gets nothing from it.
   page is refused, also one from a page served on another port of this computer, which could
   otherwise write through a proposal and read the conversations. A request without the browser's
   mark, such as a script, still passes.
+- The same rule now holds for the whole service, in one function (`from_another_page` in
+  `request_guards.py`). `Sec-Fetch-Site` decides when the browser sends it: `same-origin` and
+  `none` pass, `same-site` and `cross-site` are refused. Without it, an `Origin` must name the
+  service's own address, and a request with neither is a program. The guard for requests that
+  change something, the per-route check for reads that do work (`refuse_cross_site`) and the
+  strict per-route check (`same_origin_only`) all use it. The CORS setting no longer carries the
+  pattern for local addresses on any port; it names the Obsidian app alone. The development
+  server is not affected, because its page is `same-origin` to the browser.
 - An apply that cannot take one of the reader's own values answers `{"applied": false, ...}` and
   leaves the proposal open. When the value fails the first check, nothing is written. When it is
   refused only while it is written, the other items are written and marked in the stored

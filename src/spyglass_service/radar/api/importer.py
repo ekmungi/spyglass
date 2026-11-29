@@ -47,7 +47,7 @@ from spyglass_service.radar.importer import (
     validate_page_url,
 )
 from spyglass_service.radar.serialize import radar_items
-from spyglass_service.request_guards import require_json
+from spyglass_service.request_guards import refuse_another_page, require_json
 
 logger = logging.getLogger(__name__)
 
@@ -91,10 +91,13 @@ class TextBody(BaseModel):
 
 
 def same_origin_only(request: Request) -> None:
-    """Refuse a browser request that says it came from any other site, same-site ones included."""
-    site = request.headers.get("sec-fetch-site", "").strip().lower()
-    if site and site not in ("same-origin", "none"):
-        raise HTTPException(status_code=403, detail=_REFUSAL)
+    """Refuse a browser request that any page but the Spyglass page itself started.
+
+    The service's one rule (`request_guards.from_another_page`): a page on another website and a
+    page on another port of this computer are both refused, also in a browser too old to send the
+    newer mark; a request with no browser mark at all (a script) passes.
+    """
+    refuse_another_page(request, _REFUSAL)
 
 
 def _area(request: Request) -> StagingArea:

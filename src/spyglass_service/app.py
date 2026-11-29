@@ -60,7 +60,6 @@ from spyglass_service.claude_link import (
 from spyglass_service.mcp_register import ensure_mcp_registration
 from spyglass_service.request_guards import (
     ALLOWED_ORIGIN,
-    ALLOWED_ORIGIN_REGEX,
     CrossSiteGuard,
     require_json,
 )
@@ -437,17 +436,16 @@ def create_app(
         engine.dispose()
 
     app = FastAPI(title="Spyglass", version=__version__, lifespan=lifespan)
-    # The Obsidian plugin calls the API from origin app://obsidian.md, and the
-    # dashboard may be opened in a plain browser tab on localhost -- both are
-    # cross-origin, so allow exactly those (no credentials, localhost-only tool).
+    # Which other page may read a reply: only the Obsidian app's own page address. The Spyglass
+    # page reads its own service without asking, and a page on another port of this computer is
+    # not the Spyglass page, so it is told nothing (no credentials, localhost-only tool).
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[ALLOWED_ORIGIN],
-        allow_origin_regex=ALLOWED_ORIGIN_REGEX,
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    # CORS only stops a foreign page from reading a reply; this stops its POST from running at
+    # CORS only stops another page from reading a reply; this stops its POST from running at
     # all. Added after CORS, so it runs before CORS sees the request.
     app.add_middleware(CrossSiteGuard)
     # A page that points its own domain at 127.0.0.1 could otherwise read every reply; its requests

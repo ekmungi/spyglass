@@ -1,9 +1,11 @@
 """Tests for the cross-site guard: a web page must not make Spyglass act.
 
-A browser puts the page's own address in an Origin header on every cross-site POST. The CORS
-setting only stops that page from reading the reply, so the service itself refuses state-changing
-requests that name any other site. A request with no Origin header (the Obsidian plugin, Claude,
-scripts) is not a browser page and passes.
+A browser puts the page's own address in an Origin header on every POST from another page. The
+CORS setting only stops that page from reading the reply, so the service itself refuses
+state-changing requests unless they come from the Spyglass page, from the Obsidian app or from a
+program. A request with no Origin header (the Obsidian plugin, Claude, scripts) is not a browser
+page and passes. These tests send the older mark alone, as an old browser does; the newer mark is
+tested in tests/radar/test_only_own_page.py.
 """
 
 from pathlib import Path
@@ -17,8 +19,11 @@ from spyglass_service.app import create_app
 from spyglass_service.config import Settings
 
 FOREIGN = "https://evil.example"
-# The origins the dashboard really uses: the Obsidian app, and a local browser tab on any port.
+# What `origin_allowed` accepts: the Obsidian app and a local address on any port. Only the
+# browser extension's import asks it, beside its key; it is not the rule of the guard.
 ALLOWED = ["app://obsidian.md", "http://127.0.0.1:7777", "http://localhost:5173", "http://localhost"]
+# The address of the service in these tests, which is the Spyglass page's own address.
+OWN = "http://testserver"
 # Look-alikes and odd values a hostile page could send; none may pass.
 REFUSED = [
     FOREIGN,
@@ -60,13 +65,24 @@ def test_a_request_with_no_origin_header_still_stops_the_service(tmp_path: Path)
     assert stops == [1]
 
 
-@pytest.mark.parametrize("origin", ALLOWED)
-def test_the_dashboards_own_origins_are_let_through(tmp_path: Path, origin: str) -> None:
+@pytest.mark.parametrize("origin", ["app://obsidian.md", OWN])
+def test_the_page_itself_and_the_obsidian_app_are_let_through(tmp_path: Path, origin: str) -> None:
     stops: list[int] = []
     with make_client(tmp_path, stops) as client:
         response = client.post("/api/shutdown", headers={"Origin": origin})
     assert response.status_code == 202
     assert stops == [1]
+
+
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:7777", "http://localhost:5173", "http://localhost",
+                                    "http://testserver:8080"])
+def test_a_page_on_another_local_address_is_refused(tmp_path: Path, origin: str) -> None:
+    """A page served from this computer on another port or name is not the Spyglass page."""
+    stops: list[int] = []
+    with make_client(tmp_path, stops) as client:
+        response = client.post("/api/shutdown", headers={"Origin": origin})
+    assert response.status_code == 403
+    assert stops == []
 
 
 @pytest.mark.parametrize("origin", REFUSED)
@@ -124,17 +140,17 @@ def test_a_preflight_from_the_obsidian_app_is_still_answered(tmp_path: Path) -> 
     assert response.headers["access-control-allow-origin"] == "app://obsidian.md"
 
 
-def test_the_cors_setting_and_the_guard_share_one_allowlist(tmp_path: Path) -> None:
-    """So the two cannot drift apart: both read the constants in request_guards."""
+def test_the_cors_setting_names_the_obsidian_app_and_no_pattern(tmp_path: Path) -> None:
+    """The one page address comes from request_guards, and no pattern lets other local ports read."""
     with make_client(tmp_path, []) as client:
         cors = [m for m in client.app.user_middleware if m.cls is CORSMiddleware]
     assert len(cors) == 1
     assert cors[0].kwargs["allow_origins"] == [request_guards.ALLOWED_ORIGIN]
-    assert cors[0].kwargs["allow_origin_regex"] == request_guards.ALLOWED_ORIGIN_REGEX
+    assert cors[0].kwargs.get("allow_origin_regex") is None
 
 
 @pytest.mark.parametrize("origin", ALLOWED)
-def test_origin_allowed_accepts_the_dashboards_origins(origin: str) -> None:
+def test_origin_allowed_accepts_the_obsidian_app_and_local_addresses(origin: str) -> None:
     assert request_guards.origin_allowed(origin)
 
 

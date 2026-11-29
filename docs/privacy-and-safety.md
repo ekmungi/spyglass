@@ -61,6 +61,15 @@ example titles it is sent, and which services are switched on.
 
 The rules are written into the code in a few central places, and tests check each one.
 
+- **Who may call Spyglass.** Spyglass answers on your own computer only. Two kinds of caller reach
+  it: the Spyglass page itself, and programs that are not web pages, such as the Obsidian plugin,
+  the tray app, Claude Code or a script. Any other page that is open in your browser is refused,
+  whether it comes from a website or from another program's page on this computer. Such a page can
+  change nothing, and your browser is not told that it may read an answer. Your browser marks every
+  request with the page that started it, and a page cannot change that mark, so the rule does not
+  rest on anything a page says about itself. Two addresses are exceptions on purpose, the "Send to
+  Spyglass" button and the browser extension: both need the key of your own install, and the button
+  only parks a page until you confirm it inside Spyglass.
 - **Where keys are kept.** A key or token that you type into Settings, including the tokens of the
   Slack, mail and Raindrop connectors, goes into the operating system's key store, never into a
   file, the database, a response or a log line. A page never shows a saved key, only whether one is
@@ -195,6 +204,9 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
 
 ## What these rules do not protect
 
+- **Other programs on your computer.** A program that runs under your account and is not a web
+  page can call Spyglass as you can, and can read its data folder. The rule about who may call
+  Spyglass stops web pages, not programs.
 - **The AI provider sees what it judges.** To judge items for you, the provider receives your
   profile, the example titles (unless you switch them off), the text of the items it judges, and
   your assistant questions with the item you ask about. That is how the service works, so choose a

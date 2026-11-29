@@ -1,4 +1,4 @@
-"""Tests for CORS: the Obsidian plugin and browsers call the API cross-origin."""
+"""Tests for CORS, which says which other page may read a reply: only the Obsidian app's own."""
 
 from pathlib import Path
 
@@ -20,11 +20,12 @@ def test_health_allows_the_obsidian_origin(tmp_path: Path) -> None:
     assert response.headers["access-control-allow-origin"] == "app://obsidian.md"
 
 
-def test_localhost_browser_origin_is_allowed(tmp_path: Path) -> None:
-    """Opening the dashboard in a plain browser tab must also be permitted."""
+def test_a_page_on_another_local_port_is_not_told_it_may_read(tmp_path: Path) -> None:
+    """The Spyglass page reads its own service without asking; any other local page is a stranger."""
     with make_client(tmp_path) as client:
-        response = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
-    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+        for origin in ("http://localhost:5173", "http://127.0.0.1:7777", "http://localhost"):
+            response = client.get("/api/health", headers={"Origin": origin})
+            assert "access-control-allow-origin" not in response.headers, origin
 
 
 def test_preflight_for_a_patch_is_answered(tmp_path: Path) -> None:

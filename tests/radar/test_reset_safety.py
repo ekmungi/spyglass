@@ -98,7 +98,7 @@ def test_a_body_that_is_not_declared_as_json_is_refused_with_415(rig, content_ty
 
 
 @pytest.mark.parametrize("headers", [{}, {"Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"},
-                                     {"Origin": "http://localhost:7777"}])
+                                     {"Origin": "http://testserver"}])
 def test_the_page_itself_and_a_script_without_headers_are_let_through(rig, headers) -> None:
     assert rig.client.post(URL, json={"scope": "data", "confirm": "data"}, headers=headers).status_code == 200
 

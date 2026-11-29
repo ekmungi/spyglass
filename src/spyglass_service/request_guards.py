@@ -1,11 +1,23 @@
 """Guards for endpoints a web page must not be able to call.
 
-A page in the user's browser can send a "simple" cross-site POST (no preflight), and the browser
-puts that page's own address in an `Origin` header. The CORS setting only stops the page from
-reading the reply; the request still runs. So the service refuses state-changing
-requests that name any other site (`CrossSiteGuard`), and the endpoints that open a Claude session
-with text in it, or change what the linked session sees, also insist on an `application/json`
-body (`require_json`), which a foreign page cannot send without a refused CORS preflight.
+Only two kinds of caller are meant to reach this service: the Spyglass page itself, and programs
+that are not web pages (the Obsidian plugin, the tray app, Claude Code, a script). Any other page
+open in the reader's browser is refused, whether it comes from a website or from another port of
+this computer: a page on another local port could otherwise rewrite the profile, add sources and
+drive the assistants.
+
+A page can send a "simple" POST without asking first, and the CORS setting only stops it from
+reading the reply; the request still runs. So the service itself refuses requests that change
+something unless they pass the one rule below (`CrossSiteGuard`), and the endpoints that open a
+Claude session with text in it, or change what the linked session sees, also insist on an
+`application/json` body (`require_json`).
+
+The one rule (`from_another_page`): a browser marks each request with where it was started, in
+headers a page cannot set. `Sec-Fetch-Site` is the newer mark and decides when it is there: the
+page itself is "same-origin" and an address the reader typed is "none"; a page on another local
+port is "same-site" and any other website "cross-site". A browser too old to send it still sends
+`Origin` on a request that changes something, and that must then name this service's own address.
+A request with neither mark does not come from a page at all.
 """
 
 import re
@@ -14,12 +26,15 @@ from fastapi import HTTPException, Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-# The sites allowed to call this service from a browser: the Obsidian app, and a local browser
-# tab on any port. The CORS setting in app.py reads these same two values, so the two cannot
-# drift apart.
+# The one other page address that may call this service and read its replies: the Obsidian app.
+# The CORS setting in app.py reads this same value, so the two cannot drift apart.
 ALLOWED_ORIGIN = "app://obsidian.md"
+# A local address on any port. It no longer opens anything by itself: `origin_allowed` uses it
+# only for the browser extension's import, which is protected by its per-install key.
 ALLOWED_ORIGIN_REGEX = r"http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?"
 _LOCAL_ORIGIN = re.compile(ALLOWED_ORIGIN_REGEX)
+# What `Sec-Fetch-Site` says for the page itself and for an address the reader typed or opened.
+_OWN_PAGE_MARKS = frozenset({"same-origin", "none"})
 
 # Methods that change nothing. A foreign page may send these; CORS keeps it from reading the reply.
 _READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -40,21 +55,49 @@ CROSS_SITE_EXEMPT = frozenset({("POST", "/api/radar/import/stage"), ("POST", "/a
 
 
 def origin_allowed(origin: str) -> bool:
-    """Whether an `Origin` header value names the Obsidian app or a local browser tab.
+    """Whether an `Origin` header value names the Obsidian app or a local address on any port.
 
     The whole value must match: a look-alike such as `http://localhost.evil.example`, the string
-    `null` (sent by sandboxed pages) and an empty value are all refused.
+    `null` (sent by sandboxed pages) and an empty value are all refused. This is not the rule for
+    the service as a whole (`from_another_page` is); only the extension's import asks it, beside
+    its key.
     """
     return origin == ALLOWED_ORIGIN or _LOCAL_ORIGIN.fullmatch(origin) is not None
 
 
-class CrossSiteGuard:
-    """ASGI layer that refuses a POST, PUT, PATCH or DELETE sent from another site (403).
+def from_another_page(site: str, origins: list[str], host: str) -> bool:
+    """Whether a browser says a request was started by a page other than the Spyglass page itself.
 
-    A request with no `Origin` header is let through: browsers always send one on a cross-site
-    POST, while the Obsidian plugin, Claude, PowerShell and scripts send none. The routes in
-    `CROSS_SITE_EXEMPT` are let through from any site. It is plain ASGI rather than
-    `BaseHTTPMiddleware` so the streaming MCP endpoint is left alone.
+    `site` is the request's `Sec-Fetch-Site` value ("" when there is none; several values joined
+    by a comma), `origins` its `Origin` values and `host` its `Host` value, which names this
+    service's own address. The newer mark decides when it is there. Without it, every `Origin`
+    must be this service's own address; a request with no mark at all is a program, not a page.
+    """
+    mark = site.strip().lower()
+    if mark:
+        return mark not in _OWN_PAGE_MARKS
+    own = f"http://{host.strip().lower()}"
+    return any(origin != own for origin in origins)
+
+
+def refuse_another_page(request: Request, detail: str = "") -> None:
+    """Raise 403 for a request a browser says another page started; for use on a single route.
+
+    The general guard covers every request that changes something. A route that only reads uses
+    this when the reading itself does work (it fetches, builds or opens something) or shows what
+    the reader set up.
+    """
+    if from_another_page(",".join(request.headers.getlist("sec-fetch-site")),
+                         request.headers.getlist("origin"), request.headers.get("host", "")):
+        raise HTTPException(status_code=403, detail=detail or REFUSAL)
+
+
+class CrossSiteGuard:
+    """ASGI layer that refuses a POST, PUT, PATCH or DELETE started by another page (403).
+
+    The page itself and a program pass (`from_another_page`), and so does the Obsidian app's own
+    page address, as before. The routes in `CROSS_SITE_EXEMPT` are let through from any site. It
+    is plain ASGI rather than `BaseHTTPMiddleware` so the streaming MCP endpoint is left alone.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -63,9 +106,14 @@ class CrossSiteGuard:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (scope["type"] == "http" and scope["method"] not in _READ_ONLY_METHODS
                 and (scope["method"], scope.get("path")) not in CROSS_SITE_EXEMPT):
-            origins = [value.decode("latin-1") for name, value in scope["headers"]
-                       if name == b"origin"]
-            if not all(origin_allowed(origin) for origin in origins):
+            sent: dict[bytes, list[str]] = {b"origin": [], b"sec-fetch-site": [], b"host": []}
+            for name, value in scope["headers"]:
+                if name in sent:
+                    sent[name].append(value.decode("latin-1"))
+            origins = sent[b"origin"]
+            obsidian = bool(origins) and all(origin == ALLOWED_ORIGIN for origin in origins)
+            if not obsidian and from_another_page(",".join(sent[b"sec-fetch-site"]), origins,
+                                                  "".join(sent[b"host"][:1])):
                 response = JSONResponse({"detail": REFUSAL}, status_code=403)
                 await response(scope, receive, send)
                 return
