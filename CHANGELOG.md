@@ -7,6 +7,57 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-11-29
+
+Spyglass can follow a site that has no feed. Until now a source had to be a feed, so a site such as
+a research page that publishes none could not be added: **Find** answered "No feeds found on this
+page."
+
+### Added
+- **A page without a feed can be a source.** When **Find** in **Add source** meets a page that has no
+  feed but lists articles, the dialog says so, shows how many articles it found and the first five
+  titles, and offers the page itself. You add it with the same **Add source** button, with a name,
+  the areas it is for and its kind. On the Following page the source carries the tag **Page**, and
+  it shows the same four states as a feed.
+- **How a page is read.** At every collection Spyglass downloads the page with one plain request and
+  picks the article links by a fixed rule in Python: links on the same site whose address continues
+  the page's address, and of those the largest group of the same shape. An address the source has
+  not met is a new article. One small request per new article reads its title and publication date
+  from the article's own page. No AI model reads the page, and the headless browser is not used.
+- **The first collection brings the last 14 days.** It reads at most 30 article pages and keeps the
+  articles published in the last 14 days; every other listed article is remembered and never
+  becomes a story. Later collections take at most 10 new articles from one page.
+- **A page that changes is reported.** A page that cannot be downloaded shows as failing with the
+  reason. A page that downloads but lists no article in the remembered shape, twice in a row, shows
+  as failing and says that it no longer lists articles the way it did when it was added.
+
+### Changed
+- When **Find** meets a page with neither a feed nor a list of articles, the dialog says that it
+  found neither, and that some pages can only be read by a browser, which Spyglass does not do for
+  pages yet. **Test as feed** stays.
+- The feed export (OPML and markdown) leaves page sources out, because they are not feeds.
+- The list of outside connections names "Feeds and pages you follow".
+
+### Limits
+- A page that builds its list inside the browser, or that refuses a plain request, cannot be
+  followed.
+- A site whose articles do not sit below the address of its listing page cannot be followed.
+- A page whose largest group of same-shaped links is its menu or its page numbers is offered with
+  those as the titles. The dialog shows the titles, so you can tell before you add the page.
+- The assistant of the Following page does not propose pages; you add one by hand.
+- The rule was tried on one real site before this release.
+
+### Technical
+- A page source is a row of the feed list with the format `page`. The feed reader never receives
+  it. Its pattern and the articles it has met are kept in one stored document per source, so no
+  database table changed.
+- An article is stored and remembered under its address in one spelling (no `http` or `https`, no
+  `www.`, no closing slash, no tracking parameters, no session number), so a site that changes how
+  it writes its address does not bring its stories back, and a story you deleted stays deleted.
+- A date on an article page that cannot be read, or an article page that cannot be read at all,
+  never stops the source: the story gets the link's text and the time of collection.
+- New collector `pages`, run in every cycle while a page source is switched on.
+
 ## [0.70.0] - 2026-11-27
 
 A new Spyglass starts empty. It has no built-in profile, areas of interest, details, feeds or searches,
