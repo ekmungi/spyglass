@@ -91,13 +91,20 @@ def clean_address(href: str, base: str, *, keep_slash: bool = False) -> str | No
     raw = (href or "").strip()
     if not raw or raw.startswith("#"):
         return None
+    # A browser reads a backslash as a slash and this code does not, so the two could disagree
+    # about which site a link belongs to. Such a link is never an article.
+    if "\\" in raw:
+        return None
     try:
         parts = urlsplit(urljoin(base, raw))
         host = parts.hostname
+        signed = parts.username is not None or parts.password is not None
     except ValueError:
         return None
     if parts.scheme.lower() not in ("http", "https") or not host:
         return None
+    if signed:
+        return None  # an article link carries no user name; one that does is refused when fetched
     query = urlencode([(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
                        if not _is_tracking(k)])
     path = _SESSION_ID.sub("", parts.path)

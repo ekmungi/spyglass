@@ -201,3 +201,22 @@ def test_a_very_long_list_is_read_up_to_a_limit_below_what_a_source_remembers():
     many = tuple((f"/research/study-{n}", f"Study {n}") for n in range(MAX_LINKS + 20))
     assert len(links_below(_listing(*many), PAGE)) == MAX_LINKS
     assert MAX_LINKS < SEEN_LIMIT
+
+
+def test_an_address_with_a_backslash_is_refused():
+    # A browser reads a backslash as a slash, so it would open this link on evil.example.
+    assert clean_address("https://evil.example\\@www.example.org/research/study", PAGE) is None
+    assert clean_address("/research\\study", PAGE) is None
+
+
+def test_an_address_with_a_user_name_or_a_password_is_refused():
+    assert clean_address("https://reader@www.example.org/research/study", PAGE) is None
+    assert clean_address("https://reader:secret@www.example.org/research/study", PAGE) is None
+
+
+def test_a_link_that_a_browser_opens_on_another_site_is_not_an_article():
+    hostile = ("https://evil.example\\@www.example.org/research/hostile-study", "A new study")
+    honest = tuple((f"/research/study-{n}", f"Study {n}") for n in range(MIN_LINKS))
+    found = [link.address for _depth, link in links_below(_listing(hostile, *honest), PAGE)]
+    assert len(found) == MIN_LINKS
+    assert not any("evil.example" in address for address in found)

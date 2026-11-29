@@ -189,6 +189,7 @@ def settings_named(args: dict, said: tuple[str, ...]) -> bool:
     """Whether every value of a settings change is the reader's own: a number or a text they wrote.
 
     A switch counts too: an action can only switch a privacy protection on, which carries nothing.
+    A list counts when it is not empty and the reader wrote every entry of it.
     """
     values = args.get("values")
     if not isinstance(values, dict) or not values:
@@ -196,12 +197,24 @@ def settings_named(args: dict, said: tuple[str, ...]) -> bool:
     for value in values.values():
         if isinstance(value, bool):
             continue
-        if isinstance(value, int | float):
+        if isinstance(value, list):
+            if not value or not all(_entry_said(entry, said) for entry in value):
+                return False
+        elif isinstance(value, int | float):
             if not number_said(said, value):
                 return False
         elif not (isinstance(value, str) and (value == "" or said_has(said, value))):
             return False
     return True
+
+
+def _entry_said(entry: object, said: tuple[str, ...]) -> bool:
+    """Whether one entry of a list value is a number or a text the reader wrote."""
+    if isinstance(entry, bool):
+        return False
+    if isinstance(entry, int | float):
+        return number_said(said, entry)
+    return isinstance(entry, str) and said_has(said, entry)
 
 
 def feed_by_id(ctx: ActionContext, feed_id: object) -> Feed | None:

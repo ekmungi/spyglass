@@ -38,6 +38,16 @@ page."
 - The feed export (OPML and markdown) leaves page sources out, because they are not feeds.
 - The list of outside connections names "Feeds and pages you follow".
 
+### Fixed
+- **The Settings assistant changes a setting at once only when you wrote its value.** In a new
+  conversation it could change a setting that nobody had asked for, a shorter retention of stored
+  text included. Now a change that you did not name is refused there too, as it already was later
+  in a conversation. "Keep stories for 90 days" still changes the retention at once.
+- **A link that a browser would open on another site is never an article of a page source.** A
+  listing page could hold a link, written with a backslash or with a user name before the site's
+  name, that Spyglass read as a link of the followed site and a browser opens on another one. Such
+  a link is now left out.
+
 ### Limits
 - A page that builds its list inside the browser, or that refuses a plain request, cannot be
   followed.
@@ -59,6 +69,8 @@ page."
 - New collector `pages`, run in every cycle while a page source is switched on.
 
 ## [0.70.0] - 2026-11-27
+
+This version was not published by itself. Everything in it is part of the 0.80.0 release.
 
 A new Spyglass starts empty. It has no built-in profile, areas of interest, details, feeds or searches,
 and it collects and judges nothing until you have set up an AI engine, introduced yourself, named at

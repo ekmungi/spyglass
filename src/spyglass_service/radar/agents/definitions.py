@@ -110,7 +110,10 @@ AGENTS: dict[str, Agent] = {
     "settings": Agent(
         name="settings", page="settings", instruction_file="settings.md", title="Settings",
         actions=frozenset([*_names("settings"), "status_read"]),
-        write_pages=("settings",), page_reads=("settings_read",)),
+        # A model may ask for a change nobody named, a lower retention included, which deletes
+        # stored text sooner. So a direct change needs the reader's own value from the first
+        # message on. A value the reader wrote still changes at once, as a plain request should.
+        write_pages=("settings",), page_reads=("settings_read",), writes_named_only=True),
 }
 
 

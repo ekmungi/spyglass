@@ -98,6 +98,16 @@ def test_settings_values_must_be_the_readers_numbers_or_words():
     assert not settings_named({"values": {}}, said)
 
 
+def test_a_list_of_settings_values_counts_only_when_the_reader_wrote_every_entry():
+    said = said_texts(["Use openrouter for judging, at 7 and 13 o'clock."])
+    assert settings_named({"values": {"radar_llm_fallback": ["openrouter"]}}, said)
+    assert settings_named({"values": {"radar_collect_hours": [7, 13]}}, said)
+    assert not settings_named({"values": {"radar_llm_fallback": ["openrouter", "attacker"]}}, said)
+    assert not settings_named({"values": {"radar_collect_hours": [7, 19]}}, said)
+    assert not settings_named({"values": {"radar_llm_fallback": []}}, said)
+    assert not settings_named({"values": {"radar_llm_fallback": [["openrouter"]]}}, said)
+
+
 def test_lowering_the_retention_is_a_removal_and_raising_it_or_switching_it_off_is_not():
     from types import SimpleNamespace
 
