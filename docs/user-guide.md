@@ -58,7 +58,8 @@ engine and the step before them is done. A source counts only when it serves one
    work but that the assistant does not recommend are folded under **More tested sources**,
    and the sites it could not read are listed at the end. A site that has no feed is named in the answer and is not offered. Switch the sources
    you want on and press the button under the list. You can also add a source yourself with **Add
-   source** on the Following page. The step lists its two parts, your areas and the sources for them,
+   source** on the Following page, which also takes a site that has no feed when its page lists
+   articles. The step lists its two parts, your areas and the sources for them,
    and is done when both are.
 
 Spyglass makes your first brief by itself when the three steps are done: it starts a first
@@ -179,6 +180,34 @@ which opens the assistant with that request.
 **General (every area)**) and the kind, and adds it with **Add source**. Under **Or choose a ready-made
 source** it also offers Hacker News and community papers (Hugging Face), which start as general outlets.
 Removing one of these two removes only the source; the items it already collected stay.
+
+**A site that has no feed.** Some sites publish no feed, which is the list of newest articles that a
+site writes for programs. When **Find** meets such a page and the page lists articles, the dialog
+says that the page has no feed, shows how many articles it found and the first five titles, and
+offers to read the page itself. Check that the titles are the articles you mean, and add the page
+with the same **Add source** button. The source then carries the tag **Page** on the Following page.
+
+- Spyglass downloads the page at every collection and looks for article links it has not met. The
+  rule is fixed: it keeps the links on the same site whose address continues the page's address,
+  and of those the largest group of the same shape. For the page `/research`, an article at
+  `/research/a-new-study` is kept, and the menu, the footer and links to other sites are dropped.
+  No AI model reads the page.
+- It reads the title and the publication date from each new article's own page. An article that
+  states no date gets the time of collection.
+- The first collection brings the articles of the last 14 days, and reads at most 30 article
+  pages. Later collections bring at most 10 new articles from one page, and the rest follow at
+  the next collection.
+- A page that cannot be downloaded shows as failing with the reason. A page that downloads but no
+  longer lists articles in the same way, twice in a row, shows as failing and says so; remove it
+  and add it again, so that Spyglass learns the new shape.
+- A page that builds its list only inside the browser, or that refuses a plain request, cannot be
+  followed yet. The dialog then says that it found neither a feed nor a list of articles.
+  **Test as feed** stays for an address that you know is a feed.
+- A site whose articles do not sit below the address of the listing page cannot be followed
+  either. Page sources are not part of the feed export, because another program could not read
+  them as feeds.
+- The rule picks the largest group of same-shaped links. On a page where that group is the menu
+  or the page numbers, the titles in the dialog show it: do not add such a page.
 
 **Sent by you.** A box, closed at first, lists the channels that bring links in (Raindrop, Slack and the
 Gmail label) and **Add a link**. Its row says Set up or Not set up. These channels are not tied to areas.

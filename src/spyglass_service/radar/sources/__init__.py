@@ -1,10 +1,11 @@
-"""Radar collectors: news search, Hacker News, community papers, Gmail, Slack and the watch sweep.
+"""Radar collectors: news search, Hacker News, community papers, pages, Gmail, Slack and the watch sweep.
 
 `collect_all` runs them one after another. Each is isolated: a failure is logged as a RunLog row
 and never stops the others. The watch sweep (one news search per watched organisation) runs once
 a day, not every cycle, unless the reader explicitly asks for it. The news search runs in every
 cycle and follows the watch list and the followed subjects only. Hacker News and community papers
-run only while an enabled entry of their kind is in the feed list. Gmail and Slack are read under
+run only while an enabled entry of their kind is in the feed list, and the page collector only
+while a page source is switched on. Gmail and Slack are read under
 the lock the capture poll also takes.
 """
 
@@ -25,7 +26,7 @@ from spyglass_service.radar.sources._common import NotConfigured, capture_source
 logger = logging.getLogger(__name__)
 
 # Keys of the returned counts, in run order.
-COLLECTORS = ("news", "hn", "hf_papers", "gmail", "slack", "watch")
+COLLECTORS = ("news", "hn", "hf_papers", "pages", "gmail", "slack", "watch")
 # Collector key -> the RunLog source name its runs are recorded under.
 RUN_SOURCES = {key: f"radar:{key}" for key in COLLECTORS}
 # RadarDoc holding {"last_ok_at": iso} of the last successful watch sweep.
@@ -76,6 +77,14 @@ def _hf(engine: Engine, settings: Settings) -> tuple[int, str]:
     return new, f"{new} new"
 
 
+def _pages(engine: Engine, settings: Settings) -> tuple[int, str]:
+    """Read the page sources (sites without a feed) that are switched on."""
+    from spyglass_service.radar.sources.pages import collect_pages
+
+    new = collect_pages(engine, settings)
+    return new, f"{new} new"
+
+
 def _gmail(engine: Engine, settings: Settings) -> tuple[int, str]:
     """Read newsletters and mailed-in links from Gmail."""
     from spyglass_service.radar.sources.gmail import collect_gmail
@@ -107,7 +116,7 @@ def _watch(engine: Engine, settings: Settings) -> tuple[int, str]:
 
 
 _RUNNERS: dict[str, Callable[[Engine, Settings], tuple[int, str]]] = {
-    "news": _news, "hn": _hn, "hf_papers": _hf, "gmail": _gmail, "slack": _slack,
+    "news": _news, "hn": _hn, "hf_papers": _hf, "pages": _pages, "gmail": _gmail, "slack": _slack,
     "watch": _watch,
 }
 

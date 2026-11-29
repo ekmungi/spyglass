@@ -7,9 +7,10 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlmodel import Session, func, select
 
+from spyglass_service import feed_discovery
 from spyglass_service.feed_discovery import DiscoverResult, discover
 from spyglass_service.feed_io import OPMLParseError, build_markdown, build_opml, parse_opml
-from spyglass_service.feed_http import BUILTIN_ADDRESS_PREFIX
+from spyglass_service.feed_http import BUILTIN_ADDRESS_PREFIX, PAGE_KIND
 from spyglass_service.feed_registry import (
     BUILTIN_ITEM_SOURCE,
     BUILTIN_SOURCES,
@@ -25,6 +26,8 @@ from spyglass_service.lifecycle import delete_cards
 from spyglass_service.models import Card, Feed, Item
 from spyglass_service.radar.following_errors import FollowingError
 from spyglass_service.radar.kind_hints import suggest_kind
+from spyglass_service.radar.page_sources import NOT_A_LIST, add_page_source
+from spyglass_service.radar.page_state import delete_state
 from spyglass_service.radar.source_ties import (
     assign_after_fetch,
     read_areas,
@@ -77,6 +80,8 @@ class AddFeedBody(BaseModel):
         areas: Optional area keys the feed is for (each must be an existing area).
         general: True when the feed serves every area (not together with areas).
         kind: Optional kind of the feed: authorities, organisations, research, news or voices.
+        page: True when the address is a page without a feed that Spyglass is to read itself
+            (the page Find offered). The page is downloaded and checked again before it is stored.
     """
 
     url: str
@@ -84,6 +89,7 @@ class AddFeedBody(BaseModel):
     areas: list[str] | None = None
     general: bool | None = None
     kind: str | None = None
+    page: bool | None = None
 
 
 class AddBuiltinBody(BaseModel):
@@ -117,6 +123,18 @@ class CandidateOut(BaseModel):
     suggested_kind: str | None = None
 
 
+class PageOut(BaseModel):
+    """A page without a feed that can be followed by reading the page itself."""
+
+    address: str
+    name: str
+    # How many articles the page lists now, and the link texts of the first few.
+    count: int
+    titles: list[str]
+    already_followed: bool
+    suggested_kind: str | None = None
+
+
 class DiscoverOut(BaseModel):
     """Response shape for POST /api/feeds/discover.
 
@@ -126,11 +144,13 @@ class DiscoverOut(BaseModel):
         reason_code: Machine-readable failure code, or None when candidates is
             non-empty.  Values: 'blocked', 'not_html', 'too_large', 'http_error',
             'network_error', 'no_feeds'.
+        page: Set when no feed was found but the page lists articles; `reason` is then null.
     """
 
     candidates: list[CandidateOut]
     reason: str | None
     reason_code: str | None = None
+    page: PageOut | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -222,11 +242,14 @@ def add_feed_endpoint(request: Request, body: AddFeedBody) -> FeedOut:
     A feed that is already registered keeps its row; the areas, general and kind that are given are
     applied to it and the changed row is answered, and without them it is returned unchanged.
 
+    With `page: true` the address is stored as a page source instead: the page is downloaded,
+    the link rule is applied, and a page that lists too few articles is refused the same way.
+
     Raises:
         HTTPException 422: When the URL cannot be read as a feed.
-            Body: {"kind": "not_a_feed" | "blocked" | "unreachable", "url": <resolved_url>,
-            "reason": <plain sentence>}. Also 422 with a plain sentence as `detail` when an area
-            key or the kind is wrong; nothing is added then.
+            Body: {"kind": "not_a_feed" | "not_a_page" | "blocked" | "unreachable",
+            "url": <resolved_url>, "reason": <plain sentence>}. Also 422 with a plain sentence as
+            `detail` when an area key or the kind is wrong; nothing is added then.
     """
     with Session(request.app.state.engine) as session:
         try:  # checked before the feed is fetched, so a wrong key changes nothing
@@ -235,7 +258,8 @@ def add_feed_endpoint(request: Request, body: AddFeedBody) -> FeedOut:
         except FollowingError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         try:
-            feed = add_feed(session, body.url, name=body.name)
+            add = add_page_source if body.page else add_feed
+            feed = add(session, body.url, name=body.name)
             if stored_areas is not None or source_kind is not None:
                 # New or already in the list, the feed gets what the caller gave. An area removed since the
                 # check above is dropped here (under the profile lock), not refused after the fetch.
@@ -248,6 +272,8 @@ def add_feed_endpoint(request: Request, body: AddFeedBody) -> FeedOut:
             ) from exc
         except FollowingError as exc:  # an area removed since the check above
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        # Find remembers its answers for a minute; one that says "not followed yet" is now wrong.
+        feed_discovery._CACHE.clear()
         counts = item_count_map(session)
         return _feed_out(feed, counts)
 
@@ -340,9 +366,10 @@ def delete_feed_endpoint(request: Request, feed_id: int) -> dict:
         # FeedNotFoundError or any IO error: reader didn't know this feed, safe to ignore.
         pass
 
-    # Drop the Feed row from the application DB.
+    # Drop the Feed row from the application DB, and what a page source remembered with it.
     with Session(engine) as session:
         delete_feed(session, feed_id)
+        delete_state(session, feed_id)
 
     return {"deleted": True, "cards_removed": cards_removed}
 
@@ -376,6 +403,15 @@ def discover_feeds_endpoint(request: Request, body: DiscoverBody) -> DiscoverOut
         registered_urls: set[str] = {f.feed_url for f in list_feeds(session)}
 
     result: DiscoverResult = discover(body.url, body.depth, registry_urls=registered_urls)
+    if result.page is not None:
+        # No feed, but the page lists articles: offer the page itself.
+        name = result.page_name or result.page.address
+        return DiscoverOut(candidates=[], reason=None, reason_code=None, page=PageOut(
+            address=result.page.address, name=name, count=result.page.count,
+            titles=list(result.page.titles), already_followed=result.page_followed,
+            suggested_kind=suggest_kind(result.page.address, name)))
+    if result.reason_code == "no_feeds":
+        return DiscoverOut(candidates=[], reason=NOT_A_LIST, reason_code="no_feeds")
 
     return DiscoverOut(
         candidates=[
@@ -483,7 +519,8 @@ def export_feeds_endpoint(request: Request, format: str = "opml") -> Response:
         )
 
     with Session(request.app.state.engine) as session:
-        feeds = list_feeds(session)
+        # A page source is not a feed, and another program could not read it as one.
+        feeds = [feed for feed in list_feeds(session) if feed.kind != PAGE_KIND]
 
     if format == "opml":
         content = build_opml(feeds)

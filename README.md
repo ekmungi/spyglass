@@ -267,7 +267,9 @@ the assistant has an engine and the step before them is done.
    description; details of an area are optional. Once an area exists, the button reads **Find
    sources**: the assistant proposes two to five trusted sources for every area that has none, looks
    each one up and tests it, which can take a few minutes, and offers only the feeds that work, each
-   with its kind. You can also add a source yourself with **Add source** on the Following page. The
+   with its kind. You can also add a source yourself with **Add source** on the Following page. It
+   takes a feed, or a site that has no feed when its page lists articles: Spyglass then reads the
+   page itself at every collection, by a fixed rule and without an AI model. The
    step lists its two parts, your areas and the sources for them, and is done when both are.
 
 Spyglass makes your first brief by itself when the three steps are done: a first collection

@@ -5,7 +5,7 @@ import { request } from '../../api/client'
 import { requestJson } from '../sources/http'
 import { cleanArea, cleanFollowing, cleanSource, cleanTest, type FollowingArea, type FollowingSource, type FollowingView, type SourceKind, type SourceTest } from './types'
 
-export { captureLink, discoverFeeds, loadSources, loadStatus, startCollect, type FeedCandidate, type SourcesView, type StatusView } from '../sources/api'
+export { captureLink, discoverFeeds, loadSources, loadStatus, startCollect, type FeedCandidate, type PageOffer, type SourcesView, type StatusView } from '../sources/api'
 
 /** Everything the page shows, in one call. */
 export async function loadFollowing(signal?: AbortSignal): Promise<FollowingView> {
@@ -62,9 +62,11 @@ export interface NewSource {
   areas?: string[]
   general?: boolean
   kind?: SourceKind
+  /** True for a page without a feed that Spyglass is to read itself; the service checks the page again. */
+  page?: boolean
 }
 
-/** Add a feed by its address with what it is for; a 422 answer says in a sentence why it is not a feed. */
+/** Add a feed, or a page without one, by its address with what it is for; a 422 answer says in a sentence why not. */
 export const addSource = (body: NewSource) => requestJson<{ id: number; name: string }>('POST', '/api/feeds', body)
 
 /** Switch a source on or off. */

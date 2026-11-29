@@ -41,7 +41,7 @@ example titles it is sent, and which services are switched on.
 | Service | When | What it receives | Carries a key |
 | --- | --- | --- | --- |
 | News sites and other web pages | When an item is read or judged | The page address and a generic browser identification | No |
-| Feeds you follow | On every collection | The feed address and a generic browser identification | No |
+| Feeds and pages you follow | On every collection | The address of the feed, or of the page without a feed and of each new article on it, and a generic browser identification | No |
 | Article images | When you open an article | Fetched by Spyglass, not by your browser (see the switches) | No |
 | AI provider (OpenRouter, Claude Code, Google Gemini, or another engine you configure) | Judging items, writing summaries, answering assistant questions, choosing the watch suggestions at each collection, and talking to a page agent | Your profile (the text about you, areas, details, avoid list, example titles), item titles, snippets and article text, your assistant questions, and for the watch suggestions the names in your watch register, your group names and organisation names found in news items. A page agent adds your conversation with it, what its page holds now, the profile when the Following agent reads it, and the text of a page or file it reads (see "What a page agent sends") | Yes, its own key |
 | Google News | Daily searches, only if you set them up earlier | Search text built from the names on your watch list and the subjects you follow | No |

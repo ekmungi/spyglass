@@ -26,6 +26,9 @@ export interface SourceRowProps {
   onChanged: () => void
 }
 
+/** The tip of the tag a page source carries. */
+const PAGE_MEANING = 'A site without a feed. Spyglass reads its page for new articles.'
+
 const STATE_CLASS = { working: 'rs-ok', failing: 'rs-problem', quiet: 'r-meta', off: 'r-meta' } as const
 
 /** One row of a list of sources. A failing source carries a red alert mark before its name. */
@@ -67,6 +70,11 @@ export function SourceRow({ source, areas, busy, note, onToggle, onAction, onCha
             {source.kind && (
               <span className="rf-kind" title={KIND_MEANING[source.kind]}>
                 {KIND_LABELS[source.kind]}
+              </span>
+            )}
+            {source.page && (
+              <span className="rf-kind" title={PAGE_MEANING}>
+                Page
               </span>
             )}
             <span className={STATE_CLASS[source.state]}>{stateLabel(source)}</span>

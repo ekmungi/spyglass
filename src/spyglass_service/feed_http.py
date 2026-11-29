@@ -44,6 +44,12 @@ _UNREACHABLE_MARKERS = (
 BUILTIN_ADDRESS_PREFIX = "spyglass-builtin:"
 
 
+# The format of a page source in the feed list: a site without a feed whose listing page Spyglass
+# reads itself. Its address is the web address of that page, so the feed reader must be kept
+# from it by its format, never by its address.
+PAGE_KIND = "page"
+
+
 def is_builtin_address(url: str) -> bool:
     """True for the address of a built-in entry, which the feed reader must skip without a word."""
     return (url or "").startswith(BUILTIN_ADDRESS_PREFIX)

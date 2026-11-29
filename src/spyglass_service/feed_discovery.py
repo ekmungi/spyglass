@@ -19,14 +19,16 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import httpx
 
 from spyglass_service.collectors.rss import resolve_feed_url
-from spyglass_service.feed_discovery_html import parse_declared_feeds, parse_section_links
+from spyglass_service.feed_discovery_html import _origin, parse_declared_feeds, parse_section_links
 from spyglass_service.feed_registry import NotAFeedError, _validate_feed
 from spyglass_service.radar import netguard
+from spyglass_service.radar.page_header import page_name
+from spyglass_service.radar.page_links import PageOffer, is_followed, offer_for
 
 logger = logging.getLogger(__name__)
 
@@ -113,11 +115,16 @@ class DiscoverResult:
         reason: Human-readable explanation when candidates is empty.  None when non-empty.
         reason_code: Machine-readable code when empty: 'blocked', 'not_html', 'too_large',
             'http_error', 'network_error', 'no_feeds'.  None when candidates is non-empty.
+        page: What following the page itself would bring, when no feed was found but it lists articles.
+        page_followed / page_name: whether that page is already in the registry; the page's own title.
     """
 
     candidates: list[Candidate] = field(default_factory=list)
     reason: str | None = None
     reason_code: str | None = None
+    page: PageOffer | None = None
+    page_followed: bool = False
+    page_name: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -244,7 +251,7 @@ def _run_discovery(
 
     if depth >= 1:
         # --- Deep tier part 1: probe common paths ---
-        origin = _site_origin(base_url)
+        origin = _origin(base_url)
         common_urls = [urljoin(origin + "/", path.lstrip("/")) for path in _COMMON_FEED_PATHS]
         _probe_urls(common_urls, registry_urls, seen_feed_urls, candidates, client)
 
@@ -262,7 +269,16 @@ def _run_discovery(
 
     if candidates:
         return DiscoverResult(candidates=candidates)
-    return DiscoverResult(reason="No feeds found on this page.", reason_code="no_feeds")
+    # No feed: the page already downloaded may still list articles Spyglass can follow itself.
+    offer = offer_for(html, base_url)
+    return DiscoverResult(reason="No feeds found on this page.", reason_code="no_feeds", page=offer,
+                          page_followed=offer is not None and is_followed(offer.address, registry_urls),
+                          page_name=page_name(html) if offer else None)
+
+
+def fetch_page(url: str, client: httpx.Client) -> FetchOutcome:
+    """Download one page under the bounds of discovery (the page-source code reads through this)."""
+    return _fetch_html(url, client)
 
 
 def _is_bot_challenge(snippet: str) -> bool:
@@ -382,18 +398,3 @@ def _probe_urls(
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
-
-def _site_origin(url: str) -> str:
-    """Return scheme+host of url (e.g. 'https://example.com').
-
-    Args:
-        url: Any URL string.
-
-    Returns:
-        Lowercased scheme+netloc, empty string on failure.
-    """
-    try:
-        parsed = urlparse(url)
-        return f"{parsed.scheme}://{parsed.netloc}".lower()
-    except Exception:
-        return ""

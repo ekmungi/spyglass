@@ -18,7 +18,7 @@ from sqlmodel import Session
 from spyglass_service.feed_registry import BUILTIN_SOURCES
 from spyglass_service.models import Feed
 from spyglass_service.radar import areas as area_changes
-from spyglass_service.radar import source_ties
+from spyglass_service.radar import page_sources, source_ties
 from spyglass_service.radar.actions import feed_actions
 from spyglass_service.radar.kind_hints import suggest_kind
 from spyglass_service.radar.following import area_view, following_view, source_view
@@ -152,7 +152,8 @@ def test_stored_source(request: Request, source_id: int) -> dict:
     """Read a stored source once and say whether it works; nothing stored changes.
 
     A feed is read through the guarded feed test the assistants and the add-source form use. A
-    built-in service answers from what is known about it. Answers
+    built-in service answers from what is known about it. A page source is downloaded once and
+    the article links its stored pattern picks are counted. Answers
     {"works", "items", "newest_at", "reason" (one plain sentence when it does not work),
     "suggested_kind" (a guess at the kind, or null)}.
     """
@@ -163,6 +164,10 @@ def test_stored_source(request: Request, source_id: int) -> dict:
         address, name = feed.feed_url, feed.name
         built_in = feed.kind in BUILTIN_SOURCES
         known = source_view(session, source_id) if built_in else None
+        if page_sources.is_page(feed):
+            read = page_sources.check_page(session, feed)
+            return {"works": read["works"], "items": read["items"], "newest_at": None,
+                    "reason": read["reason"], "suggested_kind": suggest_kind(address, read["title"] or name)}
     if known is not None:
         return {**_built_in_answer(known), "suggested_kind": suggest_kind(address, name)}
     try:

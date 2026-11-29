@@ -7,6 +7,7 @@ would otherwise risk an import cycle).
 # Radar collector key -> label shown on the sources screen.
 COLLECTOR_LABELS = {
     "news": "News search", "hn": "Hacker News", "hf_papers": "Community papers",
+    "pages": "Pages without a feed",
     "gmail": "Email newsletters and links", "slack": "Slack links",
     "watch": "Watch list sweep",
 }

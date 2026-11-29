@@ -53,6 +53,18 @@ export interface FeedCandidate {
   suggested_kind?: string | null
 }
 
+/** A page without a feed that lists articles: Spyglass can follow it by reading the page itself. */
+export interface PageOffer {
+  address: string
+  name: string
+  /** How many articles the page lists now. */
+  count: number
+  /** The link texts of the first few articles. */
+  titles: string[]
+  already_followed: boolean
+  suggested_kind?: string | null
+}
+
 type Raw = Record<string, unknown>
 
 const str = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null)
@@ -126,9 +138,9 @@ export async function startCollect(): Promise<CollectStarted> {
 /** Subscribe to a feed address; rejects with a plain reason when the address is not a feed. */
 export const addFeed = (url: string) => requestJson<Raw>('POST', '/api/feeds', { url })
 
-/** Look for feeds on a web page. */
+/** Look for feeds on a web page; a page without a feed that lists articles is offered as `page`. */
 export const discoverFeeds = (url: string) =>
-  requestJson<{ candidates: FeedCandidate[]; reason: string | null }>('POST', '/api/feeds/discover', { url, depth: 0 })
+  requestJson<{ candidates: FeedCandidate[]; reason: string | null; page?: PageOffer | null }>('POST', '/api/feeds/discover', { url, depth: 0 })
 
 /** Switch a feed on or off. */
 export const setFeedEnabled = (id: number, enabled: boolean) => requestJson<Raw>('PATCH', `/api/feeds/${id}`, { enabled })

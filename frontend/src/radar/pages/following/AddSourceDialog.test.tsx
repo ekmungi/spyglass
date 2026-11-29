@@ -36,6 +36,81 @@ beforeEach(() => {
   api.addSource.mockResolvedValue({ id: 9, name: 'Clinical AI Review' })
 })
 
+describe('AddSourceDialog with a page that has no feed', () => {
+  const offer = (over: Record<string, unknown> = {}) => ({
+    address: 'https://example.org/research',
+    name: 'Example Research',
+    count: 25,
+    titles: ['First study', 'Second study'],
+    already_followed: false,
+    suggested_kind: 'research',
+    ...over,
+  })
+
+  it('offers the page with the number of articles and their titles', async () => {
+    api.discoverFeeds.mockResolvedValue({ candidates: [], reason: null, page: offer() })
+    const dialog = open()
+    await find(dialog, 'https://example.org/research')
+    expect(await within(dialog).findByText('This page has no feed. Spyglass will read the page itself.')).toBeInTheDocument()
+    expect(within(dialog).getByText('You do not follow it yet')).toBeInTheDocument()
+    expect(within(dialog).getByText('It lists 25 articles now, for example:')).toBeInTheDocument()
+    const titles = within(dialog).getByRole('list', { name: 'Articles on the page' })
+    expect(within(titles).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['First study', 'Second study'])
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Example Research')
+    expect(within(dialog).getByLabelText('Kind')).toHaveValue('research')
+    expect(within(dialog).queryByRole('button', { name: 'Test as feed' })).not.toBeInTheDocument()
+  })
+
+  it('adds the page with the same button and says that it is a page', async () => {
+    api.discoverFeeds.mockResolvedValue({ candidates: [], reason: null, page: offer() })
+    api.addSource.mockResolvedValue({ id: 12, name: 'Example Research' })
+    const dialog = open()
+    await find(dialog, 'https://example.org/research')
+    await within(dialog).findByText('This page has no feed. Spyglass will read the page itself.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add source' }))
+    await waitFor(() =>
+      expect(api.addSource).toHaveBeenCalledWith({ url: 'https://example.org/research', name: 'Example Research', kind: 'research', page: true }),
+    )
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('Example Research', 12))
+  })
+
+  it('does not send the page mark for a feed', async () => {
+    const dialog = open()
+    await find(dialog)
+    await within(dialog).findByText('Found a feed: Clinical AI Review')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add source' }))
+    await waitFor(() => expect(api.addSource).toHaveBeenCalledTimes(1))
+    expect(api.addSource.mock.calls[0][0]).not.toHaveProperty('page')
+  })
+
+  it('says that a page is already followed and does not add it again', async () => {
+    api.discoverFeeds.mockResolvedValue({ candidates: [], reason: null, page: offer({ already_followed: true }) })
+    const dialog = open()
+    await find(dialog, 'https://example.org/research')
+    expect(await within(dialog).findByText('You already follow this page')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Add source' })).toBeDisabled()
+  })
+
+  it('shows the titles as plain text and ignores what is not a title', async () => {
+    api.discoverFeeds.mockResolvedValue({ candidates: [], reason: null, page: offer({ titles: ['<b>Bold</b> claim', 7, ''], count: 3 }) })
+    const dialog = open()
+    await find(dialog, 'https://example.org/research')
+    const titles = await within(dialog).findByRole('list', { name: 'Articles on the page' })
+    expect(within(titles).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['<b>Bold</b> claim'])
+    expect(titles.querySelector('b')).toBeNull()
+  })
+
+  it('says that neither a feed nor a list of articles was found, and keeps Test as feed', async () => {
+    const reason = 'No feed and no list of articles were found on this page. Some pages can only be read by a browser, which Spyglass does not do for pages yet.'
+    api.discoverFeeds.mockResolvedValue({ candidates: [], reason, page: null })
+    const dialog = open()
+    await find(dialog, 'https://example.org/about')
+    expect(await within(dialog).findByText(reason)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Test as feed' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Add source' })).toBeDisabled()
+  })
+})
+
 describe('AddSourceDialog', () => {
   it('starts with the address field and Find, and cannot add before a feed is found', () => {
     const dialog = open()

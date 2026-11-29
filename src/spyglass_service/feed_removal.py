@@ -8,6 +8,7 @@ from spyglass_service.feed_http import use_browser_user_agent
 from spyglass_service.feed_registry import delete_feed, get_feed
 from spyglass_service.lifecycle import delete_cards
 from spyglass_service.models import Card, Item
+from spyglass_service.radar.page_state import delete_state
 
 
 def remove_feed_with_items(engine: Engine, settings: Settings, feed_id: int, *, index=None) -> int | None:
@@ -47,4 +48,5 @@ def remove_feed_with_items(engine: Engine, settings: Settings, feed_id: int, *, 
 
     with Session(engine) as session:
         delete_feed(session, feed_id)
+        delete_state(session, feed_id)  # what a page source remembered goes with it
     return removed

@@ -35,6 +35,8 @@ export interface FollowingSource {
   address: string
   /** The built-in service this row stands for ("hacker_news", "community_papers"), or null for a feed. */
   builtin: string | null
+  /** True for a site without a feed, which Spyglass follows by reading its page. */
+  page: boolean
   kind: SourceKind | null
   /** Real area keys only: empty when the source is general or not yet assigned. */
   areas: string[]
@@ -101,6 +103,7 @@ export function cleanSource(raw: unknown): FollowingSource {
     name: text(row.name, text(row.address, 'Untitled source')),
     address: text(row.address),
     builtin: orNull(row.builtin),
+    page: row.page === true,
     kind: cleanKind(row.kind),
     areas: strings(row.areas),
     general: row.general === true,

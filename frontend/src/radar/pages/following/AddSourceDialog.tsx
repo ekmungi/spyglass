@@ -1,7 +1,8 @@
 // AddSourceDialog: add a source of the reader's own. The reader types the address of a site or of a feed
 // and presses Find; Spyglass shows what it checked; then the reader gives it a name, says what it is for
-// (some areas, or general) and its kind, and adds it. Ready-made sources (Hacker News, the community
-// paper picks) are added by name. A refusal is shown in the dialog and adds nothing.
+// (some areas, or general) and its kind, and adds it. A page that has no feed but lists articles is
+// offered with the titles it lists, and is added with the same button. Ready-made sources (Hacker News,
+// the community paper picks) are added by name. A refusal is shown in the dialog and adds nothing.
 import { useId, useState } from 'react'
 import { errorMessage } from '../../api/errors'
 import { Button, Dialog, IconSelected, IconWarning } from '../../ui'
@@ -47,7 +48,13 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, returnFocu
   const add = async () => {
     if (!chosen || chosen.followed) return
     const patch = choice.general || choice.areas.length > 0 ? choiceToPatch(choice, areas) : {}
-    const body: NewSource = { url: chosen.url, ...(name.trim() ? { name: name.trim() } : {}), ...patch, ...(kind ? { kind: kind as SourceKind } : {}) }
+    const body: NewSource = {
+      url: chosen.url,
+      ...(name.trim() ? { name: name.trim() } : {}),
+      ...patch,
+      ...(kind ? { kind: kind as SourceKind } : {}),
+      ...(chosen.page ? { page: true } : {}),
+    }
     setBusy(true)
     setProblem(null)
     try {
@@ -146,6 +153,13 @@ export function AddSourceDialog({ open, areas, haveBuiltins, onClose, returnFocu
                   {check.ok ? <IconSelected size={14} /> : <IconWarning size={14} />}
                   <span>{check.text}</span>
                 </li>
+              ))}
+            </ul>
+          )}
+          {chosen?.page && chosen.page.titles.length > 0 && (
+            <ul className="rf-titles" aria-label="Articles on the page">
+              {chosen.page.titles.map((title, index) => (
+                <li key={`${index}:${title}`}>{title}</li>
               ))}
             </ul>
           )}

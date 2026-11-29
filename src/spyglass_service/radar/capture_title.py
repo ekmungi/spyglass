@@ -100,6 +100,22 @@ def fetch_title(url: str, *, client_factory: ClientFactory | None = None,
         client_factory: Builds the HTTP client (tests pass one with a fake transport).
         resolver: Host-name resolver used by the address check (tests pass a stub).
     """
+    page = fetch_head(url, client_factory=client_factory, resolver=resolver)
+    return extract_title(page) if page is not None else None
+
+
+def fetch_head(url: str, *, client_factory: ClientFactory | None = None,
+               resolver: netguard.Resolver | None = None) -> str | None:
+    """The first MAX_TITLE_BYTES of a page as text, or None when it cannot be fetched safely.
+
+    One small request under the checks described at the top of this file. A page source reads an
+    article's title and date from it.
+
+    Args:
+        url: A public http(s) address.
+        client_factory: Builds the HTTP client (tests pass one with a fake transport).
+        resolver: Host-name resolver used by the address check (tests pass a stub).
+    """
     try:
         with (client_factory or _default_client)() as client:
             current = url
@@ -116,7 +132,7 @@ def fetch_title(url: str, *, client_factory: ClientFactory | None = None,
                         return None
                     body = _read_capped(response, MAX_TITLE_BYTES)
                     declared = response.charset_encoding
-                return extract_title(decode_page(body, declared))
+                return decode_page(body, declared)
     except httpx.HTTPError as exc:
-        logger.info("title fetch for %s failed: %s", url, exc)
+        logger.info("page start fetch for %s failed: %s", url, exc)
     return None

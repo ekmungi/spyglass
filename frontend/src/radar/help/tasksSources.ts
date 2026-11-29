@@ -29,7 +29,7 @@ export const SOURCES_GROUP: HelpGroup = {
       steps: [
         'Open {{Following}}. An area that nothing reads for says {{Nothing reads for this area yet}}.',
         'Press {{Find sources}} in its box. The assistant opens on a new conversation and looks up sources it has reason to trust.',
-        'Read the answer. A site that has no feed is named there as one Spyglass cannot read yet, and is never offered as a chip.',
+        'Read the answer. A site that has no feed is named there and is never offered as a chip. You can add such a site yourself with {{Add source}}, which reads the site\'s page when the page lists articles.',
         'The chips are grouped by area. Each shows the name of a source, its kind and the checks that passed. Switch chips off or on and press the button under them.',
       ],
       next: 'Spyglass adds exactly the chips you left on, each tied to the area it was shown under, and no news search is created. The assistant looks sites up only in the first reply of a conversation, so to look again, start a new conversation from the menu at the top of its panel.',
@@ -39,17 +39,19 @@ export const SOURCES_GROUP: HelpGroup = {
     {
       id: 'add-a-feed',
       title: 'Add a source by hand',
-      purpose: 'Make Spyglass read a blog, newsletter or journal for new items, and say what it is for.',
+      purpose: 'Make Spyglass read a blog, newsletter, journal or a page without a feed for new items, and say what it is for.',
       steps: [
         'Open {{Following}} in the left rail and press {{Add source}}.',
-        'Paste the address of the feed, or of a page that has one, into {{Address of a site or feed}} and press {{Find}}. The address must start with http:// or https://.',
-        'If the address was a web page with several feeds, choose the one you want from the list. If Spyglass found no feed, press {{Test as feed}}.',
+        'Paste the address of the feed, or of the page of a site, into {{Address of a site or feed}} and press {{Find}}. The address must start with http:// or https://.',
+        'If the address was a web page with several feeds, choose the one you want from the list.',
+        'If the page has no feed but lists articles, Spyglass says so, shows how many articles it found and the first titles, and offers to read the page itself. Check that the titles are the articles you mean.',
+        'If Spyglass found neither a feed nor a list of articles, it says so. Press {{Test as feed}} only when you know that the address is a feed.',
         'Check the name, answer {{What is it for?}} by ticking the areas it serves or {{General (every area)}}, and choose its {{Kind}}. Spyglass suggests a kind when it recognises the site, and you can change it; otherwise the kind is {{Not set}}.',
         'Press {{Add source}}.',
       ],
-      next: 'Spyglass checks the new source at every collection and puts what is new into your Feed. A source with no area is listed under Not yet assigned, and its stories are judged against all your areas like any other.',
+      next: 'Spyglass checks the new source at every collection and puts what is new into your Feed. A source with no area is listed under Not yet assigned, and its stories are judged against all your areas like any other. A page without a feed carries the tag Page; its first collection brings the articles of the last 14 days, and later collections bring only articles that are new on the page.',
       target: { name: 'following' },
-      keywords: ['rss', 'subscribe', 'blog', 'newsletter', 'journal', 'source', 'feed'],
+      keywords: ['rss', 'subscribe', 'blog', 'newsletter', 'journal', 'source', 'feed', 'page', 'no feed', 'website'],
     },
     {
       id: 'say-what-a-source-is-for',

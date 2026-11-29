@@ -17,6 +17,7 @@ from sqlmodel import Session, func, select
 from spyglass_service.feed_registry import BUILTIN_ITEM_SOURCE, BUILTIN_SOURCES
 from spyglass_service.models import Feed, Item, RunLog
 from spyglass_service.radar import source_ties
+from spyglass_service.radar.page_sources import failure_sentence, is_page
 from spyglass_service.radar.models import Assessment, RadarDoc, WatchEntity, loads
 from spyglass_service.radar.profile_defaults import load_profile, profile_sections
 from spyglass_service.radar.setup_state import _from_you_channel
@@ -131,6 +132,8 @@ def _state(feed: Feed, stat: dict | None, run: RunLog | None, now: datetime) -> 
     if failed:
         raw = run.detail if from_run else feed.last_error
         logger.debug("source %r failed: %s", feed.name, raw)
+        if is_page(feed):
+            return "failing", failure_sentence(raw)
         return "failing", f"The {'service' if builtin else 'feed'} could not be read: {_why(raw)}."
     # A source added a few days ago has not had time to be quiet.
     old_enough = (_naive(feed.created_at) or now) <= now - timedelta(days=QUIET_DAYS)
@@ -147,6 +150,7 @@ def _source_dict(feed: Feed, stat: dict | None, run: RunLog | None, keys: list[s
     return {
         "id": feed.id, "name": feed.name, "address": feed.feed_url,
         "builtin": feed.kind if feed.kind in BUILTIN_SOURCES else None,
+        "page": is_page(feed),  # a site without a feed, read from its listing page
         "kind": feed.source_kind, "areas": [k for k in stored if k in keys], "general": general,
         "enabled": feed.enabled, "state": state, "state_detail": detail,
         "newest_at": _iso(stat["newest"]) if stat else None,

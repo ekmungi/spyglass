@@ -63,8 +63,10 @@ DESTINATIONS: tuple[Destination, ...] = (
     Destination("pages", "Web pages and PDFs of items", (),
                 "Read the article you open, and the text of items being judged.", _PAGE, None,
                 "No: addresses come from your feeds, searches and the links you send in.", _on),
-    Destination("feeds", "Feeds you follow", (), "Collect new items from your feeds.", _PAGE,
-                None, "No: feeds are the ones you added or kept.", _on),
+    Destination("feeds", "Feeds and pages you follow", (),
+                "Collect new items from your feeds, and from the pages without a feed that you "
+                "follow (the page itself and each new article's page).", _PAGE,
+                None, "No: feeds and pages are the ones you added or kept.", _on),
     Destination("browser", "Headless browser on this computer", (),
                 "A last resort for pages that refuse a plain request.", _PAGE + " Each page "
                 "opens in a fresh, empty browser profile with downloads and permissions denied.",

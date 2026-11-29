@@ -54,6 +54,7 @@ function source(seed: SourceSeed): SampleSource {
   return {
     address: `https://example.org/${seed.id}/feed`,
     builtin: null,
+    page: false,
     kind: null,
     enabled: true,
     state: 'working',

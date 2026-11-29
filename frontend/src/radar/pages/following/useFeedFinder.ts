@@ -1,10 +1,11 @@
 // useFeedFinder: the "Find" step of adding a source. It looks for the feed behind an address with the
 // existing feed finding (the service reads the page and checks each feed it finds), and keeps what the
 // reader needs to see: the checks that passed, the feed chosen, the other feeds on the page, and the
-// reason when nothing was found.
+// reason when nothing was found. A page that has no feed but lists articles is offered as the one
+// choice: Spyglass then reads the page itself.
 import { useCallback, useRef, useState } from 'react'
 import { errorMessage } from '../../api/errors'
-import { discoverFeeds, type FeedCandidate } from './api'
+import { discoverFeeds, type FeedCandidate, type PageOffer } from './api'
 import { cleanKind, type SourceKind } from './types'
 
 /** One feed the reader may add. */
@@ -15,6 +16,8 @@ export interface FoundFeed {
   /** True when the service has already read and checked this feed. */
   checked: boolean
   followed: boolean
+  /** Set when this is a page without a feed: how many articles it lists now, and the first titles. */
+  page?: { count: number; titles: string[] }
 }
 
 /** One line of the checks: what was looked at and whether it passed. */
@@ -43,8 +46,30 @@ const toFeed = (candidate: FeedCandidate): FoundFeed => ({
   followed: candidate.already_subscribed,
 })
 
-/** The checks shown for a chosen feed. */
+/** A page the service offers, or null when the reply holds none; titles that are not text are dropped. */
+function toPage(offer: PageOffer | null | undefined): FoundFeed | null {
+  if (!offer || typeof offer.address !== 'string' || !offer.address) return null
+  const titles = Array.isArray(offer.titles) ? offer.titles.filter((title): title is string => typeof title === 'string' && title.trim() !== '') : []
+  return {
+    url: offer.address,
+    name: typeof offer.name === 'string' && offer.name ? offer.name : offer.address,
+    suggestedKind: cleanKind(offer.suggested_kind),
+    checked: true,
+    followed: offer.already_followed === true,
+    page: { count: typeof offer.count === 'number' ? offer.count : titles.length, titles },
+  }
+}
+
+/** The checks shown for a chosen feed, or for a page that has no feed. */
 export function checksFor(feed: FoundFeed): Check[] {
+  if (feed.page) {
+    const listed = `It lists ${feed.page.count} articles now`
+    return [
+      { text: 'This page has no feed. Spyglass will read the page itself.', ok: true },
+      feed.followed ? { text: 'You already follow this page', ok: false } : { text: 'You do not follow it yet', ok: true },
+      { text: feed.page.titles.length > 0 ? `${listed}, for example:` : `${listed}.`, ok: true },
+    ]
+  }
   if (!feed.checked) return [{ text: 'Spyglass checks the address when you add it. If it is not a feed, you are told and nothing is added.', ok: true }]
   return [
     { text: `Found a feed: ${feed.name}`, ok: true },
@@ -75,7 +100,9 @@ export function useFeedFinder() {
       if (mine !== latest.current) return
       const feeds = found.candidates.map(toFeed)
       const fresh = feeds.filter((feed) => !feed.followed)
-      if (feeds.length === 0) setState({ ...START, problem: found.reason ?? 'No feed was found at that address.', canTryAddress: true })
+      const page = feeds.length === 0 ? toPage(found.page) : null
+      if (page) setState({ ...START, chosen: page })
+      else if (feeds.length === 0) setState({ ...START, problem: found.reason ?? 'No feed was found at that address.', canTryAddress: true })
       else if (fresh.length === 0) setState({ ...START, chosen: feeds[0] })
       else if (fresh.length === 1) setState({ ...START, chosen: fresh[0] })
       else setState({ ...START, choices: fresh })
