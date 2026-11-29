@@ -47,6 +47,11 @@ page."
   listing page could hold a link, written with a backslash or with a user name before the site's
   name, that Spyglass read as a link of the followed site and a browser opens on another one. Such
   a link is now left out.
+- **Spyglass starts in seconds with a large collection.** Before it answers, the service loads the
+  stored search vectors of every item into memory. It added them one at a time and copied the
+  whole table for each, so a start with 17,000 items took about a minute and a half, and the page
+  that opened meanwhile showed "site can't be reached". The vectors are now loaded in one step,
+  which takes under a second for the same collection.
 
 ### Limits
 - A page that builds its list inside the browser, or that refuses a plain request, cannot be

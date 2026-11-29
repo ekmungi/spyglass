@@ -143,15 +143,40 @@ class EmbeddingIndex:
     def load_from_db(self, engine: Engine) -> int:
         """Rebuild the in-memory matrix from stored embeddings for this model.
 
-        Queries all Embedding rows whose model matches self.model and calls self.add
-        for each, restoring the in-memory index from persisted data.
+        Reads the stored vectors whose model matches self.model and adds them in one step,
+        restoring the in-memory index from persisted data.
         Returns the number of rows loaded.
         """
         with Session(engine) as session:
-            rows = session.exec(select(Embedding).where(Embedding.model == self.model)).all()
-        for row in rows:
-            self.add(row.item_id, row.vector)
+            rows = session.exec(
+                select(Embedding.item_id, Embedding.vector).where(Embedding.model == self.model)
+            ).all()
+        self.add_many([(item_id, vector) for item_id, vector in rows])
         return len(rows)
+
+    def add_many(self, pairs: list[tuple[int, bytes]]) -> None:
+        """Add or replace many items' vectors (from stored bytes) in one step.
+
+        `add` copies the whole matrix for every new item, so adding thousands of items one at a
+        time copies it thousands of times: the load at a service start took over a minute.
+        This copies the matrix once.
+
+        Args:
+            pairs: (item id, stored vector) for each item. An item already in the index gets
+                the new vector, and of an item named twice the last vector counts.
+        """
+        with self._lock:
+            known = {item_id: row for row, item_id in enumerate(self._ids)}
+            new_rows: dict[int, np.ndarray] = {}
+            for item_id, vector in pairs:
+                v = np.frombuffer(vector, dtype=np.float32).reshape(self.dim)
+                if item_id in known:
+                    self._matrix[known[item_id]] = v
+                else:
+                    new_rows[item_id] = v  # a dict keeps the order in which the items first came
+            if new_rows:
+                self._ids = [*self._ids, *new_rows]
+                self._matrix = np.vstack([self._matrix, *new_rows.values()])
 
 
 ARCTIC_MODEL = "snowflake/snowflake-arctic-embed-s"
