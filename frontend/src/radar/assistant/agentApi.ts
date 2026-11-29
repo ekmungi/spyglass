@@ -67,6 +67,8 @@ export interface ProposalItem {
   site?: string | null
   /** True when the row shows its label above its fields, because the fields alone do not say what it changes. */
   caption?: boolean
+  /** True when an earlier press wrote this item while the proposal stayed open: it is locked and not sent again. */
+  done?: boolean
 }
 
 /** The empty row of a group, which the reader fills in to add something of their own. */
@@ -136,7 +138,12 @@ export interface AgentThread {
 }
 
 export interface ApplyResult {
+  /** False when the press left the proposal open, because a value of the reader's own could not be taken. */
   applied: boolean
+  /** While the proposal stays open: the indexes of the items written so far. */
+  done?: number[]
+  /** While the proposal stays open: the places, among the rows this press sent, of the rows it wrote. */
+  added_done?: number[]
   steps: AgentStep[]
   message: string
 }

@@ -4,7 +4,7 @@
 // switch or a number.
 import { ProposalDetails } from './ProposalDetails'
 import type { AreasValue, DetailChip, FieldValue, ProposalField } from './agentApi'
-import { sameValue } from './proposalValues'
+import { lengthOf, sameValue } from './proposalValues'
 
 export interface ProposalFieldInputProps {
   field: ProposalField
@@ -29,7 +29,8 @@ function Mini({ pressed, disabled, onClick, children }: { pressed: boolean; disa
 /** The long text: a box that grows with its words, its length against the limit, and "Reset". */
 function LongText({ field, value, disabled, name, onChange }: ProposalFieldInputProps) {
   const text = value as string
-  const excess = field.limit !== undefined ? text.length - field.limit : 0
+  const length = lengthOf(text)
+  const excess = field.limit !== undefined ? length - field.limit : 0
   const over = excess > 0
   return (
     <div className="r-prop__long">
@@ -38,7 +39,7 @@ function LongText({ field, value, disabled, name, onChange }: ProposalFieldInput
         {field.limit !== undefined && (
           // Said in words as well as in colour, and announced when it changes to "too many".
           <span className={over ? 'r-prop__count r-prop__count--over' : 'r-prop__count'} role={over ? 'status' : undefined}>
-            {`${text.length.toLocaleString('en')} of ${field.limit.toLocaleString('en')} characters${over ? `, ${excess.toLocaleString('en')} too many` : ''}`}
+            {`${length.toLocaleString('en')} of ${field.limit.toLocaleString('en')} characters${over ? `, ${excess.toLocaleString('en')} too many` : ''}`}
           </span>
         )}
         {!disabled && !sameValue(text, field.value) && (

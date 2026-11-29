@@ -91,6 +91,84 @@ describe('a row of the reader\'s own', () => {
   })
 })
 
+describe('a press that wrote part of the proposal', () => {
+  const LINE = 'Add a line of your own'
+  const avoidRow = { kind: 'avoid', label: LINE, fields: [{ key: 'text', label: 'Leave out', kind: 'line', value: '', limit: 200 }] }
+  const lines = () => screen.getAllByRole('textbox', { name: LINE })
+  const step = (label: string, ok: boolean) => ({ action: 'profile_add_avoid', label, detail: ok ? null : 'That line is already listed.', ok, refused: false, writes: ok })
+  const partly = (done: number[], added_done: number[]): ApplyResult => ({
+    applied: false,
+    message: 'Made 1 change. 1 could not be made; the steps say why. Correct the value the steps name and press again, or switch it off.',
+    steps: [step('Added a line to leave out', true), step('Could not add a line to leave out', false)],
+    done,
+    added_done,
+  })
+
+  it('locks what was written, keeps the refused row, and sends only what is still to do', async () => {
+    const onApply = vi.fn().mockResolvedValueOnce(partly([1], [])).mockResolvedValueOnce({ applied: true, steps: [], message: '' })
+    render(<ProposalCard proposal={proposal([avoid], avoidRow)} onApply={onApply} />)
+    type(lines()[0], 'Stock tips')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }))
+    expect(await screen.findByText('That line is already listed.')).toBeInTheDocument()
+    // The chip that was written is locked and no longer counted; the reader's row is still there.
+    const chip = screen.getByRole('button', { name: 'Leave out Celebrity news' })
+    expect(chip).toBeDisabled()
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(lines()[0]).toHaveValue('Stock tips')
+    type(lines()[0], 'Horoscopes')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (1)' }))
+    await vi.waitFor(() => expect(onApply).toHaveBeenLastCalledWith({ selected: [], edits: {}, added: [{ group: 0, values: { text: 'Horoscopes' } }] }))
+  })
+
+  it('takes away the rows of the reader that were written and keeps the one that was not', async () => {
+    const onApply = vi.fn().mockResolvedValue(partly([1], [1]))
+    render(<ProposalCard proposal={proposal([avoid], avoidRow)} onApply={onApply} />)
+    type(lines()[0], 'Stock tips')
+    type(lines()[1], 'Horoscopes')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (3)' }))
+    await screen.findByText('That line is already listed.')
+    expect(lines().map((box) => (box as HTMLInputElement).value)).toEqual(['Stock tips', ''])
+    expect(screen.getByRole('button', { name: 'Apply (1)' })).toBeEnabled()
+  })
+
+  it('offers Done when the reader gives up the refused row, and that press closes the proposal', async () => {
+    const onApply = vi.fn().mockResolvedValueOnce(partly([1], [])).mockResolvedValueOnce({ applied: true, steps: [], message: '' })
+    render(<ProposalCard proposal={proposal([avoid], avoidRow)} onApply={onApply} />)
+    type(lines()[0], 'Stock tips')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }))
+    await screen.findByText('That line is already listed.')
+    type(lines()[0], '')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await vi.waitFor(() => expect(onApply).toHaveBeenLastCalledWith({ selected: [], edits: {}, added: [] }))
+  })
+
+  it('shows an item the service reports as written as locked after the page is loaded again', () => {
+    render(<ProposalCard proposal={proposal([statement, { ...avoid, done: true }])} onApply={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Leave out Celebrity news' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Apply (1)' })).toBeEnabled()
+  })
+})
+
+describe('the two smaller points an independent review found', () => {
+  it('keeps the box the reader is in when two rows are emptied one after the other', () => {
+    render(<ProposalCard proposal={proposal([avoid], areaRow)} onApply={vi.fn()} />)
+    type(names()[0], 'First area')
+    type(names()[1], 'Second area')
+    type(names()[0], '')
+    const second = names()[1]
+    type(second, '')
+    expect(second).toBeInTheDocument()
+    expect(names()).toEqual([second])
+  })
+
+  it('counts characters as the service does, so emoji are not counted twice', () => {
+    render(<ProposalCard proposal={proposal([statement])} onApply={vi.fn()} />)
+    type(screen.getByRole('textbox', { name: 'About you of Write the text about you' }), '🔋'.repeat(1100))
+    expect(screen.getByText('1,100 of 2,000 characters')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply (1)' })).toBeEnabled()
+  })
+})
+
 describe('a value the service cannot take', () => {
   const refusal: ApplyResult = {
     applied: false,

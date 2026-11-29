@@ -41,6 +41,7 @@ function cleanGroup(value: unknown): ProposalGroup | null {
       fields: cleanFields(entry.fields),
       site: isText(entry.site) ? entry.site : null,
       caption: entry.caption === true,
+      done: entry.done === true,
     })
   }
   const unread = Array.isArray(value.unread)
@@ -89,7 +90,18 @@ export function cleanMessage(value: unknown): AgentMessage | null {
   }
 }
 
-/** The answer of an apply request with only valid steps. */
+/** A list of whole numbers that are not negative; anything else in it is left out. */
+function cleanIndexes(value: unknown): number[] {
+  return Array.isArray(value) ? value.filter((entry): entry is number => Number.isInteger(entry) && entry >= 0) : []
+}
+
+/** The answer of an apply request with only valid steps and indexes. */
 export function cleanApplyResult(value: ApplyResult): ApplyResult {
-  return { applied: value?.applied === true, steps: cleanSteps(value?.steps), message: isText(value?.message) ? value.message : '' }
+  return {
+    applied: value?.applied === true,
+    steps: cleanSteps(value?.steps),
+    message: isText(value?.message) ? value.message : '',
+    done: cleanIndexes(value?.done),
+    added_done: cleanIndexes(value?.added_done),
+  }
 }

@@ -295,6 +295,9 @@ def proposal_view(row: AgentProposal) -> dict:
                      "detail": item.get("detail"), "selected": bool(item.get("selected"))}
             # A feed chip also carries its kind tag and its checks, both written by Spyglass.
             shown.update({k: item[k] for k in ("tag", "checks", "fields", "site", "caption") if k in item})
+            # An item an earlier press wrote while the proposal stayed open: the page locks it.
+            if item.get("done") is True and not row.applied:
+                shown["done"] = True
             items.append(shown)
             index += 1
         add = edits.add_view(group.get("add"))

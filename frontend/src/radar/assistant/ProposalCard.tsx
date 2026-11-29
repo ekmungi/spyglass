@@ -2,16 +2,17 @@
 // switches on or off, with an arrow that unfolds what it would write. An item with fields is a row
 // whose values the reader changes in place, and a group can end with an empty row for something of
 // the reader's own. The button counts what is chosen, and one press writes it as it stands. When the
-// service cannot take a value the reader changed or typed, nothing is written: the card says which
-// value and why, and stays open for a second press. Once applied, everything is locked and the steps
-// that were carried out are shown, with no button.
+// service cannot take a value the reader changed or typed, the card says which value and why, and
+// stays open for a second press. What a press did write is locked and not sent again, and a row of
+// the reader's own that was written is taken away, so only what is still to do remains. Once
+// applied, everything is locked and the steps that were carried out are shown, with no button.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/errors'
 import { Button } from '../ui'
 import type { AgentProposal, ApplyResult, FieldValue, ProposalChoice, ProposalGroup, ProposalItem } from './agentApi'
 import { ProposalChip } from './ProposalChip'
 import { ProposalOwnRow, ProposalRow } from './ProposalRow'
-import { buildChoice, countOwnRows, overLimit, standingChoice, withEmptyRow, type ItemValues, type OwnRows } from './proposalValues'
+import { buildChoice, countOwnRows, overLimit, sentRows, standingChoice, withEmptyRow, type ItemValues, type OwnRows } from './proposalValues'
 import { StepList } from './StepList'
 
 /** The words on a source that Spyglass has not tested in this conversation. */
@@ -24,6 +25,14 @@ function suggested(proposal: AgentProposal): Set<number> {
 
 /** Whether an item is shown as a row with fields (otherwise it is a chip). */
 const isRow = (item: ProposalItem) => (item.fields?.length ?? 0) > 0
+
+/** The indexes of the items the service says an earlier press wrote. */
+function writtenBefore(proposal: AgentProposal): Set<number> {
+  return new Set(proposal.groups.flatMap((group) => group.items.filter((item) => item.done).map((item) => item.index)))
+}
+
+/** The words on the button that closes a proposal of which everything still wanted is written. */
+const FINISH = 'Done'
 
 /**
  * The source rows of a group that the agent found but did not recommend. They are kept under a folded
@@ -65,14 +74,33 @@ export function ProposalCard({
   const [error, setError] = useState<string | null>(null)
   // The service's answer to a press that wrote nothing because it could not take one of the reader's values.
   const [refusal, setRefusal] = useState<ApplyResult | null>(null)
+  // The items written by a press that left the proposal open: locked, and never sent again.
+  const [written, setWritten] = useState<Set<number>>(() => writtenBefore(proposal))
   const locked = proposal.applied || replaced
-  const count = chosen.size + countOwnRows(proposal, rows)
-  const tooLong = overLimit(proposal, chosen, values)
+  // What a press would still send: the chosen items that are not written yet, and the reader's rows.
+  const open = new Set([...chosen].filter((index) => !written.has(index)))
+  const count = open.size + countOwnRows(proposal, rows)
+  const tooLong = overLimit(proposal, open, values)
+  // With nothing left to send, a press only closes a proposal that was written in part.
+  const finishing = count === 0 && written.size > 0
 
   // Tell the conversation how this proposal stands, so the next message the reader sends carries it.
   useEffect(() => {
     onChoice?.(proposal.id, locked ? null : standingChoice(proposal, chosen, values, rows))
   }, [onChoice, proposal, locked, chosen, values, rows])
+
+  /** After a press that left the proposal open: lock what it wrote and take its written rows away. */
+  const settle = (result: ApplyResult, sent: ReturnType<typeof sentRows>) => {
+    setRefusal(result)
+    setWritten((current) => new Set([...current, ...(result.done ?? [])]))
+    const gone = new Map<number, Set<number>>()
+    for (const place of result.added_done ?? []) {
+      const entry = sent[place]
+      if (entry) gone.set(entry.group, (gone.get(entry.group) ?? new Set()).add(entry.row.id))
+    }
+    if (gone.size === 0) return
+    setRows((current) => Object.fromEntries(Object.entries(current).map(([group, list]) => [group, withEmptyRow(list.filter((row) => !gone.get(Number(group))?.has(row.id)))])))
+  }
 
   const toggle = (index: number) => {
     setChosen((current) => {
@@ -93,7 +121,7 @@ export function ProposalCard({
   const typeInto = (group: number, id: number, key: string, text: string) => {
     setRows((current) => {
       const now = withEmptyRow(current[group] ?? [])
-      return { ...current, [group]: withEmptyRow(now.map((row) => (row.id === id ? { ...row, text: { ...row.text, [key]: text } } : row))) }
+      return { ...current, [group]: withEmptyRow(now.map((row) => (row.id === id ? { ...row, text: { ...row.text, [key]: text } } : row)), id) }
     })
   }
 
@@ -103,8 +131,10 @@ export function ProposalCard({
     setBusy(true)
     setError(null)
     try {
-      const result = await onApply(buildChoice(proposal, chosen, values, rows))
-      setRefusal(result.applied ? null : result)
+      const sent = sentRows(proposal, rows)
+      const result = await onApply(buildChoice(proposal, open, values, rows))
+      if (result.applied) setRefusal(null)
+      else settle(result, sent)
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -114,7 +144,7 @@ export function ProposalCard({
   }
 
   const row = (item: ProposalItem) => (
-    <ProposalRow key={item.index} item={item} on={chosen.has(item.index)} values={values[item.index]} disabled={locked || busy} onToggle={() => toggle(item.index)} onChange={(key, value) => change(item.index, key, value)} />
+    <ProposalRow key={item.index} item={item} on={chosen.has(item.index) || written.has(item.index)} values={values[item.index]} disabled={locked || busy || written.has(item.index)} onToggle={() => toggle(item.index)} onChange={(key, value) => change(item.index, key, value)} />
   )
 
   return (
@@ -140,7 +170,7 @@ export function ProposalCard({
             {chips.length > 0 && (
               <div className="r-prop__chips" role="group" aria-label={group.label}>
                 {chips.map((item) => (
-                  <ProposalChip key={item.index} item={item} pressed={chosen.has(item.index)} disabled={locked || busy} startOpen={group.items.length === 1} onToggle={() => toggle(item.index)} />
+                  <ProposalChip key={item.index} item={item} pressed={chosen.has(item.index) || written.has(item.index)} disabled={locked || busy || written.has(item.index)} startOpen={group.items.length === 1} onToggle={() => toggle(item.index)} />
                 ))}
               </div>
             )}
@@ -171,8 +201,8 @@ export function ProposalCard({
         </>
       ) : (
         <>
-          <Button size="sm" variant="primary" disabled={busy || count === 0 || tooLong} onClick={() => void apply()}>
-            {`${proposal.button} (${count})`}
+          <Button size="sm" variant="primary" disabled={busy || (count === 0 && !finishing) || tooLong} onClick={() => void apply()}>
+            {finishing ? FINISH : `${proposal.button} (${count})`}
           </Button>
           {refusal && (
             <div role="alert">

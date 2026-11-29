@@ -6,7 +6,11 @@ goes through `run_action` with the agent's own list as `allowed`, so the checks 
 decide what is written. A change of a field is read by `edits.merged_args` and a filled-in row by
 `edits.added_args`. Every value of the reader's own is checked before anything runs: when one cannot
 be taken, nothing is written and the proposal stays open, so the reader corrects it and presses
-again. Afterwards the stored proposal holds what was written, so the conversation shows it.
+again. A value of the reader's own can also be refused only while it is written (an address that is
+no feed, a name that exists already). Then the rest is written and remembered, the proposal stays
+open as well, and the next press runs only what is still to do (`apply_parts`). A proposal closes
+when a press ends without such a refusal; the stored proposal then holds everything that was
+written, so the conversation shows it.
 """
 
 import threading
@@ -21,6 +25,7 @@ from spyglass_service.radar.actions.registry import (
     input_problem,
     run_action,
 )
+from spyglass_service.radar.agents import apply_parts as parts
 from spyglass_service.radar.agents import edits as edit_rules
 from spyglass_service.radar.agents.chips import item_detail, item_label
 from spyglass_service.radar.agents.definitions import actor_for, get_agent
@@ -38,6 +43,8 @@ REPLACED = "A newer proposal in this conversation replaced this one. Use the new
 # Said when a value the reader changed or typed cannot be taken; the steps beside it say which and why.
 NOT_WRITTEN = ("Nothing was written, because a value you changed or added cannot be taken. "
                "Correct it and press again.")
+# Added to the count of changes when a value of the reader's own was refused while it was written.
+CORRECT_IT = "Correct the value the steps name and press again, or switch it off."
 # The most rows of the reader's own one apply takes.
 MAX_ADDED = 20
 # The action a filled-in row of each kind runs.
@@ -233,30 +240,6 @@ def _run_row(ctx: ActionContext, template: dict, values: Any, actor: str,
     return step_for(action, args, result), stored
 
 
-def _stored_after(groups: list[dict], chosen: list[int], rewritten: dict[int, dict],
-                  new_rows: list[tuple[int, dict]]) -> tuple[list[dict], list[int]]:
-    """The groups as stored after an apply, and the new index of each item that was run, in step order.
-
-    Each item's `selected` becomes the choice that was applied, a changed item holds what was
-    written, and the reader's own rows follow the items of their group.
-    """
-    picked, out, moved, row_index = set(chosen), [], {}, {}
-    old = position = 0
-    for group_no, group in enumerate(groups):
-        items = []
-        for item in group.get("items", []):
-            items.append({**rewritten.get(old, item), "selected": old in picked})
-            moved[old] = position
-            old, position = old + 1, position + 1
-        for row_no, (target, stored) in enumerate(new_rows):
-            if target == group_no:
-                items.append(stored)
-                row_index[row_no] = position
-                position += 1
-        out.append({**group, "items": items})
-    return out, [moved[i] for i in chosen] + [row_index[n] for n in sorted(row_index)]
-
-
 def was_replaced(session: Session, row: AgentProposal) -> bool:
     """Whether the same conversation holds a proposal made after `row`, which closes `row`."""
     newer = select(AgentProposal.id).where(AgentProposal.thread_id == row.thread_id,
@@ -265,20 +248,45 @@ def was_replaced(session: Session, row: AgentProposal) -> bool:
     return session.exec(newer).first() is not None
 
 
+def _open_result(steps: list[dict], message: str, done: set[int], added_done: list[int]) -> dict:
+    """The answer of a press that leaves the proposal open.
+
+    `done` are the indexes of the items written so far, and `added_done` the places, among the rows
+    this press sent, of the rows it wrote; the page locks the first and takes the second away.
+    """
+    return {"applied": False, "steps": steps, "message": message, "done": sorted(done),
+            "added_done": added_done}
+
+
+def _save(db: DbEngine, proposal_id: int, **values: Any) -> None:
+    """Store new values on a proposal's row; a row that is gone is left alone."""
+    with Session(db) as session:
+        row = session.get(AgentProposal, proposal_id)
+        if row is not None:
+            for name, value in values.items():
+                setattr(row, name, value)
+            session.add(row)
+            session.commit()
+
+
 def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int,
                    selected: list[int], *, edits: dict | None = None, added: list[dict] | None = None,
                    actor: str | None = None) -> dict:
-    """Run the stored calls of the chosen items and the reader's own rows, once; return the result.
+    """Run the stored calls of the chosen items and the reader's own rows; return the result.
 
     `edits` holds the reader's changes of fields by item index; a change for an item that was not
     chosen is ignored. `added` holds rows the reader filled in, each `{"group": n, "values": {...}}`.
-    The result is `{"applied": True, "steps": [...], "message": ...}`: first the chosen items in
-    order, then the rows that were run, then the rows that were refused. When a value the reader
-    changed or typed cannot be taken, nothing is written and the result is `{"applied": False, ...}`
-    with one step for each such value; the proposal stays open. Raises ProposalNotFound for
-    an unknown proposal, or one whose conversation was replaced, and ProposalChoiceError for an
-    index, a change or a row outside it (before anything runs). An item whose number now points at
-    something else than when it was offered is not run; its step says why.
+    An item an earlier press wrote is never run or changed again.
+
+    A press that closes the proposal answers `{"applied": True, "steps": [...], "message": ...}`
+    with every step since the proposal was offered: the chosen items in order, then the reader's
+    own rows. A second call then returns that same result. A press that leaves it open answers
+    `{"applied": False, ...}` (`_open_result`): either a value of the reader's own cannot be taken,
+    and nothing was written, or one was refused while it was written, and the rest was written.
+
+    Raises ProposalNotFound for an unknown proposal, or one whose conversation was replaced, and
+    ProposalChoiceError for an index, a change or a row outside it (before anything runs). An item
+    whose number now points at something else than when it was offered is not run; its step says why.
     """
     with _lock_for(proposal_id):
         with Session(db) as session:
@@ -294,34 +302,44 @@ def apply_proposal(db: DbEngine, settings: Any, app_state: Any, proposal_id: int
             if was_replaced(session, row):
                 raise ProposalChoiceError(REPLACED)
             items, groups = stored_items(row), loads(row.groups, [])
-            chosen = chosen_indexes(list(selected), len(items))
+            done = parts.done_indexes(items)
+            chosen = [i for i in chosen_indexes(list(selected), len(items)) if i not in done]
             changes, rows = field_changes(edits, len(items)), own_rows(added, groups)
             thread_id = row.thread_id
         refused = reader_refusals(items, chosen, changes, rows)
         if refused:
-            return {"applied": False, "steps": refused, "message": NOT_WRITTEN}
+            return _open_result(refused, NOT_WRITTEN, done, [])
         ctx = ActionContext(db, settings, app_state, thread_id=thread_id)
         who = actor or actor_for(agent)
-        steps, rewritten = [], {}
+        step_of, rewritten, retry = {}, {}, False
         for index in chosen:
             step, stored = _run_item(ctx, items[index], changes.get(index), who, agent.actions)
-            steps.append(step)
+            step_of[index] = step
             if stored is not None:
                 rewritten[index] = stored
+            # Only a value the reader changed can be corrected by the reader; an item whose target
+            # moved needs a new proposal, whatever the reader typed.
+            retry = retry or (not step["ok"] and index in changes and step["detail"] != TARGET_CHANGED)
         ran = [(group, *_run_row(ctx, template, values, who, agent.actions))
                for group, template, values in rows]
-        steps += [step for _g, step, stored in ran if stored is not None]
-        steps += [step for _g, step, stored in ran if stored is None]
-        new_groups, applied = _stored_after(groups, chosen, rewritten,
-                                            [(g, stored) for g, _s, stored in ran if stored is not None])
+        row_steps = [step for _g, step, stored in ran if stored is not None]
+        if retry or any(stored is None for _g, _s, stored in ran):
+            written = {index: step for index, step in step_of.items() if step["ok"]}
+            new_rows = [(group, stored, step) for group, step, stored in ran if stored is not None]
+            _save(db, proposal_id, groups=dumps(parts.marked(groups, written, rewritten, new_rows)))
+            steps = [*step_of.values(), *row_steps,
+                     *(step for _g, step, stored in ran if stored is None)]
+            return _open_result(steps, f"{_message(steps)} {CORRECT_IT}", done | set(written),
+                                [n for n, (_g, _s, stored) in enumerate(ran) if stored is not None])
+        earlier = parts.earlier_rows(groups)
+        every = sorted(done | set(chosen))
+        steps = [*(step_of[i] if i in step_of else parts.done_step(items[i]) for i in every),
+                 *(step for _g, _stored, step in earlier), *row_steps]
+        new_groups, applied = parts.stored_after(
+            groups, every, rewritten,
+            [*((group, stored) for group, stored, _step in earlier),
+             *((group, stored) for group, _step, stored in ran)])
         message = _message(steps)
-        with Session(db) as session:
-            row = session.get(AgentProposal, proposal_id)
-            if row is not None:
-                row.applied, row.applied_at = True, utcnow()
-                row.selected = dumps(applied)
-                row.groups = dumps(new_groups)
-                row.applied_steps, row.applied_message = dumps(steps), message
-                session.add(row)
-                session.commit()
+        _save(db, proposal_id, applied=True, applied_at=utcnow(), selected=dumps(applied),
+              groups=dumps(new_groups), applied_steps=dumps(steps), applied_message=message)
         return {"applied": True, "steps": steps, "message": message}

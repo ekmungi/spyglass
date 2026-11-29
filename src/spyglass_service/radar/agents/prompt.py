@@ -252,7 +252,8 @@ def _proposal_line(stored: StoredMessage) -> str:
     def state(index: int) -> str:
         """The fixed word for what became of the item at `index`."""
         if not row.applied:
-            return "offered"
+            # A press can write part of a proposal and leave it open; those items are done.
+            return "applied" if items[index].get("done") is True else "offered"
         if index not in worked:
             return "not chosen"
         return "applied" if worked[index] else "failed"

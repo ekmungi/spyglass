@@ -221,8 +221,12 @@ export function useAgentThread(agent: AgentName | null): AgentConversation {
   const apply = useCallback(
     async (messageKey: string, proposalId: number, choice: ProposalChoice) => {
       const result = cleanApplyResult(await applyAgentProposal(proposalId, choice))
-      // The service wrote nothing because it could not take one of the reader's values: the proposal stays open.
-      if (!result.applied) return result
+      // The press left the proposal open, because the service could not take one of the reader's
+      // values. What it did write is on the page already, so the page is told to load again.
+      if (!result.applied) {
+        if (agent && result.steps.some((step) => step.ok && step.writes)) notifyPageChanged(agent)
+        return result
+      }
       setMessages((current) =>
         current.map((message) =>
           message.key === messageKey && message.proposal

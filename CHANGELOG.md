@@ -44,7 +44,10 @@ this release". Use an assistant only with pages, feeds and files that you trust.
   moment. An address is never open to change; a source of your own is tested before it is added.
   When a value you changed or typed cannot be taken, for example a text that is too long or a
   source without its address, nothing is written: the proposal says which value and why, and
-  stays open, so you correct the value and press again. The button waits while the text about
+  stays open, so you correct the value and press again. Some values can only be refused while
+  they are written, such as an address that turns out not to be a feed or a line that is already
+  listed. Then the rest is written and locked, the refused value stays in its box, and the next
+  press sends only what is still to do; the button reads "Done" when nothing is left. The button waits while the text about
   you is over its limit, and the count says how many characters are too many. A row of your own
   keeps what you type into it in any order, and clearing one row leaves the others where they
   are. A line break typed into a box is read as a space.
@@ -358,8 +361,11 @@ profile. A folder that was empty gets nothing from it.
   page is refused, also one from a page served on another port of this computer, which could
   otherwise write through a proposal and read the conversations. A request without the browser's
   mark, such as a script, still passes.
-- An apply that cannot take one of the reader's own values answers `{"applied": false, ...}` with
-  one step for each such value and writes nothing. A privacy switch in a proposal is a chip and
+- An apply that cannot take one of the reader's own values answers `{"applied": false, ...}` and
+  leaves the proposal open. When the value fails the first check, nothing is written. When it is
+  refused only while it is written, the other items are written and marked in the stored
+  proposal, the answer names them in `done` and the written rows of the reader in `added_done`,
+  and a later apply never runs them again. A privacy switch in a proposal is a chip and
   no longer a row with a switch, because an assistant can only switch a protection on.
 - The actions live in one registry, `radar/actions/`, with a name, an inputs schema and a summary
   for each. A page agent runs only the names on its own list, and the tool server lists the whole

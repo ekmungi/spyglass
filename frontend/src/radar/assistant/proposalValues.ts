@@ -49,13 +49,20 @@ export function isFilled(row: OwnRow): boolean {
 
 /**
  * A group's rows with exactly one empty row at the end, so there is always a place to type. Only
- * empty rows after the last filled one are dropped, and the first of them is the one that stays:
- * a row the reader has just emptied keeps its place and its box.
+ * empty rows after the last filled one are dropped. The one that stays is the row with the id
+ * `keep`, which is the row the reader is typing in, so its box never disappears under the cursor;
+ * without one, the first of them stays.
  */
-export function withEmptyRow(rows: OwnRows): OwnRows {
+export function withEmptyRow(rows: OwnRows, keep?: number): OwnRows {
   const last = rows.reduce((found, row, at) => (isFilled(row) ? at : found), -1)
-  const spare = rows[last + 1] ?? { id: rows.reduce((highest, row) => Math.max(highest, row.id), -1) + 1, text: {} }
+  const empty = rows.slice(last + 1)
+  const spare = empty.find((row) => row.id === keep) ?? empty[0] ?? { id: rows.reduce((highest, row) => Math.max(highest, row.id), -1) + 1, text: {} }
   return [...rows.slice(0, last + 1), spare]
+}
+
+/** How many characters a text holds as the service counts them: an emoji is one, not two. */
+export function lengthOf(text: string): number {
+  return Array.from(text).length
 }
 
 /** How many rows of the reader's own are filled in, over all groups. */
@@ -74,10 +81,18 @@ export function overLimit(proposal: AgentProposal, chosen: ReadonlySet<number>, 
         chosen.has(item.index) &&
         (item.fields ?? []).some((field) => {
           const value = values[item.index]?.[field.key] ?? field.value
-          return field.limit !== undefined && typeof value === 'string' && value.length > field.limit
+          return field.limit !== undefined && typeof value === 'string' && lengthOf(value) > field.limit
         }),
     ),
   )
+}
+
+/**
+ * The filled-in rows in the order a press sends them, each with its group and its id. The service
+ * answers a press that wrote part of a proposal with the places of the rows it wrote in this order.
+ */
+export function sentRows(proposal: AgentProposal, rows: Record<number, OwnRows>): Array<{ group: number; row: OwnRow }> {
+  return proposal.groups.flatMap((group, position) => (group.add ? (rows[position] ?? []).filter(isFilled).map((row) => ({ group: position, row })) : []))
 }
 
 /**
@@ -105,19 +120,16 @@ export function buildChoice(
   rows: Record<number, OwnRows>,
 ): ProposalChoice {
   const edits: ProposalChoice['edits'] = {}
-  const added: ProposalChoice['added'] = []
-  proposal.groups.forEach((group, position) => {
+  for (const group of proposal.groups) {
     for (const item of group.items) {
       if (!chosen.has(item.index)) continue
       const changed = itemEdits(item, values[item.index])
       if (Object.keys(changed).length > 0) edits[String(item.index)] = changed
     }
-    if (!group.add) return
-    for (const row of rows[position] ?? []) {
-      if (!isFilled(row)) continue
-      const typed = Object.fromEntries(Object.entries(row.text).filter(([, text]) => text.trim() !== ''))
-      added.push({ group: position, values: typed })
-    }
-  })
+  }
+  const added = sentRows(proposal, rows).map(({ group, row }) => ({
+    group,
+    values: Object.fromEntries(Object.entries(row.text).filter(([, text]) => text.trim() !== '')),
+  }))
   return { selected: [...chosen].sort((a, b) => a - b), edits, added }
 }
