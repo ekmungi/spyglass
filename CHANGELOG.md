@@ -422,11 +422,17 @@ profile. A folder that was empty gets nothing from it.
 - The same rule now holds for the whole service, in one function (`from_another_page` in
   `request_guards.py`). `Sec-Fetch-Site` decides when the browser sends it: `same-origin` and
   `none` pass, `same-site` and `cross-site` are refused. Without it, an `Origin` must name the
-  service's own address, and a request with neither is a program. The guard for requests that
-  change something, the per-route check for reads that do work (`refuse_cross_site`) and the
-  strict per-route check (`same_origin_only`) all use it. The CORS setting no longer carries the
-  pattern for local addresses on any port; it names the Obsidian app alone. The development
-  server is not affected, because its page is `same-origin` to the browser.
+  service's own address, and a request with neither is taken for a program. The general guard
+  now checks every call to `/api/` and `/mcp`, the reads included, because some reads write (a
+  brief is marked as opened) and others do work; only loading the page and its files stays open.
+  The per-route checks (`refuse_cross_site`, `same_origin_only`) use the same rule. The CORS
+  setting no longer carries the pattern for local addresses on any port; it names the Obsidian
+  app alone. The development server is not affected, because its page is `same-origin` to the
+  browser. One limit: a request with neither mark is taken for a program. A picture tag in a
+  browser that does not send `Sec-Fetch-Site` (before Chrome 76, Firefox 90 and Safari 16.4)
+  carries neither, so a page in such a browser can still start a read, and one in a browser old
+  enough to post a form without `Origin` can also call an address that takes no body, such as
+  the one that stops the service. Neither can read an answer.
 - An apply that cannot take one of the reader's own values answers `{"applied": false, ...}` and
   leaves the proposal open. When the value fails the first check, nothing is written. When it is
   refused only while it is written, the other items are written and marked in the stored

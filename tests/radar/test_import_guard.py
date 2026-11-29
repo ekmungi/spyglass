@@ -75,9 +75,11 @@ def test_the_key_routes_are_refused_to_another_site_through_the_whole_app(client
     assert client.get(key_url, headers={"Sec-Fetch-Site": "same-origin"}).status_code == 200
 
 
-def test_the_exemptions_are_exactly_two_methods_and_paths() -> None:
-    """The bookmark button's form post and the browser extension's direct import, nothing else."""
-    assert request_guards.CROSS_SITE_EXEMPT == frozenset({("POST", STAGE), ("POST", "/api/radar/import/direct")})
+def test_the_exemptions_are_exactly_three_methods_and_paths() -> None:
+    """The bookmark button's form post, the browser extension's direct import, and the extension
+    asking whether its key is right (a read, which the guard now checks too). Nothing else."""
+    assert request_guards.CROSS_SITE_EXEMPT == frozenset({
+        ("POST", STAGE), ("POST", "/api/radar/import/direct"), ("GET", "/api/radar/import/direct/check")})
 
 
 @pytest.mark.parametrize("method,path", [

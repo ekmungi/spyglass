@@ -65,7 +65,8 @@ The rules are written into the code in a few central places, and tests check eac
   it: the Spyglass page itself, and programs that are not web pages, such as the Obsidian plugin,
   the tray app, Claude Code or a script. Any other page that is open in your browser is refused,
   whether it comes from a website or from another program's page on this computer. Such a page can
-  change nothing, and your browser is not told that it may read an answer. Your browser marks every
+  change nothing, cannot start a read, and your browser is not told that it may read an answer. A
+  link on another page can still open Spyglass, as any link opens a page. Your browser marks every
   request with the page that started it, and a page cannot change that mark, so the rule does not
   rest on anything a page says about itself. Two addresses are exceptions on purpose, the "Send to
   Spyglass" button and the browser extension: both need the key of your own install, and the button
@@ -207,6 +208,11 @@ example `SPYGLASS_PRIVACY_SEND_EXAMPLES=false`).
 - **Other programs on your computer.** A program that runs under your account and is not a web
   page can call Spyglass as you can, and can read its data folder. The rule about who may call
   Spyglass stops web pages, not programs.
+- **A very old browser.** The rule rests on a mark that every browser has sent since March 2023
+  (Chrome 76, Edge 79, Firefox 90, Safari 16.4). In an older browser another page can still make
+  Spyglass do a read, for example mark a brief as opened or fetch a picture, and in a much older
+  one it can also press a button that needs no input, such as the one that stops Spyglass. It
+  still cannot change your profile or sources, and it still cannot read an answer.
 - **The AI provider sees what it judges.** To judge items for you, the provider receives your
   profile, the example titles (unless you switch them off), the text of the items it judges, and
   your assistant questions with the item you ask about. That is how the service works, so choose a

@@ -8,7 +8,7 @@ Both routes need the per-install key (the same one the bookmark button uses) in 
 lets this one route through the cross-site guard, because an extension's requests carry a
 `chrome-extension://` origin. A web page still cannot use it, for three independent reasons: it
 does not know the key; a custom header makes the browser ask for approval first (a CORS
-preflight), which the service refuses for any site but Obsidian and local pages; and this module
+preflight), which the service refuses for every page but the Obsidian app's; and this module
 refuses any `http(s)` page origin that is not local.
 
 The extension's own requests need no CORS approval: an extension's background script may call the

@@ -122,12 +122,22 @@ def test_every_state_changing_method_is_checked(tmp_path: Path, method: str, pat
     assert passed.status_code != 403
 
 
-def test_reads_are_not_touched(tmp_path: Path) -> None:
-    """GET is not state-changing; CORS already stops a foreign page from reading the reply."""
+def test_a_read_of_the_service_by_another_page_is_refused_too(tmp_path: Path) -> None:
+    """Some reads write or do work, so a call to the service is refused whatever its method."""
     with make_client(tmp_path, []) as client:
         response = client.get("/api/health", headers={"Origin": FOREIGN})
-    assert response.status_code == 200
+        own = client.get("/api/health", headers={"Origin": OWN})
+        program = client.get("/api/health")
+    assert response.status_code == 403
     assert "access-control-allow-origin" not in response.headers
+    assert own.status_code == 200 and program.status_code == 200
+
+
+def test_loading_the_page_from_another_page_is_not_touched(tmp_path: Path) -> None:
+    """A link on another page, or the import button, must be able to open Spyglass."""
+    with make_client(tmp_path, []) as client:
+        response = client.get("/", headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"})
+    assert response.status_code != 403
 
 
 def test_a_preflight_from_the_obsidian_app_is_still_answered(tmp_path: Path) -> None:

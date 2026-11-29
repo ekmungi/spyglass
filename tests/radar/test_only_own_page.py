@@ -133,6 +133,44 @@ def test_the_page_itself_and_programs_still_reach_those_reads(served, who, path)
     assert client.get(path, headers=ALLOWED[who]).status_code != 403, (who, path)
 
 
+# Reading addresses no single check covered; the first three write when they are read (a brief is
+# marked as opened, a link to a Claude session is kept alive), the next three do work for it.
+ANY_READ = ["/api/radar/today", "/api/radar/briefs/2026-11-01", "/api/link", "/api/radar/engines",
+            "/api/radar/setup", "/api/cards/1/jobs", "/api/health", "/api/radar/profile", "/mcp/"]
+# What a picture tag or a page load on another page sends: the newer mark and no `Origin`.
+PICTURE_TAGS = {
+    "a picture tag on another local port": {"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "no-cors",
+                                            "Sec-Fetch-Dest": "image"},
+    "a picture tag on another website": {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors",
+                                         "Sec-Fetch-Dest": "image"},
+    "a link on another website": {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"},
+}
+
+
+@pytest.mark.parametrize("who", PICTURE_TAGS)
+@pytest.mark.parametrize("path", ANY_READ)
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_another_page_cannot_call_any_address_of_the_service_even_to_read(served, who, path, method):
+    _app, client, _stops = served
+    assert getattr(client, method)(path, headers=PICTURE_TAGS[who]).status_code == 403, (who, path)
+
+
+@pytest.mark.parametrize("who", ["the page itself", "a typed address", "the developer's page server",
+                                 "a program", "the Obsidian app"])
+@pytest.mark.parametrize("path", ["/api/radar/today", "/api/link", "/api/radar/setup", "/api/health"])
+def test_the_page_itself_and_programs_still_read(served, who, path):
+    _app, client, _stops = served
+    assert client.get(path, headers=ALLOWED[who]).status_code != 403, (who, path)
+
+
+def test_the_extension_can_still_ask_whether_its_key_is_right(served):
+    # The one read that another origin may send: it answers nothing without the install's key.
+    _app, client, _stops = served
+    asked = client.get("/api/radar/import/direct/check", headers={
+        "Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop", "Sec-Fetch-Site": "cross-site"})
+    assert asked.status_code == 403 and "cross-site" not in asked.text  # refused for the key, by the route
+
+
 def test_a_page_load_from_another_page_is_not_refused(served):
     # Opening Spyglass by a link on another page or by the import button is a page load, not a call.
     _app, client, _stops = served

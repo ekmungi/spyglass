@@ -6,18 +6,26 @@ open in the reader's browser is refused, whether it comes from a website or from
 this computer: a page on another local port could otherwise rewrite the profile, add sources and
 drive the assistants.
 
-A page can send a "simple" POST without asking first, and the CORS setting only stops it from
-reading the reply; the request still runs. So the service itself refuses requests that change
-something unless they pass the one rule below (`CrossSiteGuard`), and the endpoints that open a
-Claude session with text in it, or change what the linked session sees, also insist on an
-`application/json` body (`require_json`).
+A page can send a "simple" POST without asking first, and it can start any read with a picture
+tag; the CORS setting only stops it from reading the reply, and the request still runs. Some
+reads write (opening a brief marks it as opened) and others do work. So the service itself
+refuses every call to its own addresses, the reads included, unless it passes the one rule below
+(`CrossSiteGuard`). Only loading the page and its files stays open, because a link or the import
+button must be able to open Spyglass. The endpoints that open a Claude session with text in it,
+or change what the linked session sees, also insist on an `application/json` body
+(`require_json`).
 
 The one rule (`from_another_page`): a browser marks each request with where it was started, in
 headers a page cannot set. `Sec-Fetch-Site` is the newer mark and decides when it is there: the
 page itself is "same-origin" and an address the reader typed is "none"; a page on another local
 port is "same-site" and any other website "cross-site". A browser too old to send it still sends
 `Origin` on a request that changes something, and that must then name this service's own address.
-A request with neither mark does not come from a page at all.
+A request with neither mark is taken for a program. That is the one thing the rule cannot tell
+apart. A picture tag in a browser too old for the newer mark (before Chrome 76, Firefox 90 and
+Safari 16.4) carries neither, so such a browser can still start a read; and a browser old enough
+to send a form without `Origin` can also send a request without a JSON body, which reaches the
+few addresses that take none. Neither can read the answer, and the addresses that write what a
+caller sends insist on JSON or on the strict check.
 """
 
 import re
@@ -36,8 +44,12 @@ _LOCAL_ORIGIN = re.compile(ALLOWED_ORIGIN_REGEX)
 # What `Sec-Fetch-Site` says for the page itself and for an address the reader typed or opened.
 _OWN_PAGE_MARKS = frozenset({"same-origin", "none"})
 
-# Methods that change nothing. A foreign page may send these; CORS keeps it from reading the reply.
+# Methods that are meant to change nothing. A read is still checked when it is a call to the
+# service (`_CALL_PREFIXES`); `OPTIONS` is the browser asking first, which CORS answers.
 _READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_CHECKED_READS = frozenset({"GET", "HEAD"})
+# Where the service's own addresses live. Everything else is the page and its files.
+_CALL_PREFIXES = ("/api/", "/mcp")
 REFUSAL = "cross-site request refused"
 # (method, exact path) pairs another site may send. The only one is the "Send to Spyglass" bookmark
 # button's fallback: a form submitted from the page the reader is reading, so it necessarily comes
@@ -50,8 +62,10 @@ REFUSAL = "cross-site request refused"
 # carry a `chrome-extension://` origin, which this guard would refuse. The protection there is the
 # per-install key in the `X-Spyglass-Key` header: the route refuses the request without it (a web
 # page does not have it, and sending a custom header needs a CORS preflight that this service
-# refuses to every site but Obsidian and local pages), and it also refuses any web-page origin.
-CROSS_SITE_EXEMPT = frozenset({("POST", "/api/radar/import/stage"), ("POST", "/api/radar/import/direct")})
+# refuses to every page but the Obsidian app's), and it also refuses any web-page origin. The
+# third pair is the extension asking whether its key is right, which answers nothing without it.
+CROSS_SITE_EXEMPT = frozenset({("POST", "/api/radar/import/stage"), ("POST", "/api/radar/import/direct"),
+                               ("GET", "/api/radar/import/direct/check")})
 
 
 def origin_allowed(origin: str) -> bool:
@@ -92,19 +106,29 @@ def refuse_another_page(request: Request, detail: str = "") -> None:
         raise HTTPException(status_code=403, detail=detail or REFUSAL)
 
 
-class CrossSiteGuard:
-    """ASGI layer that refuses a POST, PUT, PATCH or DELETE started by another page (403).
+def _is_checked(method: str, path: str) -> bool:
+    """Whether the guard looks at a request: every one that can change something, and every read
+    of the service's own addresses. A read of the page or its files, and `OPTIONS`, are not."""
+    if method not in _READ_ONLY_METHODS:
+        return True
+    return method in _CHECKED_READS and path.startswith(_CALL_PREFIXES)
 
-    The page itself and a program pass (`from_another_page`), and so does the Obsidian app's own
-    page address, as before. The routes in `CROSS_SITE_EXEMPT` are let through from any site. It
-    is plain ASGI rather than `BaseHTTPMiddleware` so the streaming MCP endpoint is left alone.
+
+class CrossSiteGuard:
+    """ASGI layer that refuses a call another page started (403).
+
+    Checked are every POST, PUT, PATCH and DELETE, and every GET and HEAD of the service's own
+    addresses. The page itself and a program pass (`from_another_page`), and so does the Obsidian
+    app's own page address, as before. The routes in `CROSS_SITE_EXEMPT` are let through from any
+    site. It is plain ASGI rather than `BaseHTTPMiddleware` so the streaming MCP endpoint is left
+    alone.
     """
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if (scope["type"] == "http" and scope["method"] not in _READ_ONLY_METHODS
+        if (scope["type"] == "http" and _is_checked(scope["method"], scope.get("path") or "")
                 and (scope["method"], scope.get("path")) not in CROSS_SITE_EXEMPT):
             sent: dict[bytes, list[str]] = {b"origin": [], b"sec-fetch-site": [], b"host": []}
             for name, value in scope["headers"]:
