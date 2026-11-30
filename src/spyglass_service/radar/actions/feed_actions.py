@@ -26,6 +26,7 @@ from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
 from spyglass_service.radar.actions.registry import MAX_ID, Action, ActionContext, ActionError, register
 from spyglass_service.radar.following_errors import FollowingError
 from spyglass_service.radar.profile import PROFILE_WRITE_LOCK, load_profile, section_keys
+from spyglass_service.radar.source_reasons import ReasonCode, reason_from_text
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +128,10 @@ def _read_feed(url: str) -> dict:
                 if failure is not None:
                     detail = f"{getattr(failure, 'value_str', '')}\n{getattr(failure, 'traceback_str', '')}"
                     kind, reason = classify_feed_error(detail)
-                    raise NotAFeedError(url, kind, reason)
+                    # The shared reason is read from the failure's own text only: a traceback names
+                    # modules such as ssl.py that would make every failure look like a certificate one.
+                    own = f"{getattr(failure, 'type_name', '')}: {getattr(failure, 'value_str', '')}"
+                    raise NotAFeedError(url, kind, reason, detail=own)
                 entries = list(reader.get_entries(feed=url))
                 title = getattr(feed, "title", None) or feed_registry._host_from_url(url)
         except (ReaderError, OSError) as exc:
@@ -183,6 +187,19 @@ def _find(ctx: ActionContext, args: FindInput) -> dict:
             "reason": found.reason, "reason_code": found.reason_code}
 
 
+# The shared reason of a feed failure by its kind, when its own text names no cause.
+_KIND_REASONS: dict[str, ReasonCode] = {"blocked": "refused", "unreachable": "no_answer",
+                                        "not_a_feed": "not_a_feed", "local_file": "other"}
+
+
+def feed_failure_reason(exc: NotAFeedError) -> ReasonCode:
+    """The shared reason of a failed feed read: from the reader's own text, else from its kind."""
+    code = reason_from_text(exc.detail)
+    if code == "other":
+        return _KIND_REASONS.get(exc.kind, "other")
+    return code
+
+
 def _resolve_and_read(url: str) -> tuple[str, dict]:
     """(the feed address an address resolves to, what reading that feed found); raises NotAFeedError."""
     resolved = resolve_feed_url(url)
@@ -192,18 +209,19 @@ def _resolve_and_read(url: str) -> tuple[str, dict]:
 def _test(ctx: ActionContext, args: UrlInput) -> dict:
     """Whether an address is a working feed, with the feed address it resolves to, its title, how
     many items it holds and the newest date."""
-    failure = {"works": False, "title": None, "items": 0, "newest": None, "reason": None}
+    failure = {"works": False, "title": None, "items": 0, "newest": None, "reason": None, "reason_code": None}
     if why := refusal(args.url):
-        return {**failure, "reason": why}
+        return {**failure, "reason": why, "reason_code": "other"}
     try:
         resolved, read = run_within(FEED_LIMIT, _resolve_and_read, args.url)
     except ActionError as exc:
-        return {**failure, "reason": str(exc)}
+        return {**failure, "reason": str(exc), "reason_code": "no_answer"}
     except NotAFeedError as exc:
-        return {**failure, "reason": exc.reason}
-    except Exception:  # noqa: BLE001 -- a check never takes the assistant down
+        return {**failure, "reason": exc.reason, "reason_code": feed_failure_reason(exc)}
+    except Exception as exc:  # noqa: BLE001 -- a check never takes the assistant down
         logger.exception("feed test failed for %s", args.url)
-        return {**failure, "reason": "That address could not be read as a feed."}
+        return {**failure, "reason": "That address could not be read as a feed.",
+                "reason_code": reason_from_text(f"{type(exc).__name__}: {exc}")}
     return {"works": True, "feed_url": resolved, "title": read["title"], "items": read["items"],
             "newest": read["newest"], "reason": None}
 

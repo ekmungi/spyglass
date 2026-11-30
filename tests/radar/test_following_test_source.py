@@ -2,23 +2,26 @@
 """Tests for testing a stored source once (POST /following/sources/{id}/test) and for the suggested kind
 on the candidates of the feed finder."""
 
+import json
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, func, select
 
 from spyglass_service import api_feeds
 from spyglass_service.app import create_app
 from spyglass_service.config import Settings
 from spyglass_service.feed_discovery import Candidate, DiscoverResult
 from spyglass_service.feed_registry import NotAFeedError
-from spyglass_service.models import Feed, Item, RunLog
+from spyglass_service.models import Feed, RunLog
 from spyglass_service.radar.actions import feed_actions
+from spyglass_service.radar.sources import hackernews, hf_papers
 
 BASE = "/api/radar/following"
-KEYS = {"works", "items", "newest_at", "reason", "suggested_kind"}
+KEYS = {"works", "items", "newest_at", "reason", "reason_code", "suggested_kind", "source"}
 
 
 @pytest.fixture
@@ -58,8 +61,11 @@ def test_a_working_feed_answers_what_one_read_found(client) -> None:
     with patch.object(feed_actions, "_resolve_and_read", read):
         response = client.post(f"{BASE}/sources/{feed_id}/test")
     assert response.status_code == 200
-    assert response.json() == {"works": True, "items": 12, "newest_at": "2026-06-01T10:00:00+00:00",
-                               "reason": None, "suggested_kind": "research"}
+    body = response.json()
+    assert {k: body[k] for k in KEYS - {"source"}} == {
+        "works": True, "items": 12, "newest_at": "2026-06-01T10:00:00+00:00", "reason": None,
+        "reason_code": None, "suggested_kind": "research"}
+    assert body["source"]["id"] == feed_id and body["source"]["state"] == "working"
     assert seen == ["https://journal.example.test/feed.xml"]
     after = _row(client, feed_id)
     assert (after.areas, after.source_kind, after.name, after.last_fetch_status, after.updated_at) == \
@@ -112,25 +118,56 @@ def test_the_test_address_is_covered_by_the_cross_site_guard(client) -> None:
     assert response.status_code in (400, 403)
 
 
-def test_a_built_in_service_answers_from_what_is_known_with_its_own_kind(client) -> None:
+PAPERS = json.dumps([{"paper": {"id": "2611.00001", "title": "One"}},
+                     {"paper": {"id": "2611.00002", "title": "Two"}}]).encode()
+
+
+def test_a_built_in_service_is_read_again_with_its_own_kind(client, monkeypatch) -> None:
     feed_id = _feed(client, url="spyglass-builtin:hacker_news", kind="hacker_news", name="Hacker News")
-    with Session(client.app.state.engine) as session:
-        session.add(Item(source="hn", external_id="1", title="A story", url="https://x.test/1"))
-        session.add(Item(source="hn", external_id="2", title="Another", url="https://x.test/2"))
-        session.commit()
+    calls = []
+
+    def get(url, params=None, *, timeout):
+        """The search service answering with two stories."""
+        calls.append(url)
+        return json.dumps({"hits": [{"objectID": "1", "title": "A story", "points": 150},
+                                    {"objectID": "2", "title": "Another", "points": 120}]}).encode()
+
+    monkeypatch.setattr(hackernews, "http_get_bytes", get)
     body = client.post(f"{BASE}/sources/{feed_id}/test").json()
     assert set(body) == KEYS and body["works"] is True and body["items"] == 2
-    assert body["reason"] is None and body["suggested_kind"] == "voices" and body["newest_at"]
+    assert body["reason"] is None and body["suggested_kind"] == "voices" and calls == [hackernews.API_URL]
 
 
-def test_a_built_in_service_whose_last_run_failed_does_not_work_and_says_why(client) -> None:
+def test_builtin_test_reads_the_service(client, monkeypatch) -> None:
     feed_id = _feed(client, url="spyglass-builtin:community_papers", kind="community_papers", name="Papers")
     with Session(client.app.state.engine) as session:
         session.add(RunLog(source="radar:hf_papers", status="error", detail="ReadTimeout: slow"))
         session.commit()
+    calls = []
+    monkeypatch.setattr(hf_papers, "http_get_bytes", lambda url, params=None, *, timeout: calls.append(url) or PAPERS)
+    body = client.post(f"{BASE}/sources/{feed_id}/test").json()
+    assert calls == [hf_papers.API_URL]
+    assert body["works"] is True and body["items"] == 2 and body["source"]["state"] == "working"
+    assert body["suggested_kind"] == "research"
+    view = client.get(BASE).json()
+    assert [s["state"] for s in view["general"] if s["id"] == feed_id] == ["working"]
+
+
+def test_a_built_in_service_that_does_not_answer_does_not_work_and_says_why(client, monkeypatch) -> None:
+    feed_id = _feed(client, url="spyglass-builtin:community_papers", kind="community_papers", name="Papers")
+
+    def get(url, params=None, *, timeout):
+        """The service timing out."""
+        raise httpx.ReadTimeout("The read operation timed out")
+
+    monkeypatch.setattr(hf_papers, "http_get_bytes", get)
+    with Session(client.app.state.engine) as session:
+        runs_before = session.exec(select(func.count(RunLog.id))).one()
     body = client.post(f"{BASE}/sources/{feed_id}/test").json()
     assert body["works"] is False and body["reason"] == "The service could not be read: the site did not answer."
-    assert body["suggested_kind"] == "research"
+    assert body["reason_code"] == "no_answer" and body["source"]["state"] == "failing"
+    with Session(client.app.state.engine) as session:
+        assert session.exec(select(func.count(RunLog.id))).one() == runs_before  # a test logs no collection
 
 
 def test_the_feed_finder_adds_a_suggested_kind_to_each_candidate(client) -> None:

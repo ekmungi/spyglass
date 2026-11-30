@@ -33,7 +33,8 @@ class NotAFeedError(Exception):
     Carries the offending URL so the HTTP layer can forward it in the 422 body.
     """
 
-    def __init__(self, url: str, kind: str = "not_a_feed", reason: str | None = None) -> None:
+    def __init__(self, url: str, kind: str = "not_a_feed", reason: str | None = None,
+                 detail: str | None = None) -> None:
         """Initialise with the URL that failed validation.
 
         Args:
@@ -41,11 +42,14 @@ class NotAFeedError(Exception):
             kind: Why: "not_a_feed", "blocked" (the site refused), "unreachable" or "local_file"
                 (a path or `file:` address; feeds are read from the web only).
             reason: A plain sentence for the user; defaults to the kind's general reason.
+            detail: The reader's own failure text (without its traceback), kept so the shared
+                reason of the Following page can be read from it; never shown.
         """
         super().__init__(f"URL is not a parseable feed: {url}")
         self.url = url
         self.kind = kind
         self.reason = reason or REASONS.get(kind, REASONS["not_a_feed"])
+        self.detail = detail
 
 
 # ---------------------------------------------------------------------------
@@ -249,6 +253,13 @@ BUILTIN_SOURCES: dict[str, str] = {
 }
 # The item source each entry's collector stores under, to count the items an entry brought.
 BUILTIN_ITEM_SOURCE: dict[str, str] = {"hacker_news": "hn", "community_papers": "hf_papers"}
+# The web address each entry's own reader reads, shown on the Following page in place of the
+# internal label. Written out here rather than imported from the readers, because importing the
+# collectors from this module would load the whole collector package; a test keeps them in step.
+BUILTIN_READ_ADDRESS: dict[str, str] = {
+    "hacker_news": "https://hn.algolia.com/api/v1/search",
+    "community_papers": "https://huggingface.co/api/daily_papers",
+}
 
 
 def add_builtin_source(

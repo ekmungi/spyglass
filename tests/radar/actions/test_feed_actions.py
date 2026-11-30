@@ -212,7 +212,7 @@ GENERIC = "That did not work, and nothing was changed."
 @pytest.mark.parametrize("url", GUARD_BREAKERS)
 def test_an_address_that_breaks_the_guard_gives_each_action_its_own_plain_failure(source_ctx, url) -> None:
     tested = run(source_ctx, "sources_test_feed", url=url)
-    assert tested.ok and set(tested.result) == {"works", "title", "items", "newest", "reason"}
+    assert tested.ok and set(tested.result) == {"works", "title", "items", "newest", "reason", "reason_code"}
     assert tested.result["works"] is False and tested.result["reason"]
     found = run(source_ctx, "sources_find_feed", url=url)
     assert found.ok and found.result["candidates"] == [] and found.result["reason"]

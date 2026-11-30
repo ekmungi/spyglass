@@ -135,15 +135,16 @@ def check_page(session: Session, feed: Feed, *, fetch: Fetch | None = None) -> d
     Returns:
         {"works", "items" (article links the stored pattern picks now), "newest" (always None: a
         listing page states no dates), "title" (the page's own title), "reason" (one sentence
-        when it does not work)}.
+        when it does not work), "code" (the download's failure code, or NO_LIST; None when it
+        works)}.
     """
     outcome = (fetch or default_fetch)(feed.feed_url)
     if outcome.reason_code is not None:
         return {"works": False, "items": 0, "newest": None, "title": None,
-                "reason": failure_sentence(outcome.reason_code)}
+                "reason": failure_sentence(outcome.reason_code), "code": outcome.reason_code}
     html, fetched = outcome.html or "", outcome.final_url or feed.feed_url
     state = load_state(session, feed.id) if feed.id is not None else None
     depth = state.depth if state else find_depth(html, feed.feed_url, fetched)
     links = article_links(html, feed.feed_url, depth, fetched) if depth else []
     return {"works": bool(links), "items": len(links), "newest": None, "title": page_name(html),
-            "reason": None if links else failure_sentence(NO_LIST)}
+            "reason": None if links else failure_sentence(NO_LIST), "code": None if links else NO_LIST}

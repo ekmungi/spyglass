@@ -48,13 +48,19 @@ def host_of(url: str) -> str | None:
     return host[4:] if host.startswith("www.") else host
 
 
-def http_get_bytes(url: str, params: dict | None = None) -> bytes:
+def http_get_bytes(url: str, params: dict | None = None, *, timeout: float = HTTP_TIMEOUT) -> bytes:
     """GET a URL and return the body; raises httpx.HTTPError on a failed response.
 
     Uses the guarded page-fetch client: public addresses only on every redirect hop, read-only,
     no cookies or credential headers, and the generic agent.
+
+    Args:
+        url: The address to read.
+        params: Query parameters, or None.
+        timeout: Seconds to wait for the response; a collection keeps the default, and "Try
+            fixes" passes a longer wait.
     """
-    with netguard.page_client(timeout=HTTP_TIMEOUT) as client:
+    with netguard.page_client(timeout=timeout) as client:
         response = client.get(url, params=params)
         response.raise_for_status()
         return response.content

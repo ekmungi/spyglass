@@ -19,6 +19,7 @@ from spyglass_service.config import Settings
 from spyglass_service.ingest import store_items
 from spyglass_service.models import Item
 from spyglass_service.radar.sources._common import (
+    HTTP_TIMEOUT,
     http_get_bytes,
     item_ids_by_external,
     merge_extras,
@@ -68,9 +69,15 @@ def parse_papers(payload: list) -> list[dict]:
     return papers
 
 
-def fetch_papers(*, fetch: FetchFn | None = None, limit: int = LIMIT) -> list[dict]:
-    """Fetch and parse the current daily papers list."""
-    raw = (fetch or (lambda url, params: http_get_bytes(url, params)))(API_URL, {"limit": limit})
+def fetch_papers(*, fetch: FetchFn | None = None, limit: int = LIMIT, timeout: float = HTTP_TIMEOUT) -> list[dict]:
+    """Fetch and parse the current daily papers list.
+
+    Args:
+        fetch: Replacement for the HTTP call (tests).
+        limit: The most papers asked for.
+        timeout: Seconds the default HTTP call waits for the answer.
+    """
+    raw = (fetch or (lambda url, params: http_get_bytes(url, params, timeout=timeout)))(API_URL, {"limit": limit})
     return parse_papers(json.loads(raw))
 
 

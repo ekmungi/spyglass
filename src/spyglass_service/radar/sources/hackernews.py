@@ -11,6 +11,7 @@ import logging
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 
 from sqlalchemy import Engine
 
@@ -18,6 +19,7 @@ from spyglass_service.collectors.base import CollectedItem
 from spyglass_service.config import Settings
 from spyglass_service.ingest import store_items
 from spyglass_service.radar.sources._common import (
+    HTTP_TIMEOUT,
     http_get_bytes,
     host_of,
     item_ids_by_external,
@@ -38,9 +40,9 @@ PAGE_SIZE = 50
 FetchFn = Callable[[str, dict], bytes]
 
 
-def _default_fetch(url: str, params: dict) -> bytes:
-    """GET the Algolia API with query parameters."""
-    return http_get_bytes(url, params)
+def _default_fetch(url: str, params: dict, *, timeout: float = HTTP_TIMEOUT) -> bytes:
+    """GET the Algolia API with query parameters, waiting at most `timeout` seconds."""
+    return http_get_bytes(url, params, timeout=timeout)
 
 
 def parse_hits(payload: dict) -> list[dict]:
@@ -77,6 +79,7 @@ def fetch_stories(
     search: str | None = None,
     fetch: FetchFn | None = None,
     now: float | None = None,
+    timeout: float = HTTP_TIMEOUT,
 ) -> list[dict]:
     """The recent high-signal stories, de-duplicated, highest points first.
 
@@ -85,8 +88,9 @@ def fetch_stories(
         search: The entry's search text; when given, a second search runs for it.
         fetch: Replacement for the HTTP call (tests).
         now: Replacement for the current time (tests).
+        timeout: Seconds the default HTTP call waits for each search.
     """
-    fetch = fetch or _default_fetch
+    fetch = fetch or partial(_default_fetch, timeout=timeout)
     since = int((now if now is not None else time.time()) - days * 86400)
     searches = [{"numericFilters": f"created_at_i>{since},points>{MIN_POINTS}"}]
     if search and search.strip():

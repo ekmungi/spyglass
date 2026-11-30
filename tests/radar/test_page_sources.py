@@ -140,7 +140,8 @@ def test_an_address_that_is_not_on_the_web_is_refused_before_any_request(session
 def test_check_page_counts_the_articles_the_stored_pattern_picks(session):
     feed = add_page_source(session, PAGE, fetch=fetch_of({PAGE: listing(*SLUGS)}))
     answer = check_page(session, feed, fetch=fetch_of({PAGE: listing(*SLUGS, "fifth")}))
-    assert answer == {"works": True, "items": 5, "newest": None, "title": "Example Research", "reason": None}
+    assert answer == {"works": True, "items": 5, "newest": None, "title": "Example Research", "reason": None,
+                      "code": None}
 
 
 def test_check_page_says_when_the_page_no_longer_lists_articles(session):

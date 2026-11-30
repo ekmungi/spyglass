@@ -8,6 +8,7 @@ of `areas` and `source_ties`, which the assistants' actions call too.
 
 from collections.abc import Callable
 from contextlib import contextmanager
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -15,11 +16,9 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session
 
-from spyglass_service.feed_registry import BUILTIN_SOURCES
 from spyglass_service.models import Feed
 from spyglass_service.radar import areas as area_changes
-from spyglass_service.radar import page_sources, source_ties
-from spyglass_service.radar.actions import feed_actions
+from spyglass_service.radar import source_test, source_ties
 from spyglass_service.radar.kind_hints import suggest_kind
 from spyglass_service.radar.following import area_view, following_view, source_view
 from spyglass_service.radar.following_errors import AreaNotFound, FollowingError, SourceNotFound
@@ -139,45 +138,36 @@ def change_source(request: Request, source_id: int, body: SourceBody) -> dict:
         return source_view(session, source_id)  # type: ignore[return-value]
 
 
-def _built_in_answer(source: dict) -> dict:
-    """What is known about a built-in service (it has no check of its own): its newest story and its
-    stories of the last 30 days; it does not work when its last run failed, and then says why."""
-    failing = source["state"] == "failing"
-    return {"works": not failing, "items": source["stories_30d"], "newest_at": source["newest_at"],
-            "reason": source["state_detail"] if failing else None}
+def answer_after_test(session: Session, feed: Feed, result: source_test.SourceTestResult) -> dict:
+    """What the page receives after a test: its outcome, a guess at the kind and the refreshed row.
+
+    The guess reads the stored address and the found title (or the row's name), as it always has.
+    """
+    return {"works": result.works, "items": result.items,
+            "newest_at": result.newest_at.isoformat() if result.newest_at else None,
+            "reason": result.reason, "reason_code": result.reason_code,
+            "suggested_kind": suggest_kind(feed.feed_url, result.title or feed.name),
+            "source": source_view(session, feed.id)}  # type: ignore[arg-type]
 
 
 @router.post("/sources/{source_id}/test")
 def test_stored_source(request: Request, source_id: int) -> dict:
-    """Read a stored source once and say whether it works; nothing stored changes.
+    """Read a stored source once and say whether it works; only the test's outcome is kept.
 
-    A feed is read through the guarded feed test the assistants and the add-source form use. A
-    built-in service answers from what is known about it. A page source is downloaded once and
-    the article links its stored pattern picks are counted. Answers
+    A feed is read through the guarded feed test the assistants and the add-source form use, a
+    page source with its stored pattern, and a built-in through its own reader. No story is stored
+    and no collection is logged; the outcome is kept on the source's row, so its state shows the
+    newer of the last collection and this test. A switched-off source stays off. Answers
     {"works", "items", "newest_at", "reason" (one plain sentence when it does not work),
-    "suggested_kind" (a guess at the kind, or null)}.
+    "reason_code" (the shared reason), "suggested_kind" (a guess at the kind, or null), "source"}.
     """
     with _session(request) as session:
         feed = session.get(Feed, source_id)
         if feed is None:
             raise HTTPException(status_code=404, detail="That source does not exist.")
-        address, name = feed.feed_url, feed.name
-        built_in = feed.kind in BUILTIN_SOURCES
-        known = source_view(session, source_id) if built_in else None
-        if page_sources.is_page(feed):
-            read = page_sources.check_page(session, feed)
-            return {"works": read["works"], "items": read["items"], "newest_at": None,
-                    "reason": read["reason"], "suggested_kind": suggest_kind(address, read["title"] or name)}
-    if known is not None:
-        return {**_built_in_answer(known), "suggested_kind": suggest_kind(address, name)}
-    try:
-        read = feed_actions._test(None, feed_actions.UrlInput(url=address))
-    except Exception:  # noqa: BLE001 -- a check never fails the page; an address too long to test lands here too
-        read = {"works": False, "items": 0, "newest": None, "title": None,
-                "reason": "That address could not be read as a feed."}
-    return {"works": bool(read["works"]), "items": int(read.get("items") or 0),
-            "newest_at": read.get("newest"), "reason": None if read["works"] else read.get("reason"),
-            "suggested_kind": suggest_kind(address, read.get("title") or name)}
+        result = source_test.test_source(session, feed)
+        source_test.record_test(session, feed, result, datetime.now(UTC))
+        return answer_after_test(session, feed, result)
 
 
 @router.post("/areas")
