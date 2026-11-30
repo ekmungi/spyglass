@@ -383,7 +383,8 @@ def create_app(
             gate.phase = Phase.DAMAGED
             logger.warning(
                 "DB integrity check failed for %s; serving in degraded mode -- restore from a "
-                "backup in %s",
+                "backup in %s (a backup is stored compressed: unpack the newest .db.gz file "
+                "there and put it in the database's place)",
                 settings.db_path,
                 settings.backups_dir,
             )

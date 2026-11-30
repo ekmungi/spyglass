@@ -22,7 +22,7 @@ env_rig = support.env_rig
 no_keys_in_the_environment = support.no_keys_in_the_environment
 
 ID_DOCS = {"agents:last_conversation_id", "agents:last_proposal_id"}
-BACKUP_NAME = re.compile(r"^before-reset-\d{8}-\d{6}(-\d+)?\.db$")
+BACKUP_NAME = re.compile(r"^before-reset-\d{8}-\d{6}(-\d+)?\.db\.gz$")
 
 
 def test_the_answer_has_the_agreed_shape(rig) -> None:
@@ -166,15 +166,18 @@ def test_the_seed_gave_every_document_key_a_row(rig) -> None:
 
 def test_the_backup_opens_and_holds_what_was_there(rig) -> None:
     seed_everything(rig)
+    from spyglass_service.backup import opened_backup
+
     name = reset(rig, "everything").json()["backup"]
-    connection = sqlite3.connect(rig.data / "backups" / name)
-    try:
-        assert connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-        assert connection.execute("SELECT COUNT(*) FROM item").fetchone()[0] == 1
-        assert connection.execute("SELECT COUNT(*) FROM runlog").fetchone()[0] >= 3
-        assert connection.execute("SELECT COUNT(*) FROM radardoc").fetchone()[0] == len(DOCS)
-    finally:
-        connection.close()
+    with opened_backup(rig.data / "backups" / name) as plain:  # the copy is stored compressed
+        connection = sqlite3.connect(plain)
+        try:
+            assert connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+            assert connection.execute("SELECT COUNT(*) FROM item").fetchone()[0] == 1
+            assert connection.execute("SELECT COUNT(*) FROM runlog").fetchone()[0] >= 3
+            assert connection.execute("SELECT COUNT(*) FROM radardoc").fetchone()[0] == len(DOCS)
+        finally:
+            connection.close()
     assert table_counts(rig.engine)["item"] == 0
 
 
@@ -220,9 +223,9 @@ def test_a_one_off_backup_has_its_own_name_and_is_not_rotated(tmp_path) -> None:
     connection.commit()
     connection.close()
     one_off = backup_db(db, keep=-1, stem="before-reset", timestamp=datetime(2026, 1, 2, 3, 4, 5))
-    assert one_off.name == "before-reset-20260102-030405.db"
+    assert one_off.name == "before-reset-20260102-030405.db.gz"
     again = backup_db(db, keep=-1, stem="before-reset", timestamp=datetime(2026, 1, 2, 3, 4, 5))
-    assert again.name == "before-reset-20260102-030405-1.db"
+    assert again.name == "before-reset-20260102-030405-1.db.gz"
     for second in range(10):
         backup_db(db, keep=1, timestamp=datetime(2026, 1, 2, 3, 5, second))
     assert one_off.exists() and again.exists()

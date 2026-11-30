@@ -7,16 +7,40 @@ consistent copy on startup, after each refresh and every night.
 Retention keeps the newest two snapshots plus the newest snapshot of each of the previous five
 calendar days (local time), so several snapshots taken within one day cannot push every older day
 out. A snapshot is skipped, with a plain reason, when the disk is nearly full.
+
+A snapshot is stored compressed (gzip), as `spyglass-YYYYMMDD-HHMMSS.db.gz`: the snapshots are
+most of what a data folder holds, and a compressed one is about half the size. Snapshots written
+before this (plain `.db` files) are listed and rotated alike. To use a compressed snapshot, unpack
+it first (`opened_backup` here, or any unpacking program).
 """
 
+import contextlib
+import gzip
+import os
 import re
 import shutil
 import sqlite3
+import time
+from collections.abc import Iterator
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-# Glob used for both writing and rotation; the timestamp keeps names sortable.
-_BACKUP_GLOB = "spyglass-*.db"
+# The two forms of a rotating snapshot's name: plain (written before snapshots were compressed)
+# and compressed. The timestamp keeps names sortable.
+_BACKUP_GLOBS = ("spyglass-*.db", "spyglass-*.db.gz")
+# What a compressed snapshot's name ends in, after ".db".
+COMPRESSED_SUFFIX = ".gz"
+# The end of a file that is still being written. It matches neither form above, so a start that
+# is interrupted never leaves a half-written file that looks like a snapshot.
+_PART_SUFFIX = ".part"
+# A leftover unfinished file is removed once it is this old; a younger one may belong to a
+# snapshot that is being written right now.
+_LEFTOVER_AGE_S = 3600
+# The fast setting: on a 510 MB database it gave 47% of the size in 12 s, where the standard
+# setting gave 42% in 30 s.
+COMPRESS_LEVEL = 1
+# How much is read and written at a time while compressing or unpacking.
+_CHUNK_BYTES = 4 * 1024 * 1024
 # The start of a rotating snapshot's name. A snapshot with another start (the one taken before a
 # reset) is outside the glob above, so rotation neither lists nor deletes it.
 DEFAULT_STEM = "spyglass"
@@ -27,8 +51,9 @@ DEFAULT_KEEP = 7
 NEWEST_KEPT = 2
 # How many calendar days before the current one keep their newest snapshot.
 PREVIOUS_DAYS_KEPT = 5
-# A snapshot needs this many times the newest snapshot's size free on the disk, or it is skipped.
-FREE_SPACE_FACTOR = 2
+# A snapshot needs this many times the database's size free on the disk, or it is skipped: the
+# plain copy that SQLite writes first, and beside it the compressed file made from it.
+FREE_SPACE_FACTOR = 1.5
 # The date inside a snapshot name (spyglass-YYYYMMDD-HHMMSS[-n].db).
 _NAME_DATE = re.compile(r"^spyglass-(\d{8})-\d{6}")
 # The date and time inside a snapshot name.
@@ -46,12 +71,13 @@ class BackupSkipped(Exception):
 def list_backups(backups_dir: Path) -> list[Path]:
     """Return existing backup files sorted oldest-first by their timestamped name.
 
-    Names embed YYYYMMDD-HHMMSS, so a plain string sort is chronological. A
-    missing directory yields an empty list rather than an error.
+    Names embed YYYYMMDD-HHMMSS, so a plain string sort is chronological. Plain and compressed
+    snapshots are listed together. A missing directory yields an empty list rather than an error.
     """
     if not backups_dir.is_dir():
         return []
-    return sorted(backups_dir.glob(_BACKUP_GLOB), key=lambda p: p.name)
+    found = {path for pattern in _BACKUP_GLOBS for path in backups_dir.glob(pattern)}
+    return sorted(found, key=lambda p: p.name)
 
 
 def _snapshot_moment(path: Path) -> datetime | None:
@@ -95,15 +121,16 @@ def backup_db(
     timestamp: datetime | None = None,
     stem: str = DEFAULT_STEM,
 ) -> Path | None:
-    """Write a consistent copy of db_path into backups_dir and rotate old copies.
+    """Write a consistent, compressed copy of db_path into backups_dir and rotate old copies.
 
     Uses SQLite's `VACUUM INTO`, which produces a defragmented, transactionally
     consistent single-file snapshot even while WAL mode is active -- no manual
-    checkpoint needed. Returns the new backup path, or None if db_path does not
+    checkpoint needed. The snapshot is then compressed, and it gets its final name only when it
+    is complete. Returns the new backup path, or None if db_path does not
     exist (nothing to back up). backups_dir defaults to a `backups/` folder next
     to the database; keep is the upper bound on how many copies survive rotation (a negative value
     keeps them all). Raises BackupSkipped, without writing anything, when the disk has less than
-    twice the newest existing snapshot's size free. A `stem` other than the default names a one-off copy
+    one and a half times the database's size free. A `stem` other than the default names a one-off copy
     (for example "before-reset"): it is never rotated, and it does not count as a rotating snapshot.
     """
     if not db_path.exists():
@@ -111,41 +138,89 @@ def backup_db(
 
     target_dir = backups_dir if backups_dir is not None else db_path.parent / "backups"
     target_dir.mkdir(parents=True, exist_ok=True)
-    _require_space(target_dir)
+    _remove_leftovers(target_dir)
+    _require_space(target_dir, db_path)
     moment = timestamp or datetime.now()
     target = _unique_target(target_dir, moment, stem)
+    plain = target.with_name(target.name[: -len(COMPRESSED_SUFFIX)] + _PART_SUFFIX)
+    packed = target.with_name(target.name + _PART_SUFFIX)
 
-    # A short-lived read connection is enough; VACUUM INTO reads through the WAL.
-    connection = sqlite3.connect(db_path)
     try:
-        # The target path is interpolated (VACUUM INTO takes no bind params); the
-        # filename is timestamp-derived and quote-escaped, so this is injection-safe.
-        escaped = str(target).replace("'", "''")
-        connection.execute(f"VACUUM INTO '{escaped}'")
+        # A short-lived read connection is enough; VACUUM INTO reads through the WAL.
+        connection = sqlite3.connect(db_path)
+        try:
+            # The target path is interpolated (VACUUM INTO takes no bind params); the
+            # filename is timestamp-derived and quote-escaped, so this is injection-safe.
+            escaped = str(plain).replace("'", "''")
+            connection.execute(f"VACUUM INTO '{escaped}'")
+        finally:
+            connection.close()
+        _compress(plain, packed)
+        os.replace(packed, target)
     finally:
-        connection.close()
+        plain.unlink(missing_ok=True)
+        packed.unlink(missing_ok=True)
 
     if stem == DEFAULT_STEM:
         _rotate(target_dir, keep, moment.date())
     return target
 
 
+def _compress(source: Path, target: Path) -> None:
+    """Write `source` to `target` in gzip form, a piece at a time."""
+    with source.open("rb") as plain, gzip.open(target, "wb", compresslevel=COMPRESS_LEVEL) as packed:
+        shutil.copyfileobj(plain, packed, _CHUNK_BYTES)
+
+
+@contextlib.contextmanager
+def opened_backup(path: Path) -> Iterator[Path]:
+    """Give a plain database file that holds the snapshot `path`, for as long as the block runs.
+
+    A plain snapshot is given as it is. A compressed one is unpacked into a temporary file beside
+    it, which is removed afterwards. Raises OSError (or gzip's BadGzipFile, which is one) when
+    the snapshot cannot be read or unpacked.
+    """
+    if path.suffix != COMPRESSED_SUFFIX:
+        yield path
+        return
+    plain = path.with_name(path.name[: -len(COMPRESSED_SUFFIX)] + ".unpacked" + _PART_SUFFIX)
+    try:
+        with gzip.open(path, "rb") as packed, plain.open("wb") as target:
+            shutil.copyfileobj(packed, target, _CHUNK_BYTES)
+        yield plain
+    finally:
+        plain.unlink(missing_ok=True)
+
+
+def _remove_leftovers(backups_dir: Path) -> None:
+    """Remove unfinished files that an interrupted snapshot left behind, once they are old."""
+    limit = time.time() - _LEFTOVER_AGE_S
+    for leftover in backups_dir.glob(f"*{_PART_SUFFIX}"):
+        try:
+            if leftover.stat().st_mtime < limit:
+                leftover.unlink()
+        except OSError:
+            continue  # in use, or gone already; the next snapshot tries again
+
+
 def _unique_target(backups_dir: Path, timestamp: datetime, stem: str = DEFAULT_STEM) -> Path:
     """Pick a not-yet-existing backup path for timestamp.
 
-    VACUUM INTO refuses to overwrite, so on a same-second collision we append a
+    On a same-second collision, with a compressed or a plain snapshot, we append a
     numeric suffix (still sorts within the second) until the name is free.
     """
-    base = backups_dir / timestamp.strftime(f"{stem}-%Y%m%d-%H%M%S.db")
-    if not base.exists():
-        return base
-    named = base.stem  # e.g. "spyglass-20260628-001603"
+    named = timestamp.strftime(f"{stem}-%Y%m%d-%H%M%S")  # e.g. "spyglass-20260628-001603"
+
+    def free(name: str) -> Path | None:
+        packed = backups_dir / f"{name}.db{COMPRESSED_SUFFIX}"
+        return None if packed.exists() or (backups_dir / f"{name}.db").exists() else packed
+
+    candidate = free(named)
     suffix = 1
-    while True:
-        candidate = backups_dir / f"{named}-{suffix}.db"
-        if not candidate.exists():
-            return candidate
+    while candidate is None:
+        candidate = free(f"{named}-{suffix}")
         suffix += 1
+    return candidate
 
 
 def _free_bytes(folder: Path) -> int:
@@ -153,17 +228,14 @@ def _free_bytes(folder: Path) -> int:
     return shutil.disk_usage(folder).free
 
 
-def _require_space(folder: Path) -> None:
-    """Raise BackupSkipped unless the disk has room for another snapshot as large as the newest."""
-    existing = list_backups(folder)
-    if not existing:
-        return
-    newest = existing[-1].stat().st_size
+def _require_space(folder: Path, db_path: Path) -> None:
+    """Raise BackupSkipped unless the disk has room for the plain copy and the compressed file."""
+    needed = int(FREE_SPACE_FACTOR * db_path.stat().st_size)
     free = _free_bytes(folder)
-    if free < FREE_SPACE_FACTOR * newest:
+    if free < needed:
         raise BackupSkipped(
             f"Backup skipped: the disk has {free // 1_048_576} MB free and a backup needs about "
-            f"{FREE_SPACE_FACTOR * newest // 1_048_576} MB.")
+            f"{needed // 1_048_576} MB.")
 
 
 def _snapshot_day(path: Path) -> date | None:

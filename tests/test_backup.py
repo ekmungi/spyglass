@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 import pytest
 
 from spyglass_service import backup as backup_mod
-from spyglass_service.backup import BackupSkipped, backup_db, list_backups
+from spyglass_service.backup import BackupSkipped, backup_db, list_backups, opened_backup
 from spyglass_service.db import create_db_engine, init_db
 from spyglass_service.models import Item
 
@@ -32,10 +32,11 @@ def test_backup_creates_file_with_copied_data(tmp_path: Path) -> None:
 
     assert backup is not None
     assert backup.exists()
-    engine = create_db_engine(backup)
-    with Session(engine) as session:
-        items = session.exec(select(Item)).all()
-    engine.dispose()
+    with opened_backup(backup) as plain:  # a copy is stored compressed
+        engine = create_db_engine(plain)
+        with Session(engine) as session:
+            items = session.exec(select(Item)).all()
+        engine.dispose()
     assert len(items) == 1
     assert items[0].external_id == "x1"
 
@@ -46,14 +47,14 @@ def test_backup_returns_none_when_database_missing(tmp_path: Path) -> None:
 
 
 def test_backup_filename_uses_timestamp(tmp_path: Path) -> None:
-    """The backup is named spyglass-YYYYMMDD-HHMMSS.db for chronological sorting."""
+    """The backup is named spyglass-YYYYMMDD-HHMMSS.db.gz for chronological sorting."""
     db = tmp_path / "spyglass.db"
     _seed_db(db)
 
     backup = backup_db(db, backups_dir=tmp_path / "b", timestamp=datetime(2026, 6, 28, 0, 16, 3))
 
     assert backup is not None
-    assert backup.name == "spyglass-20260628-001603.db"
+    assert backup.name == "spyglass-20260628-001603.db.gz"
 
 
 def test_backup_collision_appends_suffix(tmp_path: Path) -> None:
@@ -88,7 +89,7 @@ def test_backup_second_collision_increments_suffix(tmp_path: Path) -> None:
     third = backup_db(db, backups_dir=backups_dir, timestamp=ts)
 
     assert third is not None
-    assert third.name == "spyglass-20260628-001603-2.db"
+    assert third.name == "spyglass-20260628-001603-2.db.gz"
 
 
 def test_negative_keep_retains_all_backups(tmp_path: Path) -> None:
@@ -116,8 +117,8 @@ def test_same_day_rotation_keeps_only_the_newest_two(tmp_path: Path) -> None:
                   timestamp=datetime(2026, 6, 28, 0, 0, second))
 
     assert [p.name for p in list_backups(backups_dir)] == [
-        "spyglass-20260628-000003.db",
-        "spyglass-20260628-000004.db",
+        "spyglass-20260628-000003.db.gz",
+        "spyglass-20260628-000004.db.gz",
     ]
 
 
@@ -144,7 +145,7 @@ def test_rotation_keeps_the_newest_two_and_one_per_previous_five_days(tmp_path: 
         "spyglass-20260625-200000.db",
         "spyglass-20260626-200000.db",
         "spyglass-20260627-200000.db",
-        "spyglass-20260628-100000.db",
+        "spyglass-20260628-100000.db.gz",
     ]
 
 
@@ -159,7 +160,7 @@ def test_rotation_keeps_the_two_newest_even_when_both_are_from_today(tmp_path: P
     backup_db(db, backups_dir=backups_dir, keep=7, timestamp=datetime(2026, 6, 28, 10, 0, 0))
 
     names = [p.name for p in list_backups(backups_dir)]
-    assert names[-2:] == ["spyglass-20260628-090000.db", "spyglass-20260628-100000.db"]
+    assert names[-2:] == ["spyglass-20260628-090000.db.gz", "spyglass-20260628-100000.db.gz"]
     assert len(names) == 7
     assert "spyglass-20260627-200000.db" in names and "spyglass-20260623-200000.db" in names
 
@@ -176,7 +177,7 @@ def test_keep_bounds_the_total(tmp_path: Path) -> None:
     assert [p.name for p in list_backups(backups_dir)] == [
         "spyglass-20260626-200000.db",
         "spyglass-20260627-200000.db",
-        "spyglass-20260628-100000.db",
+        "spyglass-20260628-100000.db.gz",
     ]
 
 
@@ -186,13 +187,14 @@ def test_default_keep_covers_the_rule() -> None:
 
 
 def test_low_disk_skips_the_snapshot_with_a_plain_reason(tmp_path: Path, monkeypatch) -> None:
-    """Less than twice the newest snapshot's size free means no snapshot, and no failure."""
+    """Less than one and a half times the database's size free means no snapshot, and no failure."""
     db = tmp_path / "spyglass.db"
     _seed_db(db)
     backups_dir = tmp_path / "b"
     backups_dir.mkdir()
     (backups_dir / "spyglass-20260627-200000.db").write_bytes(b"x" * 100)
-    monkeypatch.setattr(backup_mod, "_free_bytes", lambda _folder: 199)
+    needed = int(backup_mod.FREE_SPACE_FACTOR * db.stat().st_size)
+    monkeypatch.setattr(backup_mod, "_free_bytes", lambda _folder: needed - 1)
 
     with pytest.raises(BackupSkipped) as caught:
         backup_db(db, backups_dir=backups_dir, timestamp=datetime(2026, 6, 28, 10, 0, 0))
@@ -202,21 +204,24 @@ def test_low_disk_skips_the_snapshot_with_a_plain_reason(tmp_path: Path, monkeyp
 
 
 def test_enough_disk_takes_the_snapshot(tmp_path: Path, monkeypatch) -> None:
-    """Exactly twice the newest snapshot's size free is enough."""
+    """Exactly one and a half times the database's size free is enough."""
     db = tmp_path / "spyglass.db"
     _seed_db(db)
     backups_dir = tmp_path / "b"
     backups_dir.mkdir()
     (backups_dir / "spyglass-20260627-200000.db").write_bytes(b"x" * 100)
-    monkeypatch.setattr(backup_mod, "_free_bytes", lambda _folder: 200)
+    needed = int(backup_mod.FREE_SPACE_FACTOR * db.stat().st_size)
+    monkeypatch.setattr(backup_mod, "_free_bytes", lambda _folder: needed)
 
     assert backup_db(db, backups_dir=backups_dir, timestamp=datetime(2026, 6, 28, 10, 0, 0))
 
 
-def test_first_snapshot_needs_no_disk_check(tmp_path: Path, monkeypatch) -> None:
-    """With no earlier snapshot there is nothing to size against, so the check is not made."""
+def test_the_first_snapshot_is_checked_against_the_disk_too(tmp_path: Path, monkeypatch) -> None:
+    """The room a snapshot needs is sized against the database, so no earlier snapshot is needed
+    to know it: a full disk skips the very first snapshot as well."""
     db = tmp_path / "spyglass.db"
     _seed_db(db)
     monkeypatch.setattr(backup_mod, "_free_bytes", lambda _folder: 0)
 
-    assert backup_db(db, backups_dir=tmp_path / "b") is not None
+    with pytest.raises(BackupSkipped):
+        backup_db(db, backups_dir=tmp_path / "b")

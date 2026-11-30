@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from spyglass_service.backup import BackupSkipped, backup_db
+from spyglass_service.backup import BackupSkipped, backup_db, opened_backup
 from spyglass_service.radar.data_reset import database, files, keys, memory
 from spyglass_service.radar.data_reset.plan import (
     KEPT_BY_BOTH,
@@ -70,16 +70,21 @@ def _quiet(scheduler) -> Iterator[bool]:
 
 
 def _opens(path: Path) -> bool:
-    """Whether the copy opens as a database, passes SQLite's quick check and holds the stories table."""
+    """Whether the copy opens as a database, passes SQLite's quick check and holds the stories table.
+
+    The copy is stored compressed, so it is unpacked into a temporary file for the check: the
+    reset deletes nothing unless the very file it leaves behind can be turned back into a database.
+    """
     try:
-        connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
-        try:
-            ok = connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-            has = connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'item'").fetchone()
-            return bool(ok and has)
-        finally:
-            connection.close()
-    except sqlite3.Error:
+        with opened_backup(path) as plain:
+            connection = sqlite3.connect(f"{plain.as_uri()}?mode=ro", uri=True)
+            try:
+                ok = connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+                has = connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'item'").fetchone()
+                return bool(ok and has)
+            finally:
+                connection.close()
+    except (sqlite3.Error, OSError, EOFError):
         return False
 
 
