@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 MODULES = ("items", "briefs", "assist", "profile", "sources", "watch", "papers",
            "feed_search", "tracks", "media", "privacy", "importer", "import_direct", "bridge",
            "filing", "usage", "desktop", "first_start", "setup", "plugins", "agents", "reset",
-           "following", "projects", "notes")
+           "following", "source_repair", "projects", "notes")
 
 
 def build_router() -> APIRouter:
