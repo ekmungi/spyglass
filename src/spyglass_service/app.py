@@ -595,7 +595,10 @@ def create_app(
         kills.join()
         engine.dispose()
 
-    app = FastAPI(title="Spyglass", version=__version__, lifespan=lifespan)
+    # No automatic documentation pages and no address list: the pages load their scripts from an
+    # outside network, and such a script would count as the Spyglass page itself.
+    app = FastAPI(title="Spyglass", version=__version__, lifespan=lifespan,
+                  docs_url=None, redoc_url=None, openapi_url=None)
     # Which other page may read a reply: only the Obsidian app's own page address. The Spyglass
     # page reads its own service without asking, and a page on another port of this computer is
     # not the Spyglass page, so it is told nothing (no credentials, localhost-only tool).

@@ -16,8 +16,8 @@ a way to switch protection off by mistake.
 Two kinds of response are treated differently. A PDF is shown by the interface in a frame of its
 own origin, so it gets `SAMEORIGIN` and `frame-ancestors 'self'` and no other policy (a full
 policy on a PDF can stop the browser's PDF viewer). The MCP endpoint at `/mcp` is for programs,
-not pages, so it gets no framing or content policy at all. The interactive API pages
-(`/docs`, `/redoc`) load their scripts from a CDN and also get no content policy.
+not pages, so it gets no framing or content policy at all. Every other path gets the full
+policy; the service serves no automatic documentation pages, so none needs an exception.
 """
 
 from starlette.datastructures import MutableHeaders
@@ -51,7 +51,6 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 _PDF_FRAMING = "frame-ancestors 'self'"
-_NO_CSP_PREFIXES = ("/docs", "/redoc")
 _NO_FRAME_POLICY_PREFIXES = ("/mcp",)
 
 
@@ -105,5 +104,4 @@ class SecurityHeaders:
             put("Content-Security-Policy", _PDF_FRAMING)
             return
         put("X-Frame-Options", "DENY")
-        if not _under(path, _NO_CSP_PREFIXES):
-            put("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        put("Content-Security-Policy", CONTENT_SECURITY_POLICY)

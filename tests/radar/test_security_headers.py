@@ -98,9 +98,10 @@ def test_the_mcp_path_gets_no_framing_or_content_policy() -> None:
     assert headers["x-content-type-options"] == "nosniff"
 
 
-def test_the_interactive_api_pages_get_no_content_policy_but_still_cannot_be_framed() -> None:
+def test_a_path_named_like_a_documentation_page_gets_the_full_content_policy() -> None:
     headers = make_client().get("/docs").headers
-    assert "content-security-policy" not in headers and headers["x-frame-options"] == "DENY"
+    assert headers["content-security-policy"] == CONTENT_SECURITY_POLICY
+    assert headers["x-frame-options"] == "DENY"
 
 
 def test_a_header_set_by_the_route_is_kept() -> None:
