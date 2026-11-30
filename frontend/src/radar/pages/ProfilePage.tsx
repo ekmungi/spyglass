@@ -9,7 +9,7 @@ import { ApiError, errorMessage } from '../api/errors'
 import type { Profile } from '../api/types'
 import { PROFILE_USE_TOPIC } from '../help/topics'
 import { navigate } from '../router'
-import { Button, IconButton, IconHelp, SectionRow, Skeleton, Tabs, type TabItem } from '../ui'
+import { Button, IconButton, IconHelp, SectionList, SectionRow, Skeleton, Tabs, type TabItem } from '../ui'
 import { loadProfile, saveProfile, type ProfileReply } from './profile/api'
 import { AvoidEditor } from './profile/AvoidEditor'
 import { mergeEdits } from './profile/mergeEdits'
@@ -39,11 +39,14 @@ function describeFailure(parts: { label: string; error: string | null }[]): stri
     .join(' ')
 }
 
-/** One tab's content. It stays in the page when it is not selected, only hidden, so its state is kept. */
+/**
+ * One tab's content. It stays in the page when it is not selected, only hidden, so its state is kept. Its
+ * sections are one list: each tab holds one section today, so no open-all icon shows until a tab has two.
+ */
 function Panel({ shown, children }: { shown: boolean; children: ReactNode }) {
   return (
     <div role="tabpanel" className="rpr-panel" hidden={!shown}>
-      {children}
+      <SectionList>{children}</SectionList>
     </div>
   )
 }

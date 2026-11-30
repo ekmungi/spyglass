@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react'
 import { errorMessage } from '../api/errors'
 import type { RemovedWatchEntity, SectionKey, WatchApplyResponse, WatchGroupBody, WatchGroupResponse } from '../api/types'
 import { navigate } from '../router'
-import { Button, EmptyState, IconAdd, SectionHeading, Skeleton, toast, type MenuItem } from '../ui'
+import { Button, EmptyState, IconAdd, SectionHeading, SectionList, Skeleton, toast, type MenuItem } from '../ui'
 import {
   addEntry,
   changeEntry,
@@ -267,10 +267,7 @@ export default function WatchPage() {
         </div>
       )}
 
-      {layout && watching && (
-        <WatchingSection layout={layout} busyIds={switching} busyGroup={busyGroup} menuFor={menuFor} onToggle={toggle} onGroupAction={onGroupAction} />
-      )}
-
+      {/* Shown only when nothing is watched, so it stands where the Watching section would and comes before the list. */}
       {empty && (
         <EmptyState
           title="Nothing on your watch list yet"
@@ -279,9 +276,15 @@ export default function WatchPage() {
         />
       )}
 
-      {layout && <SuggestedSection rows={layout.rows} busyIds={switching} change={change} changeMany={changeMany} />}
-      {layout && <RejectedList rejected={layout.rejected} rows={layout.rows} change={change} />}
-      <TopicsSection refreshToken={topicsToken} onFollow={() => setAdding('follow')} />
+      {/* One list of the page's sections, with the open-all icon above the first. */}
+      <SectionList>
+        {layout && watching && (
+          <WatchingSection layout={layout} busyIds={switching} busyGroup={busyGroup} menuFor={menuFor} onToggle={toggle} onGroupAction={onGroupAction} />
+        )}
+        {layout && <SuggestedSection rows={layout.rows} busyIds={switching} change={change} changeMany={changeMany} />}
+        {layout && <RejectedList rejected={layout.rejected} rows={layout.rows} change={change} />}
+        <TopicsSection refreshToken={topicsToken} onFollow={() => setAdding('follow')} />
+      </SectionList>
 
       {adding && (
         <AddDialog

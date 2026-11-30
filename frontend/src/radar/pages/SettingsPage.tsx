@@ -5,7 +5,7 @@
 // not installed, usage, the theme and the two resets. Each part saves on its own and reports success or failure beside its own button.
 import './settings/settings.css'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { Button, revealSection, Skeleton, Tabs } from '../ui'
+import { Button, revealSection, SectionList, Skeleton, Tabs } from '../ui'
 import { loadEngines, loadSettings, type EngineRow, type SettingsValues } from './settings/api'
 import { useRoute } from '../router'
 import { AppearanceSection } from './settings/AppearanceSection'
@@ -151,15 +151,19 @@ export default function SettingsPage() {
           {tab === 'general' && settingsLoading}
           {(tab === 'general' || tab === 'engines') && settingsError}
 
-          <Part {...at('general')} holdsInput>
-            {values && <BriefSection settings={values} onSaved={merge} />}
-          </Part>
-          <Part {...at('general')}>
-            <DesktopSection />
-          </Part>
-          <Part {...at('general')}>
-            <PartsSection />
-          </Part>
+          {/* Each tab's rows are one list, so a tab's open-all icon changes only that tab. The General tab's
+              rows are three parts, one of which stays in the page hidden, so its list is told when it is out of sight. */}
+          <SectionList hidden={tab !== 'general'}>
+            <Part {...at('general')} holdsInput>
+              {values && <BriefSection settings={values} onSaved={merge} />}
+            </Part>
+            <Part {...at('general')}>
+              <DesktopSection />
+            </Part>
+            <Part {...at('general')}>
+              <PartsSection />
+            </Part>
+          </SectionList>
 
           <Part {...at('engines')} holdsInput>
             <EnginesSection
@@ -173,33 +177,44 @@ export default function SettingsPage() {
               settings={values}
               onSettingsSaved={merge}
             />
+            {/* The engines are not rows; the icon sits above the two rows below them. */}
             {values && (
-              <>
+              <SectionList>
                 <VaultSection settings={values} onSaved={merge} />
                 <FilingSection settings={values} onSaved={merge} />
-              </>
+              </SectionList>
             )}
           </Part>
 
           <Part {...at('plugins')} holdsInput>
-            <PluginsSection focus={connectorOfSection(section)} />
+            <SectionList>
+              <PluginsSection focus={connectorOfSection(section)} />
+            </SectionList>
           </Part>
 
           <Part {...at('appearance')}>
-            <AppearanceSection />
+            <SectionList>
+              <AppearanceSection />
+            </SectionList>
           </Part>
 
           <Part {...at('bring-in')}>
-            <BringInSection focus={route.name === 'settings' && route.section === BRING_IN_SECTION} />
+            <SectionList>
+              <BringInSection focus={route.name === 'settings' && route.section === BRING_IN_SECTION} />
+            </SectionList>
           </Part>
 
           <Part {...at('vault')} holdsInput>
-            <NotesSection />
+            <SectionList>
+              <NotesSection />
+            </SectionList>
           </Part>
 
           <Part {...at('privacy')}>
-            <PrivacySection />
-            <UsageSection />
+            <SectionList>
+              <PrivacySection />
+              <UsageSection />
+            </SectionList>
           </Part>
         </Fragment>
 

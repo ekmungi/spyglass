@@ -82,6 +82,16 @@ describe('WatchPage layout', () => {
     order.slice(1).forEach((node, index) => expect(order[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
   })
 
+  it('closes its sections with the open-all icon above them, and opens them all again', async () => {
+    renderPage()
+    await screen.findByText('Subjects you follow: none yet.')
+    fireEvent.click(screen.getByRole('button', { name: 'Close all sections' }))
+    expect(screen.getByRole('button', { name: 'Watching' })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Open all sections' }))
+    const rows = ['Watching', 'Suggested this month', 'Not of interest (0)'].map((name) => screen.getByRole('button', { name }))
+    rows.forEach((row) => expect(row).toHaveAttribute('aria-expanded', 'true'))
+  })
+
   it('opens only Watching on a first visit; the title of the page stays outside the rows', async () => {
     renderPage()
     await screen.findByText('Subjects you follow: none yet.')

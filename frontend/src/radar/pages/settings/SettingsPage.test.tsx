@@ -524,6 +524,28 @@ describe('Settings sections as rows that open', () => {
     expect(shownRows()).toHaveLength(0)
   })
 
+  it("gives each tab its own open-all icon, which changes only that tab's rows", async () => {
+    const icons = () => screen.queryAllByRole('button', { name: /^(Open|Close) all sections$/ })
+    render(<SettingsPage />)
+    openTab('AI engines')
+    await screen.findByRole('button', { name: 'Claude Code folder' })
+    // Both rows of this tab are closed, so its icon opens them.
+    expect(screen.getByRole('button', { name: 'Open all sections' })).toBeInTheDocument()
+    openTab('General')
+    await screen.findByLabelText('Brief time')
+    // The AI engines tab stays in the page, hidden; only the icon of the tab in view shows.
+    expect(icons()).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Close all sections' }))
+    expect(isOpen('Daily brief')).toBe(false)
+    openTab('Bringing things in')
+    expect(isOpen('Browser extension (recommended)')).toBe(true)
+    openTab('AI engines')
+    expect([isOpen('Claude Code folder'), isOpen('Filing')]).toEqual([false, false])
+    // A tab with one row shows no icon.
+    openTab('Plugins and tools')
+    expect(icons()).toHaveLength(0)
+  })
+
   it('remembers a folded row for the next visit', async () => {
     const first = render(<SettingsPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Daily brief' }))

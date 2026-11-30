@@ -176,6 +176,21 @@ describe('the page', () => {
     expect(within(earlier).getByRole('button', { name: /Names and searches/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('closes the areas and the other boxes with the open-all icon, and leaves every source row as it was', async () => {
+    await renderPage()
+    const imaging = box('Medical imaging and robotics')
+    details('Clinical AI Review')
+    const sourceToggle = within(imaging).getByRole('button', { name: 'Details of Clinical AI Review' })
+    expect(sourceToggle).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Close all sections' }))
+    expect(within(imaging).getByRole('button', { name: 'Medical imaging and robotics' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(box('General outlets')).getByRole('button', { name: 'General outlets' })).toHaveAttribute('aria-expanded', 'false')
+    // The source row is not a box of the list: closing its area hides it, but it stays open inside.
+    expect(sourceToggle).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Open all sections' }))
+    expect(screen.getByRole('group', { name: 'Details of Clinical AI Review' })).toBeVisible()
+  })
+
   it('never says section or topic on the page', async () => {
     api.loadFollowing.mockResolvedValue(aView({ earlier: { watch_names: 0, subjects: 0 } }))
     await renderPage()

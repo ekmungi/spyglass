@@ -7,7 +7,7 @@ import './sources/sources.css'
 import './following/following.css'
 import { useCallback, useEffect, useRef } from 'react'
 import { clearResourceCache } from '../hooks/useResource'
-import { Button, EmptyState, IconAdd, SectionRow, Skeleton, toast } from '../ui'
+import { Button, EmptyState, IconAdd, SectionList, SectionRow, Skeleton, toast } from '../ui'
 import { PageTitle } from '../assistant/PageAssistantButton'
 import { useReloadOnAgentChange } from '../assistant/pageSignal'
 import { AddSourceDialog } from './following/AddSourceDialog'
@@ -160,53 +160,56 @@ export default function FollowingPage() {
               }
             />
           )}
-          {view.areas.map((area, index) => (
-            <AreaBox
-              key={area.key}
-              area={area}
-              index={index}
-              total={view.areas.length}
+          {/* One list: the areas and the boxes below them open or close together; the source rows inside are not part of it. */}
+          <SectionList>
+            {view.areas.map((area, index) => (
+              <AreaBox
+                key={area.key}
+                area={area}
+                index={index}
+                total={view.areas.length}
+                busy={changes.busy}
+                notes={changes.notes}
+                onAreaAction={onAreaAction}
+                onFindSources={findSourcesFor}
+                onToggle={(source, enabled) => void changes.toggle(source, enabled)}
+                onSourceAction={onSourceAction}
+                areaChoices={areaChoices}
+                onSourceChanged={sourceChanged}
+              />
+            ))}
+            <SourceGroup
+              id="following-general"
+              title="General outlets"
+              intro="These outlets serve every area. Every story from them is judged against all your areas."
+              emptyText="No general outlet yet. An outlet that serves every area, such as Hacker News, is listed here."
+              sources={view.general}
               busy={changes.busy}
               notes={changes.notes}
-              onAreaAction={onAreaAction}
-              onFindSources={findSourcesFor}
               onToggle={(source, enabled) => void changes.toggle(source, enabled)}
-              onSourceAction={onSourceAction}
+              onAction={onSourceAction}
               areaChoices={areaChoices}
               onSourceChanged={sourceChanged}
             />
-          ))}
-          <SourceGroup
-            id="following-general"
-            title="General outlets"
-            intro="These outlets serve every area. Every story from them is judged against all your areas."
-            emptyText="No general outlet yet. An outlet that serves every area, such as Hacker News, is listed here."
-            sources={view.general}
-            busy={changes.busy}
-            notes={changes.notes}
-            onToggle={(source, enabled) => void changes.toggle(source, enabled)}
-            onAction={onSourceAction}
-            areaChoices={areaChoices}
-            onSourceChanged={sourceChanged}
-          />
-          <SourceGroup
-            id="following-unassigned"
-            title="Not yet assigned"
-            intro="No area has been chosen for these yet. Until you choose, their stories are judged against all your areas, like a general outlet."
-            sources={view.unassigned}
-            busy={changes.busy}
-            notes={changes.notes}
-            onToggle={(source, enabled) => void changes.toggle(source, enabled)}
-            onAction={onSourceAction}
-            areaChoices={areaChoices}
-            onSourceChanged={sourceChanged}
-          />
-          {collectors.data && <FromYou collectors={collectors.data.collectors} note={view.sent_by_you ? 'Set up' : 'Not set up'} />}
-          {earlier && (
-            <SectionRow id="following-earlier" title="Names and searches (the earlier way)" note={`${plural(view.earlier.watch_names, 'name', 'names')} · ${plural(view.earlier.subjects, 'search', 'searches')}`}>
-              <WatchPage />
-            </SectionRow>
-          )}
+            <SourceGroup
+              id="following-unassigned"
+              title="Not yet assigned"
+              intro="No area has been chosen for these yet. Until you choose, their stories are judged against all your areas, like a general outlet."
+              sources={view.unassigned}
+              busy={changes.busy}
+              notes={changes.notes}
+              onToggle={(source, enabled) => void changes.toggle(source, enabled)}
+              onAction={onSourceAction}
+              areaChoices={areaChoices}
+              onSourceChanged={sourceChanged}
+            />
+            {collectors.data && <FromYou collectors={collectors.data.collectors} note={view.sent_by_you ? 'Set up' : 'Not set up'} />}
+            {earlier && (
+              <SectionRow id="following-earlier" title="Names and searches (the earlier way)" note={`${plural(view.earlier.watch_names, 'name', 'names')} · ${plural(view.earlier.subjects, 'search', 'searches')}`}>
+                <WatchPage />
+              </SectionRow>
+            )}
+          </SectionList>
         </>
       )}
 

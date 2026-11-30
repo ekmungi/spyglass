@@ -220,6 +220,16 @@ describe('ProfilePage tabs', () => {
     expect(tab('About you')).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('shows no open-all icon on any tab, because each tab holds one section', async () => {
+    render(<ProfilePage />)
+    await screen.findByText(/Spyglass judges/)
+    for (const name of ['About you', 'Your projects', 'Leave out', 'Learned']) {
+      fireEvent.click(tab(new RegExp(`^${name}`)))
+      // Hidden tabs included: no tab draws the icon, shown or not.
+      expect(screen.queryAllByRole('button', { name: /^(Open|Close) all sections$/, hidden: true })).toHaveLength(0)
+    }
+  })
+
   it('shows only the selected part, and keeps the page-wide Save bar on every tab', async () => {
     render(<ProfilePage />)
     await screen.findByText(/Spyglass judges/)
