@@ -168,8 +168,31 @@ def test_an_address_that_resolves_to_a_followed_feed_is_a_duplicate(engine, tmp_
 def test_the_same_address_is_unchanged(engine, tmp_path) -> None:
     feed_id = _feed(engine)
     with pytest.raises(AddressRefused) as refused:
-        _change(engine, feed_id, "https://journal.test/feed.xml/", tmp_path)
+        _change(engine, feed_id, "  https://journal.test/feed.xml ", tmp_path)
     assert refused.value.code == "unchanged"
+
+
+def test_a_move_from_http_to_https_of_its_own_address_is_saved(engine, tmp_path) -> None:
+    feed_id = _feed(engine, "http://journal.test/feed.xml")
+    with patch.object(feed_actions, "_resolve_and_read", _reads_as_feed):
+        _change(engine, feed_id, "https://www.journal.test/feed.xml", tmp_path)
+    assert _row(engine, feed_id).feed_url == "https://www.journal.test/feed.xml"
+
+
+def test_an_unresolvable_new_address_is_not_called_private(engine, tmp_path, monkeypatch) -> None:
+    from spyglass_service.radar import netguard
+
+    def resolve(host):
+        if host == "dead.example":
+            raise OSError("getaddrinfo failed")
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(netguard, "resolve", resolve)
+    feed_id = _feed(engine)
+    with pytest.raises(AddressRefused) as refused:
+        _change(engine, feed_id, "https://dead.example/feed.xml", tmp_path)
+    assert refused.value.code == "not_read" and "private" not in str(refused.value)
+    assert _row(engine, feed_id).feed_url == OLD
 
 
 @pytest.mark.parametrize("address", ["http://192.168.1.1/feed", "http://localhost/", "file:///C:/Windows/win.ini"])
@@ -218,6 +241,18 @@ def test_follow_as_page_copies_ties_and_switches_feed_off(engine, monkeypatch) -
     with Session(engine) as session:
         assert load_state(session, page_id).depth == 1
         assert len(session.exec(select(Item)).all()) == 2  # the feed's stories stay
+
+
+def test_follow_as_page_refuses_a_slash_variant_of_the_feed_own_address(engine, monkeypatch) -> None:
+    feed_id = _feed(engine, "https://site.test/news")
+    monkeypatch.setattr(page_sources, "default_fetch",
+                        lambda url: FetchOutcome(html=_listing("https://site.test/news"), final_url=url,
+                                                 reason_code=None))
+    with Session(engine) as session, pytest.raises(AddressRefused) as refused:
+        follow_as_page(session, feed_id, "https://site.test/news/")
+    assert refused.value.code == "duplicate"
+    with Session(engine) as session:
+        assert len(session.exec(select(Feed)).all()) == 1
 
 
 def test_follow_as_page_refuses_the_feed_own_address(engine, monkeypatch) -> None:

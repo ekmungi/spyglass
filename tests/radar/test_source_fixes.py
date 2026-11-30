@@ -271,3 +271,27 @@ def test_the_fixes_address_answers_the_result_and_the_row(tmp_path: Path, monkey
     assert body["fixed"] is True and body["tried"] == ["retry"] and body["offer"] is None
     assert body["source"]["state"] == "working" and body["message"]
     assert missing.status_code == 404
+
+
+def test_a_page_at_a_slash_variant_of_the_feed_address_is_not_offered(engine) -> None:
+    feed_id = _feed(engine, "https://site.test/news", last_error="ParserError: not a feed")
+    offer = PageOffer(address="https://site.test/news/", depth=1, count=12, titles=("One",))
+
+    def discover(url, depth, *, registry_urls):
+        """No feed; the page is the feed's own address with a closing slash."""
+        return DiscoverResult(candidates=[], reason="No feed", reason_code="no_feeds", page=offer)
+
+    result = _fix(engine, feed_id, discover=discover)
+    assert result.offer is None and "Remove the feed" in result.message
+
+
+def test_the_https_spelling_of_a_moved_feed_may_be_offered(engine, monkeypatch) -> None:
+    feed_id = _feed(engine, "http://journal.test/feed.xml", last_error="HTTPStatusError: 404 Not Found")
+
+    def discover(url, depth, *, registry_urls):
+        """The same feed, now served over https."""
+        return DiscoverResult(candidates=[Candidate("https://journal.test/feed.xml", "Journal", "rss", False)])
+
+    monkeypatch.setattr(source_test, "test_address", lambda address, *, expect, timeout: _ok(address))
+    result = _fix(engine, feed_id, discover=discover)
+    assert result.offer is not None and result.offer.address == "https://journal.test/feed.xml"

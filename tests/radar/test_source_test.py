@@ -305,3 +305,40 @@ def test_any_tries_a_page_when_the_address_is_not_a_feed(monkeypatch) -> None:
     with patch.object(feed_actions, "_resolve_and_read", not_a_feed):
         result = source_test.test_address("https://site.test/news/", expect="any")
     assert result.works and result.kind == "page"
+
+
+def _dead_names(monkeypatch, dead: str) -> None:
+    """Every name resolves to a public address except `dead`, whose lookup fails."""
+    from spyglass_service.radar import netguard
+
+    def resolve(host):
+        if host == dead:
+            raise OSError("getaddrinfo failed")
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(netguard, "resolve", resolve)
+
+
+def test_an_unresolvable_host_did_not_answer(monkeypatch) -> None:
+    from spyglass_service.radar import netguard
+
+    _dead_names(monkeypatch, "dead.example")
+    with patch.object(feed_actions, "_resolve_and_read", lambda url: pytest.fail("read an unresolvable host")):
+        result = source_test.test_address("https://dead.example/feed.xml", expect="feed")
+    assert (result.works, result.reason_code, result.reason) == (False, "no_answer", netguard.UNREACHABLE)
+    assert "private" not in result.reason
+
+
+def test_a_slow_page_source_test_stops_at_its_limit(engine, monkeypatch) -> None:
+    feed_id = _feed(engine, "https://site.test/news/", kind="page")
+
+    def slow(url):
+        """A page that drips its answer slower than the limit."""
+        time.sleep(0.6)
+        return FetchOutcome(html=LISTING, final_url=url, reason_code=None)
+
+    monkeypatch.setattr(page_sources, "default_fetch", slow)
+    started = time.monotonic()
+    result = _test(engine, feed_id, timeout=0.05)
+    assert (result.works, result.reason_code) == (False, "no_answer")
+    assert time.monotonic() - started < 0.5

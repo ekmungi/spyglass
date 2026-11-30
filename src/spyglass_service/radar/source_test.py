@@ -18,9 +18,9 @@ from sqlmodel import Session
 from spyglass_service.feed_http import PAGE_KIND, is_web_feed_address
 from spyglass_service.feed_registry import _YT_FEED_PATH, BUILTIN_READ_ADDRESS, BUILTIN_SOURCES, NotAFeedError
 from spyglass_service.models import Feed
-from spyglass_service.radar import page_sources
+from spyglass_service.radar import netguard, page_sources
 from spyglass_service.radar.actions import feed_actions
-from spyglass_service.radar.actions.addresses import refusal
+from spyglass_service.radar.actions.addresses import PRIVATE, refusal
 from spyglass_service.radar.actions.limits import TIMEOUT_SENTENCE, run_within
 from spyglass_service.radar.actions.registry import ActionError
 from spyglass_service.radar.page_header import page_name
@@ -79,6 +79,20 @@ def _parse_time(text: str | None) -> datetime | None:
         return None
 
 
+def address_refusal(address: str) -> tuple[ReasonCode, str] | None:
+    """Why an address may not be read, as (shared reason, sentence), or None when it may.
+
+    A name that could not be looked up is a site that did not answer (an expired domain, or this
+    computer offline), not a private address: the guard refuses both, but only the second is a refusal.
+    """
+    why = refusal(address)
+    if why is None:
+        return None
+    if why == PRIVATE and netguard.check_url(address) is netguard.Reach.UNRESOLVED:
+        return "no_answer", netguard.UNREACHABLE
+    return "other", why
+
+
 def _feed_format(resolved: str) -> str:
     """The stored format of a feed at `resolved`, the way the feed registry names it."""
     return "youtube" if _YT_FEED_PATH in resolved else "rss"
@@ -86,8 +100,8 @@ def _feed_format(resolved: str) -> str:
 
 def _read_feed_address(address: str, timeout: float) -> SourceTestResult:
     """Read an address as a feed, through the feed test's guarded reader, under `timeout` seconds."""
-    if why := refusal(address):
-        return _failed("other", why)
+    if refused := address_refusal(address):
+        return _failed(*refused)
     try:
         resolved, read = run_within(timeout, feed_actions._resolve_and_read, address)
     except ActionError:
@@ -111,8 +125,8 @@ def _read_page_address(address: str, timeout: float) -> SourceTestResult:
     """Read an address as a listing page and apply the link rule; nothing is stored."""
     if not is_web_feed_address(address):
         return _failed("other", page_sources.NOT_ON_THE_WEB, PAGE_KIND)
-    if why := refusal(address):
-        return _failed("other", why, PAGE_KIND)
+    if refused := address_refusal(address):
+        return _failed(*refused, PAGE_KIND)
     try:
         outcome = run_within(timeout, _download_page, address)
     except ActionError:
@@ -127,9 +141,17 @@ def _read_page_address(address: str, timeout: float) -> SourceTestResult:
                             feed_url=offer.address, title=page_name(outcome.html), kind=PAGE_KIND, depth=offer.depth)
 
 
-def _check_stored_page(session: Session, feed: Feed) -> SourceTestResult:
-    """Read a stored page source once with its own pattern."""
-    read = page_sources.check_page(session, feed)
+def _check_stored_page(session: Session, feed: Feed, timeout: float) -> SourceTestResult:
+    """Read a stored page source once with its own pattern, the download within `timeout` seconds.
+
+    Only the download runs in the time-limited helper thread; the stored pattern is applied here,
+    so the database session is never used by a thread that may outlive the limit.
+    """
+    try:
+        outcome = run_within(timeout, _download_page, feed.feed_url)
+    except ActionError:
+        return _failed("no_answer", TIMEOUT_SENTENCE, PAGE_KIND)
+    read = page_sources.check_page(session, feed, fetch=lambda _address: outcome)
     code = None if read["works"] else reason_from_page_code(read.get("code"))
     return SourceTestResult(works=bool(read["works"]), items=int(read["items"]), newest_at=None, reason_code=code,
                             reason=read["reason"], feed_url=feed.feed_url, title=read.get("title"), kind=PAGE_KIND)
@@ -168,7 +190,7 @@ def test_source(session: Session, feed: Feed, *, timeout: float = HTTP_TIMEOUT,
     if feed.kind in BUILTIN_SOURCES:
         return _read_builtin(feed, timeout, fetch)
     if page_sources.is_page(feed):
-        return _check_stored_page(session, feed)
+        return _check_stored_page(session, feed, timeout)
     return _read_feed_address(feed.feed_url, timeout)
 
 

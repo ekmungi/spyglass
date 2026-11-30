@@ -135,10 +135,10 @@ def _offer_from(session: Session, feed: Feed, found: DiscoverResult, left: Calla
                 allow_page: bool, tried: list[str]) -> FixOffer | None:
     """The first found feed that is not followed yet and reads, or the page itself when allowed."""
     followed = {link_key(row.feed_url) for row in session.exec(select(Feed)).all() if row.id != feed.id}
-    own = link_key(feed.feed_url)
     for candidate in found.candidates:
-        key = link_key(candidate.feed_url)
-        if candidate.already_subscribed or key in followed or key == own:
+        # The feed's own address in another spelling (https, www) may be the fix; its very text is not.
+        own = candidate.feed_url.strip() == feed.feed_url.strip()
+        if own or candidate.already_subscribed or link_key(candidate.feed_url) in followed:
             continue
         if left() < MIN_TEST:
             break
@@ -148,7 +148,7 @@ def _offer_from(session: Session, feed: Feed, found: DiscoverResult, left: Calla
     page = found.page
     # A page at exactly the feed's own address cannot be a second source: each address is stored once.
     if allow_page and page is not None and not found.page_followed and link_key(page.address) not in followed \
-            and page.address != feed.feed_url:
+            and link_key(page.address) != link_key(feed.feed_url):
         tried.append("page_offer")
         return FixOffer("page_source", page.address, page.count, None)
     return None
@@ -163,7 +163,8 @@ def _find_fix(session: Session, feed: Feed, code: ReasonCode, discover: Callable
     found = _find(session, feed, start, discover, left)
     offer = _offer_from(session, feed, found, left, allow_page=code == "not_a_feed", tried=tried)
     if offer is None:
-        own_page = code == "not_a_feed" and found.page is not None and found.page.address == feed.feed_url
+        own_page = (code == "not_a_feed" and found.page is not None
+                    and link_key(found.page.address) == link_key(feed.feed_url))
         return FixResult(False, tuple(tried), None, code, OWN_PAGE if own_page else _nothing_worked(tried))
     return FixResult(False, tuple(tried), offer, code, OFFER_ADDRESS if offer.kind == "address" else OFFER_PAGE)
 

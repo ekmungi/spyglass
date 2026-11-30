@@ -16,9 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from spyglass_service.feed_http import PAGE_KIND
 from spyglass_service.feed_registry import BUILTIN_SOURCES
 from spyglass_service.models import Feed
-from spyglass_service.radar import source_address, source_fixes, source_test
 from spyglass_service.radar.actions.registry import MAX_ID, Action, ActionContext, ActionError, register
 from spyglass_service.radar.following_errors import SourceNotFound
+
+# The repair modules read sources through the feed actions of this same package, which registers this
+# module when it loads; they are imported when an action runs, so either side can be imported first.
 
 PAGE = "sources"
 NO_SOURCE = "There is no source with that number."
@@ -52,6 +54,8 @@ def _row(session, source_id: int) -> Feed:
 
 def _test_source(ctx: ActionContext, args: SourceIdInput) -> dict:
     """Read a stored source once; keep the outcome on its row; answer whether it works."""
+    from spyglass_service.radar import source_test  # noqa: PLC0415 -- see the note on the imports
+
     with ctx.session() as session:
         feed = _row(session, args.id)
         result = source_test.test_source(session, feed)
@@ -61,6 +65,8 @@ def _test_source(ctx: ActionContext, args: SourceIdInput) -> dict:
 
 def _try_fixes(ctx: ActionContext, args: SourceIdInput) -> dict:
     """Run the fixes that fit why a source fails; an offered feed address counts as one Spyglass returned."""
+    from spyglass_service.radar import source_fixes  # noqa: PLC0415 -- see the note on the imports
+
     with ctx.session() as session:
         result = source_fixes.try_fixes(session, _row(session, args.id))
     offer = result.offer
@@ -71,6 +77,8 @@ def _try_fixes(ctx: ActionContext, args: SourceIdInput) -> dict:
 def _change_address(ctx: ActionContext, args: AddressInput) -> dict:
     """Give a source a new address once it reads as the same type (a built-in becomes an ordinary
     source). A refusal for an address already in use names only the other source's number."""
+    from spyglass_service.radar import source_address  # noqa: PLC0415 -- see the note on the imports
+
     reader_path = Path(ctx.settings.data_dir) / "reader.db"
     with ctx.session() as session:
         converted = _row(session, args.id).kind in BUILTIN_SOURCES

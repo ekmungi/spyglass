@@ -20,7 +20,6 @@ from spyglass_service.feed_http import PAGE_KIND, is_web_feed_address, use_brows
 from spyglass_service.feed_registry import BUILTIN_SOURCES
 from spyglass_service.models import Feed, Item
 from spyglass_service.radar import source_test
-from spyglass_service.radar.actions.addresses import refusal
 from spyglass_service.radar.following_errors import FollowingError, SourceNotFound
 from spyglass_service.radar.page_links import link_key
 from spyglass_service.radar.page_sources import NOT_ON_THE_WEB, is_page
@@ -63,10 +62,16 @@ def _source(session: Session, feed_id: int) -> Feed:
 
 
 def _check_allowed(address: str) -> None:
-    """Refuse an address that is not on the web, or on this computer or a private network."""
+    """Refuse an address that is not on the web, or on this computer or a private network; a name
+    that could not be looked up is refused as a site that did not answer."""
     if not is_web_feed_address(address):
         raise AddressRefused(NOT_ON_THE_WEB, "not_allowed")
-    if why := refusal(address):
+    refused = source_test.address_refusal(address)
+    if refused is not None:
+        code, why = refused
+        if code == "no_answer":
+            raise AddressRefused(f"Nothing was saved, because the new address could not be read: "
+                                 f"{reason_phrase(code)}.", "not_read")
         raise AddressRefused(why, "not_allowed")
 
 
@@ -79,8 +84,9 @@ def _refuse_taken(session: Session, feed: Feed, address: str) -> None:
 
 
 def _refuse_unchanged(feed: Feed, address: str) -> None:
-    """Refuse the address the source already has, in any spelling."""
-    if link_key(address) == link_key(feed.feed_url):
+    """Refuse the very address the source already has. Another spelling of it (https for http, www or
+    none) is a real change: the old spelling may be the one that stopped working."""
+    if address.strip() == feed.feed_url.strip():
         raise AddressRefused(UNCHANGED, "unchanged")
 
 
@@ -236,7 +242,7 @@ def follow_as_page(session: Session, feed_id: int, address: str) -> Feed:
         raise _not_read(result)
     page_address = result.feed_url or typed
     _refuse_taken(session, feed, page_address)
-    if page_address == feed.feed_url:  # each address is stored once, so the two cannot share it
+    if link_key(page_address) == link_key(feed.feed_url):  # one source per address, in any spelling
         raise AddressRefused(SAME_PAGE, "duplicate", feed.id)
     now = datetime.now(UTC)
     page = Feed(feed_url=page_address, name=feed.name, name_overridden=True, kind=PAGE_KIND, added_via="manual",
