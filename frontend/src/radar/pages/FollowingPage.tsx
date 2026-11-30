@@ -100,6 +100,8 @@ export default function FollowingPage() {
 
   const onSourceAction = (action: SourceAction, source: FollowingSource) => {
     if (action === 'test') void changes.test(source)
+    else if (action === 'fix') void changes.fix(source)
+    else if (action === 'clear') changes.clear(source.id)
     // Removing asks first, in a window that hands focus back to the button it was opened from.
     else sourceDialog.show({ action, source })
   }

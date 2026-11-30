@@ -7,10 +7,13 @@ import { Switch } from '../sources/Switch'
 import { SourceEditor } from './SourceEditor'
 import type { TestNote } from './useFollowingChanges'
 import { KIND_LABELS, KIND_MEANING, type FollowingSource } from './types'
-import { countsLine, sourceSentence, stateLabel } from './words'
+import { countsLine, lastGoodLine, sourceSentence, stateLabel } from './words'
 
-/** What a source row can ask the page for. Name, kind and areas are saved by the row itself. */
-export type SourceAction = 'test' | 'remove'
+/**
+ * What a source row can ask the page for: test it, try its fixes, forget its note once a change was saved, or
+ * remove it. Address, name, kind and areas are saved by the row itself.
+ */
+export type SourceAction = 'test' | 'fix' | 'clear' | 'remove'
 
 export interface SourceRowProps {
   source: FollowingSource
@@ -28,6 +31,8 @@ export interface SourceRowProps {
 
 /** The tip of the tag a page source carries. */
 const PAGE_MEANING = 'A site without a feed. Spyglass reads its page for new articles.'
+/** The tip of the tag a built-in source carries. */
+const BUILTIN_MEANING = 'A ready-made source that Spyglass reads with its own reader for one service.'
 
 const STATE_CLASS = { working: 'rs-ok', failing: 'rs-problem', quiet: 'r-meta', off: 'r-meta' } as const
 
@@ -77,10 +82,17 @@ export function SourceRow({ source, areas, busy, note, onToggle, onAction, onCha
                 Page
               </span>
             )}
+            {source.builtin && (
+              <span className="rf-kind" title={BUILTIN_MEANING}>
+                Built-in
+              </span>
+            )}
             <span className={STATE_CLASS[source.state]}>{stateLabel(source)}</span>
           </div>
           <p className={failing ? 'rs-problem' : 'r-meta'}>{sourceSentence(source)}</p>
           <p className="r-meta">{countsLine(source)}</p>
+          {/* A failing row says when the source last worked, so a one-off reads differently from a dead source. */}
+          {failing && <p className="r-meta">{lastGoodLine(source)}</p>}
           {/* Closed, the row says what the last test found; opened, the same words stand beside the test button. */}
           {note && !open && (
             <p className={note.ok ? 'rf-testnote' : 'rs-problem'} aria-live="polite">
@@ -111,7 +123,7 @@ export function SourceRow({ source, areas, busy, note, onToggle, onAction, onCha
         <SourceEditor
           // New fields for each opening, and whenever the source itself changed: a second open row
           // of the same source, or a half-stored save, must not keep values that are no longer true.
-          key={`${opening}|${source.name}|${source.kind}|${source.general}|${source.areas.join(',')}`}
+          key={`${opening}|${source.name}|${source.address}|${source.kind}|${source.general}|${source.areas.join(',')}|${source.search_words}`}
           id={editorId}
           problem={problem}
           onProblem={setProblem}
@@ -120,9 +132,11 @@ export function SourceRow({ source, areas, busy, note, onToggle, onAction, onCha
           areas={areas}
           note={note}
           onTest={() => onAction('test', source)}
+          onFix={() => onAction('fix', source)}
           onRemove={() => onAction('remove', source)}
           onCancel={close}
           onSaved={() => {
+            onAction('clear', source)
             close()
             onChanged()
           }}

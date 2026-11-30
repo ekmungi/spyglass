@@ -249,7 +249,8 @@ describe('a source row that opens in place', () => {
     const opened = details('Clinical AI Review')
     expect(arrow).toHaveAttribute('aria-expanded', 'true')
     expect(within(opened).getByLabelText('Name')).toHaveValue('Clinical AI Review')
-    expect(within(opened).getByRole('link', { name: 'https://example.org/1/feed' })).toHaveAttribute('href', 'https://example.org/1/feed')
+    expect(within(opened).getByRole('textbox', { name: 'Address' })).toHaveValue('https://example.org/1/feed')
+    expect(within(opened).getByRole('link', { name: 'Open the address in the browser' })).toHaveAttribute('href', 'https://example.org/1/feed')
     const kinds = within(within(opened).getByRole('group', { name: 'Kind' })).getAllByRole('button')
     expect(kinds.map((kind) => kind.textContent)).toEqual(['Authorities', 'Organisations', 'Research', 'News', 'Voices'])
     for (const name of ['Test now', 'Save', 'Cancel', 'Remove source…']) expect(within(opened).getByRole('button', { name })).toBeInTheDocument()
@@ -262,13 +263,13 @@ describe('a source row that opens in place', () => {
     expect(screen.queryByRole('button', { name: 'Actions for Clinical AI Review' })).toBeNull()
   })
 
-  it('shows an address that is not a web address as plain text, never as a link', async () => {
+  it('shows an address that is not a web address in its field, never as a link', async () => {
     const view = aView()
     view.areas[0].sources = view.areas[0].sources.map((source) => (source.id === 1 ? { ...source, address: 'javascript:alert(1)' } : source))
     api.loadFollowing.mockResolvedValue(view)
     await renderPage()
     const opened = details('Clinical AI Review')
-    expect(within(opened).getByText('javascript:alert(1)')).toBeInTheDocument()
+    expect(within(opened).getByRole('textbox', { name: 'Address' })).toHaveValue('javascript:alert(1)')
     expect(within(opened).queryByRole('link')).toBeNull()
   })
 

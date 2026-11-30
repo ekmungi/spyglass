@@ -17,22 +17,22 @@ export function replaceSourceIn(view: FollowingView, source: FollowingSource): F
   return { ...view, areas: view.areas.map((area) => ({ ...area, sources: swap(area.sources) })), general: swap(view.general), unassigned: swap(view.unassigned) }
 }
 
-/** What a source's row says about its last test: still running, or what it found. */
+/** What a source's row says about its last test or fixes: still running, or what came back (with a fix's offer). */
 export interface TestNote {
   text: string
   ok: boolean
   testing: boolean
+  /** What "Try fixes" found, when the note is about the fixes. */
+  fix?: FixResult
 }
 
 /**
- * The changes, with the per-row busy markers, the notes of tests, what the fixes found, and what to focus after a
- * move. `replaceSource` puts a source the service answered with into the page at once, so a test or a fix that
+ * The changes, with the per-row busy markers, the notes of tests and fixes, and what to focus after a move. `replaceSource` puts a source the service answered with into the page at once, so a test or a fix that
  * worked clears "Failing" without waiting for the page to load again.
  */
 export function useFollowingChanges(reload: () => void, getAreas: () => readonly FollowingArea[], replaceSource?: (source: FollowingSource) => void) {
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set())
   const [notes, setNotes] = useState<Readonly<Record<number, TestNote>>>({})
-  const [fixes, setFixes] = useState<Readonly<Record<number, FixResult>>>({})
   // The guards are refs, which change at once, so a double press cannot slip past before the next render.
   const working = useRef(new Set<number>())
   const moving = useRef(false)
@@ -71,7 +71,6 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
     try {
       const { test: result, source: fresh } = await testSource(source.id)
       setNotes((current) => ({ ...current, [source.id]: { ...testLine(result), testing: false } }))
-      setFixes((current) => withoutKey(current, source.id))
       if (fresh.id === source.id) replaceSource?.(fresh)
     } catch (cause) {
       setNotes((current) => ({ ...current, [source.id]: { text: errorMessage(cause), ok: false, testing: false } }))
@@ -87,8 +86,7 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
     mark(source.id, true)
     try {
       const { fix: result, source: fresh } = await tryFixes(source.id)
-      setNotes((current) => ({ ...current, [source.id]: { text: result.message, ok: result.fixed, testing: false } }))
-      setFixes((current) => ({ ...current, [source.id]: result }))
+      setNotes((current) => ({ ...current, [source.id]: { text: result.message, ok: result.fixed, testing: false, fix: result } }))
       if (fresh.id === source.id) replaceSource?.(fresh)
     } catch (cause) {
       setNotes((current) => ({ ...current, [source.id]: { text: errorMessage(cause), ok: false, testing: false } }))
@@ -97,11 +95,8 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
     }
   }
 
-  /** Forget a source's note and fix result, once a new address was saved or followed instead. */
-  const clear = (id: number) => {
-    setNotes((current) => withoutKey(current, id))
-    setFixes((current) => withoutKey(current, id))
-  }
+  /** Forget a source's note, once a new address was saved or its page followed instead. */
+  const clear = (id: number) => setNotes((current) => withoutKey(current, id))
 
   /** Move an area one place up or down from where it stands now. Focus goes back to its menu button once the page has loaded. */
   const move = async (key: string, direction: -1 | 1) => {
@@ -127,7 +122,6 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
   return {
     busy,
     notes,
-    fixes,
     announcement,
     /**
      * The name of the area that was just moved, once, so the page can give focus back to its menu button after it

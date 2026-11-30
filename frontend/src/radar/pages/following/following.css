@@ -209,7 +209,31 @@
   max-width: 360px;
 }
 .rf-editor__address {
-  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.rf-editor__address .r-input {
+  flex: 1 1 auto;
+  max-width: 480px;
+}
+/* The warning under a built-in's changed address, and a fix's offer under the test line. */
+.rf-editor__warning {
+  margin: 0;
+  max-width: 560px;
+  font-size: var(--text-sm);
+}
+.rf-editor__buttons,
+.rf-editor__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rf-editor__offer {
+  flex-basis: 100%;
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }

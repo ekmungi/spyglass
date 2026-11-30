@@ -12,3 +12,11 @@ export function webLink(address: string): string | null {
     return null
   }
 }
+
+/** The start of the internal label an older service sent for a built-in source. */
+const INTERNAL_LABEL = 'spyglass-builtin:'
+
+/** The address an address field starts with: an internal label shows as an empty field. */
+export function shownAddress(address: string): string {
+  return address.startsWith(INTERNAL_LABEL) ? '' : address
+}

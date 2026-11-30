@@ -1,7 +1,7 @@
 // The sentences of the Following page: the state of a source and its counts, the one line of counts under
 // the title, and the confirmation that names what removing an area affects. Plain complete sentences.
 import { relativeTime } from '../../lib/format'
-import type { FollowingArea, FollowingSource, FollowingView, ReasonCode, SourceTest } from './types'
+import type { FixOffer, FollowingArea, FollowingSource, FollowingView, ReasonCode, SourceTest } from './types'
 
 /** "1 story" or "12 stories": the number with its noun in the right form. */
 export function plural(count: number, one: string, many: string): string {
@@ -20,6 +20,14 @@ export function sourceSentence(source: FollowingSource): string {
   if (source.state === 'quiet') return source.state_detail ?? 'Nothing new has come from this source lately.'
   const when = relativeTime(source.newest_at)
   return when ? `Newest story ${when}.` : 'Nothing has been read from it yet.'
+}
+
+/** When a source last worked, from a collection or a test, as the row says it under a failing state. */
+export function lastGoodLine(source: FollowingSource): string {
+  const when = source.last_good_at ? new Date(source.last_good_at) : null
+  if (!when || Number.isNaN(when.getTime())) return 'It has not worked since it was added.'
+  const shown = when.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return `Last good read ${shown.replace(',', '')}`
 }
 
 /** The two counts of a source; the second is left out where the service cannot tell. */
@@ -80,4 +88,21 @@ export function testLine(result: SourceTest): { text: string; ok: boolean } {
   const items = result.items === null ? '' : `: ${plural(result.items, 'item', 'items')}`
   const newest = result.newest_at ? `${items ? ', the' : ': the'} newest ${relativeTime(result.newest_at)}` : ''
   return { text: `Works${items}${newest}.`, ok: true }
+}
+
+/** What saving a new address does to a built-in source, with its stories over all time when they are known. */
+export function convertSentence(name: string, count: number | null): string {
+  const stories = count === null ? 'the stories collected so far' : `the ${plural(count, 'story', 'stories')} collected so far`
+  return `Saving a new address turns this into an ordinary feed or page source. Community votes stop, and ${stories} stay in Spyglass but no longer count here. You can add ${name} back from Add source.`
+}
+
+/** The request a failing row sends to the Following assistant: the source's number and its plain reason, never its name. */
+export function askMessage(id: number, reason: ReasonCode): string {
+  return `Source ${id} is failing: ${REASON_PHRASES[reason]}. Please test it again and try the fixes.`
+}
+
+/** What a fix found, in one sentence. */
+export function offerSentence(offer: FixOffer): string {
+  if (offer.kind === 'address') return `Found a feed at ${offer.address}: ${plural(offer.items, 'item', 'items')}.`
+  return `The page ${offer.address} lists ${plural(offer.items, 'article', 'articles')}.`
 }
