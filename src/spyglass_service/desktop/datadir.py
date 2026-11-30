@@ -250,4 +250,35 @@ def record_data_version(data_dir: Path, version: str) -> None:
     own_tuple = _version_tuple(version)
     if recorded_tuple and own_tuple and recorded_tuple > own_tuple:
         return
-    (data_dir / VERSION_FILE).write_text(json.dumps({"written_by": version}), encoding="utf-8")
+    _write_marker(data_dir, {**_read_marker(data_dir), "written_by": version})
+
+
+def _read_marker(folder: Path) -> dict:
+    """Everything the folder's marker file holds; an empty dict when it is missing or unreadable."""
+    try:
+        data = json.loads((folder / VERSION_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_marker(folder: Path, data: dict) -> None:
+    """Replace the folder's marker file with `data`."""
+    (folder / VERSION_FILE).write_text(json.dumps(data), encoding="utf-8")
+
+
+def ready_version(data_dir: Path) -> str | None:
+    """The version whose start last ran every start-up step on this folder; None when unknown.
+
+    A start of that same version has nothing left to set up or upgrade, so the service may show
+    its pages before the slow steps have run. It is read from the marker file, never from the
+    database, because the database has not been checked for damage at that point.
+    """
+    ready = _read_marker(data_dir).get("ready_with")
+    return ready if isinstance(ready, str) else None
+
+
+def record_ready_version(data_dir: Path, version: str) -> None:
+    """Note that a start of `version` ran every start-up step on this folder (see ready_version)."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    _write_marker(data_dir, {**_read_marker(data_dir), "ready_with": version})

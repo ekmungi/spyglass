@@ -52,10 +52,12 @@ def build_server(
             logger.exception("The stop callback failed; the service is stopping anyway")
 
     # radar=True: this is the real service, so the built-in scheduler collects, judges and
-    # composes on its own; nothing else needs to be open.
+    # composes on its own; nothing else needs to be open. background_startup=True: the port
+    # answers first and the slow start-up steps run afterwards, behind the starting page.
+    app_kwargs = {"background_startup": True, **(extra_app_kwargs or {})}
     app = create_app(settings, spa_dir=_SPA_DIST, shutdown_handler=request_stop, radar=True,
                      started_by=started_by, desktop_platform=default_platform(),
-                     **(extra_app_kwargs or {}))
+                     **app_kwargs)
     config = uvicorn.Config(app, host=settings.host, port=settings.port, log_level="info",
                             timeout_graceful_shutdown=STOP_WAIT_S)
     server = uvicorn.Server(config)

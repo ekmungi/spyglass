@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import threading
 import webbrowser
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -15,6 +16,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
 from spyglass_service import __version__, child_processes
@@ -34,7 +36,11 @@ from spyglass_service.cards import materialize_cards
 from spyglass_service.categories import migrate_categories_once, migrate_group_label_to_category
 from spyglass_service.collectors.factory import build_collectors
 from spyglass_service.config import OVERLAY_KEYS, Settings, apply_overlay
-from spyglass_service.desktop.datadir import record_data_version
+from spyglass_service.desktop.datadir import (
+    ready_version,
+    record_data_version,
+    record_ready_version,
+)
 from spyglass_service.desktop.platform_base import DesktopPlatform
 from spyglass_service.db import backfill_rss_feed_urls, check_db_integrity, create_db_engine, init_db
 from spyglass_service.documents import set_yt_transcribe_cmd
@@ -75,6 +81,9 @@ from spyglass_service.recategorize import is_recategorize_running, run_recategor
 from spyglass_service.refresh import is_stale, run_refresh
 from spyglass_service.security_headers import SecurityHeaders
 from spyglass_service.single_writer import SingleWriter
+from spyglass_service.startup_gate import StartupGate, guard_writes, refused_write_response
+from spyglass_service.startup_state import Phase, StartupState
+from spyglass_service.startup_timing import StartupTimer
 
 
 class SelectionPayload(BaseModel):
@@ -110,6 +119,9 @@ _PLACEHOLDER = (
 
 logger = logging.getLogger(__name__)
 
+# How long a stop waits for a start-up sequence that is still running in the background.
+STARTUP_STOP_WAIT_S = 2.0
+
 # The browser extension's source, two folders above the package (found the same way as the
 # bundled skills and the built frontend).
 _EXTENSION_SOURCE = Path(__file__).resolve().parents[2] / "browser-extension"
@@ -130,6 +142,7 @@ def create_app(
     radar: bool = False,
     started_by: str = "developer",
     desktop_platform: DesktopPlatform | None = None,
+    background_startup: bool = False,
 ) -> FastAPI:
     """Build the Spyglass FastAPI app.
 
@@ -157,6 +170,9 @@ def create_app(
     whether the service on the port is its own.
     desktop_platform: the operating-system adapter behind the Settings routes for "Start with
     Windows" and the extensions page; None means those routes report nothing available.
+    background_startup: when True the port answers before the start-up steps have run, and the
+    steps run afterwards in a worker thread (the real service). When False, the default, every
+    step runs before the port answers, as the tests expect.
     """
 
     # What the editable settings are before the reader's saved choices are laid over them (the
@@ -171,6 +187,16 @@ def create_app(
     # them at construction time; the schema is created during startup.
     engine = create_db_engine(settings.db_path)
     state = ServiceState(settings=settings, engine=engine, index=index)
+    # Where this start stands; the requests and the database connections read it.
+    gate = StartupState()
+    guard_writes(engine, gate)
+    # Measures the start-up steps and writes one log line for each.
+    timer = StartupTimer()
+    gate.step_provider = lambda: timer.current
+    # The background start-up sequence, held so it is not collected while it runs.
+    _startup_tasks: set[asyncio.Task] = set()
+    # Set by a stop, so a sequence that is still running starts nothing more.
+    _stop_startup = threading.Event()
     mcp_app = build_mcp(state).http_app(path="/")
 
     def _default_fetch_runner(card_id: int) -> None:
@@ -264,17 +290,15 @@ def create_app(
         _recat_tasks.add(task)
         task.add_done_callback(_recat_tasks.discard)
 
-    async def _run_backup() -> None:
+    def _backup_now() -> None:
         """Snapshot the DB into the rotating backups dir; never breaks the caller.
 
-        The blocking VACUUM INTO runs in the threadpool (off the event loop). A
-        backup failure is recorded as a RunLog row -- visible in the Activity feed
+        A backup failure is recorded as a RunLog row -- visible in the Activity feed
         -- instead of raised, so a bad backup can never take down startup or a
         refresh. The DB has no other safety net (see the corruption incident).
         """
         try:
-            await run_in_threadpool(
-                backup_db,
+            backup_db(
                 settings.db_path,
                 backups_dir=settings.backups_dir,
                 keep=settings.backup_keep,
@@ -291,6 +315,10 @@ def create_app(
                     )
                 )
                 session.commit()
+
+    async def _run_backup() -> None:
+        """Take a snapshot off the event loop (the blocking VACUUM INTO runs in the threadpool)."""
+        await run_in_threadpool(_backup_now)
 
     def _keep_sent_files() -> None:
         """Move the reader's own pictures and PDFs out of the caches into their store; never raises."""
@@ -319,24 +347,61 @@ def create_app(
             logger.exception("The radar scheduler could not start")
             return None
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # A service starting in this process accepts child processes again (a stop closes it).
-        child_processes.reopen()
+    def _is_first_start() -> bool:
+        """True when this version has not yet run every start-up step on this data folder.
+
+        Read from the folder's marker file and from the presence of the database file, never from
+        inside the database, which has not been checked for damage at this point.
+        """
+        return not settings.db_path.exists() or ready_version(settings.data_dir) != __version__
+
+    def _on_loop(loop: asyncio.AbstractEventLoop, call: Callable[[], None]) -> None:
+        """Run `call` on the event loop's own thread, where alone an asyncio task can be made."""
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            call()
+        else:
+            loop.call_soon_threadsafe(call)
+
+    def _startup(first_start: bool, loop: asyncio.AbstractEventLoop) -> None:
+        """Run the start-up steps in order, each timed. Blocking; never needs the event loop.
+
+        first_start: this version has not completed a start on this folder before. It runs on
+        the event loop's thread when the steps come before the port opens, and in a worker
+        thread when they come after it (`background_startup`).
+        """
         # Surface a corrupt DB via /api/health instead of crash-looping: check
         # integrity BEFORE init_db (init_db itself raises on a malformed file), and skip every
         # DB-dependent startup step when it fails.
-        app.state.db_ok = check_db_integrity(engine)
-        if app.state.db_ok:
+        with timer.step("checking the database"):
+            db_ok = check_db_integrity(engine)
+        app.state.db_ok = db_ok
+        if not db_ok:
+            gate.phase = Phase.DAMAGED
+            logger.warning(
+                "DB integrity check failed for %s; serving in degraded mode -- restore from a "
+                "backup in %s",
+                settings.db_path,
+                settings.backups_dir,
+            )
+            return
+        if gate.read_only:
+            # A normal start showed its pages before this point; from here they may also write.
+            gate.allow_writes()
+            timer.mark("writes allowed")
+        with timer.step("setting up the tables"):
             init_db(engine)
             # Note this version in the data folder so an older Spyglass refuses the folder later.
             record_data_version(settings.data_dir, __version__)
-            # Keep this install's copy of the browser extension, with its address and key, so
-            # the extension can adopt the key itself. Non-fatal: a failed copy must not stop the
-            # service from starting.
+        # Keep this install's copy of the browser extension, with its address and key, so
+        # the extension can adopt the key itself. Non-fatal: a failed copy must not stop the
+        # service from starting.
+        with timer.step("keeping the browser extension's copy"):
             try:
-                await run_in_threadpool(
-                    sync_extension_copy,
+                sync_extension_copy(
                     _EXTENSION_SOURCE,
                     settings.data_dir,
                     f"http://127.0.0.1:{settings.port}",
@@ -344,33 +409,40 @@ def create_app(
                 )
             except OSError:
                 logger.warning("could not keep the browser extension's copy", exc_info=True)
-            # One-time migration: reset any RECENT pre-publish-day-windowing
-            # briefs (un-stamp their cards + delete the rows) so the compose trigger
-            # below rebuilds them into proper per-day briefs. Guarded to run exactly
-            # once, ever -- must happen before _schedule_embed's compose_due_briefs
-            # call on THIS startup, or the reset cards would sit unbriefed until the
-            # next pass instead of being immediately re-bucketed.
-            if not _rebucket_marker_done(engine):
-                rebucket_recent_briefs(engine)
-                _set_rebucket_marker(engine)
-            # Snapshot the just-initialized DB before anything mutates it this run.
-            await _run_backup()
-            # One-time: an existing folder keeps what the built-in searches used to give it (the
-            # old profile when none is stored, the two sources, a subject for each topic). It
-            # runs before the scheduler starts, and it is one transaction, so a failure leaves
-            # the folder as it was and is tried again at the next start.
-            if radar:
+        # One-time migration: reset any RECENT pre-publish-day-windowing
+        # briefs (un-stamp their cards + delete the rows) so the compose trigger
+        # below rebuilds them into proper per-day briefs. Guarded to run exactly
+        # once, ever -- must happen before _schedule_embed's compose_due_briefs
+        # call on THIS startup, or the reset cards would sit unbriefed until the
+        # next pass instead of being immediately re-bucketed.
+        if not _rebucket_marker_done(engine):
+            rebucket_recent_briefs(engine)
+            _set_rebucket_marker(engine)
+        if _stop_startup.is_set():
+            return
+        # Snapshot the just-initialized DB before anything mutates it this run.
+        with timer.step("writing a safety copy"):
+            _backup_now()
+        # One-time: an existing folder keeps what the built-in searches used to give it (the
+        # old profile when none is stored, the two sources, a subject for each topic). It
+        # runs before the scheduler starts, and it is one transaction, so a failure leaves
+        # the folder as it was and is tried again at the next start.
+        if radar:
+            with timer.step("updating your data for this version"):
                 try:
-                    await run_in_threadpool(run_upgrade_070, engine, settings)
+                    run_upgrade_070(engine, settings)
                 except Exception:  # noqa: BLE001 -- the service must still start
                     logger.exception("The upgrade step for this data folder failed; it will run again")
-            # Pictures and PDFs the reader sent in that are still in a trimmed cache move to their
-            # own store before any fetch can push them out. Repeating it is harmless.
-            await run_in_threadpool(_keep_sent_files)
-            # Backfill Item.feed_url for RSS items collected before 0.13.0.
-            # reader.db holds the authoritative entry→feed mapping; this is a no-op on
-            # a fresh install or when reader.db does not yet exist.
+        # Pictures and PDFs the reader sent in that are still in a trimmed cache move to their
+        # own store before any fetch can push them out. Repeating it is harmless.
+        with timer.step("keeping the files you sent in"):
+            _keep_sent_files()
+        # Backfill Item.feed_url for RSS items collected before 0.13.0.
+        # reader.db holds the authoritative entry→feed mapping; this is a no-op on
+        # a fresh install or when reader.db does not yet exist.
+        with timer.step("repairing feed addresses"):
             backfill_rss_feed_urls(engine, settings.data_dir / "reader.db")
+        with timer.step("preparing the cards"):
             # Backfill cards for any items collected before the card model existed,
             # so an upgraded DB shows its items immediately.
             materialize_cards(engine)
@@ -381,10 +453,14 @@ def create_app(
             migrated = migrate_categories_once(engine)
             if migrated:
                 logger.info("Category consolidation applied: %s", migrated)
-            # Load any persisted vectors, then backfill missing ones in the background.
+        # Load any persisted vectors, then backfill missing ones in the background.
+        with timer.step("loading the search vectors"):
             state.ensure_index().load_from_db(engine)
-            if not skip_startup_embed:
-                _schedule_embed()
+        if _stop_startup.is_set():
+            return
+        if not skip_startup_embed:
+            _on_loop(loop, _schedule_embed)
+        with timer.step("starting the background work"):
             # A job left `running` means the service died mid-fetch. Fail it
             # before the worker starts, so it is visible rather than stuck forever.
             reset_interrupted(engine)
@@ -396,13 +472,40 @@ def create_app(
                 fetch_worker.start()
             if radar and settings.radar_scheduler:
                 app.state.radar_scheduler = _start_radar_scheduler()
+        # From now on a start of this version on this folder is a normal start.
+        record_ready_version(settings.data_dir, __version__)
+        gate.phase = Phase.READY
+        timer.mark("first start ready" if first_start else "ready")
+
+    def _startup_in_background(first_start: bool, loop: asyncio.AbstractEventLoop) -> None:
+        """The start-up steps for a port that already answers: a failure is shown, not raised.
+
+        With the steps before the port, a failure stops the service from starting at all. Here
+        the port is open, so the failure is logged and the starting page says where to read it.
+        """
+        try:
+            _startup(first_start, loop)
+        except Exception:
+            logger.exception("Spyglass could not finish starting")
+            gate.phase = Phase.FAILED
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # A service starting in this process accepts child processes again (a stop closes it).
+        child_processes.reopen()
+        loop = asyncio.get_running_loop()
+        first_start = _is_first_start()
+        if background_startup:
+            # The port opens first. A first start shows only the starting page until every step
+            # is done; a normal start shows its pages at once and lets nothing write until the
+            # damage check has passed.
+            gate.begin(Phase.STARTING if first_start else Phase.CHECKING)
+            task = asyncio.create_task(
+                run_in_threadpool(_startup_in_background, first_start, loop))
+            _startup_tasks.add(task)
+            task.add_done_callback(_startup_tasks.discard)
         else:
-            logger.warning(
-                "DB integrity check failed for %s; serving in degraded mode -- restore from a "
-                "backup in %s",
-                settings.db_path,
-                settings.backups_dir,
-            )
+            _startup(first_start, loop)
         # Mirror the repo's bundled skills into the vault's .claude/skills so a
         # dashboard-launched session always loads the current instructions.
         # Independent of the DB; non-fatal (sync_skills swallows per-skill IO errors).
@@ -416,7 +519,13 @@ def create_app(
                 logger.info("Registered the spyglass MCP server in the vault's .mcp.json")
         # The mounted MCP app needs its own lifespan run inside ours.
         async with mcp_app.lifespan(app):
+            timer.mark("the service can answer")
             yield
+        # A start-up sequence that is still running starts nothing more, and gets a moment to
+        # finish its present step before the workers and the database are closed under it.
+        _stop_startup.set()
+        if _startup_tasks:
+            await asyncio.wait(list(_startup_tasks), timeout=STARTUP_STOP_WAIT_S)
         # Claude processes outside the job worker (a judging call in a collection, a streaming
         # reply) are told to end first: their threads are abandoned at a stop, and on Windows the
         # hard exit that ends the desktop app does not end child processes. The kills run while
@@ -439,6 +548,9 @@ def create_app(
     # Which other page may read a reply: only the Obsidian app's own page address. The Spyglass
     # page reads its own service without asking, and a page on another port of this computer is
     # not the Spyglass page, so it is told nothing (no credentials, localhost-only tool).
+    # Added first, so innermost: a request that the guards below let through is answered here
+    # while the service is still starting, with the reply headers of every other answer.
+    app.add_middleware(StartupGate, state=gate)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[ALLOWED_ORIGIN],
@@ -459,8 +571,19 @@ def create_app(
     async def local_model_missing(_request, exc: LocalModelMissing) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
+    # A read address that tried to write while the database was still being checked: the same
+    # plain notice as a refused request. Any other database failure goes on as before.
+    @app.exception_handler(OperationalError)
+    async def refused_write(_request, exc: OperationalError) -> JSONResponse:
+        notice = refused_write_response(gate, exc)
+        if notice is None:
+            raise exc
+        return notice
+
     app.state.settings = settings
     app.state.settings_baseline = settings_baseline
+    app.state.startup = gate
+    app.state.startup_timer = timer
     # The judging reads the switches of the AI engines page from the database.
     llm_chain.bind_switch_store(settings, engine)
     # The first-start page stops this process after starting Spyglass again on another folder.
@@ -499,19 +622,30 @@ def create_app(
     app.include_router(build_radar_router())
 
     @app.get("/api/health")
-    def health() -> dict[str, str]:
-        """Liveness probe polled by the Obsidian plugin's supervision loop.
+    def health() -> dict[str, object]:
+        """Liveness probe polled by the desktop app, the starting page and the Obsidian plugin.
 
         Reports degraded (still HTTP 200) when the DB failed its startup integrity check, so the
-        plugin/dashboard can show the problem rather than the service crash-looping.
+        plugin/dashboard can show the problem rather than the service crash-looping. While the
+        service is still starting, the reply also names the phase, the step that is running and
+        the seconds so far; a service that is ready answers exactly as it always has.
         """
         db_ok = getattr(app.state, "db_ok", True)
-        return {
+        reply: dict[str, object] = {
             "status": "ok" if db_ok else "degraded",
             "version": __version__,
             "db": "ok" if db_ok else "unhealthy",
             "started_by": started_by,
         }
+        phase = gate.phase
+        if phase in (Phase.STARTING, Phase.CHECKING, Phase.FAILED):
+            reply["phase"] = phase.value
+            reply["db"] = "unchecked" if not hasattr(app.state, "db_ok") else reply["db"]
+            reply["step"] = gate.step() or ""
+            reply["elapsed"] = round(gate.elapsed(), 1)
+            if phase is not Phase.CHECKING:
+                reply["status"] = phase.value
+        return reply
 
     @app.post("/api/shutdown", status_code=202)
     def shutdown() -> dict[str, str]:
