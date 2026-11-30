@@ -1,6 +1,7 @@
 """MCP server: the tools any Claude session uses to drive Spyglass."""
 
 import logging
+import threading
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -8,6 +9,7 @@ from typing import Any
 
 from fastmcp import FastMCP
 from sqlalchemy import Engine
+from sqlalchemy.exc import DatabaseError
 from sqlmodel import Session, select
 
 from spyglass_service import documents
@@ -68,6 +70,11 @@ class ServiceState:
     app_state: Any = None
     # How a filing job's note is moved through the user's Obsidian server; tests swap it.
     obsidian_move: Callable[[Settings, str, str], Awaitable[None]] = move_note
+    # The stored vectors are loaded on the first use of the index, once, under this lock.
+    _index_lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+    _index_loaded: bool = field(default=False, repr=False, compare=False)
+    # True after a failed load, so the failure is logged once and not on every use.
+    _index_load_failed: bool = field(default=False, repr=False, compare=False)
 
     def set_selection(self, card_ids: list[int]) -> None:
         """Record the dashboard's current multi-select for Claude sessions."""
@@ -75,20 +82,38 @@ class ServiceState:
         self.selection_updated_at = datetime.now(UTC)
 
     def ensure_index(self) -> EmbeddingIndex:
-        """Return the embedding index, lazily building the real FastEmbed-backed one if absent.
+        """Return the embedding index with the stored vectors in it.
+
+        The first call builds the real FastEmbed-backed index when none was handed in, and loads
+        the stored vectors from the database; the service start no longer does that before its
+        port answers. Parts that ask at the same moment wait for the one load. A load that fails
+        (a damaged database, tables that do not exist yet) is logged once, the index is returned
+        without the stored vectors, and the next call tries again.
 
         Tests inject a fake index or patch `fastembed_embedder`, so the real model is never
         built unless production embedding actually runs.
         """
-        if self.index is None:
-            from spyglass_service.embeddings import ARCTIC_DIM, ARCTIC_MODEL, fastembed_embedder
+        if self._index_loaded and self.index is not None:
+            return self.index
+        with self._index_lock:
+            if self.index is None:
+                from spyglass_service.embeddings import ARCTIC_DIM, ARCTIC_MODEL, fastembed_embedder
 
-            # Point the model cache at ~/.spyglass/models so the one-time download
-            # lands in the data dir, not system temp.
-            self.settings.models_dir.mkdir(parents=True, exist_ok=True)
-            embed_fn = fastembed_embedder(cache_dir=str(self.settings.models_dir))
-            self.index = EmbeddingIndex(embed_fn, ARCTIC_MODEL, ARCTIC_DIM)
-        return self.index
+                # Point the model cache at ~/.spyglass/models so the one-time download
+                # lands in the data dir, not system temp.
+                self.settings.models_dir.mkdir(parents=True, exist_ok=True)
+                embed_fn = fastembed_embedder(cache_dir=str(self.settings.models_dir))
+                self.index = EmbeddingIndex(embed_fn, ARCTIC_MODEL, ARCTIC_DIM)
+            if not self._index_loaded and self.engine is not None:
+                try:
+                    self.index.load_from_db(self.engine)
+                    self._index_loaded = True
+                except DatabaseError:
+                    if not self._index_load_failed:
+                        logger.warning("The stored search vectors could not be loaded; "
+                                       "the next use tries again", exc_info=True)
+                    self._index_load_failed = True
+            return self.index
 
 
 def build_mcp(state: ServiceState) -> FastMCP:

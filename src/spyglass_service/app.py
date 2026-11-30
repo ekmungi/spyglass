@@ -453,9 +453,6 @@ def create_app(
             migrated = migrate_categories_once(engine)
             if migrated:
                 logger.info("Category consolidation applied: %s", migrated)
-        # Load any persisted vectors, then backfill missing ones in the background.
-        with timer.step("loading the search vectors"):
-            state.ensure_index().load_from_db(engine)
         if _stop_startup.is_set():
             return
         if not skip_startup_embed:
@@ -476,6 +473,10 @@ def create_app(
         record_ready_version(settings.data_dir, __version__)
         gate.phase = Phase.READY
         timer.mark("first start ready" if first_start else "ready")
+        # The stored vectors are loaded by whoever needs them first. Asking here, after the
+        # pages answer, means that is normally this step and not a reader's request.
+        with timer.step("loading the search vectors"):
+            state.ensure_index()
 
     def _startup_in_background(first_start: bool, loop: asyncio.AbstractEventLoop) -> None:
         """The start-up steps for a port that already answers: a failure is shown, not raised.
