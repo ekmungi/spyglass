@@ -1,18 +1,26 @@
-"""Repair endpoints of the Following page: Try fixes on a failing source.
+"""Repair endpoints of the Following page: Try fixes, a new address, and following a page instead.
 
 Mounted under /api/radar/following like the page's other endpoints, with the same plain-sentence
-answers: 404 when the source does not exist, 422 with one sentence when a change is refused.
+answers: 404 when the source does not exist, 422 with one sentence when a change is refused (and
+then nothing is stored).
 """
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import Field
 from sqlmodel import Session
 
 from spyglass_service.models import Feed
-from spyglass_service.radar import source_fixes
-from spyglass_service.radar.api.following import _PlainRoute
+from spyglass_service.radar import source_address, source_fixes
+from spyglass_service.radar.api.following import _Body, _PlainRoute, _refusals
 from spyglass_service.radar.following import source_view
 
 router = APIRouter(prefix="/following", route_class=_PlainRoute)
+
+
+class AddressBody(_Body):
+    """A new address for a source, as the reader typed it."""
+
+    address: str = Field(min_length=1, max_length=2048)
 
 # What every endpoint here answers for a source number that names no source.
 NO_SOURCE = "That source does not exist."
@@ -44,3 +52,23 @@ def try_source_fixes(request: Request, source_id: int) -> dict:
         return {"fixed": result.fixed, "tried": list(result.tried), "offer": _offer(result.offer),
                 "reason_code": result.reason_code, "message": result.message,
                 "source": source_view(session, source_id)}
+
+
+@router.put("/sources/{source_id}/address")
+def change_source_address(request: Request, source_id: int, body: AddressBody) -> dict:
+    """Read a new address and save it when it reads as the same type of source; answers the changed
+    Source. A refusal (unchanged, already followed, the other type, unreadable, not allowed) answers
+    422 with one sentence and stores nothing."""
+    reader_path = request.app.state.settings.data_dir / "reader.db"
+    with Session(request.app.state.engine) as session, _refusals():
+        source_address.change_address(session, source_id, body.address, reader_path=reader_path)
+        return source_view(session, source_id)  # type: ignore[return-value]
+
+
+@router.post("/sources/{source_id}/follow-as-page")
+def follow_source_as_page(request: Request, source_id: int, body: AddressBody) -> dict:
+    """Follow a failing feed's page as a new page source with the same name, kind and areas, and
+    switch the feed off; answers {"source": the new Source, "old": the feed's Source}."""
+    with Session(request.app.state.engine) as session, _refusals():
+        page = source_address.follow_as_page(session, source_id, body.address)
+        return {"source": source_view(session, page.id), "old": source_view(session, source_id)}  # type: ignore[arg-type]

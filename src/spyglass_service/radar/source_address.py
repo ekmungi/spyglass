@@ -1,0 +1,223 @@
+"""Change a source's address: the new address is read first, and saved only when it reads as the same
+type of source.
+
+A feed stays a feed and a page source stays a page source: Spyglass stores each story once per type
+of reader, so turning one into the other in place would bring the same articles again as new
+stories. A refused change stores nothing and says why in one plain sentence. A saved change keeps
+the row's name, kind, areas and switch, moves the stories it already brought to the new address
+(they keep counting under the row), moves the feed reader's own entry, and counts as a passing test.
+"""
+
+import logging
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from sqlmodel import Session, select
+
+from spyglass_service.feed_http import PAGE_KIND, is_web_feed_address, use_browser_user_agent
+from spyglass_service.feed_registry import BUILTIN_SOURCES
+from spyglass_service.models import Feed, Item
+from spyglass_service.radar import source_test
+from spyglass_service.radar.actions.addresses import refusal
+from spyglass_service.radar.following_errors import FollowingError, SourceNotFound
+from spyglass_service.radar.page_links import link_key
+from spyglass_service.radar.page_sources import NOT_ON_THE_WEB, is_page
+from spyglass_service.radar.page_state import PageState, load_state, save_state
+from spyglass_service.radar.source_reasons import reason_phrase
+
+logger = logging.getLogger(__name__)
+
+RefusalCode = Literal["unchanged", "duplicate", "type_change", "not_read", "not_allowed"]
+
+UNCHANGED = "That is the address this source already has."
+FEED_IS_PAGE = ("That address is a web page, not a feed. A feed cannot become a page source in place; "
+                "Try fixes can follow the page as a new page source.")
+PAGE_IS_FEED = ("That address is a feed, not a web page. A page source cannot become a feed in place; "
+                "add the feed from Add source.")
+SAME_PAGE = ("That page has the same address as this feed, so it cannot be followed as a second source. "
+             "Remove the feed first, then add the page from Add source.")
+ONLY_FEEDS = "Only a feed can be followed as a page source."
+BUILTIN_FIXED = "A built-in source's address cannot be changed."
+
+
+class AddressRefused(FollowingError):
+    """An address change was refused; the message is the plain sentence the page shows.
+
+    `code` says why; `other_id` is the source that already uses the address, for a duplicate.
+    """
+
+    def __init__(self, message: str, code: RefusalCode, other_id: int | None = None) -> None:
+        super().__init__(message)
+        self.code: RefusalCode = code
+        self.other_id = other_id
+
+
+def _source(session: Session, feed_id: int) -> Feed:
+    """The source with this id, or SourceNotFound."""
+    feed = session.get(Feed, feed_id)
+    if feed is None:
+        raise SourceNotFound("That source does not exist.")
+    return feed
+
+
+def _check_allowed(address: str) -> None:
+    """Refuse an address that is not on the web, or on this computer or a private network."""
+    if not is_web_feed_address(address):
+        raise AddressRefused(NOT_ON_THE_WEB, "not_allowed")
+    if why := refusal(address):
+        raise AddressRefused(why, "not_allowed")
+
+
+def _refuse_taken(session: Session, feed: Feed, address: str) -> None:
+    """Refuse an address that another source uses, compared in one spelling (scheme, www, closing slash)."""
+    key = link_key(address)
+    for other in session.exec(select(Feed)).all():
+        if other.id != feed.id and link_key(other.feed_url) == key:
+            raise AddressRefused(f"That address is already followed as {other.name}.", "duplicate", other.id)
+
+
+def _refuse_unchanged(feed: Feed, address: str) -> None:
+    """Refuse the address the source already has, in any spelling."""
+    if link_key(address) == link_key(feed.feed_url):
+        raise AddressRefused(UNCHANGED, "unchanged")
+
+
+def _not_read(result: source_test.SourceTestResult) -> AddressRefused:
+    """The refusal of an address that could not be read."""
+    why = reason_phrase(result.reason_code or "other")
+    return AddressRefused(f"Nothing was saved, because the new address could not be read: {why}.", "not_read")
+
+
+def _read_as_own_type(feed: Feed, address: str) -> source_test.SourceTestResult:
+    """Read the new address as the source's own type; an address of the other type is refused as such."""
+    page = is_page(feed)
+    result = source_test.test_address(address, expect="page" if page else "feed")
+    if result.works:
+        return result
+    if result.reason_code == "not_a_feed":
+        other = source_test.test_address(address, expect="feed" if page else "page")
+        if other.works:
+            raise AddressRefused(PAGE_IS_FEED if page else FEED_IS_PAGE, "type_change")
+    raise _not_read(result)
+
+
+def _move_stories(session: Session, old: str, new: str) -> None:
+    """Rewrite the stored source address of the stories a source brought, so they keep counting under it."""
+    for item in session.exec(select(Item).where(Item.feed_url == old)).all():
+        item.feed_url = new
+        session.add(item)
+
+
+def _move_reader_entry(reader_path: Path, old: str, new: str) -> None:
+    """Move a feed's entry in the feed reader's own list, so its stories are not read again as new.
+
+    The entries keep their ids under the new address. When the reader already holds the new
+    address, the old entry is dropped instead; the collector also ignores any story still filed
+    under an address no switched-on source has.
+    """
+    if not reader_path.exists():
+        return
+    from reader import FeedExistsError, FeedNotFoundError, make_reader  # noqa: PLC0415 -- only needed here
+
+    with make_reader(str(reader_path)) as reader:
+        use_browser_user_agent(reader)  # every reader carries the address guard
+        try:
+            reader.change_feed_url(old, new)
+        except FeedNotFoundError:
+            pass
+        except FeedExistsError:
+            reader.delete_feed(old, missing_ok=True)
+
+
+def _save(session: Session, feed: Feed, result: source_test.SourceTestResult, reader_path: Path) -> Feed:
+    """Store the new address the test resolved, move what hangs on the old one and keep the test."""
+    old, new, now = feed.feed_url, result.feed_url or feed.feed_url, datetime.now(UTC)
+    page = is_page(feed)
+    kept = load_state(session, feed.id) if page else None  # type: ignore[arg-type]
+    _move_stories(session, old, new)
+    if not page:
+        feed.kind = result.kind or feed.kind
+    # The old address's collection outcome does not describe the new one; the next collection writes it.
+    feed.feed_url, feed.last_fetch_status, feed.last_error = new, None, None
+    feed.updated_at = now
+    session.add(feed)
+    if page:  # the link pattern is learned again from the new page; the articles already met stay met
+        save_state(session, feed.id, PageState(  # type: ignore[arg-type]  -- commits every change above
+            depth=result.depth or (kept.depth if kept else 1), seen=kept.seen if kept else (),
+            first_done=bool(kept and kept.first_done)))
+    else:
+        session.commit()
+        try:
+            _move_reader_entry(reader_path, old, new)
+        except Exception:  # noqa: BLE001 -- the collector ignores stories under an address no source has
+            logger.warning("the feed reader's entry for %s was not moved", old[:200], exc_info=True)
+    source_test.record_test(session, feed, result, now)
+    return feed
+
+
+def change_address(session: Session, feed_id: int, address: str, *, reader_path: Path) -> Feed:
+    """Give a source a new address, after reading it through the guarded reader.
+
+    Args:
+        session: Active database session.
+        feed_id: The source's number.
+        address: The address the reader typed (spaces around it are ignored).
+        reader_path: The feed reader's own database, whose entry for the feed moves with it.
+
+    Returns:
+        The changed row.
+
+    Raises:
+        AddressRefused: The address is not allowed, unchanged, already used, of the other type, or
+            could not be read; nothing was saved.
+        SourceNotFound: There is no such source.
+    """
+    feed = _source(session, feed_id)
+    typed = address.strip()
+    if feed.kind in BUILTIN_SOURCES:
+        raise AddressRefused(BUILTIN_FIXED, "not_allowed")
+    _check_allowed(typed)
+    _refuse_unchanged(feed, typed)
+    _refuse_taken(session, feed, typed)
+    result = _read_as_own_type(feed, typed)
+    resolved = result.feed_url or typed
+    _refuse_unchanged(feed, resolved)
+    _refuse_taken(session, feed, resolved)
+    return _save(session, feed, result, reader_path)
+
+
+def follow_as_page(session: Session, feed_id: int, address: str) -> Feed:
+    """Follow a failing feed's site as a new page source and switch the feed off.
+
+    The new source gets the feed's name, kind and areas. The feed and its stories stay, switched
+    off, until the reader removes it.
+
+    Raises:
+        AddressRefused: The source is not a feed, the address is not allowed or already used, or
+            the page lists no articles; nothing was saved.
+    """
+    feed = _source(session, feed_id)
+    if feed.kind in BUILTIN_SOURCES or is_page(feed):
+        raise AddressRefused(ONLY_FEEDS, "not_allowed")
+    typed = address.strip()
+    _check_allowed(typed)
+    result = source_test.test_address(typed, expect="page")
+    if not result.works:
+        raise _not_read(result)
+    page_address = result.feed_url or typed
+    _refuse_taken(session, feed, page_address)
+    if page_address == feed.feed_url:  # each address is stored once, so the two cannot share it
+        raise AddressRefused(SAME_PAGE, "duplicate", feed.id)
+    now = datetime.now(UTC)
+    page = Feed(feed_url=page_address, name=feed.name, name_overridden=True, kind=PAGE_KIND, added_via="manual",
+                enabled=True, areas=feed.areas, source_kind=feed.source_kind,
+                last_test_at=now.replace(tzinfo=None), last_test_status="ok")
+    feed.enabled, feed.updated_at = False, now
+    session.add(page)
+    session.add(feed)
+    session.commit()
+    session.refresh(page)
+    save_state(session, page.id, PageState(depth=result.depth or 1))  # type: ignore[arg-type]
+    session.refresh(page)
+    return page

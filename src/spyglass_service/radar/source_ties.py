@@ -33,6 +33,8 @@ KIND_LABELS = {"authorities": "Authorities", "organisations": "Organisations",
 SOURCE_KINDS = tuple(KIND_LABELS)
 # The most areas one source can be tied to (the profile holds at most 20 areas).
 MAX_AREA_KEYS = 20
+# The longest search Hacker News's entry runs besides its front page, in characters.
+MAX_SEARCH_WORDS = 200
 
 
 def read_areas(raw: str | None, *, builtin: bool) -> tuple[list[str], bool]:
@@ -132,27 +134,46 @@ def set_source_kind(session: Session, feed_id: int, kind: str | None) -> Feed:
     return feed
 
 
-def update_source(session: Session, feed_id: int, *, areas: list[str] | None = None,
-                  general: bool | None = None, kind: str | None = None, kind_given: bool = False) -> Feed:
-    """Change a source's areas and/or kind in one commit; everything is checked before anything is written.
+def _checked_search_words(feed: Feed, words: str | None) -> str | None:
+    """Hacker News's search words, trimmed; a refusal for any other source or for words too long."""
+    if words is None:
+        return None
+    if feed.kind != "hacker_news":
+        raise FollowingError("Only Hacker News has search words.")
+    trimmed = " ".join(words.split())
+    if len(trimmed) > MAX_SEARCH_WORDS:
+        raise FollowingError(f"Search words are at most {MAX_SEARCH_WORDS} characters.")
+    return trimmed
 
-    `kind_given` says whether `kind` was part of the request (None then clears the kind).
+
+def update_source(session: Session, feed_id: int, *, areas: list[str] | None = None,
+                  general: bool | None = None, kind: str | None = None, kind_given: bool = False,
+                  search_words: str | None = None) -> Feed:
+    """Change a source's areas, kind and/or search words in one commit; everything is checked before
+    anything is written.
+
+    `kind_given` says whether `kind` was part of the request (None then clears the kind). Search
+    words belong to Hacker News only: they are its setting, so changing them keeps it a built-in.
 
     Raises:
-        FollowingError: When nothing is asked for, or a key or kind is wrong (nothing is changed).
+        FollowingError: When nothing is asked for, or a key, kind or search words are wrong (nothing
+            is changed).
         SourceNotFound: When there is no such source.
     """
-    if areas is None and general is None and not kind_given:
-        raise FollowingError("Give at least one of areas, general or kind.")
+    if areas is None and general is None and not kind_given and search_words is None:
+        raise FollowingError("Give at least one of areas, general, kind or search words.")
     with PROFILE_WRITE_LOCK:  # the keys are checked against the profile and written before it can change
         stored = validate_assignment(session, areas=areas, general=general)
         if kind_given:
             validate_kind(kind)
         feed = _source(session, feed_id)
+        words = _checked_search_words(feed, search_words)
         if stored is not None:
             feed.areas = stored
         if kind_given:
             feed.source_kind = kind
+        if words is not None:
+            feed.search_text = words
         feed.updated_at = datetime.now(UTC)
         session.add(feed)
         session.commit()

@@ -43,7 +43,8 @@ class SourceTestResult:
 
     `reason` is the reader's own plain sentence and `reason_code` the shared reason, both None when
     it works. `feed_url` is the address that was read (a feed's resolved address, a page's cleaned
-    address); `kind` is the feed format ("rss", "youtube"), "page", or a built-in's kind.
+    address); `kind` is the feed format ("rss", "youtube"), "page", or a built-in's kind. `depth`
+    is the link pattern a page read learned, for a page source that saves its new address.
     """
 
     works: bool
@@ -54,6 +55,7 @@ class SourceTestResult:
     feed_url: str | None
     title: str | None
     kind: str | None
+    depth: int | None = None
 
 
 def _failed(code: ReasonCode, reason: str, kind: str | None = None) -> SourceTestResult:
@@ -122,7 +124,7 @@ def _read_page_address(address: str, timeout: float) -> SourceTestResult:
     if offer is None:
         return _failed("not_a_feed", page_sources.NOT_A_LIST, PAGE_KIND)
     return SourceTestResult(works=True, items=offer.count, newest_at=None, reason_code=None, reason=None,
-                            feed_url=offer.address, title=page_name(outcome.html), kind=PAGE_KIND)
+                            feed_url=offer.address, title=page_name(outcome.html), kind=PAGE_KIND, depth=offer.depth)
 
 
 def _check_stored_page(session: Session, feed: Feed) -> SourceTestResult:

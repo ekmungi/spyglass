@@ -69,11 +69,13 @@ class _Body(BaseModel):
 
 
 class SourceBody(_Body):
-    """Changes to a source: its areas, or general, and/or its kind (null clears the kind)."""
+    """Changes to a source: its areas, or general, and/or its kind (null clears the kind), and for
+    Hacker News its search words (an empty text clears them)."""
 
     areas: list[str] | None = None
     general: bool | None = None
     kind: str | None = None
+    search_words: str | None = None
 
 
 class NewAreaBody(_Body):
@@ -134,7 +136,8 @@ def change_source(request: Request, source_id: int, body: SourceBody) -> dict:
     """Change a source's areas (or make it general) and/or its kind; answers the changed Source."""
     with _session(request) as session, _refusals():
         source_ties.update_source(session, source_id, areas=body.areas, general=body.general,
-                                  kind=body.kind, kind_given="kind" in body.model_fields_set)
+                                  kind=body.kind, kind_given="kind" in body.model_fields_set,
+                                  search_words=body.search_words)
         return source_view(session, source_id)  # type: ignore[return-value]
 
 
