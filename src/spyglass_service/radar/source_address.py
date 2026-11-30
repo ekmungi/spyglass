@@ -36,8 +36,6 @@ FEED_IS_PAGE = ("That address is a web page, not a feed. A feed cannot become a 
                 "Try fixes can follow the page as a new page source.")
 PAGE_IS_FEED = ("That address is a feed, not a web page. A page source cannot become a feed in place; "
                 "add the feed from Add source.")
-SAME_PAGE = ("That page has the same address as this feed, so it cannot be followed as a second source. "
-             "Remove the feed first, then add the page from Add source.")
 ONLY_FEEDS = "Only a feed can be followed as a page source."
 
 
@@ -222,11 +220,48 @@ def change_address(session: Session, feed_id: int, address: str, *, reader_path:
     return _save(session, feed, result, reader_path)
 
 
-def follow_as_page(session: Session, feed_id: int, address: str) -> Feed:
-    """Follow a failing feed's site as a new page source and switch the feed off.
+def _drop_reader_entry(reader_path: Path | None, address: str) -> None:
+    """Remove a feed from the feed reader's own list, so a row that became a page source is not read as a feed.
 
-    The new source gets the feed's name, kind and areas. The feed and its stories stay, switched
-    off, until the reader removes it.
+    Left there, the reader would keep fetching the address and write its failure onto the row.
+    """
+    if reader_path is None or not reader_path.exists():
+        return
+    from reader import make_reader  # noqa: PLC0415 -- only needed here
+
+    try:
+        with make_reader(str(reader_path)) as reader:
+            use_browser_user_agent(reader)  # every reader carries the address guard
+            reader.delete_feed(address, missing_ok=True)
+    except Exception:  # noqa: BLE001 -- the page collector writes the row's outcome on its next run
+        logger.warning("the feed reader's entry for %s was not removed", address[:200], exc_info=True)
+
+
+def _convert_to_page(session: Session, feed: Feed, result: source_test.SourceTestResult,
+                     reader_path: Path | None) -> Feed:
+    """Turn a feed into a page source in place, for a page at the feed's own address.
+
+    The row keeps its name, kind, areas, switch and stories (moved to the page's spelling of the
+    address); its link pattern is learned from the page, and the feed reader stops reading it.
+    """
+    old, new, now = feed.feed_url, result.feed_url or feed.feed_url, datetime.now(UTC)
+    _move_stories(session, old, new)
+    feed.kind, feed.feed_url = PAGE_KIND, new
+    feed.last_fetch_status, feed.last_error, feed.updated_at = None, None, now
+    session.add(feed)
+    save_state(session, feed.id, PageState(depth=result.depth or 1))  # type: ignore[arg-type]  -- commits
+    _drop_reader_entry(reader_path, old)
+    source_test.record_test(session, feed, result, now)
+    return feed
+
+
+def follow_as_page(session: Session, feed_id: int, address: str, *, reader_path: Path | None = None) -> Feed:
+    """Follow a failing feed's site as a page source.
+
+    The page source gets the feed's name, kind and areas. Usually it is a new row and the feed is
+    switched off; the feed and its stories stay until the reader removes it. When the page is at the
+    feed's own address (in any spelling), one address holds one source, so the feed's row itself
+    becomes the page source and keeps its stories (the reader was warned on the offer).
 
     Raises:
         AddressRefused: The source is not a feed, the address is not allowed or already used, or
@@ -243,7 +278,7 @@ def follow_as_page(session: Session, feed_id: int, address: str) -> Feed:
     page_address = result.feed_url or typed
     _refuse_taken(session, feed, page_address)
     if link_key(page_address) == link_key(feed.feed_url):  # one source per address, in any spelling
-        raise AddressRefused(SAME_PAGE, "duplicate", feed.id)
+        return _convert_to_page(session, feed, result, reader_path)
     now = datetime.now(UTC)
     page = Feed(feed_url=page_address, name=feed.name, name_overridden=True, kind=PAGE_KIND, added_via="manual",
                 enabled=True, areas=feed.areas, source_kind=feed.source_kind,

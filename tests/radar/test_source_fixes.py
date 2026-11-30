@@ -184,7 +184,7 @@ def test_not_a_feed_without_feed_offers_page_source(engine, monkeypatch) -> None
     assert _row(engine, feed_id).kind == "rss"
 
 
-def test_a_page_at_the_feed_own_address_is_not_offered_and_says_why(engine) -> None:
+def test_a_page_at_the_feed_own_address_is_offered_in_place(engine) -> None:
     feed_id = _feed(engine, "https://site.test/news/", last_error="ParserError: not a feed")
     offer = PageOffer(address="https://site.test/news/", depth=1, count=12, titles=("One",))
 
@@ -193,8 +193,11 @@ def test_a_page_at_the_feed_own_address_is_not_offered_and_says_why(engine) -> N
         return DiscoverResult(candidates=[], reason="No feed", reason_code="no_feeds", page=offer)
 
     result = _fix(engine, feed_id, discover=discover)
-    assert result.offer is None and result.tried == ("find_feed",)
-    assert "Remove the feed" in result.message
+    assert result.tried == ("find_feed", "page_offer")
+    assert result.offer == source_fixes.FixOffer(kind="page_source", address="https://site.test/news/", items=12,
+                                                 newest_at=None, in_place=True)
+    assert "this row" in result.message
+    assert _row(engine, feed_id).kind == "rss"  # nothing changes before the press
 
 
 def test_refused_looks_for_another_feed_of_the_site(engine, monkeypatch) -> None:
@@ -273,7 +276,7 @@ def test_the_fixes_address_answers_the_result_and_the_row(tmp_path: Path, monkey
     assert missing.status_code == 404
 
 
-def test_a_page_at_a_slash_variant_of_the_feed_address_is_not_offered(engine) -> None:
+def test_a_page_at_a_slash_variant_of_the_feed_address_is_offered_in_place(engine) -> None:
     feed_id = _feed(engine, "https://site.test/news", last_error="ParserError: not a feed")
     offer = PageOffer(address="https://site.test/news/", depth=1, count=12, titles=("One",))
 
@@ -282,7 +285,7 @@ def test_a_page_at_a_slash_variant_of_the_feed_address_is_not_offered(engine) ->
         return DiscoverResult(candidates=[], reason="No feed", reason_code="no_feeds", page=offer)
 
     result = _fix(engine, feed_id, discover=discover)
-    assert result.offer is None and "Remove the feed" in result.message
+    assert result.offer is not None and result.offer.in_place is True
 
 
 def test_the_https_spelling_of_a_moved_feed_may_be_offered(engine, monkeypatch) -> None:

@@ -41,7 +41,7 @@ def _offer(offer: source_fixes.FixOffer | None) -> dict | None:
     if offer is None:
         return None
     return {"kind": offer.kind, "address": offer.address, "items": offer.items,
-            "newest_at": offer.newest_at.isoformat() if offer.newest_at else None}
+            "newest_at": offer.newest_at.isoformat() if offer.newest_at else None, "in_place": offer.in_place}
 
 
 @router.post("/sources/{source_id}/fixes")
@@ -82,7 +82,9 @@ def change_source_address(request: Request, source_id: int, body: AddressBody) -
 @router.post("/sources/{source_id}/follow-as-page")
 def follow_source_as_page(request: Request, source_id: int, body: AddressBody) -> dict:
     """Follow a failing feed's page as a new page source with the same name, kind and areas, and
-    switch the feed off; answers {"source": the new Source, "old": the feed's Source}."""
+    switch the feed off, or turn the feed itself into the page source when the page is at its own address;
+    answers {"source": the page source, "old": the feed's Source (the same row after a change in place)}."""
+    reader_path = request.app.state.settings.data_dir / "reader.db"
     with Session(request.app.state.engine) as session, _refusals():
-        page = source_address.follow_as_page(session, source_id, body.address)
+        page = source_address.follow_as_page(session, source_id, body.address, reader_path=reader_path)
         return {"source": source_view(session, page.id), "old": source_view(session, source_id)}  # type: ignore[arg-type]

@@ -86,7 +86,7 @@ describe('the addresses of the sources', () => {
     serve(() => json({ fixed: false, tried: ['find_feed'], offer: { kind: 'address', address: 'https://x.org/rss', items: 9, newest_at: null }, reason_code: 'not_found', message: 'Found a feed.', source: { id: 4, name: 'S', state: 'failing', reason: 'not_found' } }))
     const { fix, source } = await tryFixes(4)
     expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/radar/following/sources/4/fixes' })
-    expect(fix).toEqual({ fixed: false, tried: ['find_feed'], offer: { kind: 'address', address: 'https://x.org/rss', items: 9, newest_at: null }, reason_code: 'not_found', message: 'Found a feed.' })
+    expect(fix).toEqual({ fixed: false, tried: ['find_feed'], offer: { kind: 'address', address: 'https://x.org/rss', items: 9, newest_at: null, in_place: false }, reason_code: 'not_found', message: 'Found a feed.' })
     expect(source).toMatchObject({ id: 4, reason: 'not_found' })
   })
 

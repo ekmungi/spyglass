@@ -103,7 +103,7 @@ describe('repairing a failing source', () => {
   })
 
   it('use this address saves through changeAddress', async () => {
-    const note: TestNote = { text: 'Spyglass found a feed.', ok: false, testing: false, fix: { fixed: false, tried: ['find_feed'], offer: { kind: 'address', address: 'https://journal.example/rss/', items: 9, newest_at: null }, reason_code: 'not_found', message: 'Spyglass found a feed.' } }
+    const note: TestNote = { text: 'Spyglass found a feed.', ok: false, testing: false, fix: { fixed: false, tried: ['find_feed'], offer: { kind: 'address', address: 'https://journal.example/rss/', items: 9, newest_at: null, in_place: false }, reason_code: 'not_found', message: 'Spyglass found a feed.' } }
     const { onChanged } = openRow(failing({ reason: 'not_found' }), note)
     expect(screen.getByText(/journal\.example\/rss\//)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Use this address' }))
@@ -113,10 +113,20 @@ describe('repairing a failing source', () => {
 
   it('follow as a page source adds the page through followAsPage', async () => {
     api.followAsPage.mockResolvedValue({ source: aSource({ id: 9, name: 'Journal', page: true }), old: failing({ enabled: false }) })
-    const note: TestNote = { text: 'No feed was found.', ok: false, testing: false, fix: { fixed: false, tried: ['find_feed', 'page_offer'], offer: { kind: 'page_source', address: 'https://journal.example/news/', items: 12, newest_at: null }, reason_code: 'not_a_feed', message: 'No feed was found.' } }
+    const note: TestNote = { text: 'No feed was found.', ok: false, testing: false, fix: { fixed: false, tried: ['find_feed', 'page_offer'], offer: { kind: 'page_source', address: 'https://journal.example/news/', items: 12, newest_at: null, in_place: false }, reason_code: 'not_a_feed', message: 'No feed was found.' } }
     const { onChanged } = openRow(failing({ reason: 'not_a_feed' }), note)
     fireEvent.click(screen.getByRole('button', { name: 'Follow as a page source' }))
     await waitFor(() => expect(api.followAsPage).toHaveBeenCalledWith(5, 'https://journal.example/news/'))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+  })
+
+  it("warns that the row itself changes when the page is at the feed's own address", async () => {
+    api.followAsPage.mockResolvedValue({ source: failing({ page: true }), old: failing({ page: true }) })
+    const note: TestNote = { text: 'No feed was found.', ok: false, testing: false, fix: { fixed: false, tried: ['find_feed', 'page_offer'], offer: { kind: 'page_source', address: 'https://example.org/5/feed', items: 12, newest_at: null, in_place: true }, reason_code: 'not_a_feed', message: 'No feed was found.' } }
+    const { onChanged } = openRow(failing({ reason: 'not_a_feed' }), note)
+    expect(screen.getByText(/changes this row itself into a page source/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Follow as a page source' }))
+    await waitFor(() => expect(api.followAsPage).toHaveBeenCalledWith(5, 'https://example.org/5/feed'))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 

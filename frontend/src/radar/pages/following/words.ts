@@ -101,8 +101,10 @@ export function askMessage(id: number, reason: ReasonCode): string {
   return `Source ${id} is failing: ${REASON_PHRASES[reason]}. Please test it again and try the fixes.`
 }
 
-/** What a fix found, in one sentence. */
+/** What a fix found, in one sentence; a page at the feed's own address says first that the row itself changes. */
 export function offerSentence(offer: FixOffer): string {
   if (offer.kind === 'address') return `Found a feed at ${offer.address}: ${plural(offer.items, 'item', 'items')}.`
-  return `The page ${offer.address} lists ${plural(offer.items, 'article', 'articles')}.`
+  const lists = `The page ${offer.address} lists ${plural(offer.items, 'article', 'articles')}.`
+  if (!offer.in_place) return lists
+  return `${lists} Following it changes this row itself into a page source: its name, kind, areas and stories stay, and some recent articles may arrive once more as new stories.`
 }

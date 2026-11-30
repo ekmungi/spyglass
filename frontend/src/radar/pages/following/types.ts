@@ -99,6 +99,8 @@ export interface FixOffer {
   address: string
   items: number
   newest_at: string | null
+  /** True for a page at the feed's own address: following it changes this row itself into a page source. */
+  in_place: boolean
 }
 
 /** The outcome of "Try fixes": whether the source works again, the steps tried, an offer and a sentence. */
@@ -200,7 +202,7 @@ function cleanOffer(raw: unknown): FixOffer | null {
   const kind = body.kind === 'address' || body.kind === 'page_source' ? body.kind : null
   const address = text(body.address)
   if (!kind || !address) return null
-  return { kind, address, items: count(body.items), newest_at: orNull(body.newest_at) }
+  return { kind, address, items: count(body.items), newest_at: orNull(body.newest_at), in_place: body.in_place === true }
 }
 
 /** The result of "Try fixes" from the service. */

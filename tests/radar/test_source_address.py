@@ -243,26 +243,44 @@ def test_follow_as_page_copies_ties_and_switches_feed_off(engine, monkeypatch) -
         assert len(session.exec(select(Item)).all()) == 2  # the feed's stories stay
 
 
-def test_follow_as_page_refuses_a_slash_variant_of_the_feed_own_address(engine, monkeypatch) -> None:
+def test_follow_as_page_at_a_slash_variant_moves_the_stories_to_the_page_address(engine, tmp_path, monkeypatch) -> None:
     feed_id = _feed(engine, "https://site.test/news")
+    _items(engine, "https://site.test/news", 2)
     monkeypatch.setattr(page_sources, "default_fetch",
                         lambda url: FetchOutcome(html=_listing("https://site.test/news"), final_url=url,
                                                  reason_code=None))
-    with Session(engine) as session, pytest.raises(AddressRefused) as refused:
-        follow_as_page(session, feed_id, "https://site.test/news/")
-    assert refused.value.code == "duplicate"
+    with Session(engine) as session:
+        page = follow_as_page(session, feed_id, "https://site.test/news/", reader_path=tmp_path / "reader.db")
+        assert page.id == feed_id
     with Session(engine) as session:
         assert len(session.exec(select(Feed)).all()) == 1
+        assert {i.feed_url for i in session.exec(select(Item)).all()} == {"https://site.test/news/"}
+    assert _row(engine, feed_id).feed_url == "https://site.test/news/"
 
 
-def test_follow_as_page_refuses_the_feed_own_address(engine, monkeypatch) -> None:
-    feed_id = _feed(engine, "https://site.test/news/")
+def test_follow_as_page_at_the_feed_own_address_converts_the_row(engine, tmp_path, monkeypatch) -> None:
+    from reader import make_reader
+
+    feed_id = _feed(engine, "https://site.test/news/", last_fetch_status="error", last_error="ParserError: xml")
+    _items(engine, "https://site.test/news/", 3)
+    with make_reader(str(tmp_path / "reader.db")) as reader:
+        reader.add_feed("https://site.test/news/")
     monkeypatch.setattr(page_sources, "default_fetch",
                         lambda url: FetchOutcome(html=_listing("https://site.test/news"), final_url=url,
                                                  reason_code=None))
-    with Session(engine) as session, pytest.raises(AddressRefused) as refused:
-        follow_as_page(session, feed_id, "https://site.test/news/")
-    assert refused.value.code == "duplicate" and _row(engine, feed_id).enabled is True
+    with Session(engine) as session:
+        page = follow_as_page(session, feed_id, "https://site.test/news/", reader_path=tmp_path / "reader.db")
+    row = _row(engine, feed_id)
+    assert page.id == feed_id
+    assert (row.kind, row.feed_url, row.name, row.areas, row.source_kind, row.enabled) == \
+        ("page", "https://site.test/news/", "Journal", '["health"]', "research", True)
+    with Session(engine) as session:
+        assert len(session.exec(select(Feed)).all()) == 1
+        assert load_state(session, feed_id).depth == 1
+        view = source_view(session, feed_id)
+    assert view["stories_30d"] == 3 and view["state"] == "working" and view["page"] is True
+    with make_reader(str(tmp_path / "reader.db")) as reader:
+        assert list(reader.get_feeds()) == []  # the feed reader no longer reads it as a feed
 
 
 @pytest.fixture
