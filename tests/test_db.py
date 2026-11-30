@@ -83,6 +83,31 @@ def test_card_brief_id_column_added_to_legacy_db(tmp_path: Path) -> None:
     assert rows == [(1, None)]  # existing row survives; new column defaults to NULL
 
 
+def test_new_feed_columns_added_on_upgrade(tmp_path: Path) -> None:
+    """An older feed table gains the test-outcome and converted-from columns at init_db, rows kept."""
+    import sqlite3
+
+    path = tmp_path / "legacy.db"
+    conn = sqlite3.connect(str(path))
+    conn.execute(
+        "CREATE TABLE feed (id INTEGER PRIMARY KEY, feed_url VARCHAR NOT NULL UNIQUE, name VARCHAR NOT NULL, "
+        "name_overridden BOOLEAN NOT NULL DEFAULT 0, kind VARCHAR NOT NULL, enabled BOOLEAN NOT NULL DEFAULT 1, "
+        "added_via VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)"
+    )
+    conn.execute("INSERT INTO feed (feed_url, name, kind, added_via) VALUES ('https://a.test/f', 'A', 'rss', 'manual')")
+    conn.commit()
+    conn.close()
+
+    engine = create_db_engine(path)
+    init_db(engine)
+    with Session(engine) as session:
+        cols = {row[1] for row in session.exec(text("PRAGMA table_info(feed)")).all()}
+        rows = session.exec(text("SELECT feed_url, last_test_at, last_test_status, last_test_reason, "
+                                 "converted_from FROM feed")).all()
+    assert {"last_test_at", "last_test_status", "last_test_reason", "converted_from"} <= cols
+    assert rows == [("https://a.test/f", None, None, None, None)]
+
+
 def test_brief_table_exists_after_init(tmp_path: Path) -> None:
     """init_db creates the brief table (new table, covered by create_all)."""
     engine = create_db_engine(tmp_path / "spy.db")

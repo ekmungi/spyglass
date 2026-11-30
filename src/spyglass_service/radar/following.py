@@ -8,7 +8,6 @@ has no source row here, so it is counted nowhere on this page.
 """
 
 import logging
-import re
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import case
@@ -21,6 +20,7 @@ from spyglass_service.radar.page_sources import failure_sentence, is_page
 from spyglass_service.radar.models import Assessment, RadarDoc, WatchEntity, loads
 from spyglass_service.radar.profile_defaults import load_profile, profile_sections
 from spyglass_service.radar.setup_state import _from_you_channel
+from spyglass_service.radar.source_reasons import reason_from_text, reason_phrase
 from spyglass_service.radar.sources import RUN_SOURCES
 from spyglass_service.radar.tracks import TRACKS_KEY
 
@@ -94,30 +94,15 @@ def _last_runs(session: Session, feeds: list[Feed]) -> dict[str, RunLog]:
     return runs
 
 
-# What a failure text says, in plain words: (words that may appear in it, the reason shown), first match wins.
-_REASONS = (
-    (("certificate", "ssl"), "the site's security certificate could not be checked"),
-    (("404", "410", "not found", "gone"), "the address was not found"),
-    (("401", "403", "forbidden", "unauthorized"), "the site refused access"),
-    (("timeout", "timed out", "connecterror", "connect error", "getaddrinfo", "name or service",
-      "connection", "unreachable", "no route"), "the site did not answer"),
-    (("service unavailable", "server error", "bad gateway", "gateway"), "the site reported an error"),
-    (("parse", "xml", "not a feed", "bad feed", "malformed", "mismatched", "syntax"),
-     "the page did not hold a readable feed"),
-)
-
-
 def _why(raw: str | None) -> str:
-    """The plain reason for a failure text; the text itself is never shown (it is kept for the log)."""
-    text = " ".join((raw or "").split()).casefold()
-    if not text:
+    """The plain reason for a failure text; the text itself is never shown (it is kept for the log).
+
+    The reason comes from the shared set every kind of source uses; a failure that kept no text at
+    all says so, as it always has.
+    """
+    if not " ".join((raw or "").split()):
         return "no reason was given"
-    for words, reason in _REASONS:
-        if any(word in text for word in words):
-            return reason
-    if re.search(r"\b5\d\d\b", text):
-        return "the site reported an error"
-    return "something went wrong while reading it"
+    return reason_phrase(reason_from_text(raw))
 
 
 def _state(feed: Feed, stat: dict | None, run: RunLog | None, now: datetime) -> tuple[str, str | None]:

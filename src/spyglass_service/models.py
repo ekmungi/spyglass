@@ -290,6 +290,15 @@ class Feed(SQLModel, table=True):
     # Who is speaking: authorities | organisations | research | news | voices, or null when not set.
     # Not `kind`: that column already holds the feed format (rss, atom, hacker_news, ...).
     source_kind: str | None = Field(default=None)
+    # The reader's last "Test now" (or passing "Test and save"): when, "ok" or "error", and one
+    # shared reason code (radar.source_reasons) when it failed. Kept here, never in RunLog, so the
+    # Activity list shows collections only. A test writes no other column.
+    last_test_at: datetime | None = Field(default=None)
+    last_test_status: str | None = Field(default=None)
+    last_test_reason: str | None = Field(default=None)
+    # The built-in kind (hacker_news, community_papers) an ordinary source was converted from when
+    # the reader gave a built-in a new address; null for every other source.
+    converted_from: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
 

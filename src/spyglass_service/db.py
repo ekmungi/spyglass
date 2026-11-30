@@ -82,6 +82,12 @@ _ADDED_COLUMNS = [
     # assigned) and who is speaking (one of five kinds, null = not set).
     ("feed", "areas", "VARCHAR"),
     ("feed", "source_kind", "VARCHAR"),
+    # Following: the outcome of the reader's last test of a source (kept on its row, not in the
+    # collection log) and the built-in kind an ordinary source was converted from.
+    ("feed", "last_test_at", "DATETIME"),
+    ("feed", "last_test_status", "VARCHAR"),
+    ("feed", "last_test_reason", "VARCHAR"),
+    ("feed", "converted_from", "VARCHAR"),
 ]
 
 
