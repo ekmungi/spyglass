@@ -133,7 +133,7 @@ def seed_every_table(engine) -> list[str]:
         for marker in MARKERS:  # the one-time steps that have run
             if not conn.execute(text("SELECT 1 FROM runlog WHERE source = :s"), {"s": marker}).first():
                 conn.execute(insert, {"s": marker, "t": _stamp()})
-        conn.execute(text("INSERT INTO content_fts (body, item_id) VALUES ('x', 1)"))
+        # The stored-text row seeded above is in the search already: the database indexes it itself.
         conn.execute(text("INSERT INTO chat_fts (body, message_id, thread_id) VALUES ('x', 1, 1)"))
     return names
 

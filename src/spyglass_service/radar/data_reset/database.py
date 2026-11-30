@@ -13,6 +13,7 @@ from spyglass_service.radar.data_reset.plan import (
     UPGRADE_DOCUMENT,
 )
 from spyglass_service.radar.models import RadarDoc, dumps, utcnow
+from spyglass_service.search_index import REBUILD_SQL, TABLE as STORED_TEXT_SEARCH, is_external
 
 
 def empty_database(engine: Engine, scope: str) -> None:
@@ -30,7 +31,14 @@ def empty_database(engine: Engine, scope: str) -> None:
     kept_documents = ID_DOCUMENTS + (() if scope == "everything" else (ENGINES_DOCUMENT,))
     # The names come from the lists in plan.py, never from a request, so they are quoted and joined.
     with engine.begin() as conn:
+        # The search over stored text reads its text from the `content` table and is emptied with
+        # it, row by row, by the rules inside the database. Emptying it here as well would remove
+        # each entry twice, which damages the index. A database still in the earlier form has its
+        # search emptied here, as before.
+        stored_text_follows = is_external(conn)
         for name in SEARCH_INDEXES:
+            if name == STORED_TEXT_SEARCH and stored_text_follows:
+                continue
             conn.execute(text(f'DELETE FROM "{name}"'))
         for name in tables:
             if name == "runlog":
@@ -43,3 +51,6 @@ def empty_database(engine: Engine, scope: str) -> None:
         conn.execute(RadarDoc.__table__.insert().values(
             key=UPGRADE_DOCUMENT, body=dumps({"new_folder": True, "ran_at": utcnow().isoformat()}),
             updated_at=utcnow()))
+        if stored_text_follows:
+            # Built anew from the now empty table, so the index is certain to hold nothing.
+            conn.execute(text(REBUILD_SQL))

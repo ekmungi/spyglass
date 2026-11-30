@@ -7,6 +7,8 @@ from pathlib import Path
 from sqlalchemy import Engine, event, text
 from sqlmodel import Session, SQLModel, create_engine
 
+from spyglass_service.search_index import create_search_index
+
 logger = logging.getLogger(__name__)
 
 # Columns added after the first schema shipped: (table, column, SQL type + default).
@@ -135,11 +137,12 @@ def _create_fts(engine: Engine) -> None:
 
     chat_fts is deliberately its own table rather than a reuse of content_fts: that index is
     keyed by item_id and its search joins to Card/Item, and a chat message is neither.
+
+    The index over stored full text reads its text from the `content` table and keeps none of
+    its own (see search_index.py); a database of the earlier form is changed at a service start.
     """
     with Session(engine) as session:
-        session.exec(
-            text("CREATE VIRTUAL TABLE IF NOT EXISTS content_fts USING fts5(body, item_id UNINDEXED)")
-        )
+        create_search_index(session.connection())
         session.exec(
             text(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS chat_fts USING "

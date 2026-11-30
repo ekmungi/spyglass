@@ -10,6 +10,7 @@ from sqlalchemy import Engine, text
 from sqlmodel import Session, select
 
 from spyglass_service.models import Content
+from spyglass_service.search_index import is_external
 
 
 def _sanitize(text_value: str | None) -> str | None:
@@ -76,26 +77,31 @@ def store_fulltext(
         row.error_class = error_class
         row.fetched_at = datetime.now(UTC)
         session.add(row)
-        # Keep the FTS index in sync: drop the old body, index the new one (if any).
+        # The search index is kept in step by rules inside the database. Only a database whose
+        # index is still in the earlier form (its one-time change has not succeeded yet) is
+        # updated from here: drop the old body, index the new one (if any).
         conn = session.connection()
-        conn.execute(text("DELETE FROM content_fts WHERE item_id = :iid"), {"iid": item_id})
-        if markdown:
-            conn.execute(
-                text("INSERT INTO content_fts (body, item_id) VALUES (:body, :iid)"),
-                {"body": markdown, "iid": item_id},
-            )
+        if not is_external(conn):
+            conn.execute(text("DELETE FROM content_fts WHERE item_id = :iid"), {"iid": item_id})
+            if markdown:
+                conn.execute(
+                    text("INSERT INTO content_fts (body, item_id) VALUES (:body, :iid)"),
+                    {"body": markdown, "iid": item_id},
+                )
         session.commit()
 
 
 def delete_content(engine: Engine, item_id: int) -> None:
     """Hard-delete an item's stored full text and its FTS index entry.
 
-    Removes the content_fts row first (virtual table), then the Content row.
+    Removing the Content row removes its index entry too, by a rule inside the database. Only a
+    database whose index is still in the earlier form has its content_fts row removed from here.
     Idempotent: a no-op when nothing is stored for this item.
     """
     with Session(engine) as session:
         conn = session.connection()
-        conn.execute(text("DELETE FROM content_fts WHERE item_id = :iid"), {"iid": item_id})
+        if not is_external(conn):
+            conn.execute(text("DELETE FROM content_fts WHERE item_id = :iid"), {"iid": item_id})
         row = session.exec(select(Content).where(Content.item_id == item_id)).first()
         if row is not None:
             session.delete(row)

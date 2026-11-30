@@ -79,6 +79,9 @@ from spyglass_service.rebucket import (
 )
 from spyglass_service.recategorize import is_recategorize_running, run_recategorize
 from spyglass_service.refresh import is_stale, run_refresh
+from spyglass_service.search_index import FAILED as SEARCH_CHANGE_FAILED
+from spyglass_service.search_index import MIGRATED as SEARCH_CHANGED
+from spyglass_service.search_index import compact_database, migrate_search_index
 from spyglass_service.security_headers import SecurityHeaders
 from spyglass_service.single_writer import SingleWriter
 from spyglass_service.startup_gate import StartupGate, guard_writes, refused_write_response
@@ -427,6 +430,14 @@ def create_app(
         if first_start or start_copy_is_due(settings.backups_dir):
             with timer.step("writing a safety copy"):
                 _backup_now()
+        # One-time: a search index that still keeps its own copy of every article text is
+        # rebuilt to read the text from where it is stored anyway. After the safety copy, which
+        # therefore holds the database as it was; the freed space then goes back to the disk.
+        with timer.step("storing each article text once"):
+            search_change = migrate_search_index(engine)
+        if search_change == SEARCH_CHANGED:
+            with timer.step("giving free space back to the disk"):
+                compact_database(settings.db_path)
         # One-time: an existing folder keeps what the built-in searches used to give it (the
         # old profile when none is stored, the two sources, a subject for each topic). It
         # runs before the scheduler starts, and it is one transaction, so a failure leaves
@@ -473,8 +484,11 @@ def create_app(
                 fetch_worker.start()
             if radar and settings.radar_scheduler:
                 app.state.radar_scheduler = _start_radar_scheduler()
-        # From now on a start of this version on this folder is a normal start.
-        record_ready_version(settings.data_dir, __version__)
+        # From now on a start of this version on this folder is a normal start. Not when the
+        # change of the search index failed: the next start then tries it again as a first
+        # start, behind the starting page and after a safety copy.
+        if search_change != SEARCH_CHANGE_FAILED:
+            record_ready_version(settings.data_dir, __version__)
         gate.phase = Phase.READY
         timer.mark("first start ready" if first_start else "ready")
         # The stored vectors are loaded by whoever needs them first. Asking here, after the
