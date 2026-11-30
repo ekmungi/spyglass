@@ -10,7 +10,9 @@
 # Proof of origin: every outside step is named by its full commit, because a version tag can be
 # moved to other code. Each job attests the files it builds (a statement signed through GitHub
 # that names the file's fingerprint, this repository, the commit and this workflow), and the
-# release carries SHA256SUMS.txt with the fingerprint of each of its files.
+# release carries SHA256SUMS.txt with the fingerprint of each of its files. A test tag attests its
+# files too, on purpose: that is how the attestation steps are tried before a real release. An
+# attestation is a public record that a file was built here; it publishes no file and no release.
 name: Release plugin
 
 on:
