@@ -62,6 +62,16 @@ listed in [Privacy and safety](#privacy-and-safety).
   change how a story is judged, because every story is judged against all your areas. Hacker News and
   community papers are general outlets. A box, **Sent by you**, shows the Slack channel, the Raindrop
   bookmarks and the Gmail label.
+- **Repairing a failing source.** Open a source's row to see its address and change it. **Test now** reads
+  any source once, built-ins included, and the row then shows the newer of the last collection and the
+  test, with one plain reason when it fails and when it last worked. While a source fails, **Try fixes**
+  runs the fixes that fit the reason within a minute: it reads again with a longer wait, looks for the
+  site's feed when the address moved or was refused, or offers to follow the page as a page source. A
+  found address is used only when you press **Use this address**. A changed address is read before it is
+  saved (**Test and save**) and must read as the same type of source. A built-in whose address you change
+  becomes an ordinary feed or page source: a warning first says that its community votes stop and that
+  its stories so far no longer count under it, and you can add the built-in back from **Add source**.
+  **Ask the assistant** opens the Following assistant with the source's number and reason.
 - **Names and searches, the earlier way.** A closed box on the Following page, shown only for a data
   folder that already has watch names or followed subjects, holds the watch list and the subjects
   you follow, as before. New data folders have none, and set-up and the assistants never create any; a
