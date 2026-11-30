@@ -14,6 +14,7 @@ import { clearLoadCache } from '../sources/useLoad'
 import FollowingPage from '../FollowingPage'
 import { webLink } from './webLink'
 import { aSource, aView } from './testKit'
+import { cleanSource } from './types'
 
 const api = vi.hoisted(() => ({
   loadFollowing: vi.fn(),
@@ -55,7 +56,7 @@ beforeEach(() => {
   api.loadFollowing.mockResolvedValue(aView())
   api.loadSources.mockResolvedValue({ feeds: [], collectors: [] })
   api.loadStatus.mockResolvedValue(idle)
-  api.testSource.mockResolvedValue({ works: true, items: 12, newest_at: new Date().toISOString(), reason: null, suggested_kind: null })
+  api.testSource.mockResolvedValue({ test: { works: true, items: 12, newest_at: new Date().toISOString(), reason: null, reason_code: null, suggested_kind: null }, source: cleanSource({}) })
   watchApi.getWatch.mockResolvedValue(register())
   watchApi.getTracks.mockResolvedValue([])
 })
@@ -342,7 +343,7 @@ describe('a source row that opens in place', () => {
   })
 
   it('says why a test failed, in the words of the service', async () => {
-    api.testSource.mockResolvedValue({ works: false, items: null, newest_at: null, reason: 'The feed returned HTTP 404.', suggested_kind: null })
+    api.testSource.mockResolvedValue({ test: { works: false, items: null, newest_at: null, reason: 'The feed returned HTTP 404.', reason_code: null, suggested_kind: null }, source: cleanSource({}) })
     await renderPage()
     const opened = details('Clinical AI Review')
     fireEvent.click(within(opened).getByRole('button', { name: 'Test now' }))

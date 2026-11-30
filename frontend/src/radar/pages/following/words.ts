@@ -1,7 +1,7 @@
 // The sentences of the Following page: the state of a source and its counts, the one line of counts under
 // the title, and the confirmation that names what removing an area affects. Plain complete sentences.
 import { relativeTime } from '../../lib/format'
-import type { FollowingArea, FollowingSource, FollowingView, SourceTest } from './types'
+import type { FollowingArea, FollowingSource, FollowingView, ReasonCode, SourceTest } from './types'
 
 /** "1 story" or "12 stories": the number with its noun in the right form. */
 export function plural(count: number, one: string, many: string): string {
@@ -56,9 +56,27 @@ export function removeAreaSentence(area: FollowingArea): string {
   return `Removing ${area.label} also ${[removes, takesOff].filter(Boolean).join(' and ')}.${tail}`
 }
 
-/** What a test of a source says, in one sentence for the row: what it found, or the service's own reason. */
+/** The plain phrase of each shared reason, as the service says it after "could not be read: ". */
+export const REASON_PHRASES: Record<ReasonCode, string> = {
+  no_answer: 'the site did not answer',
+  site_error: 'the site reported an error',
+  not_found: 'the address was not found',
+  refused: 'the site refused access',
+  certificate: "the site's security certificate could not be checked",
+  not_a_feed: 'the page did not hold a readable feed',
+  other: 'something went wrong while reading it',
+}
+
+/**
+ * What a test of a source says, in one sentence for the row: what it found, or why not. The shared reason gives
+ * the phrase the row's state uses; for "other", or without a reason word, the service's own sentence is kept.
+ */
 export function testLine(result: SourceTest): { text: string; ok: boolean } {
-  if (!result.works) return { text: result.reason ? `Does not work: ${result.reason}` : 'Does not work.', ok: false }
+  if (!result.works) {
+    const code = result.reason_code
+    if (code && code !== 'other') return { text: `Does not work: ${REASON_PHRASES[code]}.`, ok: false }
+    return { text: result.reason ? `Does not work: ${result.reason}` : 'Does not work.', ok: false }
+  }
   const items = result.items === null ? '' : `: ${plural(result.items, 'item', 'items')}`
   const newest = result.newest_at ? `${items ? ', the' : ': the'} newest ${relativeTime(result.newest_at)}` : ''
   return { text: `Works${items}${newest}.`, ok: true }

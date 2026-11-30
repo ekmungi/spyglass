@@ -73,11 +73,24 @@ export function messageForStatus(status: number): string {
   return `The request failed (status ${status}).`
 }
 
-/** Build the ApiError for a non-OK response; a 4xx detail is shown to the reader, a 5xx detail is kept aside. */
+/** The longest 503 detail shown as it is: a sentence written for the reader is short. */
+const MAX_SENTENCE = 300
+
+/** True for a detail written as a sentence for the reader: one line, a capital first and a full stop last. */
+function isSentence(detail: string): boolean {
+  return detail.length <= MAX_SENTENCE && !/[\r\n]/.test(detail) && /^[A-Z]/.test(detail) && detail.endsWith('.')
+}
+
+/**
+ * Build the ApiError for a non-OK response; a 4xx detail is shown to the reader, a 5xx detail is kept aside. A 503
+ * whose detail is a sentence shows it, so a refusal such as "Spyglass is still starting. Try again in a moment."
+ * reaches the reader as written.
+ */
 export function httpError(status: number, body: unknown, path: string): ApiError {
   const detail = extractDetail(body)
-  const useDetail = detail !== null && status >= 400 && status < 500 && status !== 401 && status !== 403
-  return new ApiError(useDetail ? detail : messageForStatus(status), { status, kind: 'http', path, detail })
+  const refusal = detail !== null && status >= 400 && status < 500 && status !== 401 && status !== 403
+  const useDetail = refusal || (detail !== null && status === 503 && isSentence(detail))
+  return new ApiError(useDetail && detail !== null ? detail : messageForStatus(status), { status, kind: 'http', path, detail })
 }
 
 /** Build the ApiError for a request that never got a response (service down, offline) or was aborted. */

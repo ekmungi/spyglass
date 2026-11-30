@@ -1,8 +1,8 @@
 // Tests for the sentences of the Following page: the state of a source, its two counts, the line of
 // counts under the title and the confirmation that names what removing an area affects.
 import { describe, expect, it } from 'vitest'
-import { countsLine, pageCounts, plural, removeAreaSentence, sourceSentence, stateLabel } from './words'
-import { cleanArea, cleanFollowing, cleanSource } from './types'
+import { countsLine, pageCounts, plural, removeAreaSentence, sourceSentence, stateLabel, testLine } from './words'
+import { cleanArea, cleanFollowing, cleanSource, cleanTest } from './types'
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString()
 const source = (over: Record<string, unknown> = {}) => cleanSource({ id: 1, name: 'Clinical AI Review', state: 'working', stories_30d: 9, in_brief_30d: 3, newest_at: hoursAgo(3), ...over })
@@ -83,5 +83,16 @@ describe('removeAreaSentence', () => {
 
   it('stays short for an area with nothing in it', () => {
     expect(removeAreaSentence(cleanArea({ key: 'x', label: 'Empty' }))).toBe('Removing Empty removes only the area. It has no details and no sources.')
+  })
+})
+
+describe('testLine', () => {
+  it('says a failed test with the shared reason, as the row does', () => {
+    expect(testLine(cleanTest({ works: false, reason: 'The service could not be read: the site did not answer.', reason_code: 'no_answer' }))).toEqual({ text: 'Does not work: the site did not answer.', ok: false })
+  })
+
+  it("keeps the service's own sentence when the reason is other or not given", () => {
+    expect(testLine(cleanTest({ works: false, reason: 'Links to this computer or a private network are not accepted.', reason_code: 'other' })).text).toBe('Does not work: Links to this computer or a private network are not accepted.')
+    expect(testLine(cleanTest({ works: false, reason: 'The feed returned HTTP 404.' })).text).toBe('Does not work: The feed returned HTTP 404.')
   })
 })

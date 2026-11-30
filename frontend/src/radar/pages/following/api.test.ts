@@ -2,8 +2,9 @@
 // documents, reads the reply defensively, and turns a refusal into the service's own sentence.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setFetchForTesting } from '../../api/transport'
-import { addArea, addBuiltinSource, addSource, loadFollowing, patchSource, removeArea, removeSource, renameSource, setAreaDetails, setSourceEnabled, testSource, updateArea } from './api'
-import { cleanFollowing, cleanSource, cleanTest } from './types'
+import { addArea, addBuiltinSource, addSource, changeAddress, followAsPage, loadFollowing, patchSource, removeArea, removeSource, renameSource, setAreaDetails, setSourceEnabled, storiesTotal, testSource, tryFixes, updateArea } from './api'
+import { cleanFix, cleanFollowing, cleanSource, cleanTest } from './types'
+import { replaceSourceIn } from './useFollowingChanges'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -73,10 +74,50 @@ describe('the addresses of the sources', () => {
     expect(source.kind).toBe('voices')
   })
 
-  it('tests a source with POST /following/sources/{id}/test and reads the answer', async () => {
-    serve(() => json({ works: true, items: 12, newest_at: '2026-11-27T10:00:00+00:00', reason: null, suggested_kind: 'news' }))
-    expect(await testSource(4)).toMatchObject({ works: true, items: 12, suggested_kind: 'news' })
+  it('tests a source with POST /following/sources/{id}/test and reads the answer and the refreshed row', async () => {
+    serve(() => json({ works: true, items: 12, newest_at: '2026-11-27T10:00:00+00:00', reason: null, reason_code: null, suggested_kind: 'news', source: { id: 4, name: 'S', state: 'working' } }))
+    const { test, source } = await testSource(4)
+    expect(test).toMatchObject({ works: true, items: 12, suggested_kind: 'news', reason_code: null })
+    expect(source).toMatchObject({ id: 4, state: 'working' })
     expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/radar/following/sources/4/test' })
+  })
+
+  it('tries the fixes with POST /following/sources/{id}/fixes and reads the offer', async () => {
+    serve(() => json({ fixed: false, tried: ['find_feed'], offer: { kind: 'address', address: 'https://x.org/rss', items: 9, newest_at: null }, reason_code: 'not_found', message: 'Found a feed.', source: { id: 4, name: 'S', state: 'failing', reason: 'not_found' } }))
+    const { fix, source } = await tryFixes(4)
+    expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/radar/following/sources/4/fixes' })
+    expect(fix).toEqual({ fixed: false, tried: ['find_feed'], offer: { kind: 'address', address: 'https://x.org/rss', items: 9, newest_at: null }, reason_code: 'not_found', message: 'Found a feed.' })
+    expect(source).toMatchObject({ id: 4, reason: 'not_found' })
+  })
+
+  it('changes an address with PUT /following/sources/{id}/address', async () => {
+    serve(() => json({ id: 4, name: 'S', address: 'https://x.org/rss', state: 'working' }))
+    const source = await changeAddress(4, 'https://x.org/rss')
+    expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/radar/following/sources/4/address', body: { address: 'https://x.org/rss' } })
+    expect(source.address).toBe('https://x.org/rss')
+  })
+
+  it('follows a page instead with POST /following/sources/{id}/follow-as-page', async () => {
+    serve(() => json({ source: { id: 9, name: 'S', page: true }, old: { id: 4, name: 'S', enabled: false } }))
+    const answer = await followAsPage(4, 'https://x.org/news/')
+    expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/radar/following/sources/4/follow-as-page', body: { address: 'https://x.org/news/' } })
+    expect(answer.source).toMatchObject({ id: 9, page: true })
+    expect(answer.old).toMatchObject({ id: 4, enabled: false })
+  })
+
+  it('reads the stories over all time with GET /following/sources/{id}/stories-total', async () => {
+    serve(() => json({ count: 446 }))
+    expect(await storiesTotal(4)).toBe(446)
+    expect(calls[0]).toMatchObject({ method: 'GET', url: '/api/radar/following/sources/4/stories-total' })
+    serve(() => json({}))
+    expect(await storiesTotal(4)).toBe(0)
+  })
+
+  it('sends Hacker News search words with the PATCH', async () => {
+    serve(() => json({ id: 2, name: 'Hacker News', builtin: 'hacker_news', search_words: 'imaging' }))
+    const source = await patchSource(2, { search_words: 'imaging' })
+    expect(calls[0]).toMatchObject({ method: 'PATCH', url: '/api/radar/following/sources/2', body: { search_words: 'imaging' } })
+    expect(source.search_words).toBe('imaging')
   })
 
   it('adds, switches, renames and removes a source at the older feed addresses', async () => {
@@ -101,7 +142,24 @@ describe('reading replies defensively', () => {
     expect(cleanFollowing(null)).toEqual({ areas: [], general: [], unassigned: [], earlier: { watch_names: 0, subjects: 0 }, sent_by_you: false })
     const source = cleanSource({ id: 'x', kind: 'blog', state: 'weird', areas: [1, 'a'], in_brief_30d: 'many' })
     expect(source).toMatchObject({ id: 0, kind: null, state: 'working', areas: ['a'], in_brief_30d: null, enabled: true, stories_30d: 0 })
-    expect(cleanTest({ works: 'yes' })).toEqual({ works: false, items: null, newest_at: null, reason: null, suggested_kind: null })
+    expect(cleanTest({ works: 'yes' })).toEqual({ works: false, items: null, newest_at: null, reason: null, reason_code: null, suggested_kind: null })
+    expect(cleanFix({ tried: [1, 'retry'], offer: { kind: 'other' } })).toEqual({ fixed: false, tried: ['retry'], offer: null, reason_code: null, message: '' })
+  })
+
+  it("reads a source's reason, last good read and search words, and only known reasons", () => {
+    expect(cleanSource({ id: 1, name: 'S', reason: 'no_answer', last_good_at: '2026-11-30T10:29:00+00:00', search_words: 'x' })).toMatchObject({ reason: 'no_answer', last_good_at: '2026-11-30T10:29:00+00:00', search_words: 'x' })
+    expect(cleanSource({ id: 1, name: 'S', reason: 'made_up' })).toMatchObject({ reason: null, last_good_at: null, search_words: null })
+  })
+
+  it('replaces one source wherever it is listed, and nothing else', () => {
+    const old = cleanSource({ id: 4, name: 'S', state: 'failing' })
+    const other = cleanSource({ id: 5, name: 'T', state: 'failing' })
+    const view = cleanFollowing({ areas: [{ key: 'a', label: 'A', sources: [old, other] }], general: [old], unassigned: [] })
+    const fresh = cleanSource({ id: 4, name: 'S', state: 'working' })
+    const next = replaceSourceIn(view, fresh)
+    expect(next.areas[0].sources.map((entry) => entry.state)).toEqual(['working', 'failing'])
+    expect(next.general[0].state).toBe('working')
+    expect(view.general[0].state).toBe('failing')
   })
 
   it('keeps a null count as null, so the page can leave it out', () => {

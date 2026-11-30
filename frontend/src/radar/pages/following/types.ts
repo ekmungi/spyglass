@@ -26,8 +26,14 @@ export const KIND_MEANING: Record<SourceKind, string> = {
   voices: 'Experts, practitioners and communities',
 }
 
-/** How a source is doing: `off` is switched off, `failing` failed its last fetch, `quiet` brought nothing for 14 days. */
+/** How a source is doing: `off` is switched off, `failing` failed its last fetch or test, `quiet` brought nothing for 14 days. */
 export type SourceState = 'working' | 'quiet' | 'failing' | 'off'
+
+/** Why a source could not be read: one word from the short set every kind of source shares. */
+export type ReasonCode = 'no_answer' | 'site_error' | 'not_found' | 'refused' | 'certificate' | 'not_a_feed' | 'other'
+
+/** The reason words the service may send, in the order the service lists them. */
+export const REASON_CODES: readonly ReasonCode[] = ['no_answer', 'site_error', 'not_found', 'refused', 'certificate', 'not_a_feed', 'other']
 
 export interface FollowingSource {
   id: number
@@ -48,6 +54,12 @@ export interface FollowingSource {
   stories_30d: number
   /** Stories of the last 30 days that reached a brief; null where the service cannot tell. */
   in_brief_30d: number | null
+  /** Why its newest collection or test failed, or null when it did not fail. */
+  reason: ReasonCode | null
+  /** When it last worked, from a collection or a test (ISO time), or null when it never has. */
+  last_good_at: string | null
+  /** Hacker News's search words (an empty text when none); null for every other source. */
+  search_words: string | null
 }
 
 export interface FollowingArea {
@@ -75,8 +87,27 @@ export interface SourceTest {
   items: number | null
   newest_at: string | null
   reason: string | null
+  /** The shared reason word when it does not work, or null. */
+  reason_code: ReasonCode | null
   /** A kind the service suggests for it, when it can. */
   suggested_kind: SourceKind | null
+}
+
+/** What "Try fixes" found: a different address of the feed, or the page to follow as a page source. */
+export interface FixOffer {
+  kind: 'address' | 'page_source'
+  address: string
+  items: number
+  newest_at: string | null
+}
+
+/** The outcome of "Try fixes": whether the source works again, the steps tried, an offer and a sentence. */
+export interface FixResult {
+  fixed: boolean
+  tried: string[]
+  offer: FixOffer | null
+  reason_code: ReasonCode | null
+  message: string
 }
 
 type Raw = Record<string, unknown>
@@ -94,6 +125,11 @@ export function cleanKind(value: unknown): SourceKind | null {
 }
 
 const STATES: readonly SourceState[] = ['working', 'quiet', 'failing', 'off']
+
+/** A reason word the service sent, or null when it is not one of the shared set. */
+export function cleanReason(value: unknown): ReasonCode | null {
+  return (REASON_CODES as readonly unknown[]).includes(value) ? (value as ReasonCode) : null
+}
 
 /** One source from the service; unknown fields are ignored and missing ones get a plain default. */
 export function cleanSource(raw: unknown): FollowingSource {
@@ -113,6 +149,9 @@ export function cleanSource(raw: unknown): FollowingSource {
     newest_at: orNull(row.newest_at),
     stories_30d: count(row.stories_30d),
     in_brief_30d: maybeCount(row.in_brief_30d),
+    reason: cleanReason(row.reason),
+    last_good_at: orNull(row.last_good_at),
+    search_words: typeof row.search_words === 'string' ? row.search_words : null,
   }
 }
 
@@ -150,6 +189,28 @@ export function cleanTest(raw: unknown): SourceTest {
     items: maybeCount(body.items),
     newest_at: orNull(body.newest_at),
     reason: orNull(body.reason),
+    reason_code: cleanReason(body.reason_code),
     suggested_kind: cleanKind(body.suggested_kind),
+  }
+}
+
+/** The offer of "Try fixes", or null when there is none or it is not one the page knows. */
+function cleanOffer(raw: unknown): FixOffer | null {
+  const body = rec(raw)
+  const kind = body.kind === 'address' || body.kind === 'page_source' ? body.kind : null
+  const address = text(body.address)
+  if (!kind || !address) return null
+  return { kind, address, items: count(body.items), newest_at: orNull(body.newest_at) }
+}
+
+/** The result of "Try fixes" from the service. */
+export function cleanFix(raw: unknown): FixResult {
+  const body = rec(raw)
+  return {
+    fixed: body.fixed === true,
+    tried: strings(body.tried),
+    offer: cleanOffer(body.offer),
+    reason_code: cleanReason(body.reason_code),
+    message: text(body.message),
   }
 }

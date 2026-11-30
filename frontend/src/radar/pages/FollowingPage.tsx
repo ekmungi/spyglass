@@ -5,7 +5,7 @@
 // The page's assistant is the one the service names `sources`; it reloads the page after it changes something.
 import './sources/sources.css'
 import './following/following.css'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { clearResourceCache } from '../hooks/useResource'
 import { Button, EmptyState, IconAdd, SectionRow, Skeleton, toast } from '../ui'
 import { PageTitle } from '../assistant/PageAssistantButton'
@@ -21,7 +21,7 @@ import { SourceDialog, type SourceRequest } from './following/SourceDialogs'
 import type { SourceAction } from './following/SourceRow'
 import type { FollowingArea, FollowingSource, FollowingView } from './following/types'
 import { useDialogRequest } from './following/useDialogRequest'
-import { useFollowingChanges } from './following/useFollowingChanges'
+import { replaceSourceIn, useFollowingChanges } from './following/useFollowingChanges'
 import { pageCounts, plural } from './following/words'
 import { CollectBar } from './sources/CollectBar'
 import { FromYou } from './sources/FromYou'
@@ -49,7 +49,13 @@ export default function FollowingPage() {
   useEffect(() => {
     viewRef.current = view
   })
-  const changes = useFollowingChanges(following.reload, () => viewRef.current?.areas ?? [])
+  // A source the service answered with after a test or a fix replaces its row at once.
+  const { replace: replaceView } = following
+  const replaceSource = useCallback((source: FollowingSource) => {
+    const current = viewRef.current
+    if (current) replaceView(replaceSourceIn(current, source))
+  }, [replaceView])
+  const changes = useFollowingChanges(following.reload, () => viewRef.current?.areas ?? [], replaceSource)
   const { takeFocusArea } = changes
   // Set when a dialog changed something: the control it was opened from may be gone once the page has loaded.
   const checkFocus = useRef(false)

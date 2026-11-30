@@ -3,7 +3,7 @@
 // Sources page used. Every failure is an ApiError whose message is a plain sentence.
 import { request } from '../../api/client'
 import { requestJson } from '../sources/http'
-import { cleanArea, cleanFollowing, cleanSource, cleanTest, type FollowingArea, type FollowingSource, type FollowingView, type SourceKind, type SourceTest } from './types'
+import { cleanArea, cleanFix, cleanFollowing, cleanSource, cleanTest, type FixResult, type FollowingArea, type FollowingSource, type FollowingView, type SourceKind, type SourceTest } from './types'
 
 export { captureLink, discoverFeeds, loadSources, loadStatus, startCollect, type FeedCandidate, type PageOffer, type SourcesView, type StatusView } from '../sources/api'
 
@@ -44,16 +44,42 @@ export interface SourcePatch {
   areas?: string[]
   general?: boolean
   kind?: SourceKind | null
+  /** Hacker News only: the search it runs besides the front page (an empty text clears it). */
+  search_words?: string
 }
 
-/** Change what a source is for (areas or general) and/or its kind. */
+/** Change what a source is for (areas or general), its kind, and Hacker News's search words. */
 export async function patchSource(id: number, patch: SourcePatch): Promise<FollowingSource> {
   return cleanSource(await request<unknown>('PATCH', `/following/sources/${id}`, patch))
 }
 
-/** Test one stored source now: the service reads it once and answers what it found (no body is sent). */
-export async function testSource(id: number): Promise<SourceTest> {
-  return cleanTest(await request<unknown>('POST', `/following/sources/${id}/test`))
+/** Test one stored source now: the service reads it once and answers what it found and the row as it now is. */
+export async function testSource(id: number): Promise<{ test: SourceTest; source: FollowingSource }> {
+  const body = await request<Record<string, unknown> | null>('POST', `/following/sources/${id}/test`)
+  return { test: cleanTest(body), source: cleanSource(body?.source) }
+}
+
+/** Run the fixes that fit why a source fails (at most a minute); answers what was tried and the row as it now is. */
+export async function tryFixes(id: number): Promise<{ fix: FixResult; source: FollowingSource }> {
+  const body = await request<Record<string, unknown> | null>('POST', `/following/sources/${id}/fixes`)
+  return { fix: cleanFix(body), source: cleanSource(body?.source) }
+}
+
+/** Read a new address and save it when it reads as the same type of source; a 422 answer says in a sentence why not. */
+export async function changeAddress(id: number, address: string): Promise<FollowingSource> {
+  return cleanSource(await request<unknown>('PUT', `/following/sources/${id}/address`, { address }))
+}
+
+/** Follow a failing feed's page as a new page source and switch the feed off; answers both rows. */
+export async function followAsPage(id: number, address: string): Promise<{ source: FollowingSource; old: FollowingSource }> {
+  const body = await request<Record<string, unknown> | null>('POST', `/following/sources/${id}/follow-as-page`, { address })
+  return { source: cleanSource(body?.source), old: cleanSource(body?.old) }
+}
+
+/** Every story a source has brought over all time (counted once, for the warning before a built-in's address changes). */
+export async function storiesTotal(id: number): Promise<number> {
+  const body = await request<{ count?: unknown } | null>('GET', `/following/sources/${id}/stories-total`)
+  return typeof body?.count === 'number' && Number.isFinite(body.count) ? body.count : 0
 }
 
 export interface NewSource {

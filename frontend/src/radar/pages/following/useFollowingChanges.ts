@@ -7,9 +7,15 @@ import { useCallback, useRef, useState } from 'react'
 import { errorMessage } from '../../api/errors'
 import { clearResourceCache } from '../../hooks/useResource'
 import { toast } from '../../ui'
-import { setSourceEnabled, testSource, updateArea } from './api'
-import type { FollowingArea, FollowingSource } from './types'
+import { setSourceEnabled, testSource, tryFixes, updateArea } from './api'
+import type { FixResult, FollowingArea, FollowingSource, FollowingView } from './types'
 import { testLine } from './words'
+
+/** The page's content with one source replaced wherever it is listed; nothing else changes. */
+export function replaceSourceIn(view: FollowingView, source: FollowingSource): FollowingView {
+  const swap = (list: FollowingSource[]) => list.map((entry) => (entry.id === source.id ? source : entry))
+  return { ...view, areas: view.areas.map((area) => ({ ...area, sources: swap(area.sources) })), general: swap(view.general), unassigned: swap(view.unassigned) }
+}
 
 /** What a source's row says about its last test: still running, or what it found. */
 export interface TestNote {
@@ -18,10 +24,15 @@ export interface TestNote {
   testing: boolean
 }
 
-/** The changes, with the per-row busy markers, the notes of tests, and what to focus after a move. */
-export function useFollowingChanges(reload: () => void, getAreas: () => readonly FollowingArea[]) {
+/**
+ * The changes, with the per-row busy markers, the notes of tests, what the fixes found, and what to focus after a
+ * move. `replaceSource` puts a source the service answered with into the page at once, so a test or a fix that
+ * worked clears "Failing" without waiting for the page to load again.
+ */
+export function useFollowingChanges(reload: () => void, getAreas: () => readonly FollowingArea[], replaceSource?: (source: FollowingSource) => void) {
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set())
   const [notes, setNotes] = useState<Readonly<Record<number, TestNote>>>({})
+  const [fixes, setFixes] = useState<Readonly<Record<number, FixResult>>>({})
   // The guards are refs, which change at once, so a double press cannot slip past before the next render.
   const working = useRef(new Set<number>())
   const moving = useRef(false)
@@ -58,13 +69,38 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
     setNotes((current) => ({ ...current, [source.id]: { text: 'Testing the source…', ok: true, testing: true } }))
     mark(source.id, true)
     try {
-      const line = testLine(await testSource(source.id))
-      setNotes((current) => ({ ...current, [source.id]: { ...line, testing: false } }))
+      const { test: result, source: fresh } = await testSource(source.id)
+      setNotes((current) => ({ ...current, [source.id]: { ...testLine(result), testing: false } }))
+      setFixes((current) => withoutKey(current, source.id))
+      if (fresh.id === source.id) replaceSource?.(fresh)
     } catch (cause) {
       setNotes((current) => ({ ...current, [source.id]: { text: errorMessage(cause), ok: false, testing: false } }))
     } finally {
       mark(source.id, false)
     }
+  }
+
+  /** Run the fixes that fit why a source fails and say in its row what was tried and found. */
+  const fix = async (source: { id: number }) => {
+    if (working.current.has(source.id)) return
+    setNotes((current) => ({ ...current, [source.id]: { text: 'Trying fixes… this can take up to a minute.', ok: true, testing: true } }))
+    mark(source.id, true)
+    try {
+      const { fix: result, source: fresh } = await tryFixes(source.id)
+      setNotes((current) => ({ ...current, [source.id]: { text: result.message, ok: result.fixed, testing: false } }))
+      setFixes((current) => ({ ...current, [source.id]: result }))
+      if (fresh.id === source.id) replaceSource?.(fresh)
+    } catch (cause) {
+      setNotes((current) => ({ ...current, [source.id]: { text: errorMessage(cause), ok: false, testing: false } }))
+    } finally {
+      mark(source.id, false)
+    }
+  }
+
+  /** Forget a source's note and fix result, once a new address was saved or followed instead. */
+  const clear = (id: number) => {
+    setNotes((current) => withoutKey(current, id))
+    setFixes((current) => withoutKey(current, id))
   }
 
   /** Move an area one place up or down from where it stands now. Focus goes back to its menu button once the page has loaded. */
@@ -91,6 +127,7 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
   return {
     busy,
     notes,
+    fixes,
     announcement,
     /**
      * The name of the area that was just moved, once, so the page can give focus back to its menu button after it
@@ -104,8 +141,19 @@ export function useFollowingChanges(reload: () => void, getAreas: () => readonly
     },
     /** Switch a source on or off. */
     toggle: (source: FollowingSource, enabled: boolean) => forSource(source.id, () => setSourceEnabled(source.id, enabled)),
-    /** Make a source serve every area. */
+    /** Test a source now. */
     test,
+    /** Try the fixes for a failing source. */
+    fix,
+    clear,
     move,
   }
+}
+
+/** A record without one key (a new object; the old one is left as it was). */
+function withoutKey<T>(record: Readonly<Record<number, T>>, id: number): Readonly<Record<number, T>> {
+  if (!(id in record)) return record
+  const next = { ...record }
+  delete next[id]
+  return next
 }
