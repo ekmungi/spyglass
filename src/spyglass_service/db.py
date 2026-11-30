@@ -2,6 +2,7 @@
 
 import logging
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 
 from sqlalchemy import Engine, event, text
@@ -84,11 +85,17 @@ _ADDED_COLUMNS = [
 ]
 
 
-def create_db_engine(db_path: Path) -> Engine:
+def create_db_engine(db_path: Path, *,
+                     may_set_journal: Callable[[], bool] | None = None) -> Engine:
     """Create the SQLite engine for the given file, creating parent dirs as needed.
 
     WAL mode allows the service (single writer) and an occasional CLI reader to
     coexist; busy_timeout makes readers wait instead of erroring.
+
+    Switching a database to WAL mode rewrites the first page of its file. A database that is in
+    WAL mode already is therefore left alone, and `may_set_journal` (asked at every new
+    connection; None means always) lets the service hold the switch back while the file has not
+    passed its damage check. A restored safety copy is the usual database that is not in WAL mode.
     """
     db_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
@@ -98,12 +105,25 @@ def create_db_engine(db_path: Path) -> Engine:
     @event.listens_for(engine, "connect")
     def _set_pragmas(dbapi_connection, _record) -> None:
         cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA journal_mode=WAL")
+        mode = cursor.execute("PRAGMA journal_mode").fetchone()
+        in_wal = mode is not None and str(mode[0]).lower() == "wal"
+        if not in_wal and (may_set_journal is None or may_set_journal()):
+            cursor.execute("PRAGMA journal_mode=WAL")
         cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
     return engine
+
+
+def ensure_wal(engine: Engine) -> None:
+    """Switch the database to WAL mode now, if it is not in it (see create_db_engine).
+
+    Called once the damage check has passed: connections that were opened during the check did
+    not switch, and a pool that keeps reusing them would otherwise never do it.
+    """
+    with engine.connect() as conn:
+        conn.exec_driver_sql("PRAGMA journal_mode=WAL").fetchall()
 
 
 def init_db(engine: Engine) -> None:

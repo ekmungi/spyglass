@@ -8,6 +8,11 @@ remember to update the search.
 
 `migrate_search_index` changes a database of the earlier form once; `compact_database` then
 hands the freed space back to the disk.
+
+Two things a writer must never do, because either leaves an index that disagrees with the texts:
+write to the search table itself, and replace a row of `content` in one statement (`INSERT OR
+REPLACE`, an upsert), which removes the old row without running the rule for a removed text.
+Change the row, or delete it and insert it, as `content_store` does.
 """
 
 import logging
@@ -73,12 +78,32 @@ def create_search_index(conn: Connection) -> None:
     """Create the search table and its rules in a new database; leave an existing table alone.
 
     A database of the earlier form keeps its table here (the rules would not fit it); it is
-    changed by `migrate_search_index`, after a safety copy has been written.
+    changed by `migrate_search_index`, after a safety copy has been written. When the table is
+    created beside texts that are stored already (a search table that was lost), the index is
+    built from them at once: an index without their entries would break at their next change.
     """
+    existed = _definition(lambda sql: conn.execute(text(sql))) is not None
     conn.execute(text(CREATE_SQL))
     if is_external(conn):
         for trigger in TRIGGER_SQL:
             conn.execute(text(trigger))
+        if not existed and conn.execute(text("SELECT 1 FROM content LIMIT 1")).first():
+            conn.execute(text(REBUILD_SQL))
+
+
+def needs_change(engine: Engine) -> bool:
+    """True when the database holds a search table of the earlier form."""
+    db_path = engine.url.database
+    if not db_path or not Path(db_path).exists():
+        return False
+    conn = sqlite3.connect(db_path, timeout=30)
+    try:
+        definition = _definition(conn.execute)
+        return definition is not None and _EXTERNAL_MARK not in definition
+    except sqlite3.Error:
+        return False
+    finally:
+        conn.close()
 
 
 def migrate_search_index(engine: Engine) -> str:

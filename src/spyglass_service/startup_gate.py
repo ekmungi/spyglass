@@ -17,7 +17,13 @@ from sqlalchemy.exc import OperationalError
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from spyglass_service.startup_state import RETRY_AFTER_S, STILL_STARTING, Phase, StartupState
+from spyglass_service.startup_state import (
+    DAMAGED_NOTICE,
+    RETRY_AFTER_S,
+    STILL_STARTING,
+    Phase,
+    StartupState,
+)
 
 # Requests that only read. Everything else may change something.
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -147,16 +153,23 @@ def still_starting_response() -> JSONResponse:
 def refused_write_response(state: StartupState, exc: OperationalError) -> JSONResponse | None:
     """The plain notice for a write the database refused because of this start; None otherwise.
 
-    None means the failure has another cause (a database file that is read-only on disk, a full
-    disk), which the caller must not hide behind "still starting".
+    After a failed damage check the database stays read-only, and a write gets the sentence the
+    damaged state has always answered with. None means the failure has another cause (a database
+    file that is read-only on disk, a full disk), which the caller must not hide behind "still
+    starting".
     """
-    if _READ_ONLY_ERROR in str(exc) and state.refused_write_is_startup():
+    if _READ_ONLY_ERROR not in str(exc):
+        return None
+    if state.phase is Phase.DAMAGED:
+        return JSONResponse(status_code=409, content={"detail": DAMAGED_NOTICE})
+    if state.refused_write_is_startup():
         return still_starting_response()
     return None
 
 
 def guard_writes(engine: Engine, state: StartupState) -> None:
-    """Make every connection read-only while the database is still being checked for damage.
+    """Make every connection read-only while the database is being checked for damage, and for
+    good once that check has failed.
 
     SQLite's own switch (`PRAGMA query_only`) refuses every write on a connection. The switch is
     set when a connection is handed out, and only when its present setting differs from what the
@@ -209,6 +222,6 @@ class StartupGate:
             if method in ("GET", "HEAD") and not path.startswith(_DATA_PREFIXES):
                 return HTMLResponse(starting_page(state), headers={"Cache-Control": "no-store"})
             return still_starting_response()
-        if state.read_only and method not in _SAFE_METHODS:
+        if state.phase is Phase.CHECKING and method not in _SAFE_METHODS:
             return still_starting_response()
         return None

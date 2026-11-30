@@ -9,7 +9,6 @@ from typing import Any
 
 from fastmcp import FastMCP
 from sqlalchemy import Engine
-from sqlalchemy.exc import DatabaseError
 from sqlmodel import Session, select
 
 from spyglass_service import documents
@@ -87,8 +86,9 @@ class ServiceState:
         The first call builds the real FastEmbed-backed index when none was handed in, and loads
         the stored vectors from the database; the service start no longer does that before its
         port answers. Parts that ask at the same moment wait for the one load. A load that fails
-        (a damaged database, tables that do not exist yet) is logged once, the index is returned
-        without the stored vectors, and the next call tries again.
+        (a damaged database, tables that do not exist yet, a stored vector of the wrong length)
+        is logged once, the index is returned without the stored vectors, and the next call
+        tries again.
 
         Tests inject a fake index or patch `fastembed_embedder`, so the real model is never
         built unless production embedding actually runs.
@@ -108,7 +108,7 @@ class ServiceState:
                 try:
                     self.index.load_from_db(self.engine)
                     self._index_loaded = True
-                except DatabaseError:
+                except Exception:  # noqa: BLE001 -- whoever asks must still get an index
                     if not self._index_load_failed:
                         logger.warning("The stored search vectors could not be loaded; "
                                        "the next use tries again", exc_info=True)

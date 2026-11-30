@@ -42,7 +42,13 @@ from spyglass_service.desktop.datadir import (
     record_ready_version,
 )
 from spyglass_service.desktop.platform_base import DesktopPlatform
-from spyglass_service.db import backfill_rss_feed_urls, check_db_integrity, create_db_engine, init_db
+from spyglass_service.db import (
+    backfill_rss_feed_urls,
+    check_db_integrity,
+    create_db_engine,
+    ensure_wal,
+    init_db,
+)
 from spyglass_service.documents import set_yt_transcribe_cmd
 from spyglass_service.yt_discovery import discover_yt_transcribe
 from spyglass_service.extension_copy import sync_extension_copy
@@ -82,6 +88,7 @@ from spyglass_service.refresh import is_stale, run_refresh
 from spyglass_service.search_index import FAILED as SEARCH_CHANGE_FAILED
 from spyglass_service.search_index import MIGRATED as SEARCH_CHANGED
 from spyglass_service.search_index import compact_database, migrate_search_index
+from spyglass_service.search_index import needs_change as search_needs_change
 from spyglass_service.security_headers import SecurityHeaders
 from spyglass_service.single_writer import SingleWriter
 from spyglass_service.startup_gate import StartupGate, guard_writes, refused_write_response
@@ -188,10 +195,11 @@ def create_app(
     set_yt_transcribe_cmd(settings.yt_transcribe_cmd or discover_yt_transcribe(settings.vault_path))
     # Engine and shared state are created eagerly so the MCP server can bind to
     # them at construction time; the schema is created during startup.
-    engine = create_db_engine(settings.db_path)
-    state = ServiceState(settings=settings, engine=engine, index=index)
     # Where this start stands; the requests and the database connections read it.
     gate = StartupState()
+    # A connection leaves the file as it is while the file may not be written (see the engine).
+    engine = create_db_engine(settings.db_path, may_set_journal=lambda: not gate.read_only)
+    state = ServiceState(settings=settings, engine=engine, index=index)
     guard_writes(engine, gate)
     # Measures the start-up steps and writes one log line for each.
     timer = StartupTimer()
@@ -293,19 +301,20 @@ def create_app(
         _recat_tasks.add(task)
         task.add_done_callback(_recat_tasks.discard)
 
-    def _backup_now() -> None:
+    def _backup_now() -> bool:
         """Snapshot the DB into the rotating backups dir; never breaks the caller.
 
-        A backup failure is recorded as a RunLog row -- visible in the Activity feed
-        -- instead of raised, so a bad backup can never take down startup or a
-        refresh. The DB has no other safety net (see the corruption incident).
+        Returns True when a snapshot was written. A backup failure is recorded as a RunLog
+        row -- visible in the Activity feed -- instead of raised, so a bad backup can never
+        take down startup or a refresh. The DB has no other safety net (see the corruption
+        incident).
         """
         try:
-            backup_db(
+            return backup_db(
                 settings.db_path,
                 backups_dir=settings.backups_dir,
                 keep=settings.backup_keep,
-            )
+            ) is not None
         except Exception as exc:  # a skipped snapshot (BackupSkipped) is logged, not an error
             skipped = isinstance(exc, BackupSkipped)
             with Session(engine) as session:
@@ -318,6 +327,7 @@ def create_app(
                     )
                 )
                 session.commit()
+            return False
 
     async def _run_backup() -> None:
         """Take a snapshot off the event loop (the blocking VACUUM INTO runs in the threadpool)."""
@@ -356,7 +366,10 @@ def create_app(
         Read from the folder's marker file and from the presence of the database file, never from
         inside the database, which has not been checked for damage at this point.
         """
-        return not settings.db_path.exists() or ready_version(settings.data_dir) != __version__
+        database = settings.db_path
+        if not database.exists() or database.stat().st_size == 0:
+            return True  # nothing to read yet, whatever the folder's note says
+        return ready_version(settings.data_dir) != __version__
 
     def _on_loop(loop: asyncio.AbstractEventLoop, call: Callable[[], None]) -> None:
         """Run `call` on the event loop's own thread, where alone an asyncio task can be made."""
@@ -396,6 +409,8 @@ def create_app(
             # A normal start showed its pages before this point; from here they may also write.
             gate.allow_writes()
             timer.mark("writes allowed")
+        # Connections opened before this point left the file's journal as it was.
+        ensure_wal(engine)
         with timer.step("setting up the tables"):
             init_db(engine)
             # Note this version in the data folder so an older Spyglass refuses the folder later.
@@ -427,14 +442,27 @@ def create_app(
         # Snapshot the just-initialized DB before anything mutates it this run. A first start
         # always does, because its upgrade steps change the data; a normal start changes
         # nothing by itself, so it writes a snapshot only when the newest one is old.
+        copied = False
         if first_start or start_copy_is_due(settings.backups_dir):
             with timer.step("writing a safety copy"):
-                _backup_now()
+                copied = _backup_now()
         # One-time: a search index that still keeps its own copy of every article text is
-        # rebuilt to read the text from where it is stored anyway. After the safety copy, which
-        # therefore holds the database as it was; the freed space then goes back to the disk.
-        with timer.step("storing each article text once"):
-            search_change = migrate_search_index(engine)
+        # rebuilt to read the text from where it is stored anyway. Never without a safety copy
+        # written in this very start, which therefore holds the database as it was: when none
+        # was due, one is written now, and when none can be written the change waits for the
+        # next start. Afterwards the freed space goes back to the disk.
+        search_change = None
+        if search_needs_change(engine):
+            if not copied:
+                with timer.step("writing a safety copy"):
+                    copied = _backup_now()
+            if copied:
+                with timer.step("storing each article text once"):
+                    search_change = migrate_search_index(engine)
+            else:
+                logger.warning("The search index was not changed to store each text once, because "
+                               "no safety copy could be written first; the next start tries again")
+                search_change = SEARCH_CHANGE_FAILED
         if search_change == SEARCH_CHANGED:
             with timer.step("giving free space back to the disk"):
                 compact_database(settings.db_path)
@@ -492,9 +520,13 @@ def create_app(
         gate.phase = Phase.READY
         timer.mark("first start ready" if first_start else "ready")
         # The stored vectors are loaded by whoever needs them first. Asking here, after the
-        # pages answer, means that is normally this step and not a reader's request.
-        with timer.step("loading the search vectors"):
-            state.ensure_index()
+        # pages answer, means that is normally this step and not a reader's request. The start
+        # is over at this point, so a failure here is logged and never undoes it.
+        try:
+            with timer.step("loading the search vectors"):
+                state.ensure_index()
+        except Exception:  # noqa: BLE001 -- the service is ready; the next use tries again
+            logger.exception("The search vectors could not be prepared at the start")
 
     def _startup_in_background(first_start: bool, loop: asyncio.AbstractEventLoop) -> None:
         """The start-up steps for a port that already answers: a failure is shown, not raised.

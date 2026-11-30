@@ -167,9 +167,16 @@ def backup_db(
 
 
 def _compress(source: Path, target: Path) -> None:
-    """Write `source` to `target` in gzip form, a piece at a time."""
-    with source.open("rb") as plain, gzip.open(target, "wb", compresslevel=COMPRESS_LEVEL) as packed:
-        shutil.copyfileobj(plain, packed, _CHUNK_BYTES)
+    """Write `source` to `target` in gzip form, a piece at a time, and force it onto the disk.
+
+    Forced, because the file gets its final name right afterwards: without it, a power cut
+    could leave a file that carries a snapshot's name and holds only part of one.
+    """
+    with source.open("rb") as plain, target.open("wb") as raw:
+        with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=COMPRESS_LEVEL) as packed:
+            shutil.copyfileobj(plain, packed, _CHUNK_BYTES)
+        raw.flush()
+        os.fsync(raw.fileno())
 
 
 @contextlib.contextmanager

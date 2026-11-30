@@ -10,6 +10,9 @@ from enum import StrEnum
 
 # What a refused request is told, in the reader's words.
 STILL_STARTING = "Spyglass is still starting. Try again in a moment."
+# What a write is told once the damage check has failed. The same sentence the refresh has
+# always answered with in that state.
+DAMAGED_NOTICE = "database degraded; restore from a backup"
 # Seconds a refused request is asked to wait before it tries again.
 RETRY_AFTER_S = 2
 # A write that began during the damage check can fail just after the check has passed, because its
@@ -27,7 +30,8 @@ class Phase(StrEnum):
     CHECKING = "checking"
     # Everything is allowed.
     READY = "ready"
-    # The damage check failed: the service runs as it always has with a damaged database.
+    # The damage check failed: the service runs as it always has with a damaged database, and
+    # the database stays read-only, because a write into a damaged file can make it worse.
     DAMAGED = "damaged"
     # A start-up step failed unexpectedly: only the starting page is served, with the failure.
     FAILED = "failed"
@@ -66,8 +70,12 @@ class StartupState:
 
     @property
     def read_only(self) -> bool:
-        """True while the database may be read but not written."""
-        return self.phase is Phase.CHECKING
+        """True while the database may be read but not written.
+
+        That is while the damage check is running, and for good once it has failed: nothing
+        writes until the check has passed, and after a failed check it never has.
+        """
+        return self.phase in (Phase.CHECKING, Phase.DAMAGED)
 
     def refused_write_is_startup(self) -> bool:
         """True when a write the database refused was refused because of this start."""
