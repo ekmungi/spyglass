@@ -319,8 +319,13 @@ def make_browser_rung(
 
         with sync_playwright() as playwright:
             # Local-network checks on, and the page's own host resolved to its checked address.
+            # `chromium_sandbox=True` keeps the browser's own sandbox on: patchright adds
+            # `--no-sandbox` unless it is passed, and a page's code would then run with the
+            # reader's rights. A start that fails with the sandbox on is reported by the rung
+            # below; it is never tried again without the sandbox.
             browser = playwright.chromium.launch(
-                headless=True, args=chromium_args(url), channel=channel or None)
+                headless=True, args=chromium_args(url), channel=channel or None,
+                chromium_sandbox=True)
             try:
                 page = open_guarded_page(browser, allow_bot_checks=allow_bot_checks, page_url=url)
                 page.goto(url, timeout=60000)
