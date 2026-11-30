@@ -206,7 +206,7 @@ async def test_the_tool_server_runs_actions_with_no_conversation(state, monkeypa
 # --- The tools that open or store an address -----------------------------------------------
 
 ADDRESS_TOOLS = {"read_web_page", "sources_find_feed", "sources_test_feed", "sources_add_feed",
-                 "sources_send_link", "watch_add_name"}
+                 "sources_send_link", "watch_add_name", "sources_change_address"}
 
 
 def test_the_tools_that_open_or_store_an_address_are_every_action_with_an_address_input() -> None:

@@ -170,7 +170,7 @@ def _find_fix(session: Session, feed: Feed, code: ReasonCode, discover: Callable
 
 def try_fixes(session: Session, feed: Feed, *, limit: float = FIX_LIMIT,
               clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
-              discover: Callable = feed_discovery.discover) -> FixResult:
+              discover: Callable | None = None) -> FixResult:
     """Run the fixes that fit why a source fails, in order, stopping at the first that works.
 
     Args:
@@ -179,8 +179,10 @@ def try_fixes(session: Session, feed: Feed, *, limit: float = FIX_LIMIT,
         limit: Seconds the whole run may take.
         clock: Seconds now (tests pass a fake clock).
         sleep: Waits the pause between the two reads (tests pass a fake).
-        discover: The feed finder (tests pass a fake); it reads through the guarded client.
+        discover: The feed finder (tests pass a fake); by default the feed finder of
+            `feed_discovery`, looked up when the run starts. It reads through the guarded client.
     """
+    discover = discover or feed_discovery.discover
     started = clock()
 
     def left() -> float:

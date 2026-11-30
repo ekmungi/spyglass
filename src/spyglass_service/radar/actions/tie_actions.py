@@ -118,11 +118,14 @@ def source_host(address: str | None) -> str | None:
 
 def _source(src: dict) -> dict:
     """One source as the overview shows it: its host but no address, no reason text, no counts;
-    `built_in` is the kind of a built-in entry (hacker_news, community_papers) or None."""
-    return {"id": src["id"], "name": src["name"], "host": source_host(src.get("address")),
+    `built_in` is the kind of a built-in entry (hacker_news, community_papers) or None, and `reason`
+    the fixed word of the shared reason when its newest outcome failed. A built-in's address is its
+    service's own, which says nothing about the source, so it shows no host, as before."""
+    return {"id": src["id"], "name": src["name"],
+            "host": None if src["builtin"] else source_host(src.get("address")),
             "kind": src["kind"], "areas": list(src["areas"]), "general": bool(src["general"]),
             "built_in": src["builtin"], "enabled": bool(src["enabled"]),
-            "state": src["state"]}
+            "state": src["state"], "reason": src.get("reason")}
 
 
 def _overview(ctx: ActionContext, args: NoInput) -> dict:

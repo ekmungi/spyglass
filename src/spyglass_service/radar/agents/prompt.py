@@ -32,6 +32,7 @@ from spyglass_service.radar.agents.proposals import stored_items
 from spyglass_service.radar.agents.protocol import MARKER, ActionCall
 from spyglass_service.radar.models import loads
 from spyglass_service.radar.privacy import fence
+from spyglass_service.radar.source_reasons import REASON_CODES
 from spyglass_service.radar.source_ties import SOURCE_KINDS
 
 # Caps on what one part of the prompt may hold, in characters. The Following page's text holds up to
@@ -106,12 +107,14 @@ def _fixed(value: object, allowed: frozenset[str] | tuple[str, ...]) -> str | No
 
 def _source_view(source: dict) -> dict:
     """One source without anything from outside: its number, kind, areas, whether it is general,
-    whether it is on, and its state as a fixed word. No name, no host, no address, no reason."""
+    whether it is on, its state as a fixed word and, when its newest outcome failed, the shared
+    reason as a fixed word (`source_reasons.REASON_CODES`). No name, no host, no address, no reason text."""
     return {"id": source.get("id") if isinstance(source.get("id"), int) else None,
             "kind": _fixed(source.get("kind"), SOURCE_KINDS),
             "areas": [k for k in source.get("areas") or [] if isinstance(k, str) and _KEY.match(k)],
             "general": source.get("general") is True, "enabled": source.get("enabled") is True,
-            "state": _fixed(source.get("state"), SOURCE_STATES) or "unknown"}
+            "state": _fixed(source.get("state"), SOURCE_STATES) or "unknown",
+            "reason": _fixed(source.get("reason"), REASON_CODES)}
 
 
 def overview_view(result: dict) -> dict:

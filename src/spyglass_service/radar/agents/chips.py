@@ -159,6 +159,18 @@ def _settings(ctx: ActionContext | None, args: dict) -> str:
     return f"Change the {plain(args.get('group'))} setting {pairs}"
 
 
+# What a built-in loses when its address changes, said on the chip's detail line before the press.
+BUILTIN_CHANGE_WARNING = ("saving a new address turns this into an ordinary feed or page source: its community "
+                          "votes stop, and its stories so far stay in Spyglass but no longer count here. It can "
+                          "be added back from Add source")
+
+
+def _change_address(ctx: ActionContext | None, args: dict, where: str) -> str:
+    """The label of an address change; for a built-in it says that the source becomes an ordinary one."""
+    label = f"Change the address of the source {_feed(ctx, args.get('id'))} to {where}"
+    return label + "; it becomes an ordinary source" if _is_builtin(ctx, args.get("id")) else label
+
+
 def _sources_label(ctx: ActionContext | None, action: str, args: dict, where: str) -> str | None:
     """The label of a Sources or Watch item, or None for another action."""
     labels = {
@@ -171,6 +183,7 @@ def _sources_label(ctx: ActionContext | None, action: str, args: dict, where: st
         "sources_rename_feed": lambda: (
             f"Rename the feed {_feed(ctx, args.get('id'))} to {plain(args.get('name'))}"),
         "sources_remove_feed": lambda: f"Remove the feed {_feed(ctx, args.get('id'))}",
+        "sources_change_address": lambda: _change_address(ctx, args, where),
         "sources_set_areas": lambda: _set_areas(ctx, args),
         "sources_set_kind": lambda: _set_kind(ctx, args),
         "watch_add_name": lambda: f"Watch {plain(args.get('name'))}",
@@ -248,6 +261,7 @@ IN_LABEL: dict[str, frozenset[str]] = {
     "sources_add_builtin": frozenset({"kind"}), "sources_remove_builtin": frozenset({"kind"}),
     "sources_set_feed_enabled": frozenset({"id", "enabled"}),
     "sources_rename_feed": frozenset({"id", "name"}), "sources_remove_feed": frozenset({"id"}),
+    "sources_change_address": frozenset({"id", "address"}),
     "watch_add_name": frozenset({"name"}), "watch_follow_subject": frozenset({"label"}),
     "watch_set_paused": frozenset({"target", "id", "paused"}),
     "watch_move": frozenset({"target", "id", "to"}), "watch_remove": frozenset({"id"}),
@@ -298,7 +312,15 @@ def item_detail(ctx: ActionContext | None, action: str, args: dict) -> str | Non
     keys = [k for k in order if k in args] + [k for k in args if k not in order]
     parts = [f"{WORDS.get(k, plain(k))}: {_shown_value(ctx, k, args[k])}" for k in keys
              if k not in IN_LABEL[action] and args[k] not in (None, "", [], {})]
+    if action == "sources_change_address" and _is_builtin(ctx, args.get("id")):
+        parts.append(BUILTIN_CHANGE_WARNING)
     return "; ".join(parts) or None
+
+
+def _is_builtin(ctx: ActionContext | None, feed_id: object) -> bool:
+    """Whether a source number points at a built-in source now."""
+    feed = feed_by_id(ctx, feed_id) if ctx is not None else None
+    return feed is not None and feed.kind in feed_registry.BUILTIN_SOURCES
 
 
 def split_item(item: ProposalItem) -> list[ProposalItem]:

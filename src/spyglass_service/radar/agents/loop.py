@@ -247,7 +247,8 @@ class _Turn:
             sent_back = parsed.error
             if parsed.proposal is not None:
                 checked = check_proposal(self.agent, parsed.proposal,
-                                         self.caution.proposal_limit(), self.ctx, self.checks)
+                                         self.caution.proposal_limit(), self.ctx, self.checks,
+                                         given=self.caution.given_addresses())
                 if checked.item_count and checked.outside:
                     # Spyglass took a name or a check from outside to write a chip: the conversation
                     # has now seen outside text, as if the model had read it itself.

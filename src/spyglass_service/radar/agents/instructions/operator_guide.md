@@ -32,7 +32,7 @@ An action that only reads is marked read-only in the tool list. Read before you 
 
 ## Tools that open web addresses are off until the reader allows them
 
-The tools whose inputs hold a web address are `read_web_page`, `sources_find_feed`, `sources_test_feed`, `sources_add_feed`, `sources_send_link` and `watch_add_name` (its website). Through them Spyglass opens an address, or stores one that it then fetches every two hours. They are offered only while the reader's setting "Outside programs may open web addresses through Spyglass" is on, and it is off unless the reader switched it on. While it is off, these tools are not in the tool list, and a call to one changes nothing and answers a sentence that says where the setting is. Only the reader can switch it on, by hand in Spyglass's Settings; no action changes it. Ask the reader when you need one of these tools, and carry on with the other tools meanwhile.
+The tools whose inputs hold a web address are `read_web_page`, `sources_find_feed`, `sources_test_feed`, `sources_add_feed`, `sources_change_address`, `sources_send_link` and `watch_add_name` (its website). Through them Spyglass opens an address, or stores one that it then fetches every two hours. They are offered only while the reader's setting "Outside programs may open web addresses through Spyglass" is on, and it is off unless the reader switched it on. While it is off, these tools are not in the tool list, and a call to one changes nothing and answers a sentence that says where the setting is. Only the reader can switch it on, by hand in Spyglass's Settings; no action changes it. Ask the reader when you need one of these tools, and carry on with the other tools meanwhile.
 
 ## Which actions belong to which page
 
@@ -65,6 +65,9 @@ Following page, the sources:
 - `sources_set_feed_enabled` switches a feed on or off.
 - `sources_rename_feed` renames a feed.
 - `sources_remove_feed` removes a feed and every item collected from it.
+- `sources_test_source` tests a stored source again by its number (a feed, a page source or a built-in) and keeps the outcome on its row; it answers whether it works, how many items it found and a reason word.
+- `sources_try_fixes` runs the fixes that fit why a source fails, within one minute: it reads again with a longer wait, looks for the site's feed, or offers the page as a page source. It changes nothing but a working retry's outcome; a found feed comes back as `feed_url`.
+- `sources_change_address` gives a source a new address after reading it; the address must read as the same type of source, and a built-in becomes an ordinary feed or page source (ask the reader first, because its community votes stop).
 - `sources_add_builtin` adds a built-in source (`hacker_news` or `community_papers`).
 - `sources_remove_builtin` removes a built-in source. What it already collected stays.
 

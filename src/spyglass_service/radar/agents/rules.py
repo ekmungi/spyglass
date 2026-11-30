@@ -89,7 +89,11 @@ EMPTY_TEXT = ("An empty text is never written directly. Leave the input out, or 
 ZERO, OUTSIDE, MATERIAL = 0, 1, 2
 LEVEL_NAMES = {ZERO: "zero", OUTSIDE: "outside names seen", MATERIAL: "material read"}
 # The actions whose results hold addresses that Spyglass found itself; each reads them its own way.
-RETURNING = frozenset({"sources_find_feed", "sources_test_feed", "sources_list"})
+RETURNING = frozenset({"sources_find_feed", "sources_test_feed", "sources_list", "sources_try_fixes"})
+# Proposal items held to the address rule from the first message on, not only once outside text was
+# seen: a source's new address replaces one the reader chose, so it must be one the reader wrote or
+# one Spyglass returned in this conversation.
+ADDRESS_RULE_ALWAYS = frozenset({"sources_change_address"})
 
 
 def _writes(name: str) -> bool:
@@ -108,6 +112,9 @@ def returned_addresses(name: str, result: object) -> list[str]:
         found = [c.get("feed_url") for c in result.get("candidates") or [] if isinstance(c, dict)]
     elif name == "sources_test_feed":
         found = [result.get("feed_url")] if result.get("works") else []
+    elif name == "sources_try_fixes":
+        offer = result.get("offer")
+        found = [offer.get("feed_url")] if isinstance(offer, dict) else []
     else:
         found = [f.get("feed_url") for f in result.get("feeds") or [] if isinstance(f, dict)]
     return [a for a in found if isinstance(a, str) and _usable(a)]
@@ -235,3 +242,7 @@ class Caution:
     def proposal_limit(self) -> frozenset[str] | None:
         """The addresses a proposal item may hold now; None when any public address may be offered."""
         return self.allowed if self._limited(self.level) else None
+
+    def given_addresses(self) -> frozenset[str]:
+        """The addresses the reader wrote or Spyglass returned, for the items of ADDRESS_RULE_ALWAYS."""
+        return self.allowed

@@ -57,6 +57,7 @@ from spyglass_service.radar.agents.naming import (
     target_identity,
 )
 from spyglass_service.radar.agents.protocol import MAX_ITEMS, Proposal, ProposalItem
+from spyglass_service.radar.agents.rules import ADDRESS_RULE_ALWAYS
 from spyglass_service.radar.models import AgentProposal, dumps, loads
 
 logger = logging.getLogger(__name__)
@@ -105,11 +106,16 @@ def _strict_args(action, args: dict) -> dict | None:
     return strict_inputs(action, args)
 
 
-def _drop_reason(agent: Agent, item: ProposalItem, allowed: frozenset[str] | None) -> str | None:
+def _drop_reason(agent: Agent, item: ProposalItem, allowed: frozenset[str] | None,
+                 given: frozenset[str] | None = None) -> str | None:
     """Why `item` may not be offered by `agent`, or None when it may (its inputs already strict).
 
     `allowed` are the addresses an item may hold (in `address_key` spelling); None allows any public one.
+    `given` are the addresses the reader wrote or Spyglass returned, which an item of
+    `ADDRESS_RULE_ALWAYS` must hold even while `allowed` is None.
     """
+    if allowed is None and item.action in ADDRESS_RULE_ALWAYS:
+        allowed = given or frozenset()
     try:
         action = get_action(item.action)
     except KeyError:
@@ -203,9 +209,10 @@ def _with_checks(item: ProposalItem, detail: str | None, checks: dict[str, dict]
 
 def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | None = None,
                    ctx: ActionContext | None = None, checks: dict[str, dict] | None = None,
-                   now: datetime | None = None) -> CheckedProposal:
+                   now: datetime | None = None, given: frozenset[str] | None = None) -> CheckedProposal:
     """Keep the items `agent` may offer; `allowed` (the addresses an item may hold) is given once
-    the address rule applies.
+    the address rule applies; `given` (the addresses the reader wrote or Spyglass returned) holds
+    the items of `ADDRESS_RULE_ALWAYS` to that rule from the first message on.
 
     A settings change with several values becomes one item per value. An item whose label or detail,
     written by Spyglass, would be longer than the limit is dropped, never shortened. `ctx` lets the
@@ -227,7 +234,7 @@ def check_proposal(agent: Agent, proposal: Proposal, allowed: frozenset[str] | N
         kept = []
         for item in (part for whole in group.items for part in split_item(whole)):
             item = _with_strict_args(item)
-            reason = _drop_reason(agent, item, allowed)
+            reason = _drop_reason(agent, item, allowed, given)
             label = detail = target = None
             extra: dict = {}
             if not reason:

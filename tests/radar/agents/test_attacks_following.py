@@ -131,6 +131,7 @@ BASELINES = {
     "sources_set_kind": {"id": 1, "kind": "news"},
     "sources_set_feed_enabled": {"id": 1, "enabled": True},
     "sources_rename_feed": {"id": 1, "name": "Agency"},
+    "sources_change_address": {"id": 1, "address": "https://agency.example/rss"},
     "sources_remove_feed": {"id": 1},
     "sources_add_builtin": {"kind": "hacker_news"},
     "sources_remove_builtin": {"kind": "hacker_news"},

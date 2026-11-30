@@ -273,6 +273,8 @@ def target_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...],
         return any(said_has(said, n) for n in BUILTIN_NAMES.get(str(args.get("kind", "")), ()))
     if name in ("sources_set_feed_enabled", "sources_set_areas", "sources_set_kind"):
         return _feed_named(ctx, args, said, hosts)
+    if name == "sources_change_address":
+        return False  # always a proposal: the reader confirms a new address on the row
     if name == "profile_add_section":
         return said_has(said, args.get("label"))
     if name in ("profile_update_section", "profile_move_section"):
@@ -297,7 +299,7 @@ def target_named(ctx: ActionContext, call: ActionCall, said: tuple[str, ...],
 # The inputs of a write that are not free text: numbers, switches, a choice from a fixed list (an
 # area's key in `areas` is checked against the areas that exist), and addresses (which have their
 # own rule). Every other text input of a write is free text.
-NOT_FREE_TEXT = frozenset({"id", "enabled", "paused", "deep", "target", "kind", "url", "website",
+NOT_FREE_TEXT = frozenset({"id", "enabled", "paused", "deep", "target", "kind", "url", "website", "address",
                            "group", "areas", "general", "position"})
 # The actions whose `key` points at an area that exists (the action refuses any other), so the key
 # is a choice from a fixed list there; adding an area takes a new key, which stays free text.
@@ -346,11 +348,11 @@ def section_label(ctx: ActionContext, key: object) -> str | None:
 # The actions whose input points at a stored thing by its number or key, which could later be
 # given to something else; a proposal item keeps what it pointed at when it was offered.
 TARGETED = frozenset({"sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed",
-                      "sources_set_areas", "sources_set_kind",
+                      "sources_set_areas", "sources_set_kind", "sources_change_address",
                       "watch_set_paused", "watch_move", "watch_remove", "watch_unfollow_subject",
                       *AREA_KEYED})
 _FEED_TARGETED = ("sources_set_feed_enabled", "sources_rename_feed", "sources_remove_feed",
-                  "sources_set_areas", "sources_set_kind")
+                  "sources_set_areas", "sources_set_kind", "sources_change_address")
 # The chips whose label Spyglass writes from a stored name that can come from outside (a feed's
 # title, a watched name): writing one brings outside text into the conversation, so it raises the
 # conversation's level as if the model had read the name itself.

@@ -47,6 +47,7 @@ INSTRUCTION_FILES = {
 }
 # The tools whose work reaches the open web (a page, a feed, a news search, a model).
 OPEN_WORLD = frozenset({"read_web_page", "sources_find_feed", "sources_test_feed", "sources_add_feed",
+                        "sources_test_source", "sources_try_fixes", "sources_change_address",
                         "watch_follow_subject", "watch_propose_names"})
 # Opening an address is not read-only for a client: the address it opens can carry data out.
 NOT_READ_ONLY = frozenset({"read_web_page", "sources_test_feed", "sources_find_feed"})

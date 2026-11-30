@@ -161,7 +161,7 @@ def test_the_overview_holds_the_areas_and_each_sources_name_kind_and_areas_but_n
     assert sources["Example News"] == {"id": first, "name": "Example News", "host": "news.example.org",
                                        "kind": "research", "areas": ["labs", "health"],
                                        "general": False, "built_in": None, "enabled": True,
-                                       "state": "working"}
+                                       "state": "working", "reason": None}
     assert sources["Wide News"]["general"] is True
     assert "/feed.xml" not in json.dumps(view) and "/rss" not in json.dumps(view)
     assert view["counts"]["sources"] == 2 and view["counts"]["general"] == 1

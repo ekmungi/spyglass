@@ -18,8 +18,10 @@ from spyglass_service.radar.actions.registry import Action, actions_for, get_act
 # puts the turn at the level "material read".
 READING_TOOLS = ("read_web_page", "read_attachment")
 # Actions whose results hold nothing from outside Spyglass: the reader's own profile, its areas and
-# details, the settings, and the two tie actions of the Following page, which answer with a source's
-# number, the reader's areas and a fixed kind but never its name. Every other action counts as
+# details, the settings, the two tie actions of the Following page, which answer with a source's
+# number, the reader's areas and a fixed kind but never its name, and the test and address change of
+# a source, which answer numbers, switches and fixed words. Try fixes is not among them: its offer
+# holds an address found on an outside page. Every other action counts as
 # returning short text from outside (feed titles, names, reasons), so a new action is treated as
 # outside text until it is added here.
 NO_OUTSIDE = frozenset({
@@ -27,6 +29,7 @@ NO_OUTSIDE = frozenset({
     "profile_move_section", "profile_remove_section", "profile_add_detail", "profile_remove_detail",
     "profile_add_topic", "profile_move_topic", "profile_remove_topic",
     "profile_add_avoid", "profile_remove_avoid", "sources_set_areas", "sources_set_kind",
+    "sources_test_source", "sources_change_address",
     "settings_read", "settings_set", "settings_plugin_state"})
 # The actions known to return short text from outside; calling one puts the turn at the level
 # "outside names seen". (Any action missing from NO_OUTSIDE does the same.) The overview of the
