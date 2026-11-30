@@ -524,7 +524,21 @@ legacy plugin, and you can delete them if you do not use either.
   in the data folder too.
 - A backup of the database is written to the `backups` folder inside the data folder every day at
   03:00. Spyglass keeps the newest two and the newest of each of the five days before, at most
-  seven in total. A computer that was asleep at 03:00 takes the backup soon after it wakes.
+  seven in total. A computer that was asleep at 03:00 takes the backup soon after it wakes. A start
+  of Spyglass also writes one when the newest is older than twelve hours, and the first start after
+  an update always does, before the update changes any data.
+- A backup is stored compressed, as a file ending in `.db.gz`, which is about half the size of the
+  database. To restore one, quit Spyglass, unpack the file (7-Zip opens it, and so does
+  `python -m gzip -d` followed by the file's name), name the unpacked file `spyglass.db` and put it
+  in the data folder in place of the damaged database. Backups written by an earlier version are
+  plain `.db` files; they stay until the keep rule removes them.
+- Spyglass answers as soon as it has started and does its slower start-up work afterwards. After an
+  update the browser shows a page that says **Spyglass is starting**, names the step that is
+  running, and opens the real page by itself. On every other start the pages show at once; for the
+  few seconds in which the database is checked for damage, a change you make is answered with
+  "Spyglass is still starting. Try again in a moment."
+- Every start writes the time of each of its steps to `service.err.log`, on lines that begin with
+  `start-up:`. They show where the time goes when a start is slow.
 - A weekly clean-up removes the stored text of old items you never opened, saved or sent in, after
   120 days by default. The items and their judgements are kept.
 - To move the data of the installed app, quit Spyglass and move the data folder's contents to the

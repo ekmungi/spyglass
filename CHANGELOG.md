@@ -7,6 +7,52 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-11-30
+
+Spyglass answers as soon as it is started, and its data folder is smaller. Until now nothing answered
+until every start-up step had finished, so the browser showed "site can't be reached" for as long as
+a start took, and the folder held seven full copies of a database that stored every article text
+twice.
+
+### Added
+- **A page that says Spyglass is starting.** The service opens its address first and does its slower
+  start-up work afterwards. On the first start after an update the browser shows **Spyglass is
+  starting**, names the step that is running and the seconds so far, and opens the real page by
+  itself when the data is ready. A start that fails says so on that page and names the log file.
+- **The time of every start-up step in the log.** Each start writes one line for each step to
+  `service.err.log`, beginning with `start-up:`, from the moment Windows created the process to the
+  moment the service was ready. A slow start can now be explained from the log.
+
+### Changed
+- **Pages show before the damage check has finished.** On every start that is not the first after an
+  update, the pages show at once and can read. Nothing writes to the database until the check of the
+  database file for damage has passed: a change you make in those seconds is answered with "Spyglass
+  is still starting. Try again in a moment.", and collecting, judging and the safety copy begin only
+  afterwards. If the check finds damage, Spyglass goes into the same damaged state as before, and
+  the database now also stays closed to every write for as long as Spyglass runs: a change is
+  answered with "database degraded; restore from a backup".
+- **The search vectors are loaded when they are first needed**, and no longer before the service
+  answers.
+- **A start writes a safety copy only when the newest one is older than twelve hours.** The first
+  start after an update always writes one, before the update changes any data. The nightly copy is
+  unchanged.
+- **Safety copies are stored compressed**, as files ending in `.db.gz`, at about half the size.
+  Unpack a copy before you restore it; the README says how. Copies from earlier versions stay as
+  they are until the keep rule removes them. Spyglass still keeps at most seven.
+- **Each article text is stored once.** The search over stored article text kept its own copy of
+  every text. It now reads the text from where the reader keeps it, and search results are the same.
+  An existing database is changed once, at the first start after the update and after that start's
+  safety copy, and the file is then rewritten without its empty space. On a database of 510 MB with
+  5,759 stored texts this took about 20 seconds, the database became 344 MB, and a safety copy went
+  from 238 MB to 165 MB.
+- A safety copy now needs free disk space of one and a half times the size of the database, also for
+  the very first copy; with less it is skipped and the reason is recorded, as before.
+
+### Notes for the first start after this update
+- That start is longer than usual, because it writes a safety copy, changes the search and rewrites
+  the database file once. On a 510 MB database it took about 50 seconds, shown on the starting page.
+  Later starts do none of this.
+
 ## [0.80.0] - 2026-11-29
 
 Spyglass can follow a site that has no feed. Until now a source had to be a feed, so a site such as
