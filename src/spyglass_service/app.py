@@ -30,7 +30,7 @@ from spyglass_service.api_link import router as link_router
 from spyglass_service.api_pages import router as pages_router
 from spyglass_service.api_settings import router as settings_router
 from spyglass_service.api_taxonomy import router as taxonomy_router
-from spyglass_service.backup import BackupSkipped, backup_db
+from spyglass_service.backup import BackupSkipped, backup_db, start_copy_is_due
 from spyglass_service.brief import compose_due_briefs
 from spyglass_service.cards import materialize_cards
 from spyglass_service.categories import migrate_categories_once, migrate_group_label_to_category
@@ -420,9 +420,12 @@ def create_app(
             _set_rebucket_marker(engine)
         if _stop_startup.is_set():
             return
-        # Snapshot the just-initialized DB before anything mutates it this run.
-        with timer.step("writing a safety copy"):
-            _backup_now()
+        # Snapshot the just-initialized DB before anything mutates it this run. A first start
+        # always does, because its upgrade steps change the data; a normal start changes
+        # nothing by itself, so it writes a snapshot only when the newest one is old.
+        if first_start or start_copy_is_due(settings.backups_dir):
+            with timer.step("writing a safety copy"):
+                _backup_now()
         # One-time: an existing folder keeps what the built-in searches used to give it (the
         # old profile when none is stored, the two sources, a subject for each topic). It
         # runs before the scheduler starts, and it is one transaction, so a failure leaves

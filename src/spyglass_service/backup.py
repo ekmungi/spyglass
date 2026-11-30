@@ -31,6 +31,12 @@ PREVIOUS_DAYS_KEPT = 5
 FREE_SPACE_FACTOR = 2
 # The date inside a snapshot name (spyglass-YYYYMMDD-HHMMSS[-n].db).
 _NAME_DATE = re.compile(r"^spyglass-(\d{8})-\d{6}")
+# The date and time inside a snapshot name.
+_NAME_MOMENT = re.compile(r"^spyglass-(\d{8}-\d{6})")
+# A service start writes a snapshot only when the newest one is older than this. A snapshot is
+# written every night, so on most days one this recent exists at the first start of the day;
+# a copy at every start filled the folder with near-identical copies and slowed each start.
+START_COPY_MAX_AGE = timedelta(hours=12)
 
 
 class BackupSkipped(Exception):
@@ -46,6 +52,39 @@ def list_backups(backups_dir: Path) -> list[Path]:
     if not backups_dir.is_dir():
         return []
     return sorted(backups_dir.glob(_BACKUP_GLOB), key=lambda p: p.name)
+
+
+def _snapshot_moment(path: Path) -> datetime | None:
+    """When a snapshot was taken (local time): from its name, else from the file's own time."""
+    found = _NAME_MOMENT.match(path.name)
+    if found is not None:
+        try:
+            return datetime.strptime(found.group(1), "%Y%m%d-%H%M%S")
+        except ValueError:
+            pass
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime)
+    except OSError:
+        return None
+
+
+def newest_backup_moment(backups_dir: Path) -> datetime | None:
+    """When the newest rotating snapshot was taken (local time); None when there is none."""
+    moments = [moment for path in list_backups(backups_dir)
+               if (moment := _snapshot_moment(path)) is not None]
+    return max(moments, default=None)
+
+
+def start_copy_is_due(backups_dir: Path, now: datetime | None = None) -> bool:
+    """True when a service start should write a snapshot: none exists, or the newest is old.
+
+    now: the present local time (replaced in tests). A snapshot dated in the future, after the
+    clock was set back, counts as recent.
+    """
+    newest = newest_backup_moment(backups_dir)
+    if newest is None:
+        return True
+    return (now or datetime.now()) - newest > START_COPY_MAX_AGE
 
 
 def backup_db(
