@@ -26,6 +26,7 @@ from spyglass_service.ingest import store_items
 from spyglass_service.models import Feed
 from spyglass_service.radar import page_state
 from spyglass_service.radar.capture_title import fetch_head
+from spyglass_service.radar.converted_sources import drop_builtin_repeats
 from spyglass_service.radar.page_header import ArticleHeader, header_of
 from spyglass_service.radar.page_links import ArticleLink, article_links, find_depth, link_key
 from spyglass_service.radar.page_sources import (
@@ -169,6 +170,9 @@ def collect_one(engine: Engine, feed: Feed, *, fetch: Fetch, read_head: ReadHead
     # Reading the headers takes a while; a source removed meanwhile gets no stories and no state.
     if not _still_followed(engine, feed.id):
         return 0
+    if feed.converted_from:  # a former built-in: what its own reader stored is not stored again
+        with Session(engine) as session:
+            items = drop_builtin_repeats(session, items, {feed.feed_url: feed})
     stored = store_items(engine, items)
     merged = _merged_seen(seen, [link.key for link in links], {link.key for link in taken})
     with Session(engine) as session:

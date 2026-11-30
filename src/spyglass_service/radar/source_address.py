@@ -8,6 +8,7 @@ the row's name, kind, areas and switch, moves the stories it already brought to 
 (they keep counting under the row), moves the feed reader's own entry, and counts as a passing test.
 """
 
+import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,6 +26,7 @@ from spyglass_service.radar.page_links import link_key
 from spyglass_service.radar.page_sources import NOT_ON_THE_WEB, is_page
 from spyglass_service.radar.page_state import PageState, load_state, save_state
 from spyglass_service.radar.source_reasons import reason_phrase
+from spyglass_service.radar.source_ties import GENERAL, read_areas
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +40,6 @@ PAGE_IS_FEED = ("That address is a feed, not a web page. A page source cannot be
 SAME_PAGE = ("That page has the same address as this feed, so it cannot be followed as a second source. "
              "Remove the feed first, then add the page from Add source.")
 ONLY_FEEDS = "Only a feed can be followed as a page source."
-BUILTIN_FIXED = "A built-in source's address cannot be changed."
 
 
 class AddressRefused(FollowingError):
@@ -156,6 +157,34 @@ def _save(session: Session, feed: Feed, result: source_test.SourceTestResult, re
     return feed
 
 
+def _convert_builtin(session: Session, feed: Feed, address: str) -> Feed:
+    """Turn a built-in into an ordinary feed or page source at an address that reads as one.
+
+    The row keeps its name, kind, areas and switch; a built-in's general tie (stored as null) is
+    written out, because null means "not yet assigned" for an ordinary source. Its search words go,
+    its built-in reader stops (it runs only while an entry of its kind exists), and its old stories
+    stay in Spyglass but stop counting here. The built-in can be added again from Add source.
+    """
+    result = source_test.test_address(address, expect="any")
+    if not result.works:
+        raise _not_read(result)
+    resolved = result.feed_url or address
+    _refuse_taken(session, feed, resolved)
+    keys, general = read_areas(feed.areas, builtin=True)
+    now = datetime.now(UTC)
+    feed.areas = json.dumps([GENERAL] if general else keys)
+    feed.converted_from, feed.kind = feed.kind, result.kind or "rss"
+    feed.feed_url, feed.search_text = resolved, ""
+    feed.last_fetch_status, feed.last_error, feed.updated_at = None, None, now
+    session.add(feed)
+    if is_page(feed):
+        save_state(session, feed.id, PageState(depth=result.depth or 1))  # type: ignore[arg-type]  -- commits
+    else:
+        session.commit()
+    source_test.record_test(session, feed, result, now)
+    return feed
+
+
 def change_address(session: Session, feed_id: int, address: str, *, reader_path: Path) -> Feed:
     """Give a source a new address, after reading it through the guarded reader.
 
@@ -175,11 +204,11 @@ def change_address(session: Session, feed_id: int, address: str, *, reader_path:
     """
     feed = _source(session, feed_id)
     typed = address.strip()
-    if feed.kind in BUILTIN_SOURCES:
-        raise AddressRefused(BUILTIN_FIXED, "not_allowed")
     _check_allowed(typed)
     _refuse_unchanged(feed, typed)
     _refuse_taken(session, feed, typed)
+    if feed.kind in BUILTIN_SOURCES:
+        return _convert_builtin(session, feed, typed)
     result = _read_as_own_type(feed, typed)
     resolved = result.feed_url or typed
     _refuse_unchanged(feed, resolved)

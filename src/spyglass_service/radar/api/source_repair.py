@@ -7,11 +7,13 @@ then nothing is stored).
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field
-from sqlmodel import Session
+from sqlmodel import Session, func, select
 
-from spyglass_service.models import Feed
+from spyglass_service.feed_registry import BUILTIN_SOURCES
+from spyglass_service.models import Feed, Item
 from spyglass_service.radar import source_address, source_fixes
 from spyglass_service.radar.api.following import _Body, _PlainRoute, _refusals
+from spyglass_service.radar.converted_sources import builtin_story_total
 from spyglass_service.radar.following import source_view
 
 router = APIRouter(prefix="/following", route_class=_PlainRoute)
@@ -52,6 +54,18 @@ def try_source_fixes(request: Request, source_id: int) -> dict:
         return {"fixed": result.fixed, "tried": list(result.tried), "offer": _offer(result.offer),
                 "reason_code": result.reason_code, "message": result.message,
                 "source": source_view(session, source_id)}
+
+
+@router.get("/sources/{source_id}/stories-total")
+def source_stories_total(request: Request, source_id: int) -> dict:
+    """Every story a source has brought, over all time: a built-in's by its reader, any other's by
+    its address. Counted once, when the page shows the warning before a built-in's address change."""
+    with Session(request.app.state.engine) as session:
+        feed = _source(session, source_id)
+        if feed.kind in BUILTIN_SOURCES:
+            return {"count": builtin_story_total(session, feed)}
+        count = session.exec(select(func.count(Item.id)).where(Item.feed_url == feed.feed_url)).one()
+        return {"count": int(count)}
 
 
 @router.put("/sources/{source_id}/address")
