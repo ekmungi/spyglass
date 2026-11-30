@@ -47,12 +47,13 @@ export function SectionList({ hidden = false, children }: SectionListProps) {
     <SectionListContext.Provider value={report}>
       {!hidden && members.size >= MIN_SECTIONS && (
         <div className="r-srow-all">
-          {/* The tooltip is the short word; the button's name says what it acts on. */}
+          {/* The tooltip is the short word; the button's name says what it acts on. It says "parts", the word the
+              rows' own hint uses, because the reader never sees "section" (it was the old name of an area). */}
           <Tooltip label={anyOpen ? 'Close all' : 'Open all'} side="bottom">
             <IconButton
               size="sm"
               tooltip={false}
-              label={anyOpen ? 'Close all sections' : 'Open all sections'}
+              label={anyOpen ? 'Close all parts' : 'Open all parts'}
               icon={anyOpen ? <IconCloseAll size={16} /> : <IconOpenAll size={16} />}
               onClick={press}
             />

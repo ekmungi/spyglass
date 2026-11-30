@@ -16,8 +16,8 @@ const toggle = (title: string) => screen.getByRole('button', { name: title })
 const isOpen = (title: string) => toggle(title).getAttribute('aria-expanded') === 'true'
 
 /** The icon while it closes, or while it opens; null when it is not shown that way. */
-const closeAll = () => screen.queryByRole('button', { name: 'Close all sections' })
-const openAll = () => screen.queryByRole('button', { name: 'Open all sections' })
+const closeAll = () => screen.queryByRole('button', { name: 'Close all parts' })
+const openAll = () => screen.queryByRole('button', { name: 'Open all parts' })
 
 /** The tooltip text beside the icon (the bubble is hidden from screen readers, so it is read from the page). */
 const tipOf = (button: HTMLElement) => button.closest('.r-tip')?.querySelector('.r-tip__bubble')?.textContent

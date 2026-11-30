@@ -226,7 +226,7 @@ describe('ProfilePage tabs', () => {
     for (const name of ['About you', 'Your projects', 'Leave out', 'Learned']) {
       fireEvent.click(tab(new RegExp(`^${name}`)))
       // Hidden tabs included: no tab draws the icon, shown or not.
-      expect(screen.queryAllByRole('button', { name: /^(Open|Close) all sections$/, hidden: true })).toHaveLength(0)
+      expect(screen.queryAllByRole('button', { name: /^(Open|Close) all parts$/, hidden: true })).toHaveLength(0)
     }
   })
 
