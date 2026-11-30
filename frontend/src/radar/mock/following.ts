@@ -62,6 +62,10 @@ function source(seed: SourceSeed): SampleSource {
     newest_at: hoursAgo(3),
     stories_30d: 6,
     in_brief_30d: 2,
+    // A failing sample source did not answer; every source last worked three hours ago.
+    reason: seed.state === 'failing' ? 'no_answer' : null,
+    last_good_at: hoursAgo(3),
+    search_words: null,
     ...seed,
   }
 }
@@ -96,7 +100,7 @@ const SOURCES: SampleSource[] = [
     in_brief_30d: 0,
   }),
   source({ id: 9, name: 'Signal Ledger', kind: 'news', tied: [GENERAL], stories_30d: 12, in_brief_30d: 4 }),
-  source({ id: 10, name: 'Hacker News', address: '', builtin: 'hacker_news', kind: null, tied: [GENERAL], stories_30d: 31, in_brief_30d: 6 }),
+  source({ id: 10, name: 'Hacker News', address: 'https://hn.algolia.com/api/v1/search', builtin: 'hacker_news', search_words: '', kind: null, tied: [GENERAL], stories_30d: 31, in_brief_30d: 6 }),
   source({ id: 11, name: 'Open Weights Weekly', kind: 'voices', tied: [], newest_at: hoursAgo(2), stories_30d: 4, in_brief_30d: 1 }),
 ]
 
@@ -228,7 +232,8 @@ export function followingRoute(method: string, parts: string[], body: Record<str
     if (method === 'POST' && parts[3] === 'test') {
       const entry = sources.find((row) => row.id === id)
       if (!entry) return refuse('There is no source with this number.', 404)
-      return json({ works: entry.state !== 'failing', items: entry.stories_30d, newest_at: entry.newest_at, reason: entry.state === 'failing' ? entry.state_detail : null, suggested_kind: entry.kind })
+      const failing = entry.state === 'failing'
+      return json({ works: !failing, items: entry.stories_30d, newest_at: entry.newest_at, reason: failing ? entry.state_detail : null, reason_code: failing ? entry.reason : null, suggested_kind: entry.kind, source: view(entry) })
     }
   }
   return null

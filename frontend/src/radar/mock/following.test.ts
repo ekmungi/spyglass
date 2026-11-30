@@ -85,7 +85,7 @@ describe('sample test of a source', () => {
   it('answers the service shape: works with items and the newest date, or does not with a reason', async () => {
     const working = await call<{ works: boolean; items: number; newest_at: string | null; reason: string | null; suggested_kind: string | null }>('POST', '/following/sources/1/test')
     expect(working.status).toBe(200)
-    expect(working.data).toMatchObject({ works: true, reason: null })
+    expect(working.data).toMatchObject({ works: true, reason: null, reason_code: null, source: { id: 1, state: 'working' } })
     expect(working.data.items).toBeGreaterThan(0)
     expect(working.data.newest_at).not.toBeNull()
     const failing = await call<{ works: boolean; reason: string | null }>('POST', '/following/sources/8/test')
