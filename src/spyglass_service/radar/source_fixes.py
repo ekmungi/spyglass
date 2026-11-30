@@ -57,6 +57,8 @@ _STEP_WORDS = {"retry": "read it again with a longer wait",
 FIXED = "A new read worked, so the source works again."
 OFFER_ADDRESS = "Spyglass found a feed of this site at another address. Check it, and use it if it is the right one."
 OFFER_PAGE = "No feed was found, but the page lists articles. It can be followed as a page source instead."
+OWN_PAGE = ("No feed was found. This address is a page that lists articles, but a page source cannot share "
+            "the feed's own address. Remove the feed, then add the page from Add source.")
 CERTIFICATE = ("The site's security certificate could not be checked. Spyglass never skips that check, "
                "so there is no fix to try.")
 NO_FIX = "No fix fits this failure. The assistant can look into it."
@@ -144,7 +146,9 @@ def _offer_from(session: Session, feed: Feed, found: DiscoverResult, left: Calla
         if read.works and link_key(read.feed_url or candidate.feed_url) not in followed:
             return FixOffer("address", read.feed_url or candidate.feed_url, read.items, read.newest_at)
     page = found.page
-    if allow_page and page is not None and not found.page_followed and link_key(page.address) not in followed:
+    # A page at exactly the feed's own address cannot be a second source: each address is stored once.
+    if allow_page and page is not None and not found.page_followed and link_key(page.address) not in followed \
+            and page.address != feed.feed_url:
         tried.append("page_offer")
         return FixOffer("page_source", page.address, page.count, None)
     return None
@@ -159,7 +163,8 @@ def _find_fix(session: Session, feed: Feed, code: ReasonCode, discover: Callable
     found = _find(session, feed, start, discover, left)
     offer = _offer_from(session, feed, found, left, allow_page=code == "not_a_feed", tried=tried)
     if offer is None:
-        return FixResult(False, tuple(tried), None, code, _nothing_worked(tried))
+        own_page = code == "not_a_feed" and found.page is not None and found.page.address == feed.feed_url
+        return FixResult(False, tuple(tried), None, code, OWN_PAGE if own_page else _nothing_worked(tried))
     return FixResult(False, tuple(tried), offer, code, OFFER_ADDRESS if offer.kind == "address" else OFFER_PAGE)
 
 

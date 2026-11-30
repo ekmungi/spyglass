@@ -170,7 +170,7 @@ def test_not_found_offers_found_feed_and_changes_nothing(engine, monkeypatch) ->
 
 
 def test_not_a_feed_without_feed_offers_page_source(engine, monkeypatch) -> None:
-    feed_id = _feed(engine, "https://site.test/news/", last_error="ParserError: not a feed")
+    feed_id = _feed(engine, "https://site.test/news/feed", last_error="ParserError: not a feed")
     offer = PageOffer(address="https://site.test/news/", depth=1, count=12, titles=("One",))
 
     def discover(url, depth, *, registry_urls):
@@ -182,6 +182,19 @@ def test_not_a_feed_without_feed_offers_page_source(engine, monkeypatch) -> None
     assert result.offer == source_fixes.FixOffer(kind="page_source", address="https://site.test/news/", items=12,
                                                  newest_at=None)
     assert _row(engine, feed_id).kind == "rss"
+
+
+def test_a_page_at_the_feed_own_address_is_not_offered_and_says_why(engine) -> None:
+    feed_id = _feed(engine, "https://site.test/news/", last_error="ParserError: not a feed")
+    offer = PageOffer(address="https://site.test/news/", depth=1, count=12, titles=("One",))
+
+    def discover(url, depth, *, registry_urls):
+        """No feed; the page is the feed's own address."""
+        return DiscoverResult(candidates=[], reason="No feed", reason_code="no_feeds", page=offer)
+
+    result = _fix(engine, feed_id, discover=discover)
+    assert result.offer is None and result.tried == ("find_feed",)
+    assert "Remove the feed" in result.message
 
 
 def test_refused_looks_for_another_feed_of_the_site(engine, monkeypatch) -> None:
