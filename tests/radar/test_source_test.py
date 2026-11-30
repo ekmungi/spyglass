@@ -169,6 +169,32 @@ def test_a_collection_after_the_test_wins(engine) -> None:
     assert view["state"] == "failing" and view["reason"] == "not_found"
 
 
+def test_an_area_change_after_a_passing_test_keeps_the_test_outcome(engine) -> None:
+    feed_id = _feed(engine, last_fetch_status="error", last_error="ReadTimeout: slow")
+    with Session(engine) as session:
+        session.add(RunLog(source="rss", status="ok", started_at=NOW - timedelta(hours=2),
+                           finished_at=NOW - timedelta(hours=2)))
+        session.commit()
+    with patch.object(feed_actions, "_resolve_and_read", lambda url: (url, {"title": "J", "items": 1, "newest": None})):
+        _test(engine, feed_id)
+    with Session(engine) as session:
+        feed = session.get(Feed, feed_id)
+        feed.source_kind, feed.updated_at = "research", NOW + timedelta(minutes=5)  # what an edit of the row writes
+        session.add(feed)
+        session.commit()
+        assert source_view(session, feed_id, now=NOW)["state"] == "working"
+
+
+def test_a_feed_collection_after_the_test_is_dated_by_its_run(engine) -> None:
+    feed_id = _feed(engine, last_test_at=NOW - timedelta(hours=3), last_test_status="ok",
+                    last_fetch_status="error", last_error="HTTP 404 Not Found", updated_at=NOW - timedelta(days=2))
+    with Session(engine) as session:
+        session.add(RunLog(source="rss", status="ok", started_at=NOW - timedelta(hours=1),
+                           finished_at=NOW - timedelta(hours=1)))
+        session.commit()
+        assert source_view(session, feed_id, now=NOW)["state"] == "failing"
+
+
 def test_a_feed_read_that_runs_out_of_time_did_not_answer(engine) -> None:
     feed_id = _feed(engine)
 

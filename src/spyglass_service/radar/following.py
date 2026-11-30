@@ -108,17 +108,36 @@ def _why(raw: str | None) -> str:
     return reason_phrase(reason_from_text(raw))
 
 
-def _collected(feed: Feed, run: RunLog | None) -> tuple[str | None, datetime | None, str | None]:
+# The collection log names of the feed collector and the page collector: their newest run dates
+# the outcome a feed or page source carries on its row.
+_FEED_RUNS = "rss"
+_PAGE_RUNS = RUN_SOURCES["pages"]
+
+
+def _collection_times(session: Session) -> dict[str, datetime]:
+    """When the newest feed collection and page collection started, by "feed" and "page" (naive UTC)."""
+    times: dict[str, datetime] = {}
+    for key, name in (("feed", _FEED_RUNS), ("page", _PAGE_RUNS)):
+        started = session.exec(select(func.max(RunLog.started_at)).where(RunLog.source == name)).one()
+        if started is not None:
+            times[key] = _naive(started)  # type: ignore[assignment]
+    return times
+
+
+def _collected(feed: Feed, run: RunLog | None,
+               times: dict[str, datetime]) -> tuple[str | None, datetime | None, str | None]:
     """(status, when, raw failure text) of a source's newest collection; status None when never read.
 
     A built-in entry is read by its collector, whose newest run says how it went; its row only
-    carries a fetch status when something else wrote one. A feed or page source's collector writes
-    its outcome onto the row and stamps `updated_at` each time, failure or success, which is why
-    that column dates the outcome (`last_fetch_at` holds the last success only).
+    carries a fetch status when something else wrote one. A feed or page source carries its outcome
+    on its row, dated by the start of the newest run of its collector: every outcome that run wrote
+    came after it, and an edit of the row never moves it. Without a logged run, `updated_at` dates it
+    (the collectors stamp it with every outcome; `last_fetch_at` keeps the last success only).
     """
     if feed.kind in BUILTIN_SOURCES and run is not None:
         return run.status, _naive(run.finished_at or run.started_at), run.detail
-    return feed.last_fetch_status, _naive(feed.updated_at), feed.last_error
+    logged = times.get("page" if is_page(feed) else "feed")
+    return feed.last_fetch_status, logged or _naive(feed.updated_at), feed.last_error
 
 
 def _tested_last(feed: Feed, when: datetime | None, status: str | None) -> bool:
@@ -141,9 +160,10 @@ def _failure_sentence(feed: Feed, code: str, raw: str | None, from_test: bool) -
     return f"The {'service' if builtin else 'feed'} could not be read: {why}."
 
 
-def _outcome(feed: Feed, run: RunLog | None) -> tuple[bool, bool, str | None, str | None]:
+def _outcome(feed: Feed, run: RunLog | None,
+             times: dict[str, datetime]) -> tuple[bool, bool, str | None, str | None]:
     """(failed, from a test, shared reason code, sentence) of the newest outcome of a source."""
-    status, when, raw = _collected(feed, run)
+    status, when, raw = _collected(feed, run, times)
     if _tested_last(feed, when, status):
         if feed.last_test_status != "error":
             return False, True, None, None
@@ -156,15 +176,17 @@ def _outcome(feed: Feed, run: RunLog | None) -> tuple[bool, bool, str | None, st
     return True, False, code, _failure_sentence(feed, code, raw, from_test=False)
 
 
-def _state(feed: Feed, stat: dict | None, run: RunLog | None, now: datetime) -> tuple[str, str | None]:
+def _state(feed: Feed, stat: dict | None, outcome: tuple[bool, bool, str | None, str | None],
+           now: datetime) -> tuple[str, str | None]:
     """(state, one sentence) of a source: off, failing, quiet or working.
 
-    The newer of the last collection and the reader's last test decides. A passing test that is
-    newer than the collection shows the source working: the reader has just seen it answer.
+    `outcome` is the newest of the last collection and the reader's last test (`_outcome`). A
+    passing test that is newer than the collection shows the source working: the reader has just
+    seen it answer.
     """
     if not feed.enabled:
         return "off", None
-    failed, from_test, _code, sentence = _outcome(feed, run)
+    failed, from_test, _code, sentence = outcome
     if failed:
         return "failing", sentence
     if from_test:
@@ -186,13 +208,16 @@ def _last_good(feed: Feed, good_run: RunLog | None) -> datetime | None:
     return max((t for t in (collected, tested) if t is not None), default=None)
 
 
-def _source_dict(feed: Feed, stat: dict | None, run: RunLog | None, keys: list[str], now: datetime,
-                 good_run: RunLog | None = None) -> dict:
-    """One Source of the page, from a feed row, its item statistics and its collector's last runs."""
+def _source_dict(feed: Feed, stat: dict | None, runs: tuple[RunLog | None, RunLog | None], keys: list[str],
+                 now: datetime, times: dict[str, datetime]) -> dict:
+    """One Source of the page, from a feed row, its item statistics, its collector's newest run and
+    newest good run (built-ins) and the times of the newest feed and page collections."""
+    run, good_run = runs
     builtin = feed.kind in BUILTIN_SOURCES
     stored, general = source_ties.read_areas(feed.areas, builtin=builtin)
-    state, detail = _state(feed, stat, run, now)
-    failed, _from_test, code, _sentence = _outcome(feed, run)
+    outcome = _outcome(feed, run, times)
+    state, detail = _state(feed, stat, outcome, now)
+    failed, _from_test, code, _sentence = outcome
     traceable = _group_key(feed)[1] is not None  # a built-in entry without a collector name cannot be told apart
     return {
         # A built-in shows the web address its reader reads; its internal label never reaches the page.
@@ -215,9 +240,10 @@ def _source_dict(feed: Feed, stat: dict | None, run: RunLog | None, keys: list[s
 def _sources(session: Session, feeds: list[Feed], keys: list[str], now: datetime) -> list[dict]:
     """The Source dicts of `feeds`, in the order given, as of `now` (naive UTC)."""
     stats, runs = _item_stats(session, feeds, now), _last_runs(session, feeds)
-    good = _last_runs(session, feeds, status="ok")
-    return [_source_dict(f, stats.get(_group_key(f)), runs.get(BUILTIN_ITEM_SOURCE.get(f.kind, "")), keys, now,
-                         good.get(BUILTIN_ITEM_SOURCE.get(f.kind, "")))
+    good, times = _last_runs(session, feeds, status="ok"), _collection_times(session)
+    return [_source_dict(f, stats.get(_group_key(f)),
+                         (runs.get(BUILTIN_ITEM_SOURCE.get(f.kind, "")), good.get(BUILTIN_ITEM_SOURCE.get(f.kind, ""))),
+                         keys, now, times)
             for f in feeds]
 
 
