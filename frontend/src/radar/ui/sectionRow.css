@@ -109,6 +109,10 @@
    The right padding puts the icon's centre over the sections' arrows: a row's arrow sits a 1px border, the
    row's padding and half its 16px width from the right edge, and the small icon button is 26px wide. */
 .r-srow-all {
+  /* Above the first row, which it overlaps by its negative bottom margin: a row that is positioned (one with
+     actions) would otherwise cover the bottom of the button and take its clicks. Below the pinned bars (30). */
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   margin: var(--space-2) 0 calc(-1 * var(--space-1));

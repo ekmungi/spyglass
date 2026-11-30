@@ -41,7 +41,9 @@ export function SectionList({ hidden = false, children }: SectionListProps) {
 
   const counted = [...members.values()].filter((member) => !member.held)
   const anyOpen = counted.some((member) => member.open)
-  const press = () => counted.forEach((member) => member.setOpen(!anyOpen))
+  // Only the sections the press changes are set, so a section already as wanted keeps no stored choice of its own.
+  const press = () =>
+    counted.filter((member) => member.open === anyOpen).forEach((member) => member.setOpen(!anyOpen))
 
   return (
     <SectionListContext.Provider value={report}>
@@ -55,6 +57,8 @@ export function SectionList({ hidden = false, children }: SectionListProps) {
               tooltip={false}
               label={anyOpen ? 'Close all parts' : 'Open all parts'}
               icon={anyOpen ? <IconCloseAll size={16} /> : <IconOpenAll size={16} />}
+              // Every section held open: a press could change nothing. Kept in place, so the page does not jump.
+              disabled={counted.length === 0}
               onClick={press}
             />
           </Tooltip>

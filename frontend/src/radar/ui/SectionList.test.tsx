@@ -113,15 +113,55 @@ describe('SectionList', () => {
     expect(openAll()).not.toBeNull()
   })
 
+  it('a section held open by a problem in it stays open and is not counted', () => {
+    render(
+      <SectionList>
+        <SectionRow id="sl-problem" title="Failing part">
+          <p role="alert">The save did not work.</p>
+        </SectionRow>
+        <SectionRow id="sl-calm" title="Calm part" defaultOpen>
+          <p>Body</p>
+        </SectionRow>
+      </SectionList>,
+    )
+    fireEvent.click(closeAll() as HTMLElement)
+    expect(isOpen('Failing part')).toBe(true)
+    expect(isOpen('Calm part')).toBe(false)
+    expect(openAll()).not.toBeNull()
+  })
+
+  it('disables the icon while every section is held open, since a press could change nothing', () => {
+    render(
+      <SectionList>
+        <SectionRow id="sl-held-a" title="First unsaved part" keepOpen>
+          <p>Typed text</p>
+        </SectionRow>
+        <SectionRow id="sl-held-b" title="Second unsaved part" keepOpen>
+          <p>Typed text</p>
+        </SectionRow>
+      </SectionList>,
+    )
+    expect(openAll()).toBeDisabled()
+  })
+
   it('the remembered state follows the icon after a reload', () => {
     const first = render(<Three />)
     fireEvent.click(closeAll() as HTMLElement)
+    fireEvent.click(openAll() as HTMLElement)
     // Remembered exactly as a press on each section's own arrow would leave it.
-    expect([readSectionOpen('sl-brief'), readSectionOpen('sl-desktop'), readSectionOpen('sl-parts')]).toEqual([false, false, false])
+    expect([readSectionOpen('sl-brief'), readSectionOpen('sl-desktop'), readSectionOpen('sl-parts')]).toEqual([true, true, true])
+    fireEvent.click(closeAll() as HTMLElement)
     first.unmount()
     render(<Three />)
     expect([isOpen('Daily brief'), isOpen('This computer'), isOpen('Parts')]).toEqual([false, false, false])
     expect(openAll()).not.toBeNull()
+  })
+
+  it('remembers nothing for a section the icon did not change', () => {
+    render(<Three />)
+    fireEvent.click(closeAll() as HTMLElement)
+    // Only the open section was closed; the two that were already closed keep no stored choice.
+    expect([readSectionOpen('sl-brief'), readSectionOpen('sl-desktop'), readSectionOpen('sl-parts')]).toEqual([false, undefined, undefined])
   })
 
   it('keyboard: the icon is a real button in the tab order, so Enter and Space press it', () => {
