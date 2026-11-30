@@ -12,6 +12,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CircleAlert,
   CircleCheck,
   CircleMinus,
@@ -94,6 +96,8 @@ export const ICON_GLYPHS = {
   closePanel: PanelRightClose, // fold the assistant panel away
   back: ArrowLeft,
   expand: ChevronDown, // disclosure: open a menu or a collapsed row
+  closeAll: ChevronsDownUp, // close every section of a list: two arrows pointing together
+  openAll: ChevronsUpDown, // open every section of a list: two arrows pointing apart
   previous: ChevronLeft, // the previous page of a list (a section's stories)
   next: ChevronRight, // the next page of a list
   selected: Check, // the chosen entry in a menu

@@ -105,6 +105,22 @@
   display: none;
 }
 
+/* SectionList's open-all and close-all icon: a slim line above the first section, the icon at its right end.
+   The right padding puts the icon's centre over the sections' arrows: a row's arrow sits a 1px border, the
+   row's padding and half its 16px width from the right edge, and the small icon button is 26px wide. */
+.r-srow-all {
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--space-2) 0 calc(-1 * var(--space-1));
+  padding-right: calc(1px + var(--space-4) + 8px - 13px);
+}
+/* The icon sits at the right edge, so its tooltip opens leftwards from there instead of centring on it. */
+.r-srow-all .r-tip__bubble {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
 /* Inside a row: each row divided from the next, its name at heading weight and its state as a badge. */
 .r-srow :is(.rs-name, .rst-name, .rw-group__name) {
   font-weight: 600;

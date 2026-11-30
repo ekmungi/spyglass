@@ -6,6 +6,7 @@ import './sectionRow.css'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IconExpand } from './icons'
 import { HoldContext, type Hold } from './keepOpen'
+import { SectionListContext, useSectionListMember } from './sectionListContext'
 import { takePendingScroll, subscribeSections, useSectionOpen } from './sectionStore'
 
 /**
@@ -73,6 +74,8 @@ export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = fa
   useEffect(() => {
     if (pinned && !stored) setStored(true)
   }, [pinned, stored, setStored])
+  // Inside a SectionList, the list's open-all icon counts this row (unless pinned) and sets it as the arrow would.
+  useSectionListMember(open, pinned, setStored)
 
   // A link that points into this section: scroll to it (even while the row is still closed, its heading shows).
   // Runs after every render, because the row may only become visible later (its tab was chosen).
@@ -119,7 +122,10 @@ export function SectionRow({ id, title, note, defaultOpen = false, keepOpen = fa
         </span>
       )}
       <div ref={bodyRef} id={bodyId} role="region" aria-labelledby={titleId} className="r-srow__body" hidden={!open}>
-        <HoldContext.Provider value={hold}>{children}</HoldContext.Provider>
+        <HoldContext.Provider value={hold}>
+          {/* A section inside this one belongs to no list of the page's: the page's icon leaves it alone. */}
+          <SectionListContext.Provider value={null}>{children}</SectionListContext.Provider>
+        </HoldContext.Provider>
       </div>
     </section>
   )

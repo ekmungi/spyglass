@@ -54,6 +54,8 @@ export const IconClose = (props: IconProps) => <Icon glyph={ICON_GLYPHS.close} {
 export const IconClosePanel = (props: IconProps) => <Icon glyph={ICON_GLYPHS.closePanel} {...props} />
 export const IconBack = (props: IconProps) => <Icon glyph={ICON_GLYPHS.back} {...props} />
 export const IconExpand = (props: IconProps) => <Icon glyph={ICON_GLYPHS.expand} {...props} />
+export const IconCloseAll = (props: IconProps) => <Icon glyph={ICON_GLYPHS.closeAll} {...props} />
+export const IconOpenAll = (props: IconProps) => <Icon glyph={ICON_GLYPHS.openAll} {...props} />
 export const IconPrevious = (props: IconProps) => <Icon glyph={ICON_GLYPHS.previous} {...props} />
 export const IconNext = (props: IconProps) => <Icon glyph={ICON_GLYPHS.next} {...props} />
 export const IconSelected = (props: IconProps) => <Icon glyph={ICON_GLYPHS.selected} {...props} />
