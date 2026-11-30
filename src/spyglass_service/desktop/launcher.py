@@ -46,16 +46,20 @@ from spyglass_service.desktop.startup import (
     start_failed_message,
 )
 from spyglass_service.desktop.tray_runner import TrayLike, TrayRunner
+from spyglass_service.startup_timing import StartupTimer, seconds_since_process_start
 
 logger = logging.getLogger(__name__)
 
-# How long a second start waits for the running launcher's service to answer. That service does
-# its start-up work (backup, migrations, index load) before it opens the port.
+# The service opens its port before its start-up work (damage check, upgrade steps, safety copy)
+# and answers the health address from then on, with a "Spyglass is starting" page for the reader.
+# So the waits below normally end within moments; they remain as a limit for a service that is
+# slow to load its program code or never answers.
+# How long a second start waits for the running launcher's service to answer.
 PEER_WAIT_S = 30.0
 # How long a start waits for its own service to answer before it shows the tray anyway.
 HEALTH_WAIT_S = 30.0
 # How long after the service starts the page waits for its first answer before it opens anyway.
-# The wait past HEALTH_WAIT_S runs beside the tray; a first start after an install took 26 s.
+# The wait past HEALTH_WAIT_S runs beside the tray.
 OPEN_WAIT_S = 120.0
 # The pause between two health probes while waiting.
 POLL_S = 0.25
@@ -80,11 +84,17 @@ class ServerLike(Protocol):
 
 
 def _desktop_server(settings: Settings, on_stop: Callable[[], None]) -> ServerLike:
-    """The real service, built as the developer entry builds it and marked as the desktop's."""
-    # Imported here: the app is heavy, and it must load only after the logs are redirected.
-    from spyglass_service.__main__ import build_server
+    """The real service, built as the developer entry builds it and marked as the desktop's.
 
-    return build_server(settings, started_by="desktop", on_stop=on_stop)
+    Loading the program code and building the service are timed apart, because loading reads
+    a few thousand files and is the part a virus scanner or a cold disk can slow down.
+    """
+    timer = StartupTimer()
+    with timer.step("loading the program code"):
+        # Imported here: the app is heavy, and it must load only after the logs are redirected.
+        from spyglass_service.__main__ import build_server
+    with timer.step("building the service"):
+        return build_server(settings, started_by="desktop", on_stop=on_stop)
 
 
 def _system_tray(**callbacks: Any) -> TrayLike:
@@ -124,6 +134,9 @@ class Launcher:
         self._bind_failed = False
         self._url = ""
         self._stopped = threading.Event()
+        # The timing lines of this start; run() begins the count anew.
+        self._timer = StartupTimer()
+        self._process_age: float | None = None
 
     def run(self, background: bool = False, restart: bool = False) -> int:
         """Start Spyglass and block until it stops; return the process exit code.
@@ -137,6 +150,10 @@ class Launcher:
         0 after a normal stop, or when another live launcher holds this folder; a refused
         folder returns its verdict (3, 4 or 5); every other failure returns 1.
         """
+        # Taken before anything else, so the timing lines written later cover the whole start,
+        # including the time before any line of Spyglass ran.
+        self._process_age = seconds_since_process_start()
+        self._timer = StartupTimer()
         config = self._read_config()
         if config is None:
             return EXIT_FAILED
@@ -247,6 +264,11 @@ class Launcher:
         # Before anything sets up logging (uvicorn does, inside build_server), so every handler
         # binds to the log files and not to the console pythonw does not have.
         redirect_output(settings.data_dir)
+        # Only now do the timing lines have a log file to go to.
+        if self._process_age is not None:
+            self._timer.note("from the creation of the process to the desktop app's own start",
+                             self._process_age)
+        self._timer.mark("the desktop app was ready to start the service")
         try:
             self._start_service(settings)
         except Exception:
@@ -258,7 +280,9 @@ class Launcher:
                                          self._service_running)
         if not self._service_running():
             return self._ended_during_start(settings)
-        if not answered:
+        if answered:
+            self._timer.mark("the service answered the desktop app")
+        else:
             logger.warning("The service did not answer within %s s; showing the tray anyway",
                            HEALTH_WAIT_S)
         if answered and not background:

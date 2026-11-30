@@ -811,3 +811,78 @@ def test_main_passes_the_restart_flag_to_the_launcher(monkeypatch) -> None:
     monkeypatch.setattr(launcher_mod, "Launcher", Recorder)
     assert main(["--restart", "--background"]) == 0
     assert seen == [{"background": True, "restart": True}]
+
+
+# --- the timing lines, and a service that answers while it is still starting -----------------------
+
+def _timing_lines(caplog) -> list[str]:
+    from spyglass_service.startup_timing import LOGGER_NAME
+
+    return [r.getMessage() for r in caplog.records if r.name == LOGGER_NAME]
+
+
+def test_a_start_writes_the_desktop_apps_timing_lines(make_rig, monkeypatch, caplog) -> None:
+    import logging
+
+    from spyglass_service.startup_timing import LOGGER_NAME
+
+    monkeypatch.setattr(launcher_mod, "seconds_since_process_start", lambda: 1.5)
+    rig = make_rig()
+    with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
+        rig.start()
+        tray = rig.wait_for_tray()
+        tray.kwargs["on_quit"]()
+        assert rig.finish() == 0
+    lines = _timing_lines(caplog)
+    assert lines[0] == ("start-up: from the creation of the process to the desktop app's own "
+                        "start took 1.50 s")
+    assert lines[1].startswith("start-up: the desktop app was ready to start the service after ")
+    assert any(line.startswith("start-up: the service answered the desktop app after ")
+               for line in lines)
+    # The lines are written only after the log files are in place.
+    assert rig.order[0] == "redirect"
+
+
+def test_an_unknown_process_age_writes_no_line_for_it(make_rig, monkeypatch, caplog) -> None:
+    import logging
+
+    from spyglass_service.startup_timing import LOGGER_NAME
+
+    monkeypatch.setattr(launcher_mod, "seconds_since_process_start", lambda: None)
+    rig = make_rig()
+    with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
+        rig.start()
+        rig.wait_for_tray().kwargs["on_quit"]()
+        assert rig.finish() == 0
+    assert not any("creation of the process" in line for line in _timing_lines(caplog))
+
+
+def test_an_answer_from_a_service_that_is_still_starting_counts_as_the_service(
+        monkeypatch) -> None:
+    """The service answers its health address before its start-up steps are done. The probe
+    must take that answer as "a Spyglass is there", so the wait for the service ends and the
+    page is opened, which then shows "Spyglass is starting"."""
+    import json
+
+    from spyglass_service.desktop.startup import probe_health
+
+    served = json.dumps({"status": "starting", "phase": "starting", "db": "unchecked",
+                         "version": __version__, "started_by": "desktop",
+                         "step": "checking the database", "elapsed": 0.4}).encode()
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return served
+
+    class Opener:
+        def open(self, url: str, timeout: float):
+            return Reply()
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *handlers: Opener())
+    assert probe_health(PORT) == Health(__version__, "desktop")
