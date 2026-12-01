@@ -7,6 +7,33 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+## [0.83.0] - 2026-12-01
+
+A source that stops working can now be repaired from its row on the Following page, and the pages
+whose parts fold open have one icon that opens or closes them all.
+
+### Added
+- **Test now for every source.** Open a source's row and press **Test now** to read it once, built-ins
+  included. The row then shows the newer of the last collection and the test. When the source fails,
+  it gives one plain reason, worded the same for every kind of source, and says when the source last
+  worked.
+- **Try fixes.** While a source fails, **Try fixes** runs the fixes that fit its reason within a
+  minute. It reads again with a longer wait, looks for the site's feed when the address moved or was
+  refused, or offers to follow the page as a page source. A found address is used only when you press
+  **Use this address**. When the page of articles is at the failing feed's own address, the row itself
+  becomes a page source and keeps its name, kind, areas, switch and stories.
+- **An address you can change.** Every source's address is a field in its row. A changed address is
+  read before it is saved (**Test and save**) and must read as the same type of source. A built-in
+  whose address you change becomes an ordinary feed or page source. A warning first says that its
+  community votes stop and that its stories so far no longer count under it, and you can add the
+  built-in back from **Add source**.
+- **The Following assistant can repair a source.** It can test a source, run its fixes and propose a
+  new address, which changes nothing until you confirm it. **Ask the assistant** on a failing row
+  opens it with the source's number and reason.
+- **Open all and close all.** Settings, Following and Watch show one icon above their list of parts
+  that opens or closes every part at once. On Settings each tab has its own icon. A Profile tab shows
+  the icon once it holds more than one part.
+
 ## [0.82.0] - 2026-12-01
 
 Spyglass closes two ways in for a hostile web page, and you can now check that a release file comes
