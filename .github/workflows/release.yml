@@ -79,6 +79,10 @@ jobs:
         with:
           node-version: "20.x"
 
+      # `npm ci` installs exactly what the lock file names and stops when the two disagree. This
+      # Node version brings npm 10, which wants a second esbuild listed for the test runner; npm 11
+      # leaves it out when it writes the lock file. After a change to the plugin's packages, write
+      # the lock file with npm 10 (`npx npm@10 install --package-lock-only`); both versions accept it.
       - name: Build plugin bundle
         working-directory: plugin
         run: |
