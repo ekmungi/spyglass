@@ -189,6 +189,8 @@ describe('TodayPage', () => {
     expect(window.location.hash).toBe('#/item/104')
   })
 
+  // Drawing the whole brief, then once more for each key press, takes up to about 3 s when the whole suite runs on a
+  // busy machine. Every assertion follows a synchronous key press, so the longer limit hides no race.
   it('walks onto the next page of a section with j and opens the story there with Enter', async () => {
     serve({ brief: buildBrief(buildItems(), DAY), days: [DAY], status: {} })
     render(<TodayPage />)
@@ -198,7 +200,7 @@ describe('TodayPage', () => {
     expect(screen.getByText('6 of 6')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'Enter' })
     expect(window.location.hash).toBe('#/item/143')
-  })
+  }, 15000)
 
   it('moves the selection onto the page an arrow turns to, so s saves a story on screen and j goes on from there', async () => {
     const full = buildBrief(buildItems(), DAY)
@@ -230,6 +232,8 @@ describe('TodayPage', () => {
     expect(window.location.hash).toBe(`#/item/${extra[0].item_id}`)
   })
 
+  // Two whole briefs are drawn and drawn again, which takes up to about 3.5 s when the whole suite runs on a busy
+  // machine. The switch back draws from the cache at once, so the longer limit hides no race.
   it('starts another day with no story selected and every section on its first page', async () => {
     const earlier = buildBrief(buildItems(), EARLIER)
     serve({ brief: buildBrief(buildItems(), DAY), days: [DAY, EARLIER], status: {} }, undefined, { [EARLIER]: earlier })
@@ -250,7 +254,7 @@ describe('TodayPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: /11 November/ })).toBeInTheDocument()
     expect(document.querySelectorAll('.r-story.is-selected')).toHaveLength(0)
     expect(within(papers()).getByText('1-3 of 6')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('shows no closing line for a complete brief, even when a notice is sent', async () => {
     serve({ brief: { ...buildBrief(buildItems(), DAY), degraded: false, notice: 'Should not show.' }, days: [DAY], status: {} })

@@ -32,6 +32,8 @@ afterEach(() => {
 })
 
 describe('Watch page in sample mode', () => {
+  // Two visits to the page and three calls to the sample service, each delayed on purpose, add up to about 3 s when
+  // the whole suite runs on a busy machine. Every step is awaited, so the longer limit hides no race.
   it('watches a suggestion in place, and shows it in its group on the next visit', async () => {
     const first = render(<WatchPage />)
     const suggested = await screen.findByRole('region', { name: 'Suggested this month' }, { timeout: 4000 })
@@ -49,7 +51,7 @@ describe('Watch page in sample mode', () => {
     render(<WatchPage />)
     const category = await screen.findByRole('group', { name: 'Imaging AI' }, { timeout: 4000 })
     expect(within(category).getByRole('button', { name: 'Arclight Endoscopy', pressed: true })).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('strikes a rejected suggestion through in place and lists it under Not of interest at once', async () => {
     const first = render(<WatchPage />)

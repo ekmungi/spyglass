@@ -30,6 +30,8 @@ afterEach(() => {
 })
 
 describe('RadarApp', () => {
+  // A click-through of the whole app: rendering Today and then the reader takes most of its time, which on a busy
+  // machine comes close to 5 s. Every step is awaited, so the longer limit hides no race.
   it('opens a story over Today and returns to it with Back', async () => {
     render(<RadarApp />)
     const headline = await screen.findByText(/Aster AI releases Aster 4/, {}, { timeout: 4000 })
@@ -52,8 +54,9 @@ describe('RadarApp', () => {
     expect(pageLayer.dataset.hidden).toBeUndefined()
     // The opened story is now marked as read.
     expect(screen.getByText(/Aster AI releases Aster 4/).closest('li')?.className).toContain('is-read')
-  })
+  }, 15000)
 
+  // Three pages render in turn (Today, the Feed, the reader), so this click-through is slow on a busy machine too.
   it('keeps the rail on the page the reader was opened from', async () => {
     render(<RadarApp />)
     await screen.findByText('Top stories', {}, { timeout: 4000 })
@@ -67,7 +70,7 @@ describe('RadarApp', () => {
     await screen.findByRole('heading', { level: 1, name: /Aster AI releases Aster 4/ }, { timeout: 4000 })
     expect(rail.getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page')
     expect(rail.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current')
-  })
+  }, 15000)
 
   it('remembers where the reader was opened from across a reload', async () => {
     // What the router stores in the history entry when a reader is opened from the Feed.
