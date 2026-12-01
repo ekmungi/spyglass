@@ -1,7 +1,7 @@
 // Tests for the two parts the Following page takes over unchanged from the Sources page: the line that
 // collects now (and what it says when a run is already going, refused or switched off), and the box "Sent
 // by you" with the ways a link gets in. The areas and their sources are tested in FollowingPage.test.tsx.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
 import { resetSectionState } from '../../ui/sectionStore'
@@ -57,7 +57,8 @@ describe('Collect now on the Following page', () => {
     expect(await screen.findByRole('button', { name: 'Collecting…' })).toBeDisabled()
     expect(screen.getByText(/Collecting now/)).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Collect now' })).toBeEnabled()
-    expect(followingApi.loadFollowing.mock.calls.length).toBeGreaterThanOrEqual(2)
+    // The page reads its list again in an effect that runs after the button has changed back, so wait for it.
+    await waitFor(() => expect(followingApi.loadFollowing.mock.calls.length).toBeGreaterThanOrEqual(2))
   })
 
   it('says automatic collection is switched off when the service answers 503, without a retry', async () => {
@@ -76,8 +77,10 @@ describe('Collect now on the Following page', () => {
     await screen.findByText(/Last collected/)
     fireEvent.click(screen.getByRole('button', { name: 'Collect now' }))
     expect(await screen.findByRole('button', { name: 'Collecting…' })).toBeDisabled()
-    await act(async () => {})
-    expect(screen.getByText(/Collecting now/)).toBeInTheDocument()
+    // A bounded wait, never an empty act(): the status keeps saying "running" and is read every 20 ms, so act()
+    // keeps flushing the new reads and returns only when it happens to find a gap, which under load can take longer
+    // than the test's time limit.
+    expect(await screen.findByText(/Collecting now/)).toBeInTheDocument()
   })
 
   it('shows the reason when Collect now is refused because set-up is not finished', async () => {
