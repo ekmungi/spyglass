@@ -7,6 +7,33 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-01
+
+Spyglass closes two ways in for a hostile web page, and you can now check that a release file comes
+from the public build.
+
+### Added
+- **Two checks for a download.** Each release carries `SHA256SUMS.txt`, a list of the SHA-256
+  fingerprints of the installer and the two plugin files, and the release build signs a build
+  attestation for every release file: a public statement that names the file, this repository and
+  the commit it was built from. The README part **Check your download** gives the two commands. The
+  installer is still not signed, so the SmartScreen warning stays.
+
+### Security
+- **The hidden reading browser keeps the browser's own sandbox on.** For a page that the simpler
+  ways of reading cannot read, Spyglass starts the installed browser without a window. The library
+  that starts it switched the browser's sandbox off, so a page that broke out of the browser's page
+  process would have had the rights of your user account. The sandbox now stays on. A start that
+  fails with the sandbox on is reported as a failed read and is never tried again without it.
+- **The automatic documentation pages are switched off.** The service answered at `/docs` and
+  `/redoc` with pages that loaded their scripts from an outside network, and at `/openapi.json` with
+  a list of all its addresses. Such a script would have counted as the Spyglass page itself and
+  could have called the service. All three addresses now answer "not found", and every address gets
+  the full content policy.
+- **The release build cannot be pointed at other code.** Every outside build step is named by its
+  full commit, because a version tag can be moved to other code. Packages are installed exactly as
+  the lock files name them, and each build job has only the permissions it needs.
+
 ## [0.81.0] - 2026-11-30
 
 Spyglass answers as soon as it is started, and its data folder is smaller. Until now nothing answered

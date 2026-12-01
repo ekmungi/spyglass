@@ -197,6 +197,38 @@ Only one Spyglass can run at a time. If you also start one from the source code,
 Obsidian plugin's Open dashboard command, stop it before you open the installed Spyglass, and switch
 on the plugin's **Connect only** setting.
 
+### Check your download
+
+The installer is not signed, so Windows cannot tell you who made it. From Spyglass 0.82.0 on, each
+release gives you two checks instead. Both are optional.
+
+**Check that the file arrived whole.** Each release carries a file named `SHA256SUMS.txt`. It lists
+the SHA-256 fingerprint of `Spyglass-<version>.msi` and of the two plugin files, `main.js` and
+`manifest.json`. Work out the fingerprint of your download in PowerShell and compare it with the
+line for that file:
+
+```powershell
+(Get-FileHash .\Spyglass-<version>.msi -Algorithm SHA256).Hash.ToLower()
+```
+
+A match shows that the download is complete and unchanged since the release was published. It does
+not show who built the file, because the list sits on the same page as the download.
+
+**Check that the public build made the file.** The release build on GitHub signs a build attestation
+for every release file: a statement that names the file's fingerprint, this repository, the build
+workflow and the commit it was built from. GitHub keeps these statements in a public log. The check
+needs the [GitHub command-line program](https://cli.github.com/), signed in to any GitHub account:
+
+```powershell
+gh attestation verify .\Spyglass-<version>.msi --repo ekmungi/spyglass
+```
+
+The command succeeds only when the file is, byte for byte, one that this repository's build produced.
+A file that was built elsewhere or changed afterwards fails the check. The same command works for
+`main.js` and `manifest.json`.
+
+The SmartScreen warning stays after both checks. Only a code-signing certificate removes it.
+
 ### From the source code (developers)
 
 1. Get the code and create the Python environment.
