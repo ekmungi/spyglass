@@ -33,6 +33,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import Engine
 
+from spyglass_service import browser_gate
 from spyglass_service.config import Settings
 from spyglass_service.radar.cycle_lock import CycleFileLock, PidAlive, pid_alive
 from spyglass_service.radar.models import utcnow
@@ -408,6 +409,7 @@ class RadarScheduler(StagesMixin, ResetMixin):
         if self._scheduler.running:
             return
         self._stop_event.clear()
+        browser_gate.GATE.reopen()
         self._applied = self._wanted_schedule()
         when = parse_brief_time(self._settings.radar_brief_time)
         interval = self._interval()
@@ -462,6 +464,8 @@ class RadarScheduler(StagesMixin, ResetMixin):
         the wait ran out (it runs in a daemon thread, so it does not keep the process alive).
         """
         self._stop_event.set()
+        # Pages that wait for the reading browser give up now, so the cycle can end in time.
+        browser_gate.GATE.close()
         stop_slack_live(self.slack_live)
         self.slack_live = None
         if self._scheduler.running:

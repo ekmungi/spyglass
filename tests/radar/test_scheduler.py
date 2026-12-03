@@ -6,6 +6,7 @@ from datetime import datetime, time as dtime
 import pytest
 from sqlmodel import Session, select
 
+from spyglass_service import browser_gate
 from spyglass_service.radar.models import RadarBrief, dumps
 from spyglass_service.radar.scheduler import (
     RadarScheduler,
@@ -215,6 +216,34 @@ def test_start_registers_jobs_and_stop_is_safe(tmp_path) -> None:
         scheduler.stop()
         scheduler.stop()
         assert scheduler.status()["scheduler_running"] is False
+    finally:
+        engine.dispose()
+
+
+def test_stop_closes_the_browser_gate(tmp_path) -> None:
+    """Pages that wait for the reading browser give up when the scheduler stops."""
+    engine = make_engine(tmp_path)
+    try:
+        scheduler = make_scheduler(engine, [])
+        scheduler.start()
+        scheduler.stop()
+        with pytest.raises(browser_gate.GateStopped), browser_gate.GATE.hold():
+            pytest.fail("the gate let a page in after the stop")
+    finally:
+        engine.dispose()
+
+
+def test_start_reopens_the_browser_gate(tmp_path) -> None:
+    """A scheduler that is started again in the same process reads with the browser again."""
+    engine = make_engine(tmp_path)
+    try:
+        scheduler = make_scheduler(engine, [])
+        scheduler.start()
+        scheduler.stop()
+        scheduler.start()
+        with browser_gate.GATE.hold():
+            pass
+        scheduler.stop()
     finally:
         engine.dispose()
 
