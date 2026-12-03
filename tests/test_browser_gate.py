@@ -210,3 +210,24 @@ def test_a_page_waits_as_long_as_it_takes():
     waiting.start()
     _ = [thread.join(timeout=10) for thread in (slow, waiting)]
     assert got_in == [True]
+
+
+def test_a_gate_closed_at_the_moment_of_the_turn_refuses_and_stays_free():
+    gate = BrowserGate(gap_s=0.0)
+    turn = gate._turn  # noqa: SLF001 -- the lock is wrapped to close the gate as it is taken
+
+    class _ClosesAsItIsTaken:
+        """The real lock, but the gate is closed in the instant the lock is taken."""
+
+        def acquire(self, timeout: float = -1) -> bool:
+            got = turn.acquire(timeout=timeout)
+            gate.close()
+            return got
+
+        def release(self) -> None:
+            turn.release()
+
+    gate._turn = _ClosesAsItIsTaken()  # noqa: SLF001
+    with pytest.raises(GateStopped), gate.hold():
+        pytest.fail("the page got in although the gate closed as its turn came")
+    assert not turn.locked()
