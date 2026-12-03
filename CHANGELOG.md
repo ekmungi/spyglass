@@ -7,6 +7,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+## [0.83.1] - 2026-12-03
+
 ### Fixed
 - **A quieter hidden reading browser.** For a page that refuses a normal download, Spyglass reads
   the page with a hidden browser. A collection used to start up to four of these browsers in the
