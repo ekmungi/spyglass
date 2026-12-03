@@ -7,6 +7,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+- **A quieter hidden reading browser.** For a page that refuses a normal download, Spyglass reads
+  the page with a hidden browser. A collection used to start up to four of these browsers in the
+  same seconds, and on the installed app each start also began Microsoft Edge's own downloads,
+  which were cut off when the browser closed. Spyglass now runs one hidden browser at a time,
+  starts the next one five seconds after the previous one closed, and starts each without
+  Edge's own component downloads. The pages that are read, and the protections around them, are
+  unchanged. A page that still waits for its turn when Spyglass is closed is skipped.
+
 ## [0.83.0] - 2026-12-01
 
 A source that stops working can now be repaired from its row on the Following page, and the pages
