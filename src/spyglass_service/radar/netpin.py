@@ -30,6 +30,12 @@ logger = logging.getLogger(__name__)
 # (checked against the bundled Chromium 149 build).
 LOCAL_NETWORK_FEATURES = "LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets"
 
+# Start options that keep the browser quiet. The browser library leaves the first one out, and
+# without it every start begins downloads of the browser's own components, which are cut off
+# when the browser closes after its page and leave folders behind in the temporary folder.
+# Never add a `--disable-features` here: it would replace the library's own list.
+QUIET_START_OPTIONS: tuple[str, ...] = ("--disable-component-update",)
+
 
 def _host_port(url: str) -> tuple[str, int]:
     """The lower-case host and the port (default for the scheme) of a URL."""
@@ -54,10 +60,11 @@ def curl_resolve(url: str) -> list[str] | None:
 def chromium_args(url: str) -> list[str]:
     """Launch arguments for the headless browser rendering `url`.
 
-    Always the local-network checks; plus a resolver rule mapping the page's host to its first
-    checked address, when the host is a name with an approved public address.
+    Always the local-network checks and the quiet start options; plus a resolver rule mapping
+    the page's host to its first checked address, when the host is a name with an approved
+    public address.
     """
-    args = [f"--enable-features={LOCAL_NETWORK_FEATURES}"]
+    args = [f"--enable-features={LOCAL_NETWORK_FEATURES}", *QUIET_START_OPTIONS]
     host, _port = _host_port(url)
     try:
         addresses = netguard.checked_addresses(host)

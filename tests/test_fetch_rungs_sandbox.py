@@ -88,3 +88,10 @@ def test_browser_rung_never_starts_again_without_the_sandbox_after_a_failed_star
     # One start only, and that one asked for the sandbox: a failed start is reported, never
     # answered with a second start that leaves the sandbox off.
     assert [start.get("chromium_sandbox") for start in starts] == [True]
+
+
+def test_browser_rung_hands_the_start_options_to_the_start(monkeypatch):
+    starts = _install_fake_patchright(monkeypatch)
+    fetch_rungs.make_browser_rung(channel="msedge")("https://example.com/")
+    # Exactly what `chromium_args` returns reaches the start, nothing dropped or added.
+    assert [start.get("args") for start in starts] == [["--guard"]]

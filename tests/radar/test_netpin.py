@@ -99,6 +99,23 @@ def test_chromium_launch_arguments_turn_on_local_network_checks_and_pin_the_page
     assert not any(a.startswith("--host-resolver-rules") for a in netpin.chromium_args("https://93.184.216.34/"))
 
 
+def test_chromium_launch_arguments_switch_off_the_browsers_own_downloads(monkeypatch) -> None:
+    """Every start carries the option that stops the browser's own component downloads."""
+    _resolve_to(monkeypatch, "93.184.216.34")
+    named = netpin.chromium_args("https://a.example/story")
+    literal = netpin.chromium_args("https://93.184.216.34/")
+
+    def refuse(host: str) -> list[str]:
+        raise netguard.UnpinnableHost("no approved address")
+
+    monkeypatch.setattr(netguard, "checked_addresses", refuse)
+    unpinnable = netpin.chromium_args("https://b.example/")
+    for args in (named, literal, unpinnable):
+        assert "--disable-component-update" in args
+        # A second list of switched-off features would replace the browser library's own list.
+        assert not any(a.startswith("--disable-features") for a in args)
+
+
 def test_the_pinned_backend_connects_to_the_checked_address(monkeypatch) -> None:
     """httpx connects to the address the check approved while keeping the name for TLS."""
     _resolve_to(monkeypatch, "93.184.216.34")
