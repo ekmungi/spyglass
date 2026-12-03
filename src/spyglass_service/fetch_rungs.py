@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from . import browser_gate
 from .fetch_acquire import _acquire_curl_cffi
 from .fetch_bot_check import (
     BOT_CHECK_REASON,
@@ -314,10 +315,15 @@ def make_browser_rung(
     """
 
     def _default_renderer(url: str) -> str:
-        """Render `url` in a fresh headless Chromium, torn down after this one page."""
+        """Render `url` in a fresh headless Chromium, torn down after this one page.
+
+        The browser lives inside the service's gate (see browser_gate): one reading browser
+        at a time, the next a few seconds after this one closed. `GateStopped` (the service
+        stopped before this page's turn) is reported by the rung like any browser fault.
+        """
         from patchright.sync_api import sync_playwright
 
-        with sync_playwright() as playwright:
+        with browser_gate.GATE.hold(), sync_playwright() as playwright:
             # Local-network checks on, and the page's own host resolved to its checked address.
             # `chromium_sandbox=True` keeps the browser's own sandbox on: patchright adds
             # `--no-sandbox` unless it is passed, and a page's code would then run with the

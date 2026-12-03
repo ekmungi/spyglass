@@ -44,6 +44,18 @@ def _no_real_dns(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _fast_browser_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every test its own open gate for the reading browser, without the pause.
+
+    The service's one gate spaces browser starts five seconds apart and stays closed after a
+    stop; shared between tests it would slow them down and let one test's stop fail the next.
+    """
+    from spyglass_service import browser_gate
+
+    monkeypatch.setattr(browser_gate, "GATE", browser_gate.BrowserGate(gap_s=0.0))
+
+
+@pytest.fixture(autouse=True)
 def _in_memory_keyring():
     """Keep every test off the real operating-system key store.
 
