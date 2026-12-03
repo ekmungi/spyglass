@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import httpx
 from sqlalchemy import Engine
 
+from spyglass_service.browser_gate import GATE_STOPPED
 from spyglass_service.radar import netguard
 from spyglass_service.content_routing import classify_url, sniff_kind
 from spyglass_service.documents import build_client as _plain_client
@@ -126,6 +127,10 @@ def _from_acquire(result: AcquireResult) -> Page:
     """Convert the ladder's result into a `Page`, composing the failure reason on error."""
     if not result.ok:
         failure = compose_failure_fields(result.attempts, detected_type=result.content_type or None)
+        if result.error == GATE_STOPPED or any(a[2] == GATE_STOPPED for a in result.attempts):
+            # The service stopped before the reading browser got to this page. That says
+            # nothing about the page, so it is read again after the next start.
+            return failed_page(result.final_url, GATE_STOPPED, result.http_status, transient=True)
         return failed_page(result.final_url, str(failure.get("error") or result.error or "fetch failed"),
                            result.http_status)
     return Page(

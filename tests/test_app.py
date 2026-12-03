@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from spyglass_service import __version__, child_processes
+from spyglass_service import __version__, browser_gate, child_processes
 from spyglass_service.app import create_app
 from spyglass_service.config import Settings
 
@@ -448,3 +448,16 @@ def test_startup_moves_files_you_sent_in_out_of_the_caches(tmp_path: Path, monke
         pass
 
     assert from_you_store.find(settings.data_dir, item_id)[0].read_bytes() == png
+
+
+def test_the_browser_gate_is_open_while_the_service_runs_and_closed_after_it(tmp_path: Path) -> None:
+    """Pages that wait for the reading browser give up at shutdown, also without a scheduler."""
+    browser_gate.GATE.close()  # as a service that ran earlier in this process left it
+    with TestClient(create_app(make_settings(tmp_path))):
+        with browser_gate.GATE.hold():
+            pass
+    try:
+        with browser_gate.GATE.hold():
+            raise AssertionError("the gate let a page in after the service stopped")
+    except browser_gate.GateStopped:
+        pass

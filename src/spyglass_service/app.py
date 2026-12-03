@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
-from spyglass_service import __version__, child_processes
+from spyglass_service import __version__, browser_gate, child_processes
 from spyglass_service.api_briefs import router as briefs_router
 from spyglass_service.api_cards import router as cards_router
 from spyglass_service.api_content import router as content_router
@@ -542,6 +542,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # A service that ran earlier in this process closed the gate when it stopped. Opened
+        # here, before anything else starts, so it can never follow this service's own close.
+        browser_gate.GATE.reopen()
         # A service starting in this process accepts child processes again (a stop closes it).
         child_processes.reopen()
         loop = asyncio.get_running_loop()
@@ -587,6 +590,8 @@ def create_app(
         # run is the slowest thing to end, so it goes first), the scheduler 2 s and the fetch
         # worker 1 s. The kills' join below waits only for what is left of their 1 s cap counted
         # from their start, so the worst case stays 3 + 2 + 2 + 1 = 8 seconds.
+        # Pages that wait for the reading browser give up now, whichever worker asked for them.
+        browser_gate.GATE.close()
         job_worker.stop(timeout=2.0)
         radar_scheduler = getattr(app.state, "radar_scheduler", None)
         if radar_scheduler is not None:
