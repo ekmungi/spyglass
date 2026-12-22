@@ -44,7 +44,8 @@ def probe_health(port: int, timeout: float = 1.0) -> HealthResult:
     try:
         with _opener().open(f"http://127.0.0.1:{port}/api/health", timeout=timeout) as response:
             raw = response.read()
-    except urllib.error.HTTPError:
+    except urllib.error.HTTPError as exc:
+        exc.close()
         return NOT_SPYGLASS  # it answered HTTP, but with an error status
     except urllib.error.URLError as exc:
         # urllib wraps only errors from making the connection. A refusal or a connect timeout

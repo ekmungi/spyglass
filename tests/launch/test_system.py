@@ -2,7 +2,7 @@
 
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -148,7 +148,8 @@ def test_the_page_opens_through_the_same_start_on_windows() -> None:
     open_page("http://127.0.0.1:7777/", platform="win32",
               start=lambda args, folder: started.append(args))
     assert started[0][1:] == ["url.dll,FileProtocolHandler", "http://127.0.0.1:7777/"]
-    assert Path(started[0][0]).name == "rundll32.exe" and Path(started[0][0]).is_absolute()
+    program = PureWindowsPath(started[0][0])
+    assert program.name == "rundll32.exe" and program.is_absolute()
 
 
 def test_the_page_opens_in_the_default_browser_elsewhere(monkeypatch) -> None:

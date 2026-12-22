@@ -82,7 +82,9 @@ class Relay:
             try:
                 answers.append(self._send(port, message, session))
             except urllib.error.HTTPError as exc:
-                if not _is_starting(exc):
+                starting = _is_starting(exc)
+                exc.close()
+                if not starting:
                     raise
             return bool(answers)
 
