@@ -154,7 +154,6 @@ def add_plain_item(engine) -> int:
 
 @pytest.mark.parametrize("connected, words", [
     (7777, ["another Spyglass (port 7777)", "not this one (port 7778)"]),
-    (None, ["not connected to Spyglass yet"]),
 ])
 def test_a_vault_connected_to_another_spyglass_makes_the_hand_off_unavailable(
         tmp_path, connected, words):

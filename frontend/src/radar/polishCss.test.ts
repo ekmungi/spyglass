@@ -55,7 +55,7 @@ function classWeight(selector: string): number {
   return (counted.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) ?? []).length
 }
 
-const FIELD_SHADE = 'color-mix(in srgb, var(--ink) 6%, var(--paper))'
+const FIELD_SHADE = 'color-mix(in srgb, var(--strong) 6%, var(--paper))'
 const HEADING_TINT = 'color-mix(in srgb, var(--accent) 6%, var(--paper))'
 
 describe('stylesheet polish', () => {

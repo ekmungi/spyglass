@@ -30,7 +30,7 @@ NO_OUTSIDE = frozenset({
     "profile_add_topic", "profile_move_topic", "profile_remove_topic",
     "profile_add_avoid", "profile_remove_avoid", "sources_set_areas", "sources_set_kind",
     "sources_test_source", "sources_change_address",
-    "settings_read", "settings_set", "settings_plugin_state"})
+    "settings_read", "settings_set"})
 # The actions known to return short text from outside; calling one puts the turn at the level
 # "outside names seen". (Any action missing from NO_OUTSIDE does the same.) The overview of the
 # Following page holds every source's name, so it raises the level like the feed list.

@@ -4,7 +4,7 @@
   max-width: 560px;
   margin: 0 auto;
   padding: var(--space-8) var(--space-6) var(--space-10);
-  color: var(--ink);
+  color: var(--strong);
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-ui);
@@ -50,16 +50,16 @@
 .rim-sender {
   margin: var(--space-4) 0 0;
   padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--ink-2);
+  border-left: 3px solid var(--ink);
   background: var(--surface);
-  color: var(--ink);
+  color: var(--strong);
   font-size: var(--text-base);
   font-weight: 600;
 }
 
 .rim-refused {
   margin: var(--space-2) 0 0;
-  color: var(--ink);
+  color: var(--strong);
   font-size: var(--text-base);
 }
 
@@ -76,7 +76,7 @@
 
 .rim-excerpt {
   margin: 0 0 var(--space-3);
-  color: var(--ink-2);
+  color: var(--ink);
   font-family: var(--font-serif);
   line-height: var(--leading-read);
   white-space: pre-line;

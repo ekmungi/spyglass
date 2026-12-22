@@ -30,7 +30,7 @@ const START: Sample[] = [
     guide: ['Open the Raindrop settings page for integrations.', 'Create an app and make a test token.', 'Copy the test token.'],
     fields: [secret('raindrop_token', 'Access token', 'The test token of your Raindrop app.')],
   },
-  { id: 'video_transcriber', state: 'not_installed', needs: ['The yt-transcribe program, installed on this computer'] },
+  { id: 'video_transcriber', state: 'not_installed', needs: ["the yt-transcribe program, installed on this computer"] },
 ]
 
 let rows: PluginRow[] = START.map((entry) => normalRow(entry))

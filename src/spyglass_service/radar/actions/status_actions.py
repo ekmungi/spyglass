@@ -1,10 +1,10 @@
 """The status action: what is set up, how the last collection went, and which sources are failing and why."""
 
+from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session, select
 
 from spyglass_service.models import Feed, RunLog
 from spyglass_service.radar.actions.registry import Action, ActionContext, register
-from spyglass_service.radar.actions.settings_actions import NoInput
 from spyglass_service.radar.collector_labels import COLLECTOR_LABELS, LEGACY_LABELS
 from spyglass_service.radar.setup_state import setup_state
 
@@ -13,6 +13,12 @@ PAGE = "status"
 _NOT_FAILING = {"ok", "skipped", "running"}
 # How many of the newest run rows are read to find each source's latest run.
 _RUN_ROWS = 600
+
+
+class NoInput(BaseModel):
+    """An action that takes nothing: a field given anyway is an error."""
+
+    model_config = ConfigDict(extra="forbid")
 
 
 def _label(key: str) -> str:

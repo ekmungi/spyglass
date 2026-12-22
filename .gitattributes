@@ -1,0 +1,4 @@
+# The same line ends on every computer, so that a build of the page is the same everywhere.
+* text=auto eol=lf
+# The built page is kept exactly as the build wrote it.
+frontend/dist/** -text

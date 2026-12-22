@@ -228,7 +228,7 @@ def embed_pending(engine: Engine, index: EmbeddingIndex) -> int:
     while a backfill is in progress waits, then finds nothing pending and returns 0 rather
     than racing to INSERT duplicate rows and raising IntegrityError.
 
-    Without the local AI model (an optional part of the install) nothing is embedded and 0 is
+    Without the local AI model nothing is embedded and 0 is
     returned: the first embed fails before any row is added, and the session is not committed.
     """
     with _embed_lock:

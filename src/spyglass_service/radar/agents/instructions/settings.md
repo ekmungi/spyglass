@@ -49,9 +49,8 @@ another setting on your own. When the wish leaves room for choice, use a proposa
 Change settings with settings_set, one group at a time, with the values to set. Which engine judges
 the stories, the order of the other engines, and which engine answers in the assistant are chosen by
 hand on the AI engines tab, because that decides where the reader's data is sent; you may change
-the model within the engine in use. settings_plugin_state
-says which optional parts are installed and how to add the missing ones. status_read says whether
-Spyglass is set up, when it last collected and which sources fail.
+the model within the engine in use. status_read says
+whether Spyglass is set up, when it last collected and which sources fail.
 
 ## When the reader asks how you would improve the settings
 

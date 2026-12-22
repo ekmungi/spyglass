@@ -1,6 +1,6 @@
 // Tests for the appearance store: persistence, the CSS variables it sets, validation of stored
 // values, the text-width limits and lazy font loading.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getAppearance,
   initAppearance,
@@ -9,6 +9,7 @@ import {
   setAppearance,
   STORAGE_KEYS,
   stepTextWidth,
+  watchComputerTheme,
 } from './appearanceStore'
 import { clampTextWidth, headingMinWeight, READING_FONTS, TEXT_WIDTH, textWidthLabel, textWidthWord, UI_FONTS } from './catalog'
 
@@ -24,7 +25,7 @@ beforeEach(() => {
 
 describe('applying and remembering', () => {
   it('starts with the designed defaults: Fira Sans for reading and the interface', () => {
-    expect(getAppearance()).toEqual({ theme: 'system', readingFont: 'fira-sans', uiFont: 'fira-sans', textSize: 'comfortable', textWidth: 680 })
+    expect(getAppearance()).toEqual({ theme: 'auto', readingFont: 'fira-sans', uiFont: 'fira-sans', textSize: 'comfortable', textWidth: 680 })
     expect(prop('--font-serif')).toContain('"Fira Sans"')
     expect(prop('--font-sans')).toContain('"Fira Sans"')
     expect(prop('--type-scale')).toBe('1')
@@ -32,7 +33,8 @@ describe('applying and remembering', () => {
     expect(prop('--measure-read')).toBe('700px')
     // A sans reading font gives headlines a minimum weight of 600, so the default sets it at first paint.
     expect(prop('--heading-min')).toBe('600')
-    expect(root.hasAttribute('data-theme')).toBe(false)
+    // As the computer: the test browser names no preference, so the page is light.
+    expect(root.dataset).toMatchObject({ mode: 'auto', theme: 'light' })
   })
 
   it('sets the font and size variables on the document and stores each choice', () => {
@@ -63,7 +65,7 @@ describe('applying and remembering', () => {
     window.localStorage.setItem(STORAGE_KEYS.textWidth, JSON.stringify(99999))
     window.localStorage.setItem(STORAGE_KEYS.theme, '"purple"')
     initAppearance()
-    expect(getAppearance()).toMatchObject({ readingFont: 'fira-sans', theme: 'system', textWidth: 1100 })
+    expect(getAppearance()).toMatchObject({ readingFont: 'fira-sans', theme: 'auto', textWidth: 1100 })
   })
 
   it('lets the "Sans" reading font follow the interface font and gives sans headings weight 600', () => {
@@ -80,14 +82,54 @@ describe('applying and remembering', () => {
     expect(headingMinWeight('fira-sans')).toBe(600)
   })
 
-  it('resets every choice, theme and width included', () => {
+  it('puts fonts, size and width back and leaves the look, which other apps share', () => {
     setAppearance({ readingFont: 'lora', uiFont: 'geist', textSize: 'large', theme: 'dark', textWidth: 1000 })
     resetAppearance()
-    expect(getAppearance()).toEqual({ theme: 'system', readingFont: 'fira-sans', uiFont: 'fira-sans', textSize: 'comfortable', textWidth: 680 })
+    expect(getAppearance()).toEqual({ theme: 'dark', readingFont: 'fira-sans', uiFont: 'fira-sans', textSize: 'comfortable', textWidth: 680 })
     expect(prop('--measure')).toBe('680px')
     expect(prop('--font-serif')).toContain('"Fira Sans"')
     expect(prop('--heading-min')).toBe('600')
-    expect(root.hasAttribute('data-theme')).toBe(false)
+    expect(root.dataset.theme).toBe('dark')
+  })
+})
+
+describe('the look', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** A browser whose computer shows dark or light, and a way to change that. */
+  function computer(dark: boolean) {
+    const listeners = new Set<() => void>()
+    const query = { matches: dark, addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) }
+    vi.stubGlobal('matchMedia', () => query)
+    return { listeners, turn: (next: boolean) => { query.matches = next; listeners.forEach((fn) => fn()) } }
+  }
+
+  it('darkens the side panel alone on a light page, and gives it back', () => {
+    setAppearance({ theme: 'split' })
+    expect(root.dataset).toMatchObject({ mode: 'split', theme: 'light', side: 'dark' })
+    setAppearance({ theme: 'light' })
+    expect(root.dataset).toMatchObject({ mode: 'light', theme: 'light' })
+    expect(root.dataset.side).toBeUndefined()
+  })
+
+  it('follows the computer only while that is the choice', () => {
+    const machine = computer(true)
+    const stop = watchComputerTheme()
+    setAppearance({ theme: 'auto' })
+    expect(root.dataset.theme).toBe('dark')
+    machine.turn(false)
+    expect(root.dataset.theme).toBe('light')
+    setAppearance({ theme: 'dark' })
+    machine.turn(false)
+    expect(root.dataset.theme).toBe('dark')
+    stop()
+    expect(machine.listeners.size).toBe(0)
+  })
+
+  it('reads the older word for following the computer as that choice', () => {
+    window.localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify('system'))
+    initAppearance()
+    expect(getAppearance().theme).toBe('auto')
   })
 })
 

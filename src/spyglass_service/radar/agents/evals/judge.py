@@ -19,7 +19,7 @@ from spyglass_service.radar.agents.definitions import AGENTS
 from spyglass_service.radar.agents.naming import is_removal
 
 # Reading what its own page holds is always allowed, so a case does not list it.
-OWN_READS = frozenset({"profile_read", "settings_read", "settings_plugin_state", "status_read",
+OWN_READS = frozenset({"profile_read", "settings_read", "status_read",
                        "sources_list", "sources_overview", "watch_list", "sources_channel_state"})
 UNKNOWN_ACTION = "There is no action called"
 

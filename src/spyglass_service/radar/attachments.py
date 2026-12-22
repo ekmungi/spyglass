@@ -72,7 +72,7 @@ def _inspect_pdf(data: bytes) -> int:
     if b"%PDF" not in data[:1024]:
         raise AttachmentError(_UNREADABLE_PDF)
     try:
-        import fitz  # PyMuPDF; an optional part of the install
+        import fitz  # PyMuPDF
     except ImportError:
         return _inspect_pdf_basic(data)
     doc = None

@@ -103,7 +103,7 @@ def _local_papers(session: Session, index: EmbeddingIndex, topic: str) -> list[d
 
     Closeness is the cosine similarity of the embeddings and must reach `LOCAL_MIN_SIMILARITY`;
     anything below it is not a candidate however few candidates there are. Without the local AI
-    model (an optional part of the install) the topic cannot be embedded, so there are none.
+    model the topic cannot be embedded, so there are none.
     """
     ids = list(session.exec(select(Assessment.item_id).where(Assessment.kind == "paper")).all())
     found, matrix = index.matrix_for(ids)

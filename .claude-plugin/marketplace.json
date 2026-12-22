@@ -1,0 +1,13 @@
+{
+  "name": "spyglass",
+  "owner": { "name": "ekmungi", "url": "https://github.com/ekmungi" },
+  "metadata": { "description": "Spyglass, a research dashboard that opens from your session." },
+  "plugins": [
+    {
+      "name": "spyglass",
+      "source": "./",
+      "description": "Follow your sources, get a short daily page of what matters, and work on it with your assistant.",
+      "category": "productivity"
+    }
+  ]
+}

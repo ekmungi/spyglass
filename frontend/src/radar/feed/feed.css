@@ -66,7 +66,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--ink);
+  color: var(--strong);
   font: inherit;
   font-size: var(--text-sm);
 }
@@ -116,7 +116,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-heading);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 /* The count sits inside the bar at its right end, where a section heading keeps its note. */
 .r-feed-day__count {
@@ -171,7 +171,7 @@
   font-size: var(--text-h3);
   font-weight: max(500, var(--heading-min, 0));
   line-height: var(--leading-snug);
-  color: var(--ink);
+  color: var(--strong);
   text-decoration: underline;
   text-decoration-color: transparent;
   text-decoration-thickness: 1px;
@@ -185,7 +185,7 @@
   margin: 3px 0 0;
   font-family: var(--font-serif);
   font-size: calc(15.5px * var(--type-scale, 1));
-  color: var(--ink-2);
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -32,7 +32,7 @@
 .rst-font__headline {
   font-size: var(--text-h3);
   line-height: var(--leading-snug);
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-font__headline--reading {
   font-weight: 500;
@@ -44,7 +44,7 @@
 .rst-font__body {
   font-size: var(--text-sm);
   line-height: var(--leading-ui);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rst-reset {
   margin-top: var(--space-5);
@@ -65,6 +65,6 @@
 .rst-width__value {
   margin: var(--space-2) 0 0;
   font-size: var(--text-sm);
-  color: var(--ink);
+  color: var(--strong);
   font-variant-numeric: tabular-nums;
 }

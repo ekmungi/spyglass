@@ -8,7 +8,7 @@
 }
 .rs-collect__line {
   margin: 0;
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 .rs-collect__note {
@@ -49,11 +49,11 @@
 .rs-name {
   font-size: var(--text-base);
   font-weight: 500;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rs-sub {
   margin: var(--space-1) 0 0;
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 .rs-row p.r-meta {

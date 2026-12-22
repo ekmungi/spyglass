@@ -242,7 +242,7 @@ export function describeOutcome(outcome, purpose = 'send') {
     case 'no-key':
       return { ok: false, message: "The key is missing or wrong. Open the extension's settings." }
     case 'network':
-      return { ok: false, message: 'Spyglass is closed. Open Spyglass from the Start menu, then send again.' }
+      return { ok: false, message: 'Spyglass is closed. Open it from Claude Code or Codex, then send again.' }
     case 'timeout':
       return { ok: false, message: 'Spyglass did not answer within 30 seconds. The page may not have been added.' }
     case 'pdf':

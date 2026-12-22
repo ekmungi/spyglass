@@ -25,9 +25,7 @@ vi.mock('../../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/client')>()),
   getImportButtonKey: vi.fn().mockResolvedValue({ key: '0123456789abcdef0123456789abcdef' }),
   getBrowsers: vi.fn().mockResolvedValue([]),
-  getExtensionFolder: vi.fn().mockRejectedValue(new Error('not the desktop app')),
-  getAutostart: vi.fn().mockResolvedValue({ available: false, enabled: false }),
-  getCapabilities: vi.fn().mockResolvedValue({ pdf_reading: 'full', local_ai: true, missing: [] }),
+  getExtensionFolder: vi.fn().mockRejectedValue(new Error('no such folder')),
 }))
 
 const engine = (id: string, label: string): EngineRow => ({

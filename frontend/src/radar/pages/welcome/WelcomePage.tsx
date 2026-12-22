@@ -1,5 +1,5 @@
-// The first-start page: asks where Spyglass keeps its data and which Obsidian vault to use, waits
-// while Spyglass restarts on a new folder, and then shows the browser extension guide.
+// The first-start page: asks where Spyglass keeps its data and which Obsidian vault to use, and
+// waits while Spyglass restarts on a new folder.
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { saveFirstStart } from '../../api/client'
 import { errorMessage } from '../../api/errors'
@@ -7,13 +7,12 @@ import type { FirstStart } from '../../api/types'
 import { waitForService } from '../../api/waitForService'
 import { Button, SectionHeading } from '../../ui'
 import '../settings/settings.css'
-import { BrowserGuide } from './BrowserGuide'
 import './welcome.css'
 
-type Phase = 'data' | 'restarting' | 'stalled' | 'guide'
+type Phase = 'data' | 'restarting' | 'stalled'
 
 interface WelcomePageProps {
-  /** What the service said about this start; the page only shows the parts that apply. */
+  /** What the service said about this start: the suggested folder and any vault already chosen. */
   firstStart: FirstStart
   /** Called when the page has nothing more to ask, so the app shows its normal page. */
   onDone: () => void
@@ -21,9 +20,9 @@ interface WelcomePageProps {
   reload?: () => void
 }
 
-/** The page shown in place of the app on a first start, and for a browser guide that is still waiting. */
+/** The page shown in place of the app on a first start. */
 export function WelcomePage({ firstStart, onDone, reload = () => window.location.reload() }: WelcomePageProps) {
-  const [phase, setPhase] = useState<Phase>(firstStart.needed ? 'data' : 'guide')
+  const [phase, setPhase] = useState<Phase>('data')
   const [dataDir, setDataDir] = useState(firstStart.data_dir)
   const [vaultPath, setVaultPath] = useState(firstStart.vault_path ?? '')
   const [saving, setSaving] = useState(false)
@@ -55,7 +54,6 @@ export function WelcomePage({ firstStart, onDone, reload = () => window.location
     try {
       const saved = await saveFirstStart({ data_dir: dataDir.trim(), vault_path: vaultPath.trim() || null })
       if (saved.restart) setPhase('restarting')
-      else if (firstStart.browsers.length > 0) setPhase('guide')
       else onDone()
     } catch (cause) {
       setRefusal(errorMessage(cause))
@@ -76,7 +74,7 @@ export function WelcomePage({ firstStart, onDone, reload = () => window.location
               <input id={folderId} className="r-input" value={dataDir} onChange={(event) => setDataDir(event.target.value)} spellCheck={false} />
             </div>
             <p className="r-meta">
-              Spyglass keeps its database, logs and backups in this folder. The folder stays when Spyglass is uninstalled, so your collection is not
+              Spyglass keeps its database, logs and backups in this folder. The folder stays when you remove the plugin, so your collection is not
               lost. The suggested folder is fine for most people.
             </p>
             <div className="r-field">
@@ -103,10 +101,9 @@ export function WelcomePage({ firstStart, onDone, reload = () => window.location
         )}
         {phase === 'stalled' && (
           <p className="r-error-text" role="alert">
-            Spyglass did not start again within a minute. Open Spyglass from the Start menu, then reload this page.
+            Spyglass did not start again within a minute. Ask Claude Code or Codex to open Spyglass, then reload this page.
           </p>
         )}
-        {phase === 'guide' && <BrowserGuide browsers={firstStart.browsers} onDone={onDone} />}
       </div>
     </div>
   )

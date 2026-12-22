@@ -200,11 +200,6 @@ def test_read_gives_the_settable_values_and_never_a_by_hand_or_secret_field(ctx)
     assert _log(ctx) == []
 
 
-def test_the_plugin_state_reports_the_optional_parts(ctx) -> None:
-    result = run_action(ctx, "settings_plugin_state", {}, actor="test")
-    assert result.ok and {"pdf_reading", "local_ai", "missing"} <= set(result.result)
-
-
 def test_every_group_field_is_a_field_the_settings_page_saves() -> None:
     saved = set(SettingsPatch.model_fields)
     for group, fields in settings_actions.GROUPS.items():

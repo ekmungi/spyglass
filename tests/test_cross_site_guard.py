@@ -1,10 +1,9 @@
 """Tests for the cross-site guard: a web page must not make Spyglass act.
 
 A browser puts the page's own address in an Origin header on every POST from another page. The
-CORS setting only stops that page from reading the reply, so the service itself refuses
-state-changing requests unless they come from the Spyglass page, from the Obsidian app or from a
-program. A request with no Origin header (the Obsidian plugin, Claude, scripts) is not a browser
-page and passes. These tests send the older mark alone, as an old browser does; the newer mark is
+browser only stops that page from reading the reply, so the service itself refuses
+state-changing requests unless they come from the Spyglass page or from a program. A request with
+no Origin header (the plugin's helper, Claude, scripts) is not a browser page and passes. These tests send the older mark alone, as an old browser does; the newer mark is
 tested in tests/radar/test_only_own_page.py.
 """
 
@@ -12,16 +11,15 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from starlette.middleware.cors import CORSMiddleware
 
 from spyglass_service import request_guards
 from spyglass_service.app import create_app
 from spyglass_service.config import Settings
 
 FOREIGN = "https://evil.example"
-# What `origin_allowed` accepts: the Obsidian app and a local address on any port. Only the
+# What `origin_allowed` accepts: a local address on any port. Only the
 # browser extension's import asks it, beside its key; it is not the rule of the guard.
-ALLOWED = ["app://obsidian.md", "http://127.0.0.1:7777", "http://localhost:5173", "http://localhost"]
+ALLOWED = ["http://127.0.0.1:7777", "http://localhost:5173", "http://localhost"]
 # The address of the service in these tests, which is the Spyglass page's own address.
 OWN = "http://testserver"
 # Look-alikes and odd values a hostile page could send; none may pass.
@@ -35,7 +33,7 @@ REFUSED = [
     "http://evil.example/localhost",
     "http://localhost:80a",
     "ftp://localhost",
-    "app://obsidian.md.evil.example",
+    "app://obsidian.md",
 ]
 
 
@@ -57,7 +55,7 @@ def test_a_foreign_site_cannot_stop_the_service(tmp_path: Path) -> None:
 
 
 def test_a_request_with_no_origin_header_still_stops_the_service(tmp_path: Path) -> None:
-    """The Obsidian plugin's shutdown call is not a browser page: it sends no Origin."""
+    """The plugin's request to stop comes from a program, which sends no Origin."""
     stops: list[int] = []
     with make_client(tmp_path, stops) as client:
         response = client.post("/api/shutdown")
@@ -65,8 +63,8 @@ def test_a_request_with_no_origin_header_still_stops_the_service(tmp_path: Path)
     assert stops == [1]
 
 
-@pytest.mark.parametrize("origin", ["app://obsidian.md", OWN])
-def test_the_page_itself_and_the_obsidian_app_are_let_through(tmp_path: Path, origin: str) -> None:
+@pytest.mark.parametrize("origin", [OWN])
+def test_the_page_itself_is_let_through(tmp_path: Path, origin: str) -> None:
     stops: list[int] = []
     with make_client(tmp_path, stops) as client:
         response = client.post("/api/shutdown", headers={"Origin": origin})
@@ -98,7 +96,7 @@ def test_one_foreign_origin_among_several_is_enough_to_refuse(tmp_path: Path) ->
     stops: list[int] = []
     with make_client(tmp_path, stops) as client:
         response = client.post("/api/shutdown",
-                               headers=[("Origin", "app://obsidian.md"), ("Origin", FOREIGN)])
+                               headers=[("Origin", OWN), ("Origin", FOREIGN)])
     assert response.status_code == 403
     assert stops == []
 
@@ -140,27 +138,8 @@ def test_loading_the_page_from_another_page_is_not_touched(tmp_path: Path) -> No
     assert response.status_code != 403
 
 
-def test_a_preflight_from_the_obsidian_app_is_still_answered(tmp_path: Path) -> None:
-    with make_client(tmp_path, []) as client:
-        response = client.options(
-            "/api/shutdown",
-            headers={"Origin": "app://obsidian.md", "Access-Control-Request-Method": "POST"},
-        )
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == "app://obsidian.md"
-
-
-def test_the_cors_setting_names_the_obsidian_app_and_no_pattern(tmp_path: Path) -> None:
-    """The one page address comes from request_guards, and no pattern lets other local ports read."""
-    with make_client(tmp_path, []) as client:
-        cors = [m for m in client.app.user_middleware if m.cls is CORSMiddleware]
-    assert len(cors) == 1
-    assert cors[0].kwargs["allow_origins"] == [request_guards.ALLOWED_ORIGIN]
-    assert cors[0].kwargs.get("allow_origin_regex") is None
-
-
 @pytest.mark.parametrize("origin", ALLOWED)
-def test_origin_allowed_accepts_the_obsidian_app_and_local_addresses(origin: str) -> None:
+def test_origin_allowed_accepts_local_addresses(origin: str) -> None:
     assert request_guards.origin_allowed(origin)
 
 

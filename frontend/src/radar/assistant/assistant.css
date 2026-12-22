@@ -49,7 +49,7 @@
   font-family: var(--font-serif);
   font-size: calc(19px * var(--type-scale, 1));
   font-weight: max(500, var(--heading-min, 0));
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-assist__title p {
   margin: 0;
@@ -89,7 +89,7 @@
   font-family: var(--font-serif);
   font-size: calc(16.5px * var(--type-scale, 1));
   line-height: 1.5;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .r-assist__starters {
   list-style: none;
@@ -105,7 +105,7 @@
   padding: 10px 2px;
   border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--strong);
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
@@ -137,7 +137,7 @@
   padding: 9px 13px;
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
   background: var(--surface);
-  color: var(--ink);
+  color: var(--strong);
   font-size: calc(14.5px * var(--type-scale, 1));
   line-height: 1.45;
 }
@@ -151,7 +151,7 @@
   border-left: 2px solid var(--accent);
   font-family: var(--font-serif);
   font-style: italic;
-  color: var(--ink-2);
+  color: var(--ink);
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
@@ -162,7 +162,7 @@
   font-family: var(--font-serif);
   font-size: calc(16.5px * var(--type-scale, 1));
   line-height: 1.55;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .r-md > :first-child {
   margin-top: 0;
@@ -190,10 +190,10 @@
   font-size: 1.05em;
   font-weight: 600;
   margin: 1.1em 0 0.4em;
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-md strong {
-  color: var(--ink);
+  color: var(--strong);
   font-weight: 600;
 }
 .r-md code {
@@ -267,7 +267,7 @@
   margin: var(--space-2) 0 0;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .r-msg__nocredit p {
   margin: 0;
@@ -353,7 +353,7 @@
   font-size: calc(14px * var(--type-scale, 1));
   font-style: italic;
   line-height: 1.4;
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-composer__box {
   display: flex;
@@ -377,7 +377,7 @@
   outline: none;
   resize: none;
   background: transparent;
-  color: var(--ink);
+  color: var(--strong);
   font: inherit;
   font-size: var(--text-base);
   line-height: 1.45;
@@ -398,13 +398,13 @@
   filter: brightness(1.08);
 }
 .r-composer__stop {
-  color: var(--ink);
+  color: var(--strong);
   background: var(--surface);
 }
 
 /* An image in an answer is shown as text, never loaded (see answerMarkdown.tsx). */
 .r-md__image {
-  color: var(--ink-3, inherit);
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
@@ -465,5 +465,5 @@
 .r-askpill {
   pointer-events: auto;
   background: var(--paper-raised);
-  box-shadow: 0 1px 8px color-mix(in srgb, var(--ink) 16%, transparent);
+  box-shadow: 0 1px 8px color-mix(in srgb, var(--strong) 16%, transparent);
 }

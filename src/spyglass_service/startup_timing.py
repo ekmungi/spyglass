@@ -1,8 +1,8 @@
 """Start-up timing: one log line per step of a start, so a slow start can be explained.
 
-The installed app sets up no logging of its own, so Python drops the information lines of
+The plugin's service sets up no logging of its own, so Python drops the information lines of
 Spyglass's code and only its warnings reach the log file. This module's logger therefore carries
-its own output, which writes to whatever the error output is at that moment: the installed app
+its own output, which writes to whatever the error output is at that moment: the plugin's service
 points the error output at its log file shortly after it starts.
 """
 
@@ -28,7 +28,7 @@ _attach_guard = threading.Lock()
 class _ErrorOutputHandler(logging.Handler):
     """Writes each line to the error output as it is when the line is written.
 
-    The standard handler keeps the stream it saw when it was created, which in the installed app
+    The standard handler keeps the stream it saw when it was created, which in the plugin's service
     is the missing console of a windowless program, not the log file opened afterwards.
     """
 
@@ -59,7 +59,7 @@ def timing_logger() -> logging.Logger:
 def seconds_since_process_start() -> float | None:
     """Seconds since the operating system created this process; None when that is unknown.
 
-    Only Windows is asked, because the installed app runs there. The answer covers the time
+    Only Windows is asked, because the plugin's service runs there. The answer covers the time
     before any line of Spyglass's code ran, which no clock inside the program can see.
     """
     if sys.platform != "win32":

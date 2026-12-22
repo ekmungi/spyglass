@@ -18,7 +18,7 @@ import {
   siteOf,
 } from '../../../../browser-extension/lib.js'
 import extensionManifest from '../../../../browser-extension/manifest.json'
-import appManifest from '../../../../manifest.json'
+import appManifest from '../../../../.claude-plugin/plugin.json'
 
 const KEY = '0123456789abcdef0123456789abcdef'
 const ADDRESS = 'http://localhost:7777'
@@ -231,7 +231,7 @@ describe('describeOutcome', () => {
     expect(describeOutcome({ kind: 'ok', data: { replaced: false } })).toEqual({ ok: true, message: 'Added to Spyglass' })
     expect(describeOutcome({ kind: 'ok', data: { replaced: true } }).message).toBe('Updated in Spyglass')
     expect(describeOutcome({ kind: 'ok', data: {} }, 'check')).toEqual({ ok: true, message: 'Connected to Spyglass' })
-    expect(describeOutcome({ kind: 'network' }).message).toBe('Spyglass is closed. Open Spyglass from the Start menu, then send again.')
+    expect(describeOutcome({ kind: 'network' }).message).toBe('Spyglass is closed. Open it from Claude Code or Codex, then send again.')
     expect(describeOutcome({ kind: 'no-key' }).message).toBe(settings)
     expect(describeOutcome({ kind: 'http', status: 403, detail: 'The key is missing or wrong.' }).message).toBe(settings)
     expect(describeOutcome({ kind: 'timeout' }).message).toMatch(/did not answer within 30 seconds/)
@@ -306,6 +306,6 @@ describe('closed message', () => {
       throw new TypeError('Failed to fetch')
     })
     const outcome = describeOutcome(await checkSpyglass({ address: ADDRESS, key: KEY, fetchImpl: fetchImpl as unknown as typeof fetch }), 'check')
-    expect(outcome.message).toBe('Spyglass is closed. Open Spyglass from the Start menu, then send again.')
+    expect(outcome.message).toBe('Spyglass is closed. Open it from Claude Code or Codex, then send again.')
   })
 })

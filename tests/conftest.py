@@ -44,6 +44,13 @@ def _no_real_dns(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_real_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep every test off the reader's own Spyglass (settings, program, data) and off the look they chose."""
+    monkeypatch.setenv("SPYGLASS_HOME", str(tmp_path / "spyglass-home"))
+    monkeypatch.setenv("APPEARANCE_DIR", str(tmp_path / "appearance"))
+
+
+@pytest.fixture(autouse=True)
 def _fast_browser_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every test its own open gate for the reading browser, without the pause.
 

@@ -37,7 +37,7 @@ def _extract_pdf_text_from_bytes(content: bytes) -> str:
     the bytes are not a readable PDF -- a fetch failure is data the conductor can
     record as an empty result, not a crash. The failure is still logged (not just
     swallowed) so a corrupt-PDF fetch is diagnosable instead of looking like a
-    genuinely empty page. PyMuPDF is an optional part of the install; without it the
+    genuinely empty page. When PyMuPDF cannot be loaded, the
     text comes from pypdf instead.
     """
     try:

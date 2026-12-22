@@ -48,7 +48,7 @@
 .rf-option__label {
   font-size: var(--text-base);
   font-weight: 400;
-  color: var(--ink);
+  color: var(--strong);
   cursor: pointer;
 }
 .rf-option__box:disabled + .rf-option__body .rf-option__label {
@@ -93,7 +93,7 @@
   font-size: var(--text-sm);
 }
 .rf-similar__list a {
-  color: var(--ink-2);
+  color: var(--ink);
   text-decoration-color: var(--rule-strong);
 }
 .rf-similar__list a {

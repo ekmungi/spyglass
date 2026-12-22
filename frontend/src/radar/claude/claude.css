@@ -2,7 +2,7 @@
 .rcc-lede {
   margin: 0 0 var(--space-4);
   font-size: var(--text-base);
-  color: var(--ink-2);
+  color: var(--ink);
   max-width: 52ch;
 }
 .rcc-choices {
@@ -26,7 +26,7 @@
 .rcc-choice__name {
   display: block;
   font-size: var(--text-base);
-  color: var(--ink);
+  color: var(--strong);
 }
 .rcc-choice__hint {
   display: block;
@@ -37,7 +37,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
-  color: var(--ink-2);
+  color: var(--ink);
   background: var(--surface);
   resize: vertical;
   transition: opacity var(--dur-fast) var(--ease-enter), box-shadow var(--dur-fast) var(--ease-enter);

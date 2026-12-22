@@ -43,7 +43,7 @@ SEEDED_FILES = {
     "media/from_you/7.png": False, "img_cache/a.bin": False, "pdf_cache/7.pdf": False,
     "import_staging/token.json": False, "agent_attachments/3/names.json": False,
     "agent_attachments/.next_id": True, "settings.json": True, "models/arctic/model.onnx": True,
-    "backups/spyglass-20260101-010101.db": True, "desktop.lock": True,
+    "backups/spyglass-20260101-010101.db": True, "desktop.instance": True,
 }
 
 

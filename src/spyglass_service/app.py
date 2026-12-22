@@ -11,7 +11,6 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -30,18 +29,19 @@ from spyglass_service.api_link import router as link_router
 from spyglass_service.api_pages import router as pages_router
 from spyglass_service.api_settings import router as settings_router
 from spyglass_service.api_taxonomy import router as taxonomy_router
+from spyglass_service.bundled import bundled
 from spyglass_service.backup import BackupSkipped, backup_db, start_copy_is_due
 from spyglass_service.brief import compose_due_briefs
 from spyglass_service.cards import materialize_cards
 from spyglass_service.categories import migrate_categories_once, migrate_group_label_to_category
 from spyglass_service.collectors.factory import build_collectors
 from spyglass_service.config import OVERLAY_KEYS, Settings, apply_overlay
-from spyglass_service.desktop.datadir import (
+from spyglass_service.machine.datadir import (
     ready_version,
     record_data_version,
     record_ready_version,
 )
-from spyglass_service.desktop.platform_base import DesktopPlatform
+from spyglass_service.machine.platform_base import Platform
 from spyglass_service.db import (
     backfill_rss_feed_urls,
     check_db_integrity,
@@ -69,14 +69,8 @@ from spyglass_service.claude_link import (
     name_cards,
     session_link,
 )
-from spyglass_service.mcp_register import ensure_mcp_registration
-from spyglass_service.request_guards import (
-    ALLOWED_ORIGIN,
-    CrossSiteGuard,
-    require_json,
-)
+from spyglass_service.request_guards import CrossSiteGuard, require_json
 from spyglass_service.mcp_server import ServiceState, build_mcp
-from spyglass_service.skill_sync import default_repo_skills_dir, sync_skills
 from spyglass_service.models import RunLog
 from spyglass_service.rebucket import (
     _rebucket_marker_done,
@@ -94,6 +88,7 @@ from spyglass_service.single_writer import SingleWriter
 from spyglass_service.startup_gate import StartupGate, guard_writes, refused_write_response
 from spyglass_service.startup_state import Phase, StartupState
 from spyglass_service.startup_timing import StartupTimer
+from spyglass_service.vault_leftovers import remove_leftovers
 
 
 class SelectionPayload(BaseModel):
@@ -132,10 +127,6 @@ logger = logging.getLogger(__name__)
 # How long a stop waits for a start-up sequence that is still running in the background.
 STARTUP_STOP_WAIT_S = 2.0
 
-# The browser extension's source, two folders above the package (found the same way as the
-# bundled skills and the built frontend).
-_EXTENSION_SOURCE = Path(__file__).resolve().parents[2] / "browser-extension"
-
 
 def create_app(
     settings: Settings,
@@ -151,13 +142,13 @@ def create_app(
     skip_claude_worker: bool = False,
     radar: bool = False,
     started_by: str = "developer",
-    desktop_platform: DesktopPlatform | None = None,
+    platform: Platform | None = None,
     background_startup: bool = False,
 ) -> FastAPI:
     """Build the Spyglass FastAPI app.
 
     settings: runtime configuration. shutdown_handler: called by POST /api/shutdown
-    so the host process (the Obsidian plugin's child) can stop gracefully.
+    so the host process can stop gracefully.
     spa_dir: directory holding the built frontend; a placeholder page is served
     when it does not exist.
     open_external: callable used by POST /api/cards/{id}/open-external to open the
@@ -176,10 +167,10 @@ def create_app(
     claude_worker: the background-job worker; built from the settings when None, so tests
     can inject one with a fake Claude run. skip_claude_worker: create it but never start it.
     started_by: who launched this process ("developer" for `python -m spyglass_service`,
-    "desktop" for the tray launcher); /api/health reports it so a second launch can tell
-    whether the service on the port is its own.
-    desktop_platform: the operating-system adapter behind the Settings routes for "Start with
-    Windows" and the extensions page; None means those routes report nothing available.
+    "plugin" for a session's plugin); /api/health reports it, so the plugin never replaces a
+    service that a developer started.
+    platform: the operating-system adapter behind the Settings routes for the browsers; None
+    means those routes report nothing available.
     background_startup: when True the port answers before the start-up steps have run, and the
     steps run afterwards in a worker thread (the real service). When False, the default, every
     step runs before the port answers, as the tests expect.
@@ -421,7 +412,7 @@ def create_app(
         with timer.step("keeping the browser extension's copy"):
             try:
                 sync_extension_copy(
-                    _EXTENSION_SOURCE,
+                    bundled("browser-extension"),
                     settings.data_dir,
                     f"http://127.0.0.1:{settings.port}",
                     button_key(settings.data_dir),
@@ -560,17 +551,12 @@ def create_app(
             task.add_done_callback(_startup_tasks.discard)
         else:
             _startup(first_start, loop)
-        # Mirror the repo's bundled skills into the vault's .claude/skills so a
-        # dashboard-launched session always loads the current instructions.
-        # Independent of the DB; non-fatal (sync_skills swallows per-skill IO errors).
-        if settings.vault_path:
-            synced = sync_skills(default_repo_skills_dir(), settings.vault_path)
-            if synced:
-                logger.info("Synced bundled skills into the vault: %s", ", ".join(synced))
-            # A Claude desktop session opened in the vault finds Spyglass through the vault's
-            # .mcp.json; keep its spyglass entry present. Non-fatal.
-            if settings.register_mcp and ensure_mcp_registration(settings.vault_path, settings.port):
-                logger.info("Registered the spyglass MCP server in the vault's .mcp.json")
+        # The plugin brings the skills and the tool server, so what older versions wrote into the
+        # vault for them goes. A developer's run leaves the vault alone.
+        if settings.vault_path and started_by == "plugin":
+            removed = remove_leftovers(settings.vault_path, settings.port)
+            if removed:
+                logger.info("Removed from the vault what the plugin replaces: %s", ", ".join(removed))
         # The mounted MCP app needs its own lifespan run inside ours.
         async with mcp_app.lifespan(app):
             timer.mark("the service can answer")
@@ -582,7 +568,7 @@ def create_app(
             await asyncio.wait(list(_startup_tasks), timeout=STARTUP_STOP_WAIT_S)
         # Claude processes outside the job worker (a judging call in a collection, a streaming
         # reply) are told to end first: their threads are abandoned at a stop, and on Windows the
-        # hard exit that ends the desktop app does not end child processes. The kills run while
+        # hard exit that ends the service does not end child processes. The kills run while
         # the workers stop, and one registered after this is ended at once.
         kills = child_processes.start_kill_all()
         # Stop the workers before disposing the engine -- they hold sessions against it. The
@@ -604,28 +590,19 @@ def create_app(
     # outside network, and such a script would count as the Spyglass page itself.
     app = FastAPI(title="Spyglass", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
-    # Which other page may read a reply: only the Obsidian app's own page address. The Spyglass
-    # page reads its own service without asking, and a page on another port of this computer is
-    # not the Spyglass page, so it is told nothing (no credentials, localhost-only tool).
     # Added first, so innermost: a request that the guards below let through is answered here
     # while the service is still starting, with the reply headers of every other answer.
     app.add_middleware(StartupGate, state=gate)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[ALLOWED_ORIGIN],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-    # CORS only stops another page from reading a reply; this stops its POST from running at
-    # all. Added after CORS, so it runs before CORS sees the request.
+    # No other page may read a reply: the service sends no CORS headers, and the Spyglass page
+    # reads its own service without them. This guard also stops another page's POST from running.
     app.add_middleware(CrossSiteGuard)
     # A page that points its own domain at 127.0.0.1 could otherwise read every reply; its requests
     # still carry that domain in the Host header. Added after the guard above, so it runs first.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     # Added last, so outermost: security headers go on every response, refusals included.
     app.add_middleware(SecurityHeaders)
-    # The local AI model is an optional part of the install: a request whose work needs it
-    # answers 503 with the sentence that says how to add it, instead of a server error.
+    # The local AI model may fail to load: a request whose work needs it
+    # answers 503 with the sentence that says what to do, instead of a server error.
     @app.exception_handler(LocalModelMissing)
     async def local_model_missing(_request, exc: LocalModelMissing) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": str(exc)})
@@ -649,7 +626,7 @@ def create_app(
     app.state.shutdown_handler = shutdown_handler
     app.state.radar_scheduler = None
     app.state.started_by = started_by
-    app.state.desktop_platform = desktop_platform
+    app.state.platform = platform
     app.state.engine = engine
     app.state.service_state = state
     state.app_state = app.state  # the tool server's actions read the scheduler from it
@@ -682,10 +659,10 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> dict[str, object]:
-        """Liveness probe polled by the desktop app, the starting page and the Obsidian plugin.
+        """Liveness probe polled by the plugin and the starting page.
 
         Reports degraded (still HTTP 200) when the DB failed its startup integrity check, so the
-        plugin/dashboard can show the problem rather than the service crash-looping. While the
+        page can show the problem rather than the service crash-looping. While the
         service is still starting, the reply also names the phase, the step that is running and
         the seconds so far; a service that is ready answers exactly as it always has.
         """
@@ -721,8 +698,7 @@ def create_app(
         is always logged so staleness has a reference point even with 0 sources.
 
         Refused with 409 when the DB failed its integrity check: writing,
-        embedding, or VACUUM-INTO-backing a malformed DB would make things worse. The
-        plugin's auto-refresh treats a non-200 here as a failure and backs off.
+        embedding, or VACUUM-INTO-backing a malformed DB would make things worse.
         """
         if not getattr(app.state, "db_ok", True):
             raise HTTPException(status_code=409, detail="database degraded; restore from a backup")

@@ -199,9 +199,8 @@ def build_request(session: Session, settings, item_id: int, *, intent: str,
 def vault_problem(settings) -> str | None:
     """Why Claude Code cannot be opened in the vault, or None when it can.
 
-    Beyond the folder itself, the vault's Claude Code must be connected to THIS Spyglass: if its
-    tool-server entry names another service, the session would look for the item in the wrong
-    database (see `bridge_check`).
+    Beyond the folder itself, the vault must not connect Claude Code to another Spyglass: the
+    session could then look for the item in the wrong database (see `bridge_check`).
     """
     vault = getattr(settings, "vault_path", None)
     if vault is None:

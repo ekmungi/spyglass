@@ -15,7 +15,7 @@ from spyglass_service.backup import (
     start_copy_is_due,
 )
 from spyglass_service.config import Settings
-from spyglass_service.desktop.datadir import VERSION_FILE
+from spyglass_service.machine.datadir import VERSION_FILE
 
 NOW = datetime(2026, 11, 30, 15, 0, 0)
 

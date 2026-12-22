@@ -42,7 +42,6 @@ ALLOWED = {
     "a typed address": {"Sec-Fetch-Site": "none"},
     "the developer's page server": {"Origin": "http://localhost:5173", "Sec-Fetch-Site": "same-origin"},
     "a program": {},
-    "the Obsidian app": {"Origin": "app://obsidian.md", "Sec-Fetch-Site": "cross-site"},
 }
 PROFILE = {"statement": "Planted by another page.", "topics": [], "avoid": ["Planted"]}
 # One address of each kind that changes something; a refusal comes before the body is read.
@@ -110,13 +109,6 @@ def test_another_page_is_not_told_it_may_read_an_answer(served, who):
     assert "access-control-allow-origin" not in asked.headers
 
 
-def test_the_obsidian_app_is_still_told_it_may_read(served):
-    _app, client, _stops = served
-    asked = client.options("/api/health", headers={
-        "Origin": "app://obsidian.md", "Access-Control-Request-Method": "GET"})
-    assert asked.headers["access-control-allow-origin"] == "app://obsidian.md"
-
-
 @pytest.mark.parametrize("who", ["another local port", "another website",
                                  "an old browser on another local port"])
 @pytest.mark.parametrize("path", READS_THAT_WORK)
@@ -156,7 +148,7 @@ def test_another_page_cannot_call_any_address_of_the_service_even_to_read(served
 
 
 @pytest.mark.parametrize("who", ["the page itself", "a typed address", "the developer's page server",
-                                 "a program", "the Obsidian app"])
+                                 "a program"])
 @pytest.mark.parametrize("path", ["/api/radar/today", "/api/link", "/api/radar/setup", "/api/health"])
 def test_the_page_itself_and_programs_still_read(served, who, path):
     _app, client, _stops = served

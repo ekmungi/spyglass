@@ -27,8 +27,8 @@ from spyglass_service.startup_state import (
 
 # Requests that only read. Everything else may change something.
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-# Addresses that answer in every phase: the health address tells the desktop app and the starting
-# page where the start stands, and a stop must work at any time.
+# Addresses that answer in every phase: the health address tells the plugin and the starting page
+# where the start stands, and a stop must work at any time.
 _ALWAYS_OPEN = frozenset({"/api/health", "/api/shutdown"})
 # Prefixes that are never a page: the data addresses and the tool server.
 _DATA_PREFIXES = ("/api/", "/mcp")
@@ -45,7 +45,7 @@ _READ_ONLY_KEY = "spyglass_read_only"
 
 FAILED_TEXT = (
     "Spyglass could not finish starting. The file service.err.log in your Spyglass data folder "
-    "says why. Quit Spyglass from its icon beside the clock and start it again."
+    "says why. Ask your Claude Code or Codex session to stop Spyglass, then open it again."
 )
 
 _PAGE = """<!doctype html>
@@ -57,11 +57,11 @@ _PAGE = """<!doctype html>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <noscript><meta http-equiv="refresh" content="3"></noscript>
 <style>
-  :root {{ color-scheme: light dark; --paper: #f6f5f1; --ink: #1c1f23; --muted: #6d7178;
-          --accent: #2a4bb3; --rule: #dedcd5; }}
+  :root {{ color-scheme: light dark; --paper: #f8f8f7; --ink: #2b2c2e; --muted: #5f6063;
+          --accent: #4a5f86; --rule: #dbdbd7; }}
   @media (prefers-color-scheme: dark) {{
-    :root {{ --paper: #15171a; --ink: #eceae4; --muted: #9a9ea5; --accent: #9fb3f3;
-            --rule: #2b2e33; }}
+    :root {{ --paper: #262624; --ink: #f2f2f1; --muted: #a7a8ab; --accent: #9eb6e1;
+            --rule: #535350; }}
   }}
   html, body {{ height: 100%; margin: 0; }}
   body {{ background: var(--paper); color: var(--ink); display: grid; place-items: center;

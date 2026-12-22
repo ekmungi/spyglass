@@ -7,18 +7,16 @@ description: Use when the user says "update spyglass", "run my briefing", "curat
 
 Spyglass is a local research dashboard. A Python service collects RSS and Raindrop items; this
 skill is how a Claude session curates them and runs deep dives. All interaction goes through the
-`spyglass` MCP server (HTTP, default `http://127.0.0.1:7777/mcp/`).
+`spyglass` MCP server, which the Spyglass plugin brings into the session.
 
 ## Preconditions
 
 1. The `spyglass` MCP tools (get_pending_items, organize, save_cards, fetch_document, save_briefing,
-   ...) being available IS the health check -- if they are listed, the service is up. Do NOT curl
-   or otherwise make raw HTTP requests to the service (the user's environment may block them and it
-   is unnecessary): always go through the MCP tools.
-2. If the spyglass MCP tools are NOT available, the service is not running or the MCP server is not
-   connected. Tell the user to open Spyglass in Obsidian (the plugin starts the service) and to
-   approve the `spyglass` MCP server if Claude Code prompts for it (it is registered by the vault's
-   `.mcp.json`, which the service keeps up to date). Do not guess at data.
+   ...) start Spyglass by themselves when it is not running, so just call them. Do NOT curl or
+   otherwise make raw HTTP requests to the service: always go through the MCP tools. When a tool
+   answers that Spyglass is being installed or cannot be used, pass that on and stop.
+2. If the spyglass MCP tools are NOT available, the Spyglass plugin is not installed or its server
+   did not start, most often because `uv` is missing. Tell the user so. Do not guess at data.
 3. **Sessions opened from the dashboard** open in the Claude desktop app with the request typed in.
    When the request ends with `Cards: #12 "Title", ...`, those are the cards to work on:
    they were selected when the user pressed the button, so prefer them over `get_selection`.

@@ -1,0 +1,12 @@
+{
+  "name": "spyglass",
+  "interface": { "displayName": "Spyglass" },
+  "plugins": [
+    {
+      "name": "spyglass",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

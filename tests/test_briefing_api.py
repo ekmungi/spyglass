@@ -1,6 +1,5 @@
 """Tests for reading briefings and opening Claude desktop sessions."""
 
-import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -170,24 +169,12 @@ def test_open_claude_reports_a_missing_desktop_app(tmp_path: Path) -> None:
     assert response.json() == {"error": "claude_desktop_unavailable", "prompt": "deep dive"}
 
 
-def test_startup_registers_spyglass_in_the_vault(tmp_path: Path) -> None:
-    """The vault's .mcp.json gets the spyglass server, so desktop sessions find it."""
+def test_starting_writes_no_connection_into_the_vault(tmp_path: Path) -> None:
+    """The plugin brings the tools into every session, so the vault needs no .mcp.json entry."""
     app, settings = make_app(tmp_path, [])
     with TestClient(app):
         pass
-    data = json.loads((settings.vault_path / ".mcp.json").read_text(encoding="utf-8"))
-    assert data["mcpServers"]["spyglass"]["url"] == f"http://127.0.0.1:{settings.port}/mcp/"
-
-
-def test_registration_can_be_turned_off(tmp_path: Path) -> None:
-    vault = tmp_path / "vault"
-    vault.mkdir()
-    settings = Settings(
-        _env_file=None, data_dir=tmp_path / "data", vault_path=vault, register_mcp=False
-    )
-    with TestClient(create_app(settings, link_opener=lambda url: None)):
-        pass
-    assert not (vault / ".mcp.json").exists()
+    assert not (settings.vault_path / ".mcp.json").exists()
 
 
 def test_open_claude_without_vault_is_an_error(tmp_path: Path) -> None:
@@ -203,3 +190,9 @@ def test_an_old_env_setting_for_the_terminal_launcher_still_loads(tmp_path: Path
     monkeypatch.setenv("SPYGLASS_SPAWN_AUTO", "true")
     settings = Settings(_env_file=None, data_dir=tmp_path / "data")
     assert settings.spawn_auto is True
+
+
+def test_an_old_env_setting_for_the_vault_registration_still_loads(tmp_path: Path, monkeypatch) -> None:
+    """SPYGLASS_REGISTER_MCP went with the registration; an old .env must not stop startup."""
+    monkeypatch.setenv("SPYGLASS_REGISTER_MCP", "false")
+    assert Settings(_env_file=None, data_dir=tmp_path / "data").register_mcp is False

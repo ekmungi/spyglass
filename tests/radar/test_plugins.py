@@ -138,7 +138,9 @@ def test_the_video_transcriber_says_what_to_install(rig, monkeypatch, tmp_path) 
     monkeypatch.setattr("spyglass_service.yt_discovery.discover_yt_transcribe", lambda *a, **k: None)
     settings.yt_transcribe_cmd = ""
     row = plugin(client, "video_transcriber")
-    assert row["state"] == "not_installed" and "uv tool install yt-transcribe" in row["needs"][0]
+    assert row["state"] == "not_installed" 
+    # The bare name belongs to another program on the public package index.
+    assert 'uv tool install "yt-transcribe @ https://github.com/ekmungi/youtube-transcribe/' in row["needs"][0]
     program = tmp_path / "yt-transcribe.exe"
     program.write_text("x")
     settings.yt_transcribe_cmd = str(program)

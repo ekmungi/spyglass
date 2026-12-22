@@ -141,11 +141,9 @@ class Settings(BaseSettings):
     # YouTube Transcribe plugin's config -> PATH -> known install locations). Reads the plain
     # SPYGLASS_YT_TRANSCRIBE_CMD env var too.
     yt_transcribe_cmd: str = ""
-    # Keep the spyglass server in the vault's .mcp.json so Claude desktop sessions opened in the
-    # vault find it. SPYGLASS_REGISTER_MCP=false leaves the file to the user.
-    register_mcp: bool = True
-    # No longer used (the terminal launcher no longer exists); kept so an old .env that sets
-    # SPYGLASS_SPAWN_AUTO still loads.
+    # No longer used (the plugin brings the tool server, and the terminal launcher no longer
+    # exists); kept so an old .env that sets SPYGLASS_REGISTER_MCP or SPYGLASS_SPAWN_AUTO loads.
+    register_mcp: bool | None = None
     spawn_auto: bool | None = None
     # The Slack channel the user drops papers into for the inbox, e.g. "paper-inbox".
     inbox_channel: str = ""
@@ -207,7 +205,7 @@ class Settings(BaseSettings):
     # launches a browser regardless of this flag.
     browser_enabled: bool = True
     # Which installed browser the T3 rung drives: "msedge" or "chrome" use that program
-    # (every Windows PC has Edge, so the installed app skips the Chromium download); empty
+    # (every Windows PC has Edge, so the plugin skips the Chromium download); empty
     # keeps patchright's own Chromium, which is what the developer entry uses. Set by the
     # environment variable only -- NOT in OVERLAY_KEYS, because the app decides it, not the reader.
     browser_channel: str = ""

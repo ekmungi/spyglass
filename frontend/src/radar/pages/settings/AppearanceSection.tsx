@@ -3,25 +3,19 @@
 // width applies a moment after the slider is released, so the page does not move while it is dragged.
 import './appearance.css'
 import { useState } from 'react'
-import { DEFAULT_APPEARANCE, READING_FONTS, TEXT_SIZES, UI_FONTS, type ThemeChoice } from '../../appearance/catalog'
+import { DEFAULT_APPEARANCE, READING_FONTS, TEXT_SIZES, THEMES, UI_FONTS } from '../../appearance/catalog'
 import { useAppearance } from '../../hooks/useAppearance'
 import { useTheme } from '../../hooks/useTheme'
 import { Button, SectionRow } from '../../ui'
 import { FontChoices } from './FontChoices'
 import { TextWidthSlider } from './TextWidthSlider'
 
-const THEMES: ReadonlyArray<{ value: ThemeChoice; label: string }> = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'Follow system' },
-]
-
 /** The "Appearance" group of the Settings page (no props). */
 export function AppearanceSection() {
   const { choice, setChoice } = useTheme()
   const { appearance, setReadingFont, setUiFont, setTextSize, setTextWidth, reset } = useAppearance()
   const uiStack = (UI_FONTS.find((font) => font.id === appearance.uiFont) ?? UI_FONTS[0]).stack
-  // Bumped by "Reset to defaults" so the slider remounts and drops a width still waiting to apply.
+  // Bumped by "Reset fonts and text" so the slider remounts and drops a width still waiting to apply.
   const [resets, setResets] = useState(0)
 
   return (
@@ -31,12 +25,13 @@ export function AppearanceSection() {
         <legend className="rst-fonts__legend">Theme</legend>
         <div className="rst-theme">
           {THEMES.map((entry) => (
-            <label key={entry.value} className="rst-radio">
-              <input type="radio" name="theme" value={entry.value} checked={choice === entry.value} onChange={() => setChoice(entry.value)} />
+            <label key={entry.id} className="rst-radio">
+              <input type="radio" name="theme" value={entry.id} checked={choice === entry.id} onChange={() => setChoice(entry.id)} />
               <span>{entry.label}</span>
             </label>
           ))}
         </div>
+        <p className="r-meta rst-fonts__hint">Other apps on this computer that use the same look change with it, and Spyglass changes with them.</p>
       </fieldset>
 
       <FontChoices
@@ -87,7 +82,7 @@ export function AppearanceSection() {
             setResets((count) => count + 1)
           }}
         >
-          Reset to defaults
+          Reset fonts and text
         </Button>
       </div>
     </SectionRow>

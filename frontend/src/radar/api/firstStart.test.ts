@@ -1,6 +1,6 @@
 // Tests for the first-start client functions and for waitForService, which polls /api/health.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dismissSetupGuide, getFirstStart, saveFirstStart } from './client'
+import { getFirstStart, saveFirstStart } from './client'
 import { ApiError } from './errors'
 import { setFetchForTesting } from './transport'
 import { waitForService } from './waitForService'
@@ -13,12 +13,12 @@ afterEach(() => {
 })
 
 describe('first-start client functions', () => {
-  it('reads the first-start answer from GET /api/radar/desktop/first-start', async () => {
-    const reply = { needed: true, data_dir: 'C:\\Data', vault_path: null, browsers: [{ id: 'chrome', name: 'Chrome' }] }
+  it('reads the first-start answer from GET /api/radar/machine/first-start', async () => {
+    const reply = { needed: true, data_dir: 'C:\\Data', vault_path: null }
     const fetcher = vi.fn().mockResolvedValue(json(reply))
     setFetchForTesting(fetcher)
     await expect(getFirstStart()).resolves.toEqual(reply)
-    expect(fetcher.mock.calls[0][0]).toBe('/api/radar/desktop/first-start')
+    expect(fetcher.mock.calls[0][0]).toBe('/api/radar/machine/first-start')
     expect(fetcher.mock.calls[0][1].method).toBe('GET')
   })
 
@@ -35,14 +35,6 @@ describe('first-start client functions', () => {
     const failure = await saveFirstStart({ data_dir: 'x', vault_path: null }).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(ApiError)
     expect((failure as ApiError).message).toBe('That folder cannot be used.')
-  })
-
-  it('posts to the dismiss route and accepts a 204', async () => {
-    const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
-    setFetchForTesting(fetcher)
-    await expect(dismissSetupGuide()).resolves.toBeNull()
-    expect(fetcher.mock.calls[0][0]).toBe('/api/radar/desktop/setup-guide/dismiss')
-    expect(fetcher.mock.calls[0][1].method).toBe('POST')
   })
 })
 

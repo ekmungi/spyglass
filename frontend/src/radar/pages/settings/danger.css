@@ -8,11 +8,11 @@
   margin: 0 0 var(--space-1);
   font-size: var(--text-base);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-danger__sentence {
   margin: 0 0 var(--space-3);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rst-danger__columns {
   display: grid;
@@ -29,7 +29,7 @@
   margin: 0;
   padding-left: var(--space-5);
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rst-danger__list li {
   margin-bottom: var(--space-1);
@@ -67,7 +67,7 @@
 }
 .rst-danger-box__text {
   margin: 0 0 var(--space-2);
-  color: var(--ink);
+  color: var(--strong);
 }
 /* What the reset did, once it is finished. */
 .rst-danger-done {
@@ -79,11 +79,11 @@
 .rst-danger-done__title {
   margin: 0 0 var(--space-1);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-danger-done__text {
   margin: 0 0 var(--space-2);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rst-danger-done__file {
   font-family: var(--font-mono);

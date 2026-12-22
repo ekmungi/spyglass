@@ -3,7 +3,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   createThread,
-  getAutostart,
   getBrief,
   getBrowsers,
   getEngines,
@@ -13,7 +12,6 @@ import {
   queryString,
   quitSpyglass,
   request,
-  setAutostart,
 } from './client'
 import { ApiError, errorMessage, extractDetail, messageForStatus } from './errors'
 import { setFetchForTesting } from './transport'
@@ -141,7 +139,7 @@ describe('endpoint shapes', () => {
   })
 })
 
-describe('desktop calls', () => {
+describe('calls about this computer', () => {
   /** Remember every request the client sends and answer each with one canned reply. */
   function record(status: number, body: unknown): Array<{ url: string; init?: RequestInit }> {
     const calls: Array<{ url: string; init?: RequestInit }> = []
@@ -152,17 +150,6 @@ describe('desktop calls', () => {
     return calls
   }
 
-  it('reads and sets start with Windows under /api/radar/desktop/autostart', async () => {
-    const calls = record(200, { available: true, enabled: true })
-    await expect(getAutostart()).resolves.toEqual({ available: true, enabled: true })
-    await expect(setAutostart(true)).resolves.toEqual({ available: true, enabled: true })
-    expect(calls.map((call) => [call.init?.method, call.url])).toEqual([
-      ['GET', '/api/radar/desktop/autostart'],
-      ['PUT', '/api/radar/desktop/autostart'],
-    ])
-    expect(calls[1].init?.body).toBe(JSON.stringify({ enabled: true }))
-  })
-
   it('lists browsers, opens one extensions page and reads the extension folder', async () => {
     const calls = record(200, [{ id: 'chrome', name: 'Google Chrome' }])
     await expect(getBrowsers()).resolves.toEqual([{ id: 'chrome', name: 'Google Chrome' }])
@@ -170,8 +157,8 @@ describe('desktop calls', () => {
     await expect(openExtensionsPage('chrome')).resolves.toBeNull()
     const folder = record(200, { folder: 'C:/Spyglass/extension' })
     await expect(getExtensionFolder()).resolves.toEqual({ folder: 'C:/Spyglass/extension' })
-    expect(calls[0].url).toBe('/api/radar/desktop/browsers')
-    expect(folder[0].url).toBe('/api/radar/desktop/extension')
+    expect(calls[0].url).toBe('/api/radar/machine/browsers')
+    expect(folder[0].url).toBe('/api/radar/machine/extension')
   })
 
   it('says why opening an extensions page failed', async () => {

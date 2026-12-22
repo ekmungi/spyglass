@@ -62,8 +62,8 @@ example titles it is sent, and which services are switched on.
 The rules are written into the code in a few central places, and tests check each one.
 
 - **Who may call Spyglass.** Spyglass answers on your own computer only. Two kinds of caller reach
-  it: the Spyglass page itself, and programs that are not web pages, such as the Obsidian plugin,
-  the tray app, Claude Code or a script. Any other page that is open in your browser is refused,
+  it: the Spyglass page itself, and programs that are not web pages, such as the
+  plugin's tool server, Claude Code or a script. Any other page that is open in your browser is refused,
   whether it comes from a website or from another program's page on this computer. Such a page can
   change nothing, cannot start a read, and your browser is not told that it may read an answer. A
   link on another page can still open Spyglass, as any link opens a page. Your browser marks every

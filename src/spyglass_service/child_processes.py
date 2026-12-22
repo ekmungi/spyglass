@@ -2,7 +2,7 @@
 
 The Claude job worker ends its own runs. Two other paths start Claude (or another engine's
 program) and are only abandoned at a stop: a judging call (`claude -p` once per item, inside a
-collection's daemon thread) and a streaming assistant reply. The desktop app then ends with a
+collection's daemon thread) and a streaming assistant reply. The service then ends with a
 hard exit, which on Windows does not end child processes, so each of those paths registers its
 process here for as long as it runs, and the service's shutdown calls `kill_all()` first.
 

@@ -52,7 +52,6 @@ def _settings() -> list[Coverage]:
     rows += [Coverage("settings", field, by_hand=reason) for field, reason in s.BY_HAND.items()]
     rows += [
         Coverage("settings", "The current settings", "settings_read"),
-        Coverage("settings", "The optional parts that are installed", "settings_plugin_state"),
         Coverage("settings", "A privacy switch turned off", by_hand="switching a privacy protection off"),
         Coverage("settings", "An AI engine's key", by_hand=REASON_KEY),
         Coverage("settings", "A connector's token, key or password", by_hand=REASON_KEY),
@@ -61,7 +60,7 @@ def _settings() -> list[Coverage]:
         Coverage("settings", "The list of AI engines and custom servers", by_hand=s.REASON_ADDRESS),
         Coverage("settings", "Where filing puts notes and when it runs", by_hand=s.REASON_FILING),
         Coverage("settings", "Appearance: theme, fonts and text width", by_hand=REASON_LOCAL),
-        Coverage("settings", "Start with Windows and Quit", by_hand=REASON_LOCAL),
+        Coverage("settings", "Quit Spyglass", by_hand=REASON_LOCAL),
         Coverage("settings", "Reset my data and Reset everything (the Danger zone)", by_hand=REASON_DELETES_ALL),
     ]
     return rows

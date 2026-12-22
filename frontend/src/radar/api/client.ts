@@ -2,10 +2,8 @@
 import { ApiError, httpError, transportError } from './errors'
 import { API_BASE, apiFetch, rootFetch } from './transport'
 import type {
-  Autostart,
   BriefDoc,
-  Capabilities,
-  DesktopBrowser,
+  ComputerBrowser,
   ExtensionFolder,
   FirstStart,
   FirstStartChoice,
@@ -304,7 +302,7 @@ export const putProjectsReview = (body: ReviewBody) => request<ProjectsResponse>
 /** Ask the reader's AI engine what an unclear folder holds; only names are sent. */
 export const askAboutFolder = (folder: string) => request<FolderAnswer>('POST', '/projects/ask', { folder })
 /** Ask the service to show the window for choosing a folder; `path` is null when the reader closed it. */
-export const pickFolder = (purpose: 'projects' | 'notes' | 'claude') => request<{ path: string | null }>('POST', '/desktop/pick-folder', { purpose })
+export const pickFolder = (purpose: 'projects' | 'notes' | 'claude') => request<{ path: string | null }>('POST', '/machine/pick-folder', { purpose })
 
 /* ---------- saved notes ---------- */
 
@@ -343,25 +341,21 @@ export const importFile = (url: string, file: File) => {
   return requestForm<RadarItem>('/import/file', form)
 }
 
-/** Whether "Start with Windows" is offered here, and whether it is on. */
-export const getAutostart = (signal?: AbortSignal) => request<Autostart>('GET', '/desktop/autostart', undefined, signal)
-/** Turn "Start with Windows" on or off; answers 409 when it is not offered and 503 when Windows refuses. */
-export const setAutostart = (enabled: boolean) => request<Autostart>('PUT', '/desktop/autostart', { enabled })
-/** The installed browsers whose extensions page Spyglass can open (the list may be empty). */
-export const getBrowsers = (signal?: AbortSignal) => request<DesktopBrowser[]>('GET', '/desktop/browsers', undefined, signal)
-/** Open one browser's extensions page; answers 404 for an unknown or uninstalled browser. */
-export const openExtensionsPage = (browser: string) => request<null>('POST', '/desktop/open-extensions', { browser })
-/** The folder with this install's copy of the extension (it may not exist yet). */
-export const getExtensionFolder = (signal?: AbortSignal) => request<ExtensionFolder>('GET', '/desktop/extension', undefined, signal)
-/** Which optional parts (PDF reading, local AI model) setup installed, and how to add the rest. */
-export const getCapabilities = (signal?: AbortSignal) => request<Capabilities>('GET', '/desktop/capabilities', undefined, signal)
-/** Whether this is a first start (to choose the data folder and vault) and which browser guides are waiting. */
-export const getFirstStart = (signal?: AbortSignal) => request<FirstStart>('GET', '/desktop/first-start', undefined, signal)
-/** Save the first-start choices; answers 400 with a sentence for a refused folder or vault, and 409 when already chosen. */
-export const saveFirstStart = (body: FirstStartChoice) => request<FirstStartSaved>('POST', '/desktop/first-start', body)
-/** Forget the browser guide, so the first-start page no longer shows it. */
-export const dismissSetupGuide = () => request<null>('POST', '/desktop/setup-guide/dismiss', {})
+/** The look that this computer's apps share: "auto", "light", "split" or "dark"; null when nobody chose one. */
+export const getLook = (signal?: AbortSignal) => request<{ mode: string | null }>('GET', '/look', undefined, signal)
+/** Share a look with the other apps on this computer. */
+export const saveLook = (mode: string) => request<{ mode: string }>('PUT', '/look', { mode })
 
+/** The installed browsers whose extensions page Spyglass can open (the list may be empty). */
+export const getBrowsers = (signal?: AbortSignal) => request<ComputerBrowser[]>('GET', '/machine/browsers', undefined, signal)
+/** Open one browser's extensions page; answers 404 for an unknown or uninstalled browser. */
+export const openExtensionsPage = (browser: string) => request<null>('POST', '/machine/open-extensions', { browser })
+/** The folder with this Spyglass's copy of the extension (it may not exist yet). */
+export const getExtensionFolder = (signal?: AbortSignal) => request<ExtensionFolder>('GET', '/machine/extension', undefined, signal)
+/** Whether this is a first start (to choose the data folder and vault). */
+export const getFirstStart = (signal?: AbortSignal) => request<FirstStart>('GET', '/machine/first-start', undefined, signal)
+/** Save the first-start choices; answers 400 with a sentence for a refused folder or vault, and 409 when already chosen. */
+export const saveFirstStart = (body: FirstStartChoice) => request<FirstStartSaved>('POST', '/machine/first-start', body)
 /** Stop Spyglass. POST /api/shutdown is outside /api/radar, so it goes through the root transport. */
 export async function quitSpyglass(): Promise<null> {
   const path = '/api/shutdown'

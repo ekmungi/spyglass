@@ -5,7 +5,17 @@
 // never waits for a font. Every other family is a separate CSS chunk, fetched only when someone
 // selects it (or opens the Appearance settings, which previews each option in its own typeface).
 
-export type ThemeChoice = 'system' | 'light' | 'dark'
+/** The four looks, in the words that the apps with the shared look have in common: "split" is light with a dark side panel. */
+export type ThemeChoice = 'auto' | 'light' | 'split' | 'dark'
+
+/** The four looks in the order in which they are offered, with the name shown to the reader. */
+export const THEMES: ReadonlyArray<{ id: ThemeChoice; label: string }> = [
+  { id: 'light', label: 'Light' },
+  { id: 'split', label: 'Light with dark side panel' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'auto', label: 'As the computer' },
+]
+
 export type NotesFontId = 'fira-sans' | 'source-sans-3' | 'nunito-sans'
 export type ReadingFontId = 'newsreader' | NotesFontId | 'source-serif-4' | 'literata' | 'lora' | 'crimson-pro' | 'sans'
 export type UiFontId = 'inter' | NotesFontId | 'figtree' | 'dm-sans' | 'ibm-plex-sans' | 'geist' | 'system'
@@ -135,7 +145,7 @@ export interface AppearanceState {
 }
 
 export const DEFAULT_APPEARANCE: AppearanceState = {
-  theme: 'system',
+  theme: 'auto',
   readingFont: 'fira-sans',
   uiFont: 'fira-sans',
   textSize: 'comfortable',

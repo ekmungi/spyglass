@@ -1,0 +1,6 @@
+/* Shared look, version 2: the letters. Written by a script from one source. Do not change it here. */
+@font-face { font-family: "Fira Code"; font-weight: 400; font-display: block; src: url("fonts/fira-code-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fira Code"; font-weight: 500; font-display: block; src: url("fonts/fira-code-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 400; font-display: block; src: url("fonts/fira-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 500; font-display: block; src: url("fonts/fira-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 600; font-display: block; src: url("fonts/fira-sans-latin-600-normal.woff2") format("woff2"); }

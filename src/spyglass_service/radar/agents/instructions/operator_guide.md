@@ -97,7 +97,6 @@ Settings page:
 
 - `settings_read` reads the settings you may change, by group.
 - `settings_set` changes the settings of one group: brief, judging, assistant, reading or privacy.
-- `settings_plugin_state` says which optional parts are installed and how to add the missing ones.
 
 Any page:
 
@@ -111,7 +110,7 @@ Reading outside material:
 ## The order of a first set-up
 
 1. Call `status_read`. Its `setup` part says what is missing: `engine`, `introduction`, `areas` and `sources`, in that order. When `ready` is true, set-up is done.
-2. **The AI engine.** The reader sets an AI engine by hand in Settings, because it needs a key or an address. You cannot do this. Ask the reader to do it, and wait. Use `settings_read` and `settings_plugin_state` to see what is ready, and tell the reader what is missing.
+2. **The AI engine.** The reader sets an AI engine by hand in Settings, because it needs a key or an address. You cannot do this. Ask the reader to do it, and wait. Use `settings_read` to see what is ready, and tell the reader what is missing.
 3. **The introduction.** Ask the reader who they are: their background and role, the fields they work in, how expert they are, and what should never be shown. Then call `profile_set_statement` with a text about them that is as long as it is useful (at most about 250 words): who they are, their fields, how expert they are and how they like to take things in, and add lines to leave out with `profile_add_avoid`.
 4. **The areas of interest.** Ask which broad fields the reader wants to follow, four to seven at most, and add each with `profile_add_section`. Details are optional (`profile_add_detail`). Call `profile_read` to check that the profile is complete.
 5. **Sources for the areas.** For each area, find feeds the reader can trust (see below), test each, and add the working ones with `sources_add_feed`, giving each its areas and its kind. A built-in source (`sources_add_builtin`) serves every area. Do not create a news search or a watch entry unless the reader asks for one in plain words.

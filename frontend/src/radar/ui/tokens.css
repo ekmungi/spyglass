@@ -1,28 +1,7 @@
-/* Radar design tokens: colour roles, type scale, spacing, radii and measure.
-   Light is the default; dark follows prefers-color-scheme unless [data-theme] forces one. */
+/* Radar design tokens: type scale, spacing, radii, measure and motion, then the colour roles. */
 
 :root {
-  /* Colour roles (light). Paper is a cool near-white; the single accent is an ink blue. */
-  --paper: #fbfbf9;          /* page background */
-  --paper-raised: #ffffff;   /* menus, dialogs, the assistant composer */
-  --surface: #f2f2ef;        /* hover wash, user bubbles, inset controls */
-  --ink: #1b1d21;            /* headlines and primary text */
-  --ink-2: #353840;          /* reading text */
-  --muted: #676b73;          /* meta lines, secondary labels (AA on paper) */
-  --faint: #8f939a;          /* placeholders, disabled text (never for body copy) */
-  --rule: #e4e4e0;           /* hairline rules */
-  --rule-strong: #cfcfca;    /* control outlines, focused rules */
-  --accent: #2a4bb3;         /* the one accent: links, active state, watch-list rule */
-  --accent-ink: #ffffff;     /* text on a filled accent button */
-  --accent-soft: #e8ecf8;    /* selection wash, quote chips, active chip fill */
-  --danger: #a33a2c;         /* inline errors only, never decoration */
-  --ok: #2f6b45;             /* confirmations */
-  --ok-fill: #2f6b45;        /* a filled confirmation mark, such as the circle of a finished step */
-  --on-ok-fill: #ffffff;     /* the check drawn on that fill */
-  --overlay: rgb(20 22 26 / 0.32);
-  --read-dim: 0.58;          /* opacity of a story the reader already opened */
-
-  /* Type families. Newsreader carries headlines and reading; Inter carries interface. */
+  /* Type families. The reader's choice of fonts replaces them (appearance/appearanceStore.ts). */
   --font-serif: "Fira Sans", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Fira Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Fira Code Variable", "Fira Code", ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
@@ -57,10 +36,10 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Radii: controls are softly rounded; content never sits in boxes. */
+  /* Radii: controls are softly rounded; content never sits in boxes. The two larger ones are the shared look's. */
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-md: var(--r-control);
+  --radius-lg: var(--r-card);
   --radius-pill: 999px;
 
   /* Measure and layout. */
@@ -80,62 +59,40 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);      /* accelerating: things leave without lingering */
   --ease: var(--ease-enter);                    /* older name, still used by page styles */
   --shift: 6px;        /* the one small translation: a dialog rising, a toast arriving, a page settling */
+}
 
+/* The colours come from the shared look (src/spyglass_service/look/look.css), which gives --paper, --panel,
+   --raised, --strong, --ink, --quiet, --accent and --line in light and in dark. Here they get the roles that
+   the styles of this page use. The side panel sets the same roles again, because it can be dark on a light
+   page, and a role made from other colours is worked out where it is declared. */
+:root,
+.look-side {
+  /* --paper is the page, --strong headlines and labels, --ink reading text, --accent the one accent. */
+  --paper-raised: color-mix(in oklab, var(--paper), white 60%); /* menus, dialogs, the assistant composer */
+  --surface: color-mix(in oklab, var(--strong) 6%, var(--paper)); /* hover wash, user bubbles, inset controls */
+  --muted: var(--quiet);     /* meta lines, secondary labels */
+  --faint: color-mix(in oklab, var(--quiet) 72%, var(--paper)); /* placeholders, disabled text (never for body copy) */
+  --rule: var(--line);       /* hairline rules */
+  --rule-strong: color-mix(in oklab, var(--quiet) 42%, var(--paper)); /* control outlines, focused rules */
+  --accent-ink: var(--on-accent); /* text on a filled accent button */
+  --accent-soft: color-mix(in oklab, var(--accent) 14%, var(--paper)); /* selection wash, quote chips, active chip fill */
+  --danger: var(--failed);   /* inline errors only, never decoration */
+  --ok: color-mix(in oklab, var(--pos) 86%, var(--strong)); /* confirmations; firmer than --pos, because it also stands on its own wash */
+  --ok-fill: var(--pos);     /* a filled confirmation mark, such as the circle of a finished step */
+  --on-ok-fill: var(--paper); /* the check drawn on that fill */
+  --overlay: rgb(20 22 26 / 0.32);
+  --read-dim: 0.62;          /* opacity of a story the reader already opened */
+  --skel-sheen: rgb(255 255 255 / 0.55); /* skeleton shimmer: a faint lighter band over --surface */
   --focus-ring: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent);
-  /* Skeleton shimmer: a faint lighter band over --surface. */
-  --skel-sheen: rgb(255 255 255 / 0.55);
-
-  color-scheme: light;
 }
 
-/* Dark roles, used when the system prefers dark and no manual choice forces light. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #15171a;
-    --paper-raised: #1c1f23;
-    --surface: #202328;
-    --ink: #eceae4;
-    --ink-2: #d0cec7;
-    --muted: #9a9ea5;
-    --faint: #6d7178;
-    --rule: #2b2e33;
-    --rule-strong: #3d4148;
-    --accent: #9fb3f3;
-    --accent-ink: #12141a;
-    --accent-soft: #232c47;
-    --danger: #e58b7d;
-    --ok: #8fc7a0;
-    --ok-fill: #3a8256;
-    --on-ok-fill: #ffffff;
-    --overlay: rgb(0 0 0 / 0.5);
-    --read-dim: 0.55;
-    --skel-sheen: rgb(255 255 255 / 0.045);
-    color-scheme: dark;
-  }
-}
-
-/* The same dark roles, forced by the manual toggle. */
-:root[data-theme="dark"] {
-  --paper: #15171a;
-  --paper-raised: #1c1f23;
-  --surface: #202328;
-  --ink: #eceae4;
-  --ink-2: #d0cec7;
-  --muted: #9a9ea5;
-  --faint: #6d7178;
-  --rule: #2b2e33;
-  --rule-strong: #3d4148;
-  --accent: #9fb3f3;
-  --accent-ink: #12141a;
-  --accent-soft: #232c47;
-  --danger: #e58b7d;
-  --ok: #8fc7a0;
-  --ok-fill: #3a8256;
-  --on-ok-fill: #ffffff;
+/* What the dark colours need otherwise: raised things are lighter, and washes are weaker. */
+:root[data-theme="dark"],
+:root[data-side="dark"] .look-side {
+  --paper-raised: var(--raised);
   --overlay: rgb(0 0 0 / 0.5);
-  --read-dim: 0.55;
+  --read-dim: 0.58;
   --skel-sheen: rgb(255 255 255 / 0.045);
-  color-scheme: dark;
 }
 
 /* Reduced motion: every duration is zero and nothing travels. Rules that loop (skeleton shimmer,

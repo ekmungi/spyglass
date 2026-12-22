@@ -1,6 +1,16 @@
 # Spyglass
 
-**Spyglass is a personal research radar that runs on your own computer.**
+**Spyglass is a personal research radar that runs on your own computer. It is a plugin for Claude Code
+and Codex, and you open it from a session.**
+
+In Claude Code, two commands install it and open it:
+
+```
+/plugin install spyglass --marketplace ekmungi/spyglass
+/spyglass:open
+```
+
+[Install and first run](#install-and-first-run) has the commands for Codex and for older versions.
 
 You tell Spyglass which areas of interest you follow, which sources to read for them, and who you are in a
 short written profile. Spyglass collects new items from those sources every two hours by default, asks an AI model to
@@ -15,8 +25,8 @@ own, and it collects and judges nothing until you have set up an AI engine, intr
 at least one area of interest and added at least one source. An assistant on each page helps with all
 four. See [Set up Spyglass in the app](#set-up-spyglass-in-the-app).
 
-Spyglass is a background service with a web interface. It needs no account and has no server of
-its own. Your data stays in a database on your computer, and Spyglass sends out only the requests
+Spyglass is a background service with a web interface. A session starts it, and it goes on running
+after the session ends. It needs no account and has no server of its own. Your data stays in a database on your computer, and Spyglass sends out only the requests
 listed in [Privacy and safety](#privacy-and-safety).
 
 ## What you get
@@ -108,23 +118,27 @@ The [user guide](docs/user-guide.md) describes the daily routine in plain langua
 
 ## How it works
 
-- A Python service ([FastAPI](https://fastapi.tiangolo.com/)) runs in the background on your
-  computer and listens only on `127.0.0.1`, port 7777.
+- The plugin adds a small tool server and a few skills (instructions for the assistant) to your
+  sessions. The tool server starts nothing by itself. When you ask for Spyglass, or a session uses one
+  of its tools, it starts the service.
+- The service is a Python program ([FastAPI](https://fastapi.tiangolo.com/)) that runs in the background
+  on your computer and listens only on `127.0.0.1`, port 7777. It belongs to no session, so it goes on
+  collecting when the session ends.
 - A built-in scheduler collects, judges, composes the brief, runs any searches you set up earlier and makes a
   nightly backup.
-- Everything is stored in one SQLite database in a data folder: the one chosen when the installed
-  app first starts (by default `%LOCALAPPDATA%\Spyglass\data`), or `.spyglass` in your home folder
-  when you run the service from the repository.
+- Everything is stored in one SQLite database in a data folder, which you confirm when Spyglass first
+  starts (by default `.spyglass/data` in your home folder).
 - The interface is a React application that the service serves. You open it in a browser window.
 - The AI engines are services you choose: a cloud provider with your own key, a model server on
   your computer, or a command-line AI tool you already have installed.
-- A small embedding model runs on your computer to find related items. It is downloaded once. In
-  the installed app it is an optional part of setup.
+- A small embedding model runs on your computer to find related items. It is downloaded once, about
+  130 MB.
 - Pages are fetched by the service itself, through a guarded connection that accepts only public
   addresses.
 
 ```mermaid
 flowchart LR
+  A[A Claude Code or Codex session] -->|opens and asks| UI
   S[Your sources] --> C[Collector]
   C --> DB[(Local database)]
   DB --> J[Judging: two passes]
@@ -135,162 +149,90 @@ flowchart LR
 
 ## Requirements
 
-The installer needs Windows 10 or 11 and an internet connection while it runs. It brings its own
-Python, so no developer tools are needed, and it needs no administrator rights.
-
-A developer install from the source code needs the following:
-
 | What | Version or detail |
 |------|-------------------|
-| Operating system | Windows 10 or 11. This is the only tested system. The service is plain Python and should run on macOS and Linux, but nobody has tested it there, and the start scripts are for Windows only. |
-| [uv](https://docs.astral.sh/uv/) | Creates the Python environment from the lock file. |
-| Python | 3.12 or newer (uv can install it for you). |
-| [Node.js](https://nodejs.org/) | 20.19 or newer, or 22.12 or newer. It is needed once, to build the interface. |
+| Claude Code or Codex | The terminal programs, the Claude desktop app's Code tab and the editor extensions can all use the plugin. |
+| [uv](https://docs.astral.sh/uv/) | Starts the plugin and installs Python and the packages into Spyglass's own folder. It is the only thing you install yourself. |
+| Operating system | Windows 10 or 11. On macOS and Linux every change is checked by an automatic test that installs, starts, uses and stops Spyglass, but nobody uses it there daily. |
 
 Spyglass needs an AI engine for judging, the brief and the assistants. Until one is set up, nothing
 is collected or judged. See [Choosing an AI engine](#choosing-an-ai-engine).
 
 ## Install and first run
 
-### With the installer (Windows)
-
-1. Download `Spyglass-<version>.msi` from the
-   [latest release](https://github.com/ekmungi/spyglass/releases/latest) and open it. It is a
-   Windows Installer package that installs for your user only, into
-   `%LOCALAPPDATA%\Programs\Spyglass`, and needs no administrator rights. It is not signed, so
-   Windows SmartScreen may warn about it; choose **More info**, then **Run anyway**.
-2. Choose what to install. Spyglass itself is always installed. The other choices are:
-   - **Start with Windows**: Spyglass starts when you sign in. It is ticked only when it was on
-     before.
-   - **Desktop shortcut**.
-   - **PDF reading**: reads PDFs with PyMuPDF. Without it, PDFs are read in a basic way.
-   - **Local AI model**: search by meaning and similar items, with a model of about 128 MB that runs
-     on your computer. Without it, search by words still works.
-   - **YouTube transcripts**: installs the separate
-     [yt-transcribe](https://github.com/ekmungi/youtube-transcribe) engine, which reads the captions
-     of YouTube videos.
-   - **Claude Code connector**: adds Spyglass to Claude Code's connectors. It is ticked when setup
-     finds Claude Code, and it never replaces a connector named spyglass that points elsewhere.
-   - **Browser extension setup**: one choice for each Chromium browser setup finds (Chrome, Edge,
-     Brave, Vivaldi, Opera). Spyglass then shows how to add its extension to each one, without any
-     store.
-3. Setup downloads Python and the libraries you chose, which takes a few minutes, and writes a log to
-   `%LOCALAPPDATA%\Spyglass\install.log`. If that fails, setup stops, undoes what it did and names
-   the log.
-4. Spyglass is in the Start menu and in **Settings > Apps > Installed apps** at once. Leave **Open
-   Spyglass now** ticked on the last page. On a fresh install, Spyglass first asks where to keep its
-   data and which Obsidian vault to use. The suggested folder, `%LOCALAPPDATA%\Spyglass\data`, is
-   outside any cloud-synced folder, which keeps the database safe. The vault is optional; you can
-   also set it later in **Settings**. If you choose another data folder, Spyglass starts again on
-   it. If you ticked browsers, the page then shows how to add the extension.
-5. Spyglass keeps running in the notification area after you close the tab; Windows 11 may hide its
-   icon behind the ^ arrow. Open it again from the Start menu or with a click on the icon, and quit
-   it from the icon's menu or from **Settings**. The program itself is `Spyglass.exe` in the install
-   folder; Task Manager shows it as Spyglass, with the Python processes that do the work under it.
-6. Set up Spyglass in the app, as described [below](#set-up-spyglass-in-the-app).
-
-To change what is installed, choose Spyglass in **Settings > Apps > Installed apps** in Windows, then
-**Modify**, or open the `.msi` again. Setup closes a running Spyglass first; open it again
-afterwards. The **General** tab of **Settings** in Spyglass lists the parts that are not installed.
-
-To upgrade, open the newer `.msi`; it keeps your data folder, your settings and your choices. An
-upgrade from Spyglass 0.41.1 or older, which used another installer, removes the old install first
-and keeps its data folder and settings.
-
-To uninstall, use **Settings > Apps > Installed apps** in Windows. It removes the program, its Python,
-the Start-menu entry, the start-up entry, and the Claude Code connector and yt-transcribe engine if
-setup added them. The data folder and the settings file `%LOCALAPPDATA%\Spyglass\desktop.json`
-stay, so a later install picks them up again. A data folder from Spyglass 0.32 or older cannot be
-opened by this version, and Spyglass refuses it without changing it.
-
-Only one Spyglass can run at a time. If you also start one from the source code, or from the
-Obsidian plugin's Open dashboard command, stop it before you open the installed Spyglass, and switch
-on the plugin's **Connect only** setting.
-
-### Check your download
-
-The installer is not signed, so Windows cannot tell you who made it. From Spyglass 0.82.0 on, each
-release gives you two checks instead. Both are optional.
-
-**Check that the file arrived whole.** Each release carries a file named `SHA256SUMS.txt`. It lists
-the SHA-256 fingerprint of `Spyglass-<version>.msi` and of the two plugin files, `main.js` and
-`manifest.json`. Work out the fingerprint of your download in PowerShell and compare it with the
-line for that file:
-
-```powershell
-(Get-FileHash .\Spyglass-<version>.msi -Algorithm SHA256).Hash.ToLower()
-```
-
-A match shows that the download is complete and unchanged since the release was published. It does
-not show who built the file, because the list sits on the same page as the download.
-
-**Check that the public build made the file.** The release build on GitHub signs a build attestation
-for every release file: a statement that names the file's fingerprint, this repository, the build
-workflow and the commit it was built from. GitHub keeps these statements in a public log. The check
-needs the [GitHub command-line program](https://cli.github.com/), signed in to any GitHub account:
-
-```powershell
-gh attestation verify .\Spyglass-<version>.msi --repo ekmungi/spyglass
-```
-
-The command succeeds only when the file is, byte for byte, one that this repository's build produced.
-A file that was built elsewhere or changed afterwards fails the check. The same command works for
-`main.js` and `manifest.json`.
-
-The SmartScreen warning stays after both checks. Only a code-signing certificate removes it.
-
-### From the source code (developers)
-
-1. Get the code and create the Python environment.
-
-   ```
-   git clone https://github.com/ekmungi/spyglass.git
-   cd spyglass
-   uv sync
-   ```
-
-   `uv sync` creates a `.venv` folder with every dependency from `uv.lock`.
-
-2. Install the browser that Spyglass uses for pages that show their text only in a real browser.
-
-   ```
-   uv run patchright install chromium
-   ```
-
-   This step is recommended. Without it, the last fetch method is not available, and such pages
-   cannot be read.
-
-3. Build the interface. The built files (`frontend/dist`) are not in the repository.
-
-   ```
-   cd frontend
-   npm install
-   npm run build
-   cd ..
-   ```
-
-   The build writes `frontend/dist`. Without it, the service shows a placeholder page.
-
-4. Start the service from the repository folder.
-
-   ```
-   uv run python -m spyglass_service
-   ```
-
-   The log ends with a line saying that the server is running on `http://127.0.0.1:7777`. The first
-   start creates the data folder and the database. Nothing is collected until the set-up below is
-   done.
-
-5. Open `http://127.0.0.1:7777/` in your browser.
-
-**On Windows**, `scripts\spyglass.cmd` starts the service if it is not running and opens it in an
-app-style window of Edge or Chrome. You can pin it to the taskbar. To start the service at every
-sign-in, run the following command. Add `-Uninstall` to remove the task again. Do not use it next
-to the installed Spyglass, whose setup removes this task.
+### In Claude Code
 
 ```
-powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1
+/plugin install spyglass --marketplace ekmungi/spyglass
 ```
+
+A Claude Code older than 2.1.275 needs two commands:
+
+```
+/plugin marketplace add ekmungi/spyglass
+/plugin install spyglass@spyglass
+```
+
+Then type `/spyglass:open`, or ask "open Spyglass".
+
+### In Codex
+
+Run these two commands in a terminal, start a new session, and ask "open Spyglass" (or type `$open`):
+
+```
+codex plugin marketplace add ekmungi/spyglass
+codex plugin add spyglass@spyglass
+```
+
+### The first start
+
+1. Spyglass installs its Python packages into `.spyglass/program` in your home folder. This happens
+   once for each version and takes one to a few minutes. The session says so; ask again after that time.
+2. The page opens in your browser at `http://127.0.0.1:7777/`. It asks where to keep the data and
+   whether you have a notes vault. The suggested folder, `.spyglass/data` in your home folder, is outside
+   any cloud-synced folder, which keeps the database safe. The vault is optional.
+3. Set up Spyglass in the app, as described [below](#set-up-spyglass-in-the-app).
+
+### Every day
+
+- **Open it** with `/spyglass:open`, by asking for it, or with a bookmark of the page while it runs.
+- **It keeps running** when the session ends, and stops when you shut the computer down. After a
+  restart nothing is collected until you open Spyglass again or a session uses one of its tools.
+- **Stop it** with `/spyglass:stop`, by asking for it, or in **Settings**, **General**.
+- **Ask about it** in any session: "what is new in Spyglass today", or a question about an item. The
+  plugin's skills and tools answer.
+
+### Updating and removing
+
+Update the plugin as you update any other (in Claude Code: `/plugin`, then **Installed**). The next time
+you open Spyglass, it installs the new version beside the running one, stops the old one and starts the
+new one with the same data.
+
+To remove Spyglass, stop it and uninstall the plugin. The folder `.spyglass` in your home folder stays,
+with your data in it. Delete it when you want the data gone too.
+
+### If you used the Windows installer (0.83.1 or older)
+
+Spyglass no longer has an installer. On its first start the plugin takes over the settings of the
+installed program, so the same data folder, vault and port are used, and nothing is copied or moved.
+Quit the installed Spyglass before you open the new one, then remove it in Windows under **Settings**,
+**Apps**, **Installed apps**. Its data folder stays. A connector named `spyglass` that setup added to
+Claude Code is no longer needed; `claude mcp remove --scope user spyglass` removes it. The last version
+with an installer is 0.83.1.
+
+An earlier Spyglass could also write a connector and copies of its skills into your notes vault. The
+plugin brings both itself, so on its first start Spyglass removes its own connector entry and those of
+the copied skills that you never changed. It writes what it removed into its log.
+
+### Optional parts
+
+- **Chrome, Edge or another Chromium browser** for the [browser extension](#sending-things-in).
+- **YouTube transcripts** need the separate
+  [yt-transcribe](https://github.com/ekmungi/youtube-transcribe) program. **Settings**, **Plugins and
+  tools**, **Video transcriber** shows the command that installs it. Do not install it by its bare name:
+  on the public package index that name belongs to another program.
+- **A browser for pages that show their text only in a real browser.** On Windows, Spyglass uses the
+  Edge that comes with Windows, hidden. On other systems this last way of reading is not available.
 
 ### Set up Spyglass in the app
 
@@ -373,7 +315,7 @@ The tool server (below) offers the same actions to outside AI programs.
 
 ### The tool server
 
-Spyglass has a tool server for programs such as Claude Code. Besides the tools for the items you
+The plugin gives your sessions Spyglass's tools. Besides the tools for the items you
 collect, it lists every page action as a tool of the same name, and records each change with the name
 "tool server". Its guide `operate-spyglass`, which a program reads through `get_instructions`,
 explains the pages, the order of a first set-up, and how to find and repair a failing source with
@@ -479,9 +421,6 @@ These integrations are off or hidden until you set them up. Spyglass works fully
   `SPYGLASS_RADAR_FILING_PLUGIN`, `SPYGLASS_RADAR_FILING_INGEST_SKILL`,
   `SPYGLASS_RADAR_FILING_MANAGE_SKILL`). Filing runs only when you click **File now**. A background
   mode is planned and is not available in this version.
-- **The Obsidian plugin (legacy).** Earlier versions of Spyglass ran inside an Obsidian plugin.
-  The plugin (`plugin/`) and its Claude skills (`skills/`) are still in the repository and still
-  work, but the current app does not need them.
 
 ## Privacy and safety
 
@@ -515,21 +454,16 @@ covers the same switches from the settings page.
 
 ## Configuration reference
 
-Every setting can be set as an environment variable or in a `.env` file, which the service reads
-when it starts. The installed app reads the `.env` file in its data folder; there the data folder
-and the port always come from `%LOCALAPPDATA%\Spyglass\desktop.json`, and so does the vault when
-one was chosen on the first-start page. A `.env` file cannot change those, but it can set a vault
-when none was chosen there. A service run from the repository reads the `.env` file in the folder it is
-started from, normally the repository folder. If you move from a 0.40.1 setup run from the
-repository to the installed app, copy the keys from your `.env` file into a `.env` file in the new
-data folder. Many settings can also be changed in **Settings**, and those changes are kept in the
-data folder and applied over the environment. Settings take the prefix `SPYGLASS_`. The provider
-keys are also read under their usual names, such as `OPENROUTER_API_KEY`.
+You change most settings in **Settings**. The rest can be set in a file named `.env` in the data
+folder, which Spyglass reads when it starts. A value changed in **Settings** wins over the file. The
+names take the prefix `SPYGLASS_`. The provider keys are also read under their usual names, such as
+`OPENROUTER_API_KEY`.
+
+The data folder, the vault and the port are in `.spyglass/config.json` in your home folder. To use
+another port, stop Spyglass, change `port` there and open Spyglass again.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
-| `SPYGLASS_PORT` | `7777` | Port the service listens on, on `127.0.0.1` only. |
-| `SPYGLASS_DATA_DIR` | `.spyglass` in your home folder | Database, caches, backups and the embedding model. |
 | `SPYGLASS_RADAR_LLM_PROVIDER` | the first engine you set up | Engine for background judging: `openrouter`, `claude_code`, `gemini` or `antigravity`. |
 | `SPYGLASS_RADAR_LLM_FALLBACK` | empty | Engines to try, in order, when the first cannot be used. |
 | `SPYGLASS_RADAR_TRIAGE_MODEL` | `openai/gpt-6-luna` | OpenRouter model for the first pass (title and snippet). |
@@ -554,23 +488,20 @@ keys are also read under their usual names, such as `OPENROUTER_API_KEY`.
 
 Every setting, with a comment on what it controls, is in
 [`src/spyglass_service/config.py`](src/spyglass_service/config.py). The file `.env.example` is a
-starting point for a `.env` file. Its vault lines belong to the optional filing integration and the
-legacy plugin, and you can delete them if you do not use either.
+starting point for a `.env` file.
 
 ## Data and backups
 
-- All data lives in the data folder: the one chosen when the installed app first starts (by default
-  `%LOCALAPPDATA%\Spyglass\data`), or for a developer install `.spyglass` in your home folder unless
-  `SPYGLASS_DATA_DIR` says otherwise. Keep it outside a cloud-synced folder, because a live SQLite
-  database in a synced folder can be corrupted. The logs, `service.log` and `service.err.log`, are
-  in the data folder too.
+- All data lives in the data folder that you confirmed at the first start (by default `.spyglass/data`
+  in your home folder). Keep it outside a cloud-synced folder, because a live SQLite database in a synced
+  folder can be corrupted. The logs, `service.log` and `service.err.log`, are in the data folder too.
 - A backup of the database is written to the `backups` folder inside the data folder every day at
   03:00. Spyglass keeps the newest two and the newest of each of the five days before, at most
   seven in total. A computer that was asleep at 03:00 takes the backup soon after it wakes. A start
   of Spyglass also writes one when the newest is older than twelve hours, and the first start after
   an update always does, before the update changes any data.
 - A backup is stored compressed, as a file ending in `.db.gz`, which is about half the size of the
-  database. To restore one, quit Spyglass, unpack the file (7-Zip opens it, and so does
+  database. To restore one, stop Spyglass, unpack the file (7-Zip opens it, and so does
   `python -m gzip -d` followed by the file's name), name the unpacked file `spyglass.db` and put it
   in the data folder in place of the damaged database. Backups written by an earlier version are
   plain `.db` files; they stay until the keep rule removes them.
@@ -583,31 +514,46 @@ legacy plugin, and you can delete them if you do not use either.
   `start-up:`. They show where the time goes when a start is slow.
 - A weekly clean-up removes the stored text of old items you never opened, saved or sent in, after
   120 days by default. The items and their judgements are kept.
-- To move the data of the installed app, quit Spyglass and move the data folder's contents to the
-  new folder. Then open `%LOCALAPPDATA%\Spyglass\desktop.json` in a text editor, set `data_dir` to
-  `null` and save it; the next start asks for the folder again, and you choose the new one.
-  `SPYGLASS_DATA_DIR` applies only
-  to a service run from the repository: stop it, move the folder and set the variable to the new
-  place.
-  To delete everything, stop the service and delete the folder. Keys you typed into **Settings**
-  are kept in the operating system's credential store, and you remove them there.
+- To move the data, stop Spyglass and move the folder. Then open `.spyglass/config.json` in your home
+  folder in a text editor, write the new place at `data_dir` and open Spyglass again.
+- To delete everything, stop Spyglass and delete the folder. Keys you typed into **Settings** are kept
+  in the operating system's credential store, and you remove them there.
 
 ## Development
+
+Clone the repository and work in it:
 
 ```
 uv sync                       # create or refresh .venv from the lock file
 uv run pytest                 # Python tests, with coverage (minimum 80 percent)
-uv run ruff check src tests   # Python lint
+uv run ruff check .           # Python lint
+uv run python -m spyglass_service            # run the service from the source code
 
 cd frontend
-npm install
+npm ci
 npm test                      # interface tests (Vitest)
 npm run lint                  # ESLint
 npm run build                 # type check and production build into frontend/dist
 npm run dev                   # development server with hot reload
 ```
 
-No test uses the network or a real model.
+A service started from the source code reads the `.env` file of the folder it starts in and keeps its
+data where `SPYGLASS_DATA_DIR` says. The plugin uses a service that already runs on the port and never
+replaces one that was started this way.
+
+**The built interface is part of the repository**, so that installing the plugin needs no Node. After a
+change to the interface, run `npm run build` and commit `frontend/dist` with it. The checks on GitHub
+build it again and stop when the two differ.
+
+**Try the plugin** with `claude --plugin-dir .` in the repository. `uv run --no-project --python 3.12
+scripts/live_check.py` installs Spyglass into a temporary folder and starts, uses and stops it with the
+commands in the plugin files, as a session does.
+
+**Releasing.** The version is written in `src/spyglass_service/__init__.py`, both `plugin.json` files and
+the extension's `manifest.json`; a test keeps them equal. Push the branch, wait for the checks, then
+push the version as a tag. The release takes its text from the changelog.
+
+No Python or interface test uses the network or a real model.
 
 **Sample mode.** Add `?mock=1` to the address of the interface, for example
 `http://localhost:5173/?mock=1` with `npm run dev`. The interface then runs on invented sample data
@@ -619,32 +565,35 @@ setting anything up.
 - `src/spyglass_service/` is the Python service: the collectors, the fetch methods, storage,
   embeddings, and the `radar/` package with judging, the brief, the reader, the assistant, Watch
   and Find papers.
-- `frontend/` is the React interface. The current app is in `frontend/src/radar/`.
+- `src/spyglass_service/launch/` is what a session runs: the tool server, and installing, starting and
+  stopping the service. It needs nothing but Python itself.
+- `src/spyglass_service/look/` is the common look of a family of local apps: colours, fonts and the
+  shared choice of light, dark or both. Its files are the same in every app and are not edited here.
+- `.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/` and `codex.mcp.json` tell Claude Code and Codex
+  what the plugin brings; `skills/` holds its skills.
+- `frontend/` is the React interface; the app is in `frontend/src/radar/`.
 - `browser-extension/` is the Send to Spyglass extension.
-- `installer/` holds the Windows Installer package source (`spyglass.wxs`, built with WiX), the
-  `Spyglass.exe` launcher (`installer/launcher/`), the setup helper (`installer/setup/`) and the
-  icon; its README says how to build them.
 - `tests/` holds the Python tests.
 - `docs/` holds the user guide and the privacy and safety description.
-- `plugin/` and `skills/` hold the legacy Obsidian plugin and its Claude skills.
-- `scripts/` holds the Windows start scripts, `agent_eval.py` (the agent evaluations) and an optional git pre-push check
-  (`scripts/pre_push_guard.py`) that refuses commits with personal paths, e-mail addresses or
-  terms you list.
-- `assets/icon/` holds the Spyglass icon as an SVG master; `scripts/make_icons.py` renders the
-  Windows icon, the extension's icons and the browser tab's icon from it.
+- `scripts/` holds `live_check.py`, `release_notes.py`, `make_icons.py`, `make_tools_file.py` (writes the
+  list of tools that a session sees before Spyglass runs), `agent_eval.py` (the agent evaluations) and an
+  optional git pre-push check (`pre_push_guard.py`) that refuses commits with personal paths, e-mail
+  addresses or terms you list.
+- `assets/icon/` holds the Spyglass icon as two SVG drawings; `scripts/make_icons.py` renders the
+  plugin's, the extension's and the browser tab's icons from them.
 
 ## Status and limits
 
 - This version starts empty and adds the page assistants, the set-up page and the Plugins and tools
   tab. The page assistants and the tool-server actions are new and have had only a first set of
   evaluations. The [changelog](CHANGELOG.md) lists every change.
-- Spyglass is built and tested on Windows 11 only. Other systems are untested.
-- The installer is for Windows only, and it is not signed. Browser extension setup covers Chromium
-  browsers only; Firefox is not supported yet.
+- Spyglass is used daily on Windows 11 only. On macOS and Linux only the installation, the start, the
+  tools and the stop are checked, by the automatic test.
+- The plugin has been used in Claude Code. For Codex its files follow the published format and its start
+  command is tested, but it has not been tried in a live Codex session.
+- Browser extension setup covers Chromium browsers only; Firefox is not supported yet.
 - Some parts are tested only against simulated services: the live Slack connection, Slack file
   capture and the Codex command.
-- The Obsidian plugin and its skills are legacy. They still work, but new work goes into the
-  browser app.
 
 ## Licence
 

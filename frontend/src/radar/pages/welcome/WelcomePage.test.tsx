@@ -1,5 +1,4 @@
-// Tests for the first-start page: the data folder and vault form, the restart wait, and the
-// browser extension guide.
+// Tests for the first-start page: the data folder and vault form, and the restart wait.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -8,32 +7,16 @@ import { WelcomePage } from './WelcomePage'
 
 const api = vi.hoisted(() => ({
   saveFirstStart: vi.fn(),
-  dismissSetupGuide: vi.fn(),
-  openExtensionsPage: vi.fn(),
-  getExtensionFolder: vi.fn(),
 }))
 const wait = vi.hoisted(() => ({ waitForService: vi.fn() }))
-const toasts = vi.hoisted(() => vi.fn())
 vi.mock('../../api/client', async (original) => ({ ...(await original<typeof import('../../api/client')>()), ...api }))
 vi.mock('../../api/waitForService', () => wait)
-vi.mock('../../ui', async (original) => ({ ...(await original<typeof import('../../ui')>()), toast: toasts }))
 
-const FRESH: FirstStart = { needed: true, data_dir: 'C:\\Users\\me\\AppData\\Local\\Spyglass\\data', vault_path: null, browsers: [] }
-const WITH_BROWSERS: FirstStart = {
-  ...FRESH,
-  browsers: [
-    { id: 'chrome', name: 'Chrome' },
-    { id: 'edge', name: 'Edge' },
-  ],
-}
-const GUIDE_ONLY: FirstStart = { ...WITH_BROWSERS, needed: false }
+const FRESH: FirstStart = { needed: true, data_dir: 'C:\\Users\\me\\.spyglass\\data', vault_path: null }
 
 beforeEach(() => {
   vi.clearAllMocks()
   api.saveFirstStart.mockResolvedValue({ restart: false, data_dir: FRESH.data_dir })
-  api.dismissSetupGuide.mockResolvedValue(null)
-  api.openExtensionsPage.mockResolvedValue(null)
-  api.getExtensionFolder.mockResolvedValue({ folder: 'C:\\Spyglass\\browser-extension' })
   wait.waitForService.mockResolvedValue(true)
 })
 
@@ -42,7 +25,6 @@ afterEach(() => cleanup())
 const folderField = () => screen.getByLabelText('Data folder') as HTMLInputElement
 const vaultField = () => screen.getByLabelText('Obsidian vault (optional)') as HTMLInputElement
 const save = () => screen.getByRole('button', { name: 'Save and continue' })
-const openButton = (name: string) => screen.getByRole('button', { name: `Open ${name}\u2019s extensions page` })
 
 describe('WelcomePage data section', () => {
   it('prefills the data folder and leaves the vault empty', () => {
@@ -50,7 +32,7 @@ describe('WelcomePage data section', () => {
     expect(screen.getByRole('heading', { name: 'Welcome to Spyglass' })).toBeInTheDocument()
     expect(folderField().value).toBe(FRESH.data_dir)
     expect(vaultField().value).toBe('')
-    expect(screen.getByText(/stays when Spyglass is uninstalled/)).toBeInTheDocument()
+    expect(screen.getByText(/stays when you remove the plugin/)).toBeInTheDocument()
   })
 
   it('prefills a vault that is already chosen', () => {
@@ -109,60 +91,12 @@ describe('WelcomePage restart', () => {
     expect(wait.waitForService).toHaveBeenCalledWith({ afterStop: true })
   })
 
-  it('says so and points to the Start menu when the service does not come back', async () => {
+  it('says so and points to the session when the service does not come back', async () => {
     wait.waitForService.mockResolvedValue(false)
     const reload = vi.fn()
     render(<WelcomePage firstStart={FRESH} onDone={vi.fn()} reload={reload} />)
     fireEvent.click(save())
-    expect(await screen.findByText(/did not start again within a minute/)).toHaveTextContent(/Start menu/)
+    expect(await screen.findByText(/did not start again within a minute/)).toHaveTextContent(/Ask Claude Code or Codex to open Spyglass/)
     expect(reload).not.toHaveBeenCalled()
-  })
-})
-
-describe('WelcomePage browser guide', () => {
-  it('goes to the guide after a save that needs no restart', async () => {
-    render(<WelcomePage firstStart={WITH_BROWSERS} onDone={vi.fn()} />)
-    fireEvent.click(save())
-    expect((await screen.findAllByText(/Load unpacked/)).length).toBeGreaterThan(0)
-    expect(screen.queryByLabelText('Data folder')).toBeNull()
-    expect(await screen.findByText('C:\\Spyglass\\browser-extension')).toBeInTheDocument()
-    expect(openButton('Chrome')).toBeInTheDocument()
-    expect(openButton('Edge')).toBeInTheDocument()
-  })
-
-  it('opens straight on the guide when no first start is needed', () => {
-    render(<WelcomePage firstStart={GUIDE_ONLY} onDone={vi.fn()} />)
-    expect(screen.queryByLabelText('Data folder')).toBeNull()
-    expect(screen.getAllByText(/Load unpacked/).length).toBeGreaterThan(0)
-  })
-
-  it('opens the extensions page of the browser whose button is pressed', async () => {
-    render(<WelcomePage firstStart={GUIDE_ONLY} onDone={vi.fn()} />)
-    fireEvent.click(openButton('Edge'))
-    await waitFor(() => expect(api.openExtensionsPage).toHaveBeenCalledWith('edge'))
-  })
-
-  it('shows a toast when a browser cannot be opened', async () => {
-    api.openExtensionsPage.mockRejectedValue(new ApiError('That browser is not installed.', { status: 404, kind: 'http', path: '/x' }))
-    render(<WelcomePage firstStart={GUIDE_ONLY} onDone={vi.fn()} />)
-    fireEvent.click(openButton('Chrome'))
-    await waitFor(() => expect(toasts).toHaveBeenCalledWith('That browser is not installed.', { tone: 'error' }))
-  })
-
-  it.each(['Done', 'Skip for now'])('%s forgets the guide and finishes', async (label) => {
-    const onDone = vi.fn()
-    render(<WelcomePage firstStart={GUIDE_ONLY} onDone={onDone} />)
-    fireEvent.click(screen.getByRole('button', { name: label }))
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-    expect(api.dismissSetupGuide).toHaveBeenCalledTimes(1)
-  })
-
-  it('still finishes, with a toast, when forgetting the guide fails', async () => {
-    api.dismissSetupGuide.mockRejectedValue(new Error('offline'))
-    const onDone = vi.fn()
-    render(<WelcomePage firstStart={GUIDE_ONLY} onDone={onDone} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-    expect(toasts).toHaveBeenCalledWith(expect.stringContaining('offline'), { tone: 'error' })
   })
 })

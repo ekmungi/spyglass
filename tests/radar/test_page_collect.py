@@ -1,6 +1,6 @@
 """Collecting page sources: the first collection, later collections, limits and failures."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -222,7 +222,8 @@ def test_the_cycle_runs_the_page_collector_and_logs_it(engine, monkeypatch):
     _add(engine)
     monkeypatch.setattr("spyglass_service.radar.sources.pages.default_fetch", fetch_of({PAGE: listing(*SLUGS)}))
     monkeypatch.setattr("spyglass_service.radar.sources.pages.fetch_head", heads_of(
-        {url: article("Fresh", NOW.isoformat()) for url in HEADS}))
+        # The whole cycle reads the real clock, so a fixed date would grow too old for the first read.
+        {url: article("Fresh", datetime.now(UTC).isoformat()) for url in HEADS}))
     quiet = {key: (lambda e, s: (0, "0 new")) for key in sources.COLLECTORS if key != "pages"}
     counts = sources.collect_all(engine, make_settings(), runners=quiet)
     assert counts["pages"] == len(all_items(engine, ITEM_SOURCE)) > 0

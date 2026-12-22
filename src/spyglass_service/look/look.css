@@ -1,0 +1,179 @@
+/* Shared look, version 2. Written by a script from one source. Do not change it here. */
+:root {
+  --sans: "Fira Sans", "Segoe UI", system-ui, sans-serif;
+  --code: "Fira Code", Consolas, monospace;
+  --t-small: 12.5px;
+  --t-body: 14px;
+  --t-lead: 16px;
+  --t-title: 18px;
+  --t-head: 26px;
+  --t-hero: 44px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 28px;
+  --s-8: 32px;
+  --gap: 16px;
+  --pad: 20px;
+  --r-control: 8px;
+  --r-card: 14px;
+  --r-pill: 999px;
+  --quick: 120ms;
+  --calm: 220ms;
+  --draw: 420ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --picture-ground: #0c0d0f;
+  --missed: #ffb21a;
+  --wrong: #ff6fae;
+  --found: #eef4ff;
+  --dot: #ffc229;
+  --ground: var(--glass);
+  --card: var(--paper);
+  --on-accent: var(--paper);
+  --hover: color-mix(in oklab, var(--ink) 7%, transparent);
+  --press: color-mix(in oklab, var(--ink) 12%, transparent);
+  --chosen: color-mix(in oklab, var(--ink) 9%, var(--card));
+}
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --glass: #efefed;
+  --paper: #f8f8f7;
+  --label: #efefed;
+  --raised: #efefed;
+  --panel: #f4f4f3;
+  --ink: #3a3b3d;
+  --strong: #2b2c2e;
+  --quiet: #5f6063;
+  --accent: #4a5f86;
+  --live: #a3194f;
+  --warn: #8a5200;
+  --failed: #b3261e;
+  --pos: #1e7b4b;
+  --second: #2e7d6b;
+  --third: #8a6a2e;
+  --line: #dbdbd7;
+  --run-0: #3559a0;
+  --run-1: #b95a1f;
+  --run-2: #119a81;
+  --run-3: #7c5800;
+  --run-4: #bd658e;
+  --run-5: #27612b;
+  --run-6: #7d5fbb;
+  --run-7: #953635;
+  --missed-ink: #b87300;
+  --wrong-ink: #b8336f;
+  --lift: 0 1px 2px rgb(0 0 0 / 5%);
+  --float: 0 12px 34px rgb(0 0 0 / 18%), 0 2px 6px rgb(0 0 0 / 10%);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --glass: #0d0d0c;
+  --paper: #262624;
+  --label: #323230;
+  --raised: #323230;
+  --panel: #232322;
+  --ink: #d3d3d1;
+  --strong: #f2f2f1;
+  --quiet: #a7a8ab;
+  --accent: #9eb6e1;
+  --live: #fa89a6;
+  --warn: #dc9f5f;
+  --failed: #fd8c7d;
+  --pos: #68be89;
+  --second: #5da996;
+  --third: #b8965b;
+  --line: #535350;
+  --run-0: #6d96ec;
+  --run-1: #e77510;
+  --run-2: #11b09e;
+  --run-3: #c88a02;
+  --run-4: #e068b1;
+  --run-5: #67ac62;
+  --run-6: #9686e2;
+  --run-7: #d77b72;
+  --missed-ink: #c98416;
+  --wrong-ink: #e0608f;
+  --lift: none;
+  --float: 0 14px 40px rgb(0 0 0 / 55%);
+}
+@media screen {
+:root[data-side="dark"] .look-side {
+  color-scheme: dark;
+  background-color: var(--panel);
+  color: var(--ink);
+  --glass: #0d0d0c;
+  --paper: #262624;
+  --label: #323230;
+  --raised: #323230;
+  --panel: #232322;
+  --ink: #d3d3d1;
+  --strong: #f2f2f1;
+  --quiet: #a7a8ab;
+  --accent: #9eb6e1;
+  --live: #fa89a6;
+  --warn: #dc9f5f;
+  --failed: #fd8c7d;
+  --pos: #68be89;
+  --second: #5da996;
+  --third: #b8965b;
+  --line: #535350;
+  --run-0: #6d96ec;
+  --run-1: #e77510;
+  --run-2: #11b09e;
+  --run-3: #c88a02;
+  --run-4: #e068b1;
+  --run-5: #67ac62;
+  --run-6: #9686e2;
+  --run-7: #d77b72;
+  --missed-ink: #c98416;
+  --wrong-ink: #e0608f;
+  --lift: none;
+  --float: 0 14px 40px rgb(0 0 0 / 55%);
+  --ground: var(--glass);
+  --card: var(--paper);
+  --on-accent: var(--paper);
+  --hover: color-mix(in oklab, var(--ink) 7%, transparent);
+  --press: color-mix(in oklab, var(--ink) 12%, transparent);
+  --chosen: color-mix(in oklab, var(--ink) 9%, var(--card));
+}
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme]) {
+  color-scheme: dark;
+  --glass: #0d0d0c;
+  --paper: #262624;
+  --label: #323230;
+  --raised: #323230;
+  --panel: #232322;
+  --ink: #d3d3d1;
+  --strong: #f2f2f1;
+  --quiet: #a7a8ab;
+  --accent: #9eb6e1;
+  --live: #fa89a6;
+  --warn: #dc9f5f;
+  --failed: #fd8c7d;
+  --pos: #68be89;
+  --second: #5da996;
+  --third: #b8965b;
+  --line: #535350;
+  --run-0: #6d96ec;
+  --run-1: #e77510;
+  --run-2: #11b09e;
+  --run-3: #c88a02;
+  --run-4: #e068b1;
+  --run-5: #67ac62;
+  --run-6: #9686e2;
+  --run-7: #d77b72;
+  --missed-ink: #c98416;
+  --wrong-ink: #e0608f;
+  --lift: none;
+  --float: 0 14px 40px rgb(0 0 0 / 55%);
+}
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; --calm: 0ms; --draw: 0ms; }
+  *, ::before, ::after, ::backdrop { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
+}

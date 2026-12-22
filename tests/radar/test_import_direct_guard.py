@@ -68,12 +68,12 @@ def test_a_web_page_without_the_key_is_refused(whole) -> None:
 
 def test_a_browser_preflight_from_another_site_is_not_approved(whole) -> None:
     """The key travels in a custom header, which a web page can only send after an approved
-    preflight; the service's CORS setting approves only local pages and Obsidian."""
+    preflight; the service approves none, because it has no CORS setting."""
     response = whole.options(DIRECT, headers={
         "Origin": "https://news.example.com", "Access-Control-Request-Method": "POST",
         "Access-Control-Request-Headers": "x-spyglass-key,content-type"})
     assert "access-control-allow-origin" not in response.headers
-    assert response.status_code == 400
+    assert response.status_code == 405
 
 
 def test_an_extension_origin_is_refused_on_every_other_state_changing_route(whole) -> None:

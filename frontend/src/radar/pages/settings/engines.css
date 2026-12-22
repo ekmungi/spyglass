@@ -118,7 +118,7 @@
   margin: 0;
   font-size: var(--text-base);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-group__head .r-meta {
   margin-left: auto;
@@ -159,7 +159,7 @@
 }
 .rst-card__add {
   justify-self: start;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rst-card__name {
   display: flex;
@@ -206,7 +206,7 @@
 .rst-badge--judge {
   border-color: var(--rule-strong);
   background: transparent;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rst-card__control {
   display: flex;
@@ -255,7 +255,7 @@
 }
 .rst-card__info:hover {
   background: var(--surface);
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-card__info:focus-visible {
   outline: 0;

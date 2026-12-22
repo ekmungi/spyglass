@@ -61,7 +61,7 @@
   list-style: decimal;
   padding-left: var(--space-5);
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rpl-form .r-field {
   margin-bottom: 0;

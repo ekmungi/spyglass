@@ -35,6 +35,8 @@ export const IconProfile = (props: IconProps) => <Icon glyph={ICON_GLYPHS.profil
 export const IconSettings = (props: IconProps) => <Icon glyph={ICON_GLYPHS.settings} {...props} />
 export const IconThemeLight = (props: IconProps) => <Icon glyph={ICON_GLYPHS.themeLight} {...props} />
 export const IconThemeDark = (props: IconProps) => <Icon glyph={ICON_GLYPHS.themeDark} {...props} />
+export const IconThemeSplit = (props: IconProps) => <Icon glyph={ICON_GLYPHS.themeSplit} {...props} />
+export const IconThemeAuto = (props: IconProps) => <Icon glyph={ICON_GLYPHS.themeAuto} {...props} />
 export const IconAsk = (props: IconProps) => <Icon glyph={ICON_GLYPHS.ask} {...props} />
 export const IconSaveForLater = (props: IconProps) => <Icon glyph={ICON_GLYPHS.saveForLater} {...props} />
 export const IconSaved = (props: IconProps) => <Icon glyph={ICON_GLYPHS.saved} {...props} />

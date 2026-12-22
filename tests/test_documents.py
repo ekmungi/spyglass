@@ -287,8 +287,8 @@ def test_transcript_via_cli_returns_text_from_json() -> None:
 
 
 def test_transcript_command_starts_without_a_console_window(monkeypatch) -> None:
-    """Under the windowed desktop app, yt-transcribe (a console program) must not open a window."""
-    from spyglass_service.desktop.platform_base import no_window_flags
+    """The service has no window, so yt-transcribe (a console program) must not open one."""
+    from spyglass_service.machine.platform_base import no_window_flags
     from spyglass_service.extractors import transcript
 
     seen: list[dict] = []

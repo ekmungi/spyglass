@@ -30,6 +30,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
+from spyglass_service.bundled import bundled
 from spyglass_service.radar.filing_config import (
     BACKGROUND_UNAVAILABLE, SKILLS_NOT_CONFIGURED, background_unlocked, skills_configured,
 )
@@ -48,7 +49,6 @@ from spyglass_service.radar.filing_queue import queued_ids, waiting
 from spyglass_service.radar.filing_request import build_run_request
 from spyglass_service.radar.filing_tables import FilingProposal, FilingQuestion
 from spyglass_service.radar.models import utcnow
-from spyglass_service.skill_sync import default_repo_skills_dir
 
 logger = logging.getLogger(__name__)
 
@@ -305,7 +305,7 @@ def _run_locked(engine: Engine, settings, mode: str, options: RunOptions,
                                              launchers=ready.launchers),
                 access.denied_tools(work.kind, obsidian=obsidian)),
             plugin_root=ready.plugin,
-            own_plugin=access.session_plugin(folder, options.skills_dir or default_repo_skills_dir()))
+            own_plugin=access.session_plugin(folder, options.skills_dir or bundled("skills")))
     except (ValueError, OSError) as exc:
         return status.finish_run(engine, run["run_id"], result="stopped", reason="failed",
                                  detail=str(exc), now=now())

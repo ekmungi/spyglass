@@ -311,7 +311,7 @@ def make_browser_rung(
     the checking service's challenge endpoints may also receive the check's data, for 20 seconds.
 
     `channel` names an installed browser to drive ("msedge" or "chrome"); empty means patchright's
-    own Chromium. The installed app passes "msedge" so no Chromium has to be downloaded.
+    own Chromium. The plugin's service passes "msedge" so no Chromium has to be downloaded.
     """
 
     def _default_renderer(url: str) -> str:

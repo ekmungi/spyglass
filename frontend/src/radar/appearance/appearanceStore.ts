@@ -11,6 +11,7 @@ import {
   MONO_FONT,
   READING_FONTS,
   TEXT_SIZES,
+  THEMES,
   UI_FONTS,
   type AppearanceState,
   type FontOption,
@@ -24,8 +25,6 @@ export const STORAGE_KEYS = {
   textSize: 'radar.textsize',
   textWidth: 'radar.textwidth',
 } as const
-
-const THEMES: readonly ThemeChoice[] = ['system', 'light', 'dark']
 
 /** Font families whose CSS has been requested; a family is fetched once per page load. */
 const requested = new Map<string, Promise<unknown>>()
@@ -48,10 +47,10 @@ function valid<T extends string>(stored: unknown, ids: readonly T[], fallback: T
   return typeof stored === 'string' && (ids as readonly string[]).includes(stored) ? (stored as T) : fallback
 }
 
-/** Read the four stored choices; anything missing or unknown (an old or edited value) is the default. */
+/** Read the stored choices; anything missing or unknown (an old or edited value) is the default. */
 export function readAppearance(): AppearanceState {
   return {
-    theme: valid(readStored<unknown>(STORAGE_KEYS.theme, null), THEMES, DEFAULT_APPEARANCE.theme),
+    theme: valid(readStored<unknown>(STORAGE_KEYS.theme, null), THEMES.map((t) => t.id), DEFAULT_APPEARANCE.theme),
     readingFont: valid(readStored<unknown>(STORAGE_KEYS.readingFont, null), READING_FONTS.map((f) => f.id), DEFAULT_APPEARANCE.readingFont),
     uiFont: valid(readStored<unknown>(STORAGE_KEYS.uiFont, null), UI_FONTS.map((f) => f.id), DEFAULT_APPEARANCE.uiFont),
     textSize: valid(readStored<unknown>(STORAGE_KEYS.textSize, null), TEXT_SIZES.map((s) => s.id), DEFAULT_APPEARANCE.textSize),
@@ -59,15 +58,28 @@ export function readAppearance(): AppearanceState {
   }
 }
 
+/** Whether the computer shows dark now; false where the browser cannot tell. */
+function computerIsDark(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+/** Put a look onto the document element: data-theme is light or dark, and data-side="dark" darkens the side panel alone. */
+function applyTheme(theme: ThemeChoice): void {
+  const root = document.documentElement
+  root.dataset.mode = theme
+  root.dataset.theme = theme === 'auto' ? (computerIsDark() ? 'dark' : 'light') : theme === 'split' ? 'light' : theme
+  if (theme === 'split') root.dataset.side = 'dark'
+  else delete root.dataset.side
+}
+
 /**
- * Write the choices onto the document element: data-theme, --font-serif, --font-sans,
+ * Write the choices onto the document element: the look, --font-serif, --font-sans,
  * --heading-min, --type-scale, --measure and --measure-read. The reading font "sans" reuses the interface stack, so the interface font
  * decides it. Selected fonts are fetched here; the stack keeps text readable until they arrive.
  */
 export function applyAppearance(state: AppearanceState): void {
   const root = document.documentElement
-  if (state.theme === 'system') root.removeAttribute('data-theme')
-  else root.setAttribute('data-theme', state.theme)
+  applyTheme(state.theme)
 
   const ui = UI_FONTS.find((f) => f.id === state.uiFont) ?? UI_FONTS[0]
   const reading = READING_FONTS.find((f) => f.id === state.readingFont) ?? READING_FONTS[0]
@@ -118,7 +130,16 @@ export function stepTextWidth(delta: number): void {
   setAppearance({ textWidth: clampTextWidth(current.textWidth + delta) })
 }
 
-/** Put every choice back to the default (including the theme). */
+/** Put fonts, text size and text width back to the default. The look stays: other apps on the computer share it. */
 export function resetAppearance(): void {
-  setAppearance({ ...DEFAULT_APPEARANCE })
+  setAppearance({ ...DEFAULT_APPEARANCE, theme: current.theme })
+}
+
+/** Keep "as the computer" in step while the page is open; returns the function that stops it. */
+export function watchComputerTheme(): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined
+  const query = window.matchMedia('(prefers-color-scheme: dark)')
+  const onChange = () => applyTheme(current.theme)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
 }

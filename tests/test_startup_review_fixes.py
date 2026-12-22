@@ -22,7 +22,7 @@ from spyglass_service.backup import list_backups
 from spyglass_service.config import Settings
 from spyglass_service.content_store import delete_content, search_fulltext, store_fulltext
 from spyglass_service.db import create_db_engine, init_db
-from spyglass_service.desktop.datadir import VERSION_FILE, ready_version
+from spyglass_service.machine.datadir import VERSION_FILE, ready_version
 from spyglass_service.embeddings import EmbeddingIndex
 from spyglass_service.mcp_server import ServiceState
 from spyglass_service.models import Embedding, Item

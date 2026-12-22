@@ -1,11 +1,12 @@
-"""The first-start routes: choose the data folder and vault, and the browser extension guide.
+"""The first-start routes: choosing the data folder and the vault.
 
-They run the whole app with a scratch desktop.json (SPYGLASS_DESKTOP_CONFIG), a fake platform and
-a recorded restart, so no test moves real data, restarts anything or opens a browser.
+They run the whole app with a home folder of their own and a recorded restart, so no test moves
+real data or restarts anything.
 """
 
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,35 +14,27 @@ from fastapi.testclient import TestClient
 
 from spyglass_service.app import create_app
 from spyglass_service.config import Settings
-from spyglass_service.desktop.platform_base import Browser
 from spyglass_service.radar.api import first_start
 
-BASE = "/api/radar/desktop"
+BASE = "/api/radar/machine"
 FOREIGN = {"Origin": "https://news.example.com", "Sec-Fetch-Site": "cross-site"}
 
 
-class FakePlatform:
-    def installed_browsers(self) -> list[Browser]:
-        return [Browser("chrome", "Google Chrome", Path("chrome.exe"), "chrome://extensions"),
-                Browser("edge", "Microsoft Edge", Path("msedge.exe"), "edge://extensions")]
-
-
 class Rig:
-    """An app as the desktop app builds it, with a scratch settings file beside a data folder."""
+    """An app as the plugin starts it, with a settings file beside a data folder."""
 
     def __init__(self, tmp_path: Path, monkeypatch, *, settings_body: dict | None,
-                 started_by: str = "desktop") -> None:
-        self.config = tmp_path / "config" / "desktop.json"
+                 started_by: str = "plugin") -> None:
+        self.config = tmp_path / "home" / "config.json"
         self.config.parent.mkdir()
         if settings_body is not None:
             self.config.write_text(json.dumps(settings_body), encoding="utf-8")
-        monkeypatch.setenv("SPYGLASS_DESKTOP_CONFIG", str(self.config))
-        monkeypatch.setattr(first_start, "install_folder", lambda: tmp_path / "Programs" / "Spyglass")
-        self.data = tmp_path / "config" / "data"
+        monkeypatch.setenv("SPYGLASS_HOME", str(self.config.parent))
+        self.data = self.config.parent / "data"
         self.stops: list[str] = []
         self.restarts: list[str] = []
         settings = Settings(_env_file=None, data_dir=self.data, port=7790)
-        self.app = create_app(settings, started_by=started_by, desktop_platform=FakePlatform(),
+        self.app = create_app(settings, started_by=started_by,
                               shutdown_handler=lambda: self.stops.append("stop"))
         self.app.state.restart_spawner = lambda: self.restarts.append("restart")
         self.client = TestClient(self.app)
@@ -70,7 +63,16 @@ def test_a_first_start_is_reported_with_the_folder_in_use(first: Rig) -> None:
     body = first.client.get(f"{BASE}/first-start").json()
     assert body["needed"] is True
     assert body["data_dir"] == str(first.data)
-    assert body["browsers"] == []
+
+
+def test_without_a_settings_file_the_page_is_needed(tmp_path: Path, monkeypatch) -> None:
+    rig = Rig(tmp_path, monkeypatch, settings_body=None)
+    try:
+        assert rig.client.get(f"{BASE}/first-start").json()["needed"] is True
+        rig.client.post(f"{BASE}/first-start", json={"data_dir": str(rig.data)})
+        assert rig.saved() == {"data_dir": str(rig.data), "vault_path": None, "port": 7777}
+    finally:
+        rig.app.state.engine.dispose()
 
 
 def test_an_upgrade_needs_no_first_start_page(upgraded: Rig) -> None:
@@ -129,7 +131,7 @@ def test_a_folder_that_is_not_a_full_path_is_refused(first: Rig, folder: str) ->
 
 
 def test_a_folder_inside_the_program_folder_is_refused(first: Rig, tmp_path: Path) -> None:
-    inside = tmp_path / "Programs" / "Spyglass" / "data"
+    inside = first.config.parent / "program" / "data"
     reply = first.client.post(f"{BASE}/first-start", json={"data_dir": str(inside)})
     assert reply.status_code == 400
     assert "program folder" in reply.json()["detail"]
@@ -154,30 +156,26 @@ def test_another_site_cannot_choose_the_folder(first: Rig) -> None:
     assert first.saved()["data_dir"] is None
 
 
-def test_the_guide_lists_the_browsers_setup_was_asked_for(upgraded: Rig) -> None:
-    guide = upgraded.config.parent / "setup-guide.json"
-    guide.write_text(json.dumps({"browsers": ["edge", "opera"]}), encoding="utf-8")
-    body = upgraded.client.get(f"{BASE}/first-start").json()
-    # Opera is not installed (any more), so only Edge is offered.
-    assert body["browsers"] == [{"id": "edge", "name": "Microsoft Edge"}]
+def test_a_broken_settings_file_shows_no_page_and_changes_nothing(first: Rig) -> None:
+    first.config.write_text("{", encoding="utf-8")
+    assert first.client.get(f"{BASE}/first-start").json()["needed"] is False
+    assert first.client.post(f"{BASE}/first-start",
+                             json={"data_dir": str(first.data)}).status_code == 409
 
 
-def test_dismissing_the_guide_removes_it(upgraded: Rig) -> None:
-    guide = upgraded.config.parent / "setup-guide.json"
-    guide.write_text(json.dumps({"browsers": ["edge"]}), encoding="utf-8")
-    assert upgraded.client.post(f"{BASE}/setup-guide/dismiss").status_code == 204
-    assert not guide.exists()
-    assert upgraded.client.get(f"{BASE}/first-start").json()["browsers"] == []
+def test_a_restart_that_fails_says_what_to_do(first: Rig, tmp_path: Path) -> None:
+    def refuse() -> None:
+        raise OSError("blocked")
+
+    first.app.state.restart_spawner = refuse
+    reply = first.client.post(f"{BASE}/first-start", json={"data_dir": str(tmp_path / "other")})
+    assert reply.status_code == 503 and "Claude" in reply.json()["detail"]
+    assert first.stops == []
 
 
-def test_the_restarted_spyglass_opens_no_second_browser_tab(monkeypatch) -> None:
-    """The first-start page reloads itself, so the new start runs in the background."""
-    started: list[list[str]] = []
-
-    class Recorder:
-        def __init__(self, args, **_kwargs) -> None:
-            started.append(list(args))
-
-    monkeypatch.setattr(first_start.subprocess, "Popen", Recorder)
+def test_the_new_spyglass_waits_for_the_port_of_the_old_one(first: Rig, monkeypatch) -> None:
+    started: list = []
+    monkeypatch.setattr(first_start, "start_independent", lambda args, folder: started.append(args))
     first_start.spawn_restart()
-    assert started and started[0][-2:] == ["--restart", "--background"]
+    assert started == [[sys.executable, "-m", "spyglass_service.machine.serve", "--home",
+                        str(first.config.parent), "--wait-for-port"]]

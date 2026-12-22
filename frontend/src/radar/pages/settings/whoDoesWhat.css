@@ -19,7 +19,7 @@
   margin: 0;
   font-size: var(--text-base);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-who__row {
   display: grid;
@@ -38,7 +38,7 @@
 .rst-who__what {
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-who__value {
   display: flex;
@@ -47,11 +47,11 @@
   gap: var(--space-2);
   min-width: 0;
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rst-who__value strong {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rst-who__then {
   font-size: var(--text-xs);

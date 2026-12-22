@@ -30,13 +30,16 @@
   gap: var(--space-4);
   padding: var(--space-6) var(--space-3) var(--space-4);
   border-right: 1px solid var(--rule);
+  background: var(--panel);
   /* No overflow clipping: the collapsed rail's tooltips extend to the right of it. */
   min-height: 0;
 }
 .r-rail__brand {
-  display: block;
-  padding: 0 var(--space-3) var(--space-4);
-  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-4) 10px;
+  color: var(--strong);
   text-decoration: none;
 }
 .r-rail__wordmark {
@@ -45,11 +48,18 @@
   font-weight: 560;
   letter-spacing: -0.015em;
 }
-.r-rail__monogram {
-  display: none;
-  font-family: var(--font-serif);
-  font-size: calc(24px * var(--type-scale, 1));
-  font-weight: 600;
+/* The feather: a deeper violet on light, a lighter one on dark. */
+.r-rail {
+  --mark: #8a4fb5;
+  --mark-shade: #6f3b97;
+}
+:root[data-theme="dark"] .r-rail,
+:root[data-side="dark"] .r-rail {
+  --mark: #b17be0;
+  --mark-shade: #9a63cc;
+}
+.r-mark {
+  flex: none;
 }
 .r-rail__group {
   display: grid;
@@ -84,14 +94,14 @@
     translate var(--dur-fast) var(--ease-enter);
 }
 .r-rail__link:hover {
-  color: var(--ink);
+  color: var(--strong);
   background: var(--surface);
 }
 .r-rail__link:active {
   translate: 0 1px;
 }
 .r-rail__link[aria-current="page"] {
-  color: var(--ink);
+  color: var(--strong);
   font-weight: 600;
 }
 /* The active marker: a real element (not ::before) so a page-change view transition can carry it
@@ -108,9 +118,41 @@
 .r-rail__add {
   color: var(--accent);
 }
-/* Tooltips on rail links only matter when the labels are hidden. */
+/* The four looks: a row of small signs, or a column of them in the narrow rail. */
+.r-signs {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: calc(var(--radius-md) + 3px);
+}
+.r-signs__sign {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-enter),
+    background-color var(--dur-fast) var(--ease-enter),
+    box-shadow var(--dur-fast) var(--ease-enter);
+}
+.r-signs__sign:hover {
+  color: var(--strong);
+}
+.r-signs__sign[aria-pressed="true"] {
+  color: var(--strong);
+  background: var(--chosen);
+}
+/* Tooltips on rail links only matter when the labels are hidden. The signs never have a label. */
 @media (min-width: 1100px) {
-  .r-rail .r-tip__bubble {
+  .r-rail__group .r-tip__bubble {
     display: none;
   }
 }
@@ -129,9 +171,6 @@
   .r-rail__label {
     display: none;
   }
-  .r-rail__monogram {
-    display: block;
-  }
   .r-rail__link {
     justify-content: center;
     width: 40px;
@@ -139,6 +178,13 @@
   }
   .r-rail__marker {
     left: -10px;
+  }
+  .r-signs {
+    flex-direction: column;
+  }
+  .r-signs__sign {
+    width: 32px;
+    height: 26px;
   }
 }
 

@@ -10,7 +10,7 @@ body,
 body {
   margin: 0;
   background: var(--paper);
-  color: var(--ink);
+  color: var(--strong);
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-ui);
@@ -22,7 +22,7 @@ body {
 
 ::selection {
   background: var(--accent-soft);
-  color: var(--ink);
+  color: var(--strong);
 }
 
 /* A hidden tab panel or folded row stays hidden even when a page rule sets its display; without this a
@@ -72,7 +72,7 @@ button {
   line-height: var(--leading-tight);
   letter-spacing: -0.012em;
   margin: 0 0 var(--space-2);
-  color: var(--ink);
+  color: var(--strong);
 }
 
 .r-page-meta {
@@ -96,7 +96,7 @@ button {
   font-size: var(--text-h3);
   font-weight: max(500, var(--heading-min, 0));
   line-height: var(--leading-snug);
-  color: var(--ink);
+  color: var(--strong);
 }
 
 .r-rows {

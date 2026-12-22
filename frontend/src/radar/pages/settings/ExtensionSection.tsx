@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { getBrowsers, getExtensionFolder, openExtensionsPage } from '../../api/client'
 import { errorMessage } from '../../api/errors'
-import type { DesktopBrowser } from '../../api/types'
+import type { ComputerBrowser } from '../../api/types'
 import { Button, SectionRow, toast } from '../../ui'
 
 /** The key as dots, so it is not readable over the reader's shoulder. */
@@ -41,7 +41,7 @@ interface ExtensionSectionProps {
 /** The extension section: three sentences, three steps, and the key with Show and Copy. */
 export function ExtensionSection({ keyValue, keyError, renewed }: ExtensionSectionProps) {
   const [shown, setShown] = useState(false)
-  const [browsers, setBrowsers] = useState<DesktopBrowser[]>([])
+  const [browsers, setBrowsers] = useState<ComputerBrowser[]>([])
   const [folder, setFolder] = useState<string | null>(null)
   const [openError, setOpenError] = useState<string | null>(null)
 
@@ -55,7 +55,7 @@ export function ExtensionSection({ keyValue, keyError, renewed }: ExtensionSecti
     return () => controller.abort()
   }, [])
 
-  const openPage = async (browser: DesktopBrowser) => {
+  const openPage = async (browser: ComputerBrowser) => {
     try {
       await openExtensionsPage(browser.id)
       setOpenError(null)

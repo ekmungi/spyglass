@@ -1,252 +1,85 @@
-# Builds the Obsidian plugin and publishes a GitHub release whose assets BRAT
-# installs, then adds the Windows installer (an MSI package) to it. Trigger: push a tag equal to the
-# manifest version (e.g. 0.1.0).
+# Checks every push, and turns a version tag such as 0.84.0 into a GitHub release.
 #
-# Test tags: a tag such as 0.42.0-test1 (the code's version plus -testN) runs the same build
-# but publishes nothing. The installer files are attached to the workflow run instead, downloadable
-# from the run's page for a week, so the release path can be tried without a release that
-# BRAT would install. Delete the test tag afterwards.
+# Claude Code and Codex install the plugin from the repository itself, so a release holds no files:
+# it marks the version and carries its part of the changelog. Push the branch first and look at the
+# checks; push the tag once they have passed.
 #
-# Proof of origin: every outside step is named by its full commit, because a version tag can be
-# moved to other code. Each job attests the files it builds (a statement signed through GitHub
-# that names the file's fingerprint, this repository, the commit and this workflow), and the
-# release carries SHA256SUMS.txt with the fingerprint of each of its files. A test tag attests its
-# files too, on purpose: that is how the attestation steps are tried before a real release. An
-# attestation is a public record that a file was built here; it publishes no file and no release.
-name: Release plugin
+# Every outside step is named by its full commit, because a version tag can be moved to other code.
+name: Check and release
 
 on:
   push:
+    branches:
+      - "**"
     tags:
       - "*"
 
-# Read only by default; each job below asks for what it needs.
+# Read only by default; the release job below asks for what it needs.
 permissions:
   contents: read
 
 jobs:
-  release:
+  # The page is committed as it was built, so that installing the plugin needs no Node.
+  page:
     runs-on: ubuntu-latest
-    # contents: publish the release. The other three let the job attest what it built:
-    # id-token asks for the signing certificate, attestations stores the attestation, and
-    # artifact-metadata records the file it belongs to.
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
-    outputs:
-      # The code's version (the tag without any -testN), and whether this is a test tag.
-      version: ${{ steps.tag.outputs.version }}
-      test: ${{ steps.tag.outputs.test }}
-      # Fingerprints of the two plugin files, taken here where they are built and published:
-      # the Windows job's checkout may change line endings, which would change a fingerprint.
-      manifest_sha256: ${{ steps.sums.outputs.manifest_sha256 }}
-      main_js_sha256: ${{ steps.sums.outputs.main_js_sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      # First, before anything is published: the plugin files and the installer are named and
-      # numbered after the tag, so a tag that differs from the code's version would ship a
-      # Spyglass that reports another version. The installer job needs this job, so it stops too.
-      - name: Check the tag matches the version in the code
-        id: tag
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          python3 - <<'PY'
-          import json, os, re, sys
-          tag = os.environ["TAG"].removeprefix("v")
-          match = re.fullmatch(r"(\d+\.\d+\.\d+)(-test\d+)?", tag)
-          if match is None:
-              sys.exit(f"Tag '{tag}' is not a version such as 0.41.0 or a test tag such as 0.41.0-test1")
-          version, test_build = match.group(1), match.group(2) is not None
-          with open("manifest.json", encoding="utf-8") as handle:
-              manifest = json.load(handle)["version"]
-          with open("src/spyglass_service/__init__.py", encoding="utf-8") as handle:
-              found = re.search(r'^__version__\s*=\s*"([^"]+)"', handle.read(), re.MULTILINE)
-          if version != manifest:
-              sys.exit(f"Tag '{tag}' differs from manifest.json's version '{manifest}'")
-          if found is None:
-              sys.exit("No __version__ found in src/spyglass_service/__init__.py")
-          if version != found.group(1):
-              sys.exit(f"Tag '{tag}' differs from __version__ '{found.group(1)}' in src/spyglass_service/__init__.py")
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"version={version}\ntest={'true' if test_build else 'false'}\n")
-          PY
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "20.x"
-
-      # `npm ci` installs exactly what the lock file names and stops when the two disagree. This
-      # Node version brings npm 10, which wants a second esbuild listed for the test runner; npm 11
-      # leaves it out when it writes the lock file. After a change to the plugin's packages, write
-      # the lock file with npm 10 (`npx npm@10 install --package-lock-only`); both versions accept it.
-      - name: Build plugin bundle
-        working-directory: plugin
-        run: |
-          npm ci
-          npm run build
-
-      - name: Fingerprint the plugin files
-        id: sums
-        run: |
-          echo "manifest_sha256=$(sha256sum manifest.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "main_js_sha256=$(sha256sum plugin/dist/main.js | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-
-      - name: Attest the plugin files
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: |
-            manifest.json
-            plugin/dist/main.js
-
-      - name: Publish release with plugin assets
-        if: steps.tag.outputs.test != 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          tag="${GITHUB_REF#refs/tags/}"
-          # Idempotent: create the release if it does not exist, then (re)upload
-          # the assets BRAT needs. --clobber lets a manual first release coexist.
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --title "$tag" --notes "Spyglass plugin $tag"
-          fi
-          gh release upload "$tag" manifest.json plugin/dist/main.js --clobber
-
-  # Builds the Windows installer, a per-user Windows Installer package (installer/spyglass.wxs),
-  # and the setup .exe around it (installer/bundle.wxs) with WiX 5.0.2, then adds the package to
-  # the same release. Runs after `release`, which creates the release when it does not exist yet.
-  # The setup .exe is attached to the workflow run only: it is published once a test install has
-  # shown that it, too, puts Spyglass in the Start menu at once.
-  installer:
-    needs: release
-    runs-on: windows-latest
-    # contents: publish the release. The other three let the job attest what it built:
-    # id-token asks for the signing certificate, attestations stores the attestation, and
-    # artifact-metadata records the file it belongs to.
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
-    env:
-      # uv is pinned and checked: the installer ships this exact uv.exe to every user.
-      UV_VERSION: "0.10.9"
-      UV_ZIP_SHA256: "f58dc40896000229db7c52b8bdd931394040ef2ad59abd1eda841f6d70b13d7a"
-      # WiX 5 is the last release under the plain open-source licence (MS-RL).
-      WIX_VERSION: "5.0.2"
-      TAG: ${{ github.ref_name }}
-      VERSION: ${{ needs.release.outputs.version }}
-      MANIFEST_SHA256: ${{ needs.release.outputs.manifest_sha256 }}
-      MAIN_JS_SHA256: ${{ needs.release.outputs.main_js_sha256 }}
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "20.x"
-
-      - name: Check the version is digits
-        run: |
-          # The version becomes the package's version number, which Windows needs as digits.
-          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$env:VERSION' from tag '$env:TAG' is not a version such as 0.42.0" }
-
-      - name: Build the interface
+          node-version: "24.x"
+      - name: Install the packages the lock file names
+        working-directory: frontend
+        run: npm ci
+      - name: Build the page and compare it with the committed one
         working-directory: frontend
         run: |
-          npm ci
           npm run build
-
-      - name: Download the pinned uv and verify its checksum
+          git add --intent-to-add dist
+          git diff --exit-code --stat -- dist
+      - name: Check the page's code
+        working-directory: frontend
         run: |
-          $zip = Join-Path $env:RUNNER_TEMP "uv.zip"
-          $url = "https://github.com/astral-sh/uv/releases/download/$env:UV_VERSION/uv-x86_64-pc-windows-msvc.zip"
-          Invoke-WebRequest -Uri $url -OutFile $zip
-          $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
-          if ($actual -ne $env:UV_ZIP_SHA256) { throw "uv zip checksum $actual does not match the pinned $env:UV_ZIP_SHA256" }
-          $unpacked = Join-Path $env:RUNNER_TEMP "uv"
-          Expand-Archive -Path $zip -DestinationPath $unpacked
-          $uv = Get-ChildItem -Path $unpacked -Recurse -Filter uv.exe | Select-Object -First 1
-          Copy-Item -Path $uv.FullName -Destination installer\uv.exe
+          npx eslint .
+          npx vitest run
 
-      - name: Build Spyglass.exe and the setup helper
-        run: |
-          # Both are compiled with the .NET Framework 4.x compiler that Windows includes; each script
-          # stops with a message naming the compiler's path when the compiler is missing.
-          & installer\build_launcher.ps1 -Version $env:VERSION
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & installer\build_setup_helper.ps1 -Version $env:VERSION
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Install WiX and its extensions
-        run: |
-          dotnet tool install --global wix --version $env:WIX_VERSION
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          $wix = Join-Path $env:USERPROFILE ".dotnet\tools\wix.exe"
-          foreach ($extension in "WixToolset.UI.wixext", "WixToolset.Util.wixext", "WixToolset.BootstrapperApplications.wixext") {
-            & $wix extension add -g "$extension/$env:WIX_VERSION"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
-      - name: Build the MSI and the setup .exe
-        run: |
-          & installer\build_msi.ps1 -Version $env:VERSION
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem installer\Output | Select-Object Name, Length
-
-      - name: Attest the MSI and the setup .exe
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+  # What the plugin needs from the computer: installing, starting, answering and stopping.
+  plugin:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          subject-path: |
-            installer/Output/Spyglass-${{ needs.release.outputs.version }}.msi
-            installer/Output/Spyglass-Setup-${{ needs.release.outputs.version }}.exe
-
-      # One line for each file of the release, in the form that `sha256sum --check` reads. The
-      # plugin's two fingerprints come from the job that built and published those files.
-      - name: Write the list of fingerprints
+          version: "0.10.9"
+      - name: Run the plugin's tests
         run: |
-          foreach ($value in $env:MANIFEST_SHA256, $env:MAIN_JS_SHA256) {
-            if ($value -notmatch '^[0-9a-f]{64}$') { throw "A plugin fingerprint is missing or malformed: '$value'" }
-          }
-          $msi = "Spyglass-$env:VERSION.msi"
-          $msiHash = (Get-FileHash -Algorithm SHA256 -Path "installer\Output\$msi").Hash.ToLowerInvariant()
-          $lines = @("$msiHash  $msi", "$env:MAIN_JS_SHA256  main.js", "$env:MANIFEST_SHA256  manifest.json")
-          # Line feeds and no byte-order mark, so the list reads the same on every system.
-          [System.IO.File]::WriteAllText("$PWD\installer\Output\SHA256SUMS.txt", ($lines -join "`n") + "`n")
-          Get-Content installer\Output\SHA256SUMS.txt
+          uv sync --frozen
+          uv run --frozen ruff check .
+          uv run --frozen pytest --no-cov -q tests/launch tests/machine tests/test_plugin_files.py tests/test_bundled.py tests/test_look.py tests/test_app_icon.py tests/test_release.py
+      - name: Install, start, use and stop the plugin as a session does
+        run: uv run --no-project --python 3.12 scripts/live_check.py
 
-      # The list of fingerprints goes to the release together with the MSI.
-      - name: Upload the MSI to the release
-        if: needs.release.outputs.test != 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [page, plugin]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      # The tag reaches the scripts through the environment only, so it is never read as code.
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check the tag and take the version's part of the changelog
+        run: python3 scripts/release_notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
+      - name: Publish the release
         run: |
-          gh release upload $env:TAG "installer\Output\Spyglass-$env:VERSION.msi" "installer\Output\SHA256SUMS.txt" --clobber
-
-      # A test tag publishes nothing: the MSI and the list are attached to this workflow run instead.
-      - name: Attach the MSI to the workflow run (test tags)
-        if: needs.release.outputs.test == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: Spyglass-${{ needs.release.outputs.version }}-${{ github.ref_name }}-msi
-          path: |
-            installer/Output/Spyglass-${{ needs.release.outputs.version }}.msi
-            installer/Output/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 7
-
-      # The setup .exe goes to the run for every tag, never to the release, until it has passed
-      # the Start-menu test.
-      - name: Attach the setup .exe to the workflow run
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: Spyglass-Setup-${{ needs.release.outputs.version }}-${{ github.ref_name }}-exe
-          path: installer/Output/Spyglass-Setup-${{ needs.release.outputs.version }}.exe
-          if-no-files-found: error
-          retention-days: 7
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" --verify-tag --title "Spyglass $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

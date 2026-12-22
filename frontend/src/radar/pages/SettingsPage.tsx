@@ -1,8 +1,8 @@
 // Settings page: eight tabs (General, AI engines, Plugins and tools, Appearance, Bringing things in, Saved notes (was Vault and filing, Privacy and usage,
 // Danger zone).
 // Each tab shows its own parts: AI engines (and which AI judges), privacy, the daily brief schedule, the vault folders, filing,
-// the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (start with Windows, quit), the optional parts
-// not installed, usage, the theme and the two resets. Each part saves on its own and reports success or failure beside its own button.
+// the plug-ins and connectors, the browser extension and the Send to Spyglass bookmark button, this computer (quit),
+// usage, the theme and the two resets. Each part saves on its own and reports success or failure beside its own button.
 import './settings/settings.css'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Button, revealSection, SectionList, Skeleton, Tabs } from '../ui'
@@ -11,12 +11,11 @@ import { useRoute } from '../router'
 import { AppearanceSection } from './settings/AppearanceSection'
 import { BRING_IN_SECTION, BringInSection } from './settings/BringInSection'
 import { BriefSection } from './settings/BriefSection'
+import { ComputerSection } from './settings/ComputerSection'
 import { DangerZoneSection } from './settings/DangerZoneSection'
-import { DesktopSection } from './settings/DesktopSection'
 import { EnginesSection } from './settings/EnginesSection'
 import { FilingSection } from './settings/FilingSection'
 import { NotesSection } from './settings/NotesSection'
-import { PartsSection } from './settings/PartsSection'
 import { PluginsSection } from './settings/PluginsSection'
 import { PrivacySection } from './settings/PrivacySection'
 import { connectorOfSection, SETTINGS_TABS, sectionRowIds, tabForSection, type SettingsTabKey } from './settings/settingsTabs'
@@ -152,16 +151,13 @@ export default function SettingsPage() {
           {(tab === 'general' || tab === 'engines') && settingsError}
 
           {/* Each tab's rows are one list, so a tab's open-all icon changes only that tab. The General tab's
-              rows are three parts, one of which stays in the page hidden, so its list is told when it is out of sight. */}
+              rows are two parts, one of which stays in the page hidden, so its list is told when it is out of sight. */}
           <SectionList hidden={tab !== 'general'}>
             <Part {...at('general')} holdsInput>
               {values && <BriefSection settings={values} onSaved={merge} />}
             </Part>
             <Part {...at('general')}>
-              <DesktopSection />
-            </Part>
-            <Part {...at('general')}>
-              <PartsSection />
+              <ComputerSection />
             </Part>
           </SectionList>
 

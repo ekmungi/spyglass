@@ -23,7 +23,7 @@
 /* Inside an area's box. */
 .rf-description {
   margin: 0 0 var(--space-3);
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 .rf-details {
@@ -59,7 +59,7 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius-pill);
   background: var(--surface);
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: var(--text-2xs);
   font-weight: 500;
   line-height: 1;
@@ -76,7 +76,7 @@
   margin-bottom: var(--space-2);
   font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rf-chips {
   display: flex;
@@ -112,7 +112,7 @@
   align-items: flex-start;
   gap: var(--space-2);
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rf-check svg {
   flex: none;
@@ -136,7 +136,7 @@
   /* In line with the words of the checks, which stand after a 14px mark and a gap. */
   padding-left: calc(14px + var(--space-2) + 1.1em);
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 
 .rf-titles li {
@@ -157,17 +157,17 @@
 }
 .rf-kinds__name {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rf-kinds__chosen .r-meta {
-  color: var(--ink-2);
+  color: var(--ink);
 }
 
 /* A line under a source that says what its test found. */
 .rf-testnote {
   margin: var(--space-1) 0 0;
   font-size: var(--text-xs);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 
 
@@ -203,7 +203,7 @@
 .rf-editor__label {
   padding-top: 6px;
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rf-editor__name {
   max-width: 360px;

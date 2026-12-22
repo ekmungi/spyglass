@@ -73,7 +73,7 @@ export const DATA_KEPT: HelpTopic = {
   answer: 'Everything Spyglass collects and learns about you stays in one data folder on this computer, and your keys stay in its key store.',
   flowLabel: 'Where your data is kept and for how long',
   flow: [
-    { name: 'You confirm the data folder', by: 'you', text: 'On the first start of the installed app you confirm the data folder. It stays when Spyglass is uninstalled.' },
+    { name: 'You confirm the data folder', by: 'you', text: 'On the first start you confirm the data folder. It stays when you remove the plugin.' },
     { name: 'Spyglass stores your things', by: 'spyglass', text: 'The database, saved settings, backups and saved copies of pictures and PDFs live in that folder.' },
     { name: 'A backup is made daily', by: 'spyglass', text: 'Each day around 03:00, unless you changed the time, it copies the database to the backups folder and keeps up to seven copies.' },
     { name: 'Old text is trimmed weekly', by: 'spyglass', text: 'Each week it deletes the stored text of stories older than 120 days that you never touched and no brief lists.' },

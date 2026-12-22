@@ -15,8 +15,8 @@ logger = logging.getLogger(__name__)
 # Module name -> what it serves. Order only affects the generated docs.
 MODULES = ("items", "briefs", "assist", "profile", "sources", "watch", "papers",
            "feed_search", "tracks", "media", "privacy", "importer", "import_direct", "bridge",
-           "filing", "usage", "desktop", "first_start", "setup", "plugins", "agents", "reset",
-           "following", "source_repair", "projects", "notes")
+           "filing", "usage", "machine", "first_start", "setup", "plugins", "agents", "reset",
+           "following", "source_repair", "projects", "notes", "look")
 
 
 def build_router() -> APIRouter:

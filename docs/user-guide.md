@@ -12,16 +12,13 @@ Spyglass looks at the sources you have chosen, throws away most of what is not r
 prepares a short brief each morning. The brief is finite. When you reach the line "You are caught
 up", there is nothing more to read until tomorrow.
 
-It runs on your own computer. To use it, open a browser and go to `http://localhost:7777/`, or
-double-click `scripts\spyglass.cmd` in the Spyglass folder, which starts the program if needed and
-opens it in its own window.
+It runs on your own computer, and you open it from Claude Code or Codex: ask "open Spyglass", or type
+`/spyglass:open` in Claude Code. The page then opens in your browser. While Spyglass runs, a bookmark of
+`http://127.0.0.1:7777/` opens it too.
 
-If you installed Spyglass with its Windows installer, open it from the Start menu instead. The
-first time, it asks where to keep its data and which Obsidian vault to use. Setup also asked which
-parts to install, such as PDF reading, the local AI model and YouTube transcripts. To add or remove
-one later, choose Spyglass in **Settings > Apps > Installed apps** in Windows, then **Modify**.
-The **General** tab of Spyglass's own **Settings** page lists the parts that are not installed and
-what each one changes.
+The first time, Spyglass installs what it needs, which takes one to a few minutes, and the page asks where
+to keep its data and which Obsidian vault to use, if you have one. The [README](../README.md) says how to
+add the plugin to Claude Code or Codex.
 
 ### The first set-up
 
@@ -420,13 +417,15 @@ share one text size and one shade. On **Appearance**, every change applies at on
 on the device you made it on. Other parts save with their own button, and report success or failure
 beside it.
 
-- **Theme:** light, dark, or follow your system. The sun or moon button at the bottom of the left
-  rail switches between light and dark.
+- **Theme:** **Light**, **Light with dark side panel**, **Dark**, or **As the computer**, which follows the
+  setting of your computer. The four small signs at the bottom of the left panel do the same. The choice is
+  shared with the other apps on this computer that have the same look, so a change in one shows in all of
+  them. The other settings on this tab belong to Spyglass alone.
 - **Reading font** and **Interface font:** pick from the samples shown.
 - **Text size:** scales everything. Comfortable is the designed size.
 - **Text width:** the slider sets how wide the centre column is. A narrower column is easier to read
   in a wide window.
-- **Reset to defaults** undoes all of it.
+- **Reset fonts and text** sets the fonts, the text size and the width back. The theme stays.
 
 **Danger zone.** The last tab, marked with a red exclamation mark, holds two buttons that delete data.
 **Reset my data** deletes what Spyglass collected and what you set up about yourself and your sources:
@@ -567,30 +566,17 @@ bot token again if Slack gives you a new one. Spyglass sends the bot token only 
 only when you delete its item. If that file is ever missing, the item shows a sentence saying so
 instead of a broken image.
 
-## 9. Starting with Windows
+## 9. Keeping Spyglass running
 
-Spyglass has to be running to collect and to compose the brief. In the installed app, tick **Start
-with Windows** in setup, or switch it on in **Settings**, on the **General** tab, in the row **Spyglass
-on this computer** (press the row to open it). The steps below are for a copy run from the Spyglass folder. To start that copy automatically every
-time you sign in to Windows:
+Spyglass has to be running to collect and to compose the brief. Once a session has opened it, it goes on
+running in the background, also after you close the session, the page or Claude Code.
 
-1. Open the Spyglass folder in File Explorer, click the address bar, type `powershell`, and press
-   Enter.
-2. Run: `powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1`
+It stops when you shut the computer down or sign out. After a restart, nothing is collected until you open
+Spyglass again or a session uses one of its tools. It then catches up: it collects at once, and composes the
+brief of the day if that was missed.
 
-**What it does.** It registers one scheduled task named Spyglass for your Windows account only. At
-sign-in, after a delay of 30 seconds, the task starts the Spyglass service hidden in the
-background, with no window. It does not need administrator rights and changes nothing for other
-accounts. If the service crashes it is restarted up to three times. It keeps running on battery.
-
-To start it right now without signing out, run `Start-ScheduledTask -TaskName Spyglass`. To restart
-it after changing `.env`, run `Stop-ScheduledTask -TaskName Spyglass` and then
-`Start-ScheduledTask -TaskName Spyglass`. If you started Spyglass by hand in a terminal window,
-close that window first.
-
-**To undo it,** run `powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1
--Uninstall`. This removes the task. It does not delete any of your data, and it does not stop a copy
-that is running at that moment.
+To stop it yourself, ask a session to stop Spyglass, type `/spyglass:stop`, or press **Quit Spyglass** in
+**Settings**, on the **General** tab, in the row **Spyglass on this computer** (press the row to open it).
 
 ## 10. Connecting Gmail
 
@@ -623,22 +609,19 @@ Spyglass only reads the two labels. It never marks a message as read and never m
 sends anything. Each newsletter becomes one item that you can open in the reader. For a message in
 the second label, the first link in it is captured as an item sent by you.
 
-## 11. Switching from the older version
+## 11. Coming from the Windows installer
 
-Earlier versions of Spyglass lived inside an Obsidian plugin and used a linked Claude session. The
-new version does not need either.
+Up to version 0.83.1 Spyglass was a Windows program with an installer. It is now a plugin, and the
+installed program is no longer needed.
 
-- The new version uses the same database, so the items you already collected are still there.
-  Items that have not been judged under the new system are judged gradually.
-- Stop the plugin from starting the old service: in Obsidian, turn off the Spyglass plugin, or turn
-  on its **Connect only** setting. Two copies cannot use the same port.
-- Your feeds, Raindrop token and key settings carry over because they live in `.env` and in the
-  database. Check them on **Following** and **Settings**.
-- A data folder made by an earlier release is upgraded once, on the first start of 0.70.0, as the
-  first-set-up section above describes.
-- Notes the old version wrote into your vault stay where they are.
-- The old plugin and Claude skills remain in the repository. You may use or delete them; the new
-  version does not call them.
+1. Quit the installed Spyglass: in its **Settings**, on the **General** tab, press **Quit Spyglass**.
+2. Add the plugin to Claude Code or Codex and open Spyglass from a session. It uses the same data folder,
+   vault and port as before, so your stories, sources, settings and keys are all there.
+3. Remove the old program in Windows: **Settings**, **Apps**, **Installed apps**, Spyglass, **Uninstall**.
+   Your data folder stays.
+
+The browser extension goes on working. A Spyglass that was set to start with Windows no longer does, see
+section 9.
 
 ## 12. When something goes wrong
 
@@ -649,7 +632,7 @@ in order of likelihood:
   it is running again, so wait a few minutes. To make one at once, press **Compose now**.
 - Spyglass was not set up. **Today** then shows "Set up Spyglass" and names the step that is
   missing: an AI engine, a profile or a source.
-- Spyglass was not running. Check that it is started (section 9).
+- Spyglass was not running. Open it from a session (section 9).
 - The AI had no credit or was not signed in. Open **Settings** and look at the AI engines. A
   message such as "out of credit" or "not signed in" names the fix. Add credit, or sign in the
   command-line engine, or switch the background judging to another engine under **AI for the
@@ -688,7 +671,7 @@ app password, or a label name that does not match the one in the form. Press **T
 connector under **Plugins and tools** to see the reason.
 
 **The page will not load at all.**
-Spyglass is not running. Start it with `scripts\spyglass.cmd`, or see section 9.
+Spyglass is not running. Open it from a session, see section 9.
 
 **Everything is slow, or the disk is filling.**
 Spyglass tidies itself once a week: it removes the stored text of old items you never opened,

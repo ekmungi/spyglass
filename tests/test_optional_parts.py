@@ -1,8 +1,8 @@
-"""The optional parts setup may leave out: PDF reading (PyMuPDF) and the local AI model (fastembed).
+"""Spyglass when a library cannot be loaded: PyMuPDF for PDFs, fastembed for the local AI model.
 
-Each test blocks the library's import, as an install without that part has it, and checks that
-Spyglass still works: PDFs are read with pypdf, embedding is reported as not installed, and the
-Settings page can say what is missing and how to add it.
+Both are part of every installation, so this happens only when one is damaged. Each test blocks the
+import and checks that the rest still works: PDFs are read with pypdf, and what needs the model
+says so instead of failing.
 """
 
 import io
@@ -29,7 +29,7 @@ from spyglass_service.models import Card, Item
 
 
 def _block(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
-    """Make `import name` fail for each name, as on a PC where setup left that part out."""
+    """Make `import name` fail for each name, as a damaged installation does."""
     for name in names:
         for loaded in [m for m in sys.modules if m == name or m.startswith(name + ".")]:
             monkeypatch.delitem(sys.modules, loaded)
@@ -48,17 +48,6 @@ def _pdf_with_text(text: str) -> bytes:
     return out.getvalue()
 
 
-def test_both_parts_report_installed_in_the_full_environment() -> None:
-    assert capabilities.pdf_reading_full() is True
-    assert capabilities.local_ai_installed() is True
-
-
-def test_parts_report_missing_when_their_import_is_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
-    _block(monkeypatch, "fitz", "pymupdf", "fastembed")
-    assert capabilities.pdf_reading_full() is False
-    assert capabilities.local_ai_installed() is False
-
-
 def test_pdf_is_read_with_pypdf_without_pymupdf(monkeypatch: pytest.MonkeyPatch) -> None:
     content = _pdf_with_text("Spyglass reads this page")
     _block(monkeypatch, "fitz", "pymupdf")
@@ -70,10 +59,10 @@ def test_unreadable_pdf_gives_empty_text_without_pymupdf(monkeypatch: pytest.Mon
     assert extract_pdf(b"not a pdf at all") == ""
 
 
-def test_embedding_without_the_model_says_it_is_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_embedding_without_the_model_says_it_cannot_be_loaded(monkeypatch: pytest.MonkeyPatch) -> None:
     _block(monkeypatch, "fastembed")
     embed = fastembed_embedder()
-    with pytest.raises(capabilities.LocalModelMissing, match="local AI model is not installed"):
+    with pytest.raises(capabilities.LocalModelMissing, match="local AI model could not be loaded"):
         embed(["a text"])
 
 
@@ -101,31 +90,6 @@ def _client(tmp_path: Path) -> tuple[TestClient, object]:
     return TestClient(app), app
 
 
-def test_settings_route_reports_the_full_install(tmp_path: Path) -> None:
-    client, app = _client(tmp_path)
-    try:
-        body = client.get("/api/radar/desktop/capabilities").json()
-    finally:
-        app.state.engine.dispose()
-    assert body["pdf_reading"] == "full"
-    assert body["local_ai"] is True
-    assert body["missing"] == []
-
-
-def test_settings_route_names_what_is_missing_and_how_to_add_it(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _block(monkeypatch, "fitz", "pymupdf", "fastembed")
-    client, app = _client(tmp_path)
-    try:
-        body = client.get("/api/radar/desktop/capabilities").json()
-    finally:
-        app.state.engine.dispose()
-    assert body["pdf_reading"] == "basic"
-    assert body["local_ai"] is False
-    assert [part["id"] for part in body["missing"]] == ["pdf", "local-ai"]
-    assert all("setup again" in part["how_to_add"] for part in body["missing"])
-
-
 def test_a_request_that_needs_the_model_gets_503(tmp_path: Path) -> None:
     """Any route whose work reaches the missing model answers with a plain reason, not a 500."""
     client, app = _client(tmp_path)
@@ -139,7 +103,7 @@ def test_a_request_that_needs_the_model_gets_503(tmp_path: Path) -> None:
     finally:
         app.state.engine.dispose()
     assert reply.status_code == 503
-    assert "local AI model is not installed" in reply.json()["detail"]
+    assert "local AI model could not be loaded" in reply.json()["detail"]
 
 
 def test_related_items_fall_back_to_text_without_the_model(tmp_path: Path) -> None:

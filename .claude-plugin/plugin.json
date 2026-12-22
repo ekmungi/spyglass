@@ -1,0 +1,25 @@
+{
+  "name": "spyglass",
+  "version": "0.84.0",
+  "description": "A research dashboard on your own computer: it follows your sources, judges what is new against your profile, and shows a short daily page. Opens from your session.",
+  "author": { "name": "ekmungi", "url": "https://github.com/ekmungi" },
+  "homepage": "https://github.com/ekmungi/spyglass",
+  "repository": "https://github.com/ekmungi/spyglass",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["research", "reading", "rss", "papers", "daily-brief", "dashboard"],
+  "mcpServers": {
+    "spyglass": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--directory",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "--python",
+        ">=3.12",
+        "src/spyglass_service/launch/command.py",
+        "tools"
+      ]
+    }
+  }
+}

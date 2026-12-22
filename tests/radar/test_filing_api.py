@@ -244,7 +244,6 @@ def test_open_without_a_vault_says_filing_is_not_set_up(tmp_path):
 
 @pytest.mark.parametrize("connected, words", [
     (7777, ["another Spyglass (port 7777)", "not this one (port 7778)"]),
-    (None, ["not connected to Spyglass yet"]),
 ])
 def test_a_vault_connected_to_another_spyglass_makes_the_batch_unavailable(
         tmp_path, connected, words):
@@ -260,6 +259,16 @@ def test_a_vault_connected_to_another_spyglass_makes_the_batch_unavailable(
     assert app.state.link_opener.urls == []
     with Session(engine) as session:
         assert session.exec(select(Signal)).all() == []
+    engine.dispose()
+
+
+def test_a_vault_that_names_no_spyglass_can_file(tmp_path):
+    """The plugin gives every session the tools, so the vault needs no connection of its own."""
+    app, engine = make_app(tmp_path, opener=Recorder(), connected_port=None)
+    item_id = add_item(engine, 1)
+    client = TestClient(app)
+    client.post(f"/api/radar/items/{item_id}/file", json={})
+    assert client.post("/api/radar/filing/preview", json={}).json()["available"] is True
     engine.dispose()
 
 

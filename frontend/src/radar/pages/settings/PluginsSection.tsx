@@ -98,7 +98,7 @@ function PluginItem({ row, open, onOpen, onSaved, register }: PluginItemProps) {
         </p>
         {row.state === 'failing' && row.reason && <p className="rpl-problem rpl-text">{row.reason}</p>}
         {isConnector && open && <ConnectorForm row={row} onSaved={onSaved} onClose={() => onOpen(false)} />}
-        {canExplain && open && <p className="r-meta rpl-text">Needs: {row.needs.join(', ')}.</p>}
+        {canExplain && open && <p className="r-meta rpl-text">Needs: {row.needs.join(', ')}</p>}
       </div>
       <div className="rpl-actions">
         {isConnector && !open && (

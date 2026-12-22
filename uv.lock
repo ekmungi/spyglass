@@ -2088,18 +2088,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pystray"
-version = "0.19.5"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pillow" },
-    { name = "six" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/5c/64/927a4b9024196a4799eba0180e0ca31568426f258a4a5c90f87a97f51d28/pystray-0.19.5-py2.py3-none-any.whl", hash = "sha256:a0c2229d02cf87207297c22d86ffc57c86c227517b038c0d3c59df79295ac617", size = 49068, upload-time = "2023-09-17T13:44:26.872Z" },
-]
-
-[[package]]
 name = "pytest"
 version = "9.0.3"
 source = { registry = "https://pypi.org/simple" }
@@ -2703,6 +2691,7 @@ dependencies = [
     { name = "curl-cffi" },
     { name = "defusedxml" },
     { name = "fastapi" },
+    { name = "fastembed" },
     { name = "fastmcp" },
     { name = "feedparser" },
     { name = "googlenewsdecoder" },
@@ -2716,8 +2705,8 @@ dependencies = [
     { name = "platformdirs" },
     { name = "puremagic" },
     { name = "pydantic-settings" },
+    { name = "pymupdf" },
     { name = "pypdf" },
-    { name = "pystray", marker = "sys_platform == 'win32'" },
     { name = "python-frontmatter" },
     { name = "readability-lxml" },
     { name = "reader" },
@@ -2727,18 +2716,8 @@ dependencies = [
     { name = "youtube-transcript-api" },
 ]
 
-[package.optional-dependencies]
-local-ai = [
-    { name = "fastembed" },
-]
-pdf = [
-    { name = "pymupdf" },
-]
-
 [package.dev-dependencies]
 dev = [
-    { name = "fastembed" },
-    { name = "pymupdf" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -2752,7 +2731,7 @@ requires-dist = [
     { name = "curl-cffi", specifier = ">=0.15.0" },
     { name = "defusedxml", specifier = ">=0.7" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "fastembed", marker = "extra == 'local-ai'", specifier = ">=0.4" },
+    { name = "fastembed", specifier = ">=0.4" },
     { name = "fastmcp", specifier = ">=2.10" },
     { name = "feedparser", specifier = ">=6.0.12" },
     { name = "googlenewsdecoder", specifier = ">=0.2.2" },
@@ -2766,9 +2745,8 @@ requires-dist = [
     { name = "platformdirs", specifier = ">=4.3" },
     { name = "puremagic", specifier = ">=2.2.0" },
     { name = "pydantic-settings", specifier = ">=2.7" },
-    { name = "pymupdf", marker = "extra == 'pdf'", specifier = ">=1.28.0" },
+    { name = "pymupdf", specifier = ">=1.28.0" },
     { name = "pypdf", specifier = ">=5.1" },
-    { name = "pystray", marker = "sys_platform == 'win32'", specifier = ">=0.19.5,<0.20" },
     { name = "python-frontmatter", specifier = ">=1.1" },
     { name = "readability-lxml", specifier = ">=0.8.4.1" },
     { name = "reader", specifier = ">=3.15" },
@@ -2777,12 +2755,9 @@ requires-dist = [
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34" },
     { name = "youtube-transcript-api", specifier = ">=1.2.4" },
 ]
-provides-extras = ["pdf", "local-ai"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "fastembed", specifier = ">=0.4" },
-    { name = "pymupdf", specifier = ">=1.28.0" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.25" },
     { name = "pytest-cov", specifier = ">=6.0" },

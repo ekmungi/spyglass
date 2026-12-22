@@ -3,7 +3,6 @@
 // itself never animates with a page change; only its active marker glides to the new entry.
 import { useState, type ReactNode } from 'react'
 import { buildHash, navigate, type Route, type RouteName } from '../router'
-import { useTheme } from '../hooks/useTheme'
 import {
   IconAdd,
   IconFeed,
@@ -12,12 +11,12 @@ import {
   IconProfile,
   IconSettings,
   IconSources,
-  IconThemeDark,
-  IconThemeLight,
   IconToday,
   Tooltip,
 } from '../ui'
 import { AddLinkDialog } from './AddLinkDialog'
+import { BrandMark } from './BrandMark'
+import { ThemeSigns } from './ThemeSigns'
 
 interface NavEntry {
   name: RouteName
@@ -68,50 +67,44 @@ function NavLink({ entry, active }: { entry: NavEntry; active: boolean }) {
 /** The left rail; `active` is the page shown in the main column (the page under an open reader). */
 export function Rail({ active }: { active: RouteName }) {
   const [adding, setAdding] = useState(false)
-  const { resolved, toggle } = useTheme()
   return (
-    <nav className="r-rail" aria-label="Main">
-      <a
-        href="#/today"
-        className="r-rail__brand"
-        onClick={(event) => {
-          event.preventDefault()
-          navigate({ name: 'today' })
-        }}
-      >
-        <span className="r-rail__wordmark">Spyglass</span>
-        <span className="r-rail__monogram" aria-hidden="true">
-          S
-        </span>
-      </a>
-      <div className="r-rail__group">
-        {MAIN.map((entry) => (
-          <NavLink key={entry.name} entry={entry} active={active === entry.name} />
-        ))}
-      </div>
-      <div className="r-rail__group">
-        <Tooltip label="Add link" side="right">
-          <button type="button" className="r-rail__link r-rail__add" onClick={() => setAdding(true)}>
-            <IconAdd size={18} />
-            <span className="r-rail__label">Add link</span>
-          </button>
-        </Tooltip>
-      </div>
-      <div className="r-rail__spacer" />
-      <div className="r-rail__group">
-        {LOWER.map((entry) => (
-          <NavLink key={entry.name} entry={entry} active={active === entry.name} />
-        ))}
-        <Tooltip label={resolved === 'dark' ? 'Light theme' : 'Dark theme'} side="right">
-          <button type="button" className="r-rail__link" onClick={toggle} aria-label={resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-            {resolved === 'dark' ? <IconThemeLight size={18} /> : <IconThemeDark size={18} />}
-            <span className="r-rail__label" aria-hidden="true">
-              {resolved === 'dark' ? 'Light theme' : 'Dark theme'}
-            </span>
-          </button>
-        </Tooltip>
-      </div>
+    <>
+      <nav className="r-rail look-side" aria-label="Main">
+        <a
+          href="#/today"
+          className="r-rail__brand"
+          aria-label="Spyglass"
+          onClick={(event) => {
+            event.preventDefault()
+            navigate({ name: 'today' })
+          }}
+        >
+          <BrandMark size={26} />
+          <span className="r-rail__wordmark">Spyglass</span>
+        </a>
+        <div className="r-rail__group">
+          {MAIN.map((entry) => (
+            <NavLink key={entry.name} entry={entry} active={active === entry.name} />
+          ))}
+        </div>
+        <div className="r-rail__group">
+          <Tooltip label="Add link" side="right">
+            <button type="button" className="r-rail__link r-rail__add" onClick={() => setAdding(true)}>
+              <IconAdd size={18} />
+              <span className="r-rail__label">Add link</span>
+            </button>
+          </Tooltip>
+        </div>
+        <div className="r-rail__spacer" />
+        <div className="r-rail__group">
+          {LOWER.map((entry) => (
+            <NavLink key={entry.name} entry={entry} active={active === entry.name} />
+          ))}
+        </div>
+        <ThemeSigns />
+      </nav>
+      {/* Beside the rail and not in it, because a dark side panel would darken the dialog as well. */}
       <AddLinkDialog open={adding} onClose={() => setAdding(false)} />
-    </nav>
+    </>
   )
 }

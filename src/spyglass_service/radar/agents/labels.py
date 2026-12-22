@@ -25,7 +25,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "profile_remove_avoid": ("Removed a line to leave out", "remove the line to leave out"),
     "settings_read": ("Read the settings", "read the settings"),
     "settings_set": ("Changed settings", "change the settings"),
-    "settings_plugin_state": ("Checked the optional parts", "check the optional parts"),
     "status_read": ("Checked the state of Spyglass", "check the state of Spyglass"),
     "sources_overview": ("Read the Following page", "read the Following page"),
     "sources_area_stories": ("Read the stories kept for an area", "read the stories kept for the area"),

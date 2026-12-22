@@ -7,6 +7,8 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/newsreader/opsz.css";
 @import "@fontsource-variable/newsreader/opsz-italic.css";
+/* The colours of light and dark, shared with other apps on the computer; tokens.css gives them their roles. */
+@import "../../../src/spyglass_service/look/look.css";
 @import "./ui/tokens.css";
 @import "./ui/base.css";
 @import "./ui/primitives.css";
@@ -17,8 +19,8 @@
   --color-paper: var(--paper);
   --color-raised: var(--paper-raised);
   --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
+  --color-ink: var(--strong);
+  --color-ink-2: var(--ink);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
   --color-rule: var(--rule);

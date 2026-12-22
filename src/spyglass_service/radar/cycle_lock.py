@@ -4,11 +4,8 @@ The in-process lock only protects one process. If the service is restarted while
 process is still finishing a cycle, both would otherwise judge the same items and pay twice.
 The lock file is created with an exclusive open and holds the owner's pid and start time. A
 lock whose owner is no longer running, or that is far older than any cycle could take, is
-stale and taken over (the desktop lock has no age limit, and instead checks that the process
-holding the pid is not newer than the lock). A tiny window remains in which two processes that both found the same
+stale and taken over. A tiny window remains in which two processes that both found the same
 stale lock could race; each re-reads the file just before removing it, which narrows it.
-When the caller can tell when the machine last started, a lock written before then is stale
-too: a restart ends every process, but the file stays.
 """
 
 import json
@@ -26,17 +23,8 @@ logger = logging.getLogger(__name__)
 MAX_LOCK_AGE = timedelta(hours=12)
 # An empty or unreadable lock this young is probably being written by its owner right now.
 UNREADABLE_GRACE = timedelta(minutes=1)
-# A real holder's process was created before it wrote the lock; this much slack absorbs clock
-# rounding between the process start time and the time written in the file.
-PID_REUSE_TOLERANCE = timedelta(seconds=2)
-# A lock counts as written before the machine started only when it is older than the computed
-# boot by more than this: the boot is "now minus uptime", so a clock stepped forward after the
-# lock was written (a time sync after start-up) would otherwise make a live holder's lock stale.
-BOOT_CLOCK_SLACK = timedelta(minutes=5)
 
 PidAlive = Callable[[int], bool]
-PidStartedAt = Callable[[int], datetime | None]
-BootTime = Callable[[], datetime | None]
 
 
 def pid_alive(pid: int) -> bool:
@@ -87,25 +75,12 @@ class CycleFileLock:
         path: Where the lock file lives (normally in the data directory).
         pid_alive: Liveness check for the holder's pid (replaced in tests).
         pid: This process's id (replaced in tests to act as another process).
-        max_age: A lock older than this counts as stale even if its holder runs. None means
-            only a dead holder makes it stale, for a lock that is held for as long as an
-            application stays open (the desktop app's one-instance lock).
-        pid_started_at: When the process now holding a pid was created, or None if unknown.
-            Used only with max_age=None: process ids are reused, so a live holder whose process
-            was created after the lock was written is a stranger, and the lock is stale.
-        boot_time: When the machine last started, or None if unknown. When given, a lock
-            written before then is stale whatever its pid shows: no process outlives a restart.
     """
 
     def __init__(self, path: Path, *, pid_alive: PidAlive = pid_alive,
-                 pid: int | None = None, max_age: timedelta | None = MAX_LOCK_AGE,
-                 pid_started_at: PidStartedAt | None = None,
-                 boot_time: BootTime | None = None) -> None:
+                 pid: int | None = None) -> None:
         self.path = Path(path)
-        self._max_age = max_age
         self._alive = pid_alive
-        self._started_at = pid_started_at
-        self._boot_time = boot_time
         self._pid = pid if pid is not None else os.getpid()
         self._mine: str | None = None
 
@@ -120,21 +95,6 @@ class CycleFileLock:
             if self._read_text() == seen:  # still the same stale holder: remove it
                 logger.warning("taking over a stale radar cycle lock: %s", (seen or "").strip())
                 self._remove()
-        return False
-
-    def take_over(self) -> bool:
-        """Replace any lock file with ours, without judging the holder it names.
-
-        Only for a caller that already knows no other holder can be alive: the desktop app
-        holds an operating-system instance lock, which the kernel drops when its owner dies.
-        False only when the old file could not be removed.
-        """
-        for _ in range(2):
-            if self._create():
-                return True
-            seen = self._read_text()
-            logger.warning("taking over the lock %s: %s", self.path, (seen or "").strip())
-            self._remove()
         return False
 
     def release(self) -> None:
@@ -177,28 +137,7 @@ class CycleFileLock:
             started = started.replace(tzinfo=UTC)
         if pid == os.getpid() and self._pid == os.getpid():
             return True  # left by this very process; the in-process lock guards it now
-        if self._max_age is not None and datetime.now(UTC) - started > self._max_age:
-            return True
-        if self._written_before_boot(started):
-            return True
-        if not self._alive(pid):
-            return True
-        return self._pid_was_reused(pid, started)
-
-    def _written_before_boot(self, locked_at: datetime) -> bool:
-        """True when the lock predates the machine's last start by more than BOOT_CLOCK_SLACK,
-        so its holder cannot be alive."""
-        if self._boot_time is None:
-            return False
-        booted = self._boot_time()
-        return booted is not None and locked_at + BOOT_CLOCK_SLACK < booted
-
-    def _pid_was_reused(self, pid: int, locked_at: datetime) -> bool:
-        """True when the live process with this pid was created after the lock was written."""
-        if self._max_age is not None or self._started_at is None:
-            return False
-        born = self._started_at(pid)
-        return born is not None and born > locked_at + PID_REUSE_TOLERANCE
+        return datetime.now(UTC) - started > MAX_LOCK_AGE or not self._alive(pid)
 
     def _age_of_file(self) -> timedelta:
         """How long ago the lock file was last written."""

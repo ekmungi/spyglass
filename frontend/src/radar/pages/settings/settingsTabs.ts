@@ -20,7 +20,7 @@ export const SETTINGS_TABS: TabItem[] = [
 
 /** The parts on each tab, in the order they appear inside it. */
 const PARTS_OF_TAB: Record<SettingsTabKey, readonly string[]> = {
-  general: ['brief', 'desktop', 'parts'],
+  general: ['brief', 'computer'],
   // The folder in which Claude Code is opened and the filing set-up belong to an engine, so they sit here.
   engines: ['engines', 'vault', 'filing'],
   plugins: ['plugins'],

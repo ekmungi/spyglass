@@ -27,11 +27,11 @@ def test_health_reports_ok_and_version(tmp_path: Path) -> None:
         "status": "ok", "version": __version__, "db": "ok", "started_by": "developer"}
 
 
-def test_health_reports_desktop_when_built_by_the_launcher(tmp_path: Path) -> None:
-    """The tray launcher tells the service who started it, so a second launch can recognise it."""
-    app = create_app(make_settings(tmp_path), started_by="desktop")
+def test_health_reports_the_plugin_when_the_plugin_started_it(tmp_path: Path) -> None:
+    """The service says who started it, so a session never replaces a developer's own run."""
+    app = create_app(make_settings(tmp_path), started_by="plugin")
     with TestClient(app) as client:
-        assert client.get("/api/health").json()["started_by"] == "desktop"
+        assert client.get("/api/health").json()["started_by"] == "plugin"
 
 
 def test_start_never_pulls_a_database_from_the_old_data_folder(tmp_path: Path, monkeypatch) -> None:
@@ -70,7 +70,8 @@ def test_start_keeps_a_copy_of_the_extension_with_the_address_and_key(
     from spyglass_service import app as app_module
     from spyglass_service.radar.import_key import button_key
 
-    monkeypatch.setattr(app_module, "_EXTENSION_SOURCE", _fake_extension(tmp_path))
+    source = _fake_extension(tmp_path)
+    monkeypatch.setattr(app_module, "bundled", lambda name: source)
     settings = Settings(_env_file=None, data_dir=tmp_path / "data", port=7791)
     app = create_app(settings, skip_claude_worker=True, skip_fetch_worker=True)
     with TestClient(app):

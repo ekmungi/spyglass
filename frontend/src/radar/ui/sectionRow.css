@@ -27,7 +27,7 @@
   border: 0;
   border-radius: var(--radius-lg);
   background: transparent;
-  color: var(--ink);
+  color: var(--strong);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -58,7 +58,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-heading);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 /* The accent bar before the heading marks it as a section's name. */
 .r-srow__title::before {

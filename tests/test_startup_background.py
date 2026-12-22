@@ -20,7 +20,7 @@ from sqlmodel import Session
 from spyglass_service import __version__
 from spyglass_service.app import create_app
 from spyglass_service.config import Settings
-from spyglass_service.desktop.datadir import VERSION_FILE, ready_version
+from spyglass_service.machine.datadir import VERSION_FILE, ready_version
 from spyglass_service.startup_state import STILL_STARTING, Phase
 from spyglass_service.startup_timing import LOGGER_NAME
 

@@ -24,7 +24,11 @@ RUN_SOURCES = {"feed_reader": "rss", "news_search": "radar:news", "slack": "rada
                "mail": "radar:gmail", "raindrop": "raindrop"}
 # The longest error text shown as the reason a plug-in is failing.
 REASON_CHARS = 200
-TRANSCRIBER_NEEDS = ["Install the yt-transcribe program (uv tool install yt-transcribe)."]
+# The transcript program comes from its own repository, at a commit that was reviewed for this
+# release. The bare name must never be suggested: on the public package index it is someone else's.
+TRANSCRIBER_SOURCE = ("yt-transcribe @ https://github.com/ekmungi/youtube-transcribe/archive/"
+                      "ebc0ed330f281a21edc3c8f8a41add051f786526.zip#subdirectory=server")
+TRANSCRIBER_NEEDS = [f'the yt-transcribe program. Install it in a terminal: uv tool install "{TRANSCRIBER_SOURCE}"']
 
 
 def _field_row(settings: object, field: FieldDef) -> dict:

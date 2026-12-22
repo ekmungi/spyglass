@@ -60,7 +60,7 @@
   margin: 0 0 var(--space-2);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .rpr-add > .r-error-text {
   display: block;
@@ -94,7 +94,7 @@
   gap: var(--space-2);
   font-family: var(--font-serif);
   font-size: var(--text-base);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 /* Your projects: the name (read-only), then the one line the AI may see, then Remove when the project is gone. */
 .rpr-project {
@@ -107,7 +107,7 @@
   padding-top: 7px;
   font-size: var(--text-base);
   font-weight: 500;
-  color: var(--ink);
+  color: var(--strong);
   overflow-wrap: anywhere;
 }
 .rpr-project__line {
@@ -223,7 +223,7 @@
   padding: 5px var(--space-3);
   border: 1px solid var(--rule-strong);
   background: transparent;
-  color: var(--ink-2);
+  color: var(--ink);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
@@ -272,7 +272,7 @@
   gap: 2px;
   padding-top: 6px;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--strong);
   overflow-wrap: anywhere;
 }
 .rpr-rrow__name small {

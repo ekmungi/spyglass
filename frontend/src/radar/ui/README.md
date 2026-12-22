@@ -98,6 +98,7 @@ default, 18 in bars and the rail, 20 for emphasis. Icons take `currentColor`. Ne
 | Profile | `IconProfile` | `UserRound` |
 | Settings | `IconSettings` | `Settings` |
 | Light / dark theme | `IconThemeLight` / `IconThemeDark` | `Sun` / `Moon` |
+| Light with a dark side panel / as the computer | `IconThemeSplit` / `IconThemeAuto` | own glyph / `Monitor` |
 | Ask the assistant | `IconAsk` | `MessageSquare` |
 | Save for later / saved | `IconSaveForLater` / `IconSaved` | `Bookmark` / `BookmarkCheck` |
 | File in the vault / waiting to be filed / filed | `IconFileInVault` / `IconQueued` / `IconFiled` | `FolderInput` / `Hourglass` / `FolderCheck` |

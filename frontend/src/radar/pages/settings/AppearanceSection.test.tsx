@@ -1,5 +1,5 @@
-// Tests for Settings > Appearance: the controls apply at once, stay in sync with the rail's theme
-// toggle, show each font in its own typeface and list the groups in the agreed order.
+// Tests for Settings > Appearance: the controls apply at once, stay in sync with the theme
+// signs of the rail, show each font in its own typeface and list the groups in the agreed order.
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initAppearance } from '../../appearance/appearanceStore'
@@ -135,26 +135,26 @@ describe('AppearanceSection', () => {
     expect(window.localStorage.getItem('radar.textwidth')).toBeNull()
   })
 
-  it('resets everything with "Reset to defaults"', () => {
+  it('resets fonts, size and width, and leaves the look that other apps share', () => {
     render(<AppearanceSection />)
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Reading font' }), { target: { value: 'lora' } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Interface font' }), { target: { value: 'geist' } })
     fireEvent.change(screen.getByRole('slider', { name: 'Text width' }), { target: { value: '900' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
-    expect(screen.getByRole('radio', { name: 'Follow system' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset fonts and text' }))
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked()
     expect(screen.getByRole('combobox', { name: 'Reading font' })).toHaveValue('fira-sans')
     expect(screen.getByRole('combobox', { name: 'Interface font' })).toHaveValue('fira-sans')
     expect(root.style.getPropertyValue('--font-serif')).toContain('"Fira Sans"')
     expect(screen.getByTestId('text-width-value')).toHaveTextContent('Medium · 680px')
-    expect(root.hasAttribute('data-theme')).toBe(false)
+    expect(root.dataset.theme).toBe('dark')
   })
 
   it('drops a width still waiting to apply when everything is reset', () => {
     vi.useFakeTimers()
     render(<AppearanceSection />)
     fireEvent.change(screen.getByRole('slider', { name: 'Text width' }), { target: { value: '1000' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset fonts and text' }))
     act(() => {
       vi.advanceTimersByTime(APPLY_DELAY_MS * 4)
     })
@@ -162,17 +162,17 @@ describe('AppearanceSection', () => {
     expect(screen.getByTestId('text-width-value')).toHaveTextContent('Medium · 680px')
   })
 
-  it('stays in step with the rail toggle in both directions', () => {
+  it('stays in step with the signs of the rail in both directions', () => {
     render(
       <>
         <Rail active="settings" />
         <AppearanceSection />
       </>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked()
     expect(root.getAttribute('data-theme')).toBe('dark')
     fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
-    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

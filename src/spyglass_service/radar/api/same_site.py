@@ -5,7 +5,7 @@ opening a reader document builds it (a network fetch plus a database write), and
 endpoint downloads up to 40 MB. Another page could trigger either with an `<img>` tag. So these
 endpoints apply the service's one rule to a read as well (`request_guards.from_another_page`):
 a page on another website and a page on another port of this computer are both refused, and a
-request with no browser mark (a script, the Obsidian plugin) passes.
+request with no browser mark (a script, the plugin's helper) passes.
 
 Attach it per route: `@router.get("/x", dependencies=[Depends(refuse_cross_site)])`.
 """

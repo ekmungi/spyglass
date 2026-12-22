@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 
 from spyglass_service import documents
 from spyglass_service.linked_session import LinkGuard, LinkState
+from spyglass_service.bundled import bundled
 from spyglass_service.mcp_items import ItemResources, register_item_tools
 from spyglass_service.mcp_jobs import register_job_tools
 from spyglass_service.radar.mcp_actions import register_action_tools
@@ -35,7 +36,6 @@ from spyglass_service.fulltext import fetch_card_fulltext, store_card_markdown
 from spyglass_service.highlights import list_highlights
 from spyglass_service.inbox import add_paper, file_paper, finish_run, start_run
 from spyglass_service.inbox_debrief import inbox_instructions, save_run_debrief
-from spyglass_service.skill_sync import default_repo_skills_dir
 from spyglass_service.lifecycle import (
     archive_cards,
     cascade_raindrop_removal,
@@ -352,7 +352,7 @@ def build_mcp(state: ServiceState) -> FastMCP:
         if not channel:
             return {"error": "no_channel", "detail": "Set the inbox channel in Spyglass Settings."}
         run = start_run(state.engine)
-        steps = inbox_instructions(run["run_id"], default_repo_skills_dir())
+        steps = inbox_instructions(run["run_id"], bundled("skills"))
         return {**run, "channel": channel, "instructions": steps}
 
     @mcp.tool

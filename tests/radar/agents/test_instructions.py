@@ -1,6 +1,5 @@
 """The instruction files: shipped with the package, loaded the way the running code loads them, and correct."""
 
-import importlib.util
 import tomllib
 from pathlib import Path
 
@@ -154,14 +153,6 @@ def test_the_following_file_offers_details_every_working_source_and_two_reviews(
                   "### When the reader asks how you would improve the areas", "sources_area_stories",
                   "### When the reader asks how you would improve the sources"):
         assert words in flat, words
-
-
-def test_the_installer_ships_the_instruction_files():
-    spec = importlib.util.spec_from_file_location("harvest", ROOT / "installer" / "harvest.py")
-    harvest = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(harvest)
-    files = {p.name for p in harvest.collect(ROOT).get("src/spyglass_service/radar/agents/instructions", [])}
-    assert {"profile.md", "sources.md", "settings.md", "conversation.md"} <= files
 
 
 def test_the_wheel_takes_the_whole_package_folder():

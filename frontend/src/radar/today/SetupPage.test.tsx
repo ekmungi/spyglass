@@ -206,17 +206,17 @@ describe('SetupPage', () => {
     expect(within(steps[1]).queryByTestId('setup-check')).toBeNull()
   })
 
-  it('paints the check circle with the green fill token and a white check in both themes, and adds no colour value of its own', () => {
+  it('paints the check circle with the green fill token and a check in the colour of the page, and adds no colour value of its own', () => {
     const css = readFileSync(resolve(__dirname, 'setup.css'), 'utf8')
     const rule = /\.r-setup__check\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(rule).toContain('background: var(--ok-fill)')
     expect(rule).toContain('color: var(--on-ok-fill)')
     expect(rule).toContain('border-radius: 50%')
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i)
-    // The check is white in the light theme and in both places that define the dark theme.
+    // Both roles lead to colours of the shared look, which have a light and a dark value.
     const tokens = readFileSync(resolve(__dirname, '../ui/tokens.css'), 'utf8')
-    expect(tokens.match(/--on-ok-fill:\s*#ffffff/g)).toHaveLength(3)
-    expect(tokens.match(/--ok-fill:\s*#[0-9a-f]{6}/g)).toHaveLength(3)
+    expect(tokens).toMatch(/--ok-fill:\s*var\(--pos\)/)
+    expect(tokens).toMatch(/--on-ok-fill:\s*var\(--paper\)/)
   })
 
   it('says what is left when the assistant works but the judging engine does not', () => {

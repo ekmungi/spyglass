@@ -37,6 +37,7 @@ import {
   ListFilter,
   MessageSquare,
   Minus,
+  Monitor,
   Moon,
   Newspaper,
   PanelRightClose,
@@ -60,8 +61,15 @@ import {
   Undo2,
   UserRound,
   X,
+  createLucideIcon,
   type LucideIcon,
 } from 'lucide-react'
+
+/** A light page with a filled side panel: the sign other apps with the shared look use for that theme. */
+const DarkSide = createLucideIcon('dark-side', [
+  ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2', key: 'page' }],
+  ['path', { d: 'M5 4h5v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', fill: 'currentColor', key: 'side' }],
+])
 
 export const ICON_GLYPHS = {
   // Navigation targets in the rail.
@@ -75,6 +83,8 @@ export const ICON_GLYPHS = {
   help: CircleHelp, // the How to page: step-by-step help for each task
   themeLight: Sun,
   themeDark: Moon,
+  themeSplit: DarkSide, // light, with a dark side panel
+  themeAuto: Monitor, // whatever the computer shows
   // Actions on an item.
   ask: MessageSquare, // ask the assistant
   saveForLater: Bookmark, // a bookmark means save for later, nothing else

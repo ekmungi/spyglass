@@ -4,5 +4,5 @@
   height: 100dvh;
   overflow-y: auto;
   background: var(--paper, transparent);
-  color: var(--ink);
+  color: var(--strong);
 }

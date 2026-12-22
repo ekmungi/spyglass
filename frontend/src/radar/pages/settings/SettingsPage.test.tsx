@@ -27,13 +27,11 @@ vi.mock('../../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/client')>()),
   getImportButtonKey: vi.fn().mockResolvedValue({ key: '0123456789abcdef0123456789abcdef' }),
   rotateImportButtonKey: vi.fn(),
-  // The extension and this-computer sections ask the desktop app about itself; this file is not about that.
+  // The extension and this-computer sections ask the service about this computer; this file is not about that.
   getBrowsers: vi.fn().mockResolvedValue([]),
-  getExtensionFolder: vi.fn().mockRejectedValue(new Error('not the desktop app')),
-  getAutostart: vi.fn().mockResolvedValue({ available: false, enabled: false }),
+  getExtensionFolder: vi.fn().mockRejectedValue(new Error('no such folder')),
   // The "Parts not installed" note asks which optional parts are missing; most tests have none missing.
-  getCapabilities: vi.fn().mockResolvedValue({ pdf_reading: 'full', local_ai: true, missing: [] }),
-  // The Saved notes part asks for its folder, and Browse asks the desktop app for a window.
+  // The Saved notes part asks for its folder, and Browse asks the service for a window.
   getNotesFolder: vi.fn().mockResolvedValue({ folder: null, found: false }),
   pickFolder: vi.fn().mockResolvedValue({ path: null }),
 }))
@@ -325,8 +323,8 @@ describe('Appearance', () => {
     openTab('Appearance')
     fireEvent.click(await screen.findByLabelText('Dark'))
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
-    fireEvent.click(screen.getByLabelText('Follow system'))
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+    fireEvent.click(screen.getByLabelText('As the computer'))
+    expect(document.documentElement.dataset.mode).toBe('auto')
   })
 })
 
@@ -343,8 +341,6 @@ const partNamed = (name: string) => document.getElementById(`settings-${name}`)
 describe('Settings tabs', () => {
   afterEach(() => {
     window.location.hash = ''
-    // Back to "no part is missing", which the other tests rely on.
-    vi.mocked(client.getCapabilities).mockResolvedValue({ pdf_reading: 'full', local_ai: true, missing: [] })
   })
 
   it('has the eight tabs in order, with General selected and the page in its wide width', () => {
@@ -365,9 +361,8 @@ describe('Settings tabs', () => {
   })
 
   it('shows on each tab exactly its own parts', async () => {
-    vi.mocked(client.getCapabilities).mockResolvedValue({ pdf_reading: 'basic', local_ai: false, missing: [{ id: 'pdf', name: 'PDF reading', effect: 'PDF reading is basic.', how_to_add: 'Modify the install.' }] })
     render(<SettingsPage />)
-    await waitFor(() => expect(partsOnScreen()).toEqual(['brief', 'desktop', 'parts']))
+    await waitFor(() => expect(partsOnScreen()).toEqual(['brief', 'computer']))
     const expected: Array<[string, string[]]> = [
       ['AI engines', ['engines', 'vault', 'filing']],
       ['Plugins and tools', ['plugins']],
@@ -381,9 +376,8 @@ describe('Settings tabs', () => {
       openTab(tab)
       expect(partsOnScreen()).toEqual(parts)
     }
-    // Coming back asks the service again which parts are missing, so the note appears a moment later.
     openTab('General')
-    await waitFor(() => expect(partsOnScreen()).toEqual(['brief', 'desktop', 'parts']))
+    await waitFor(() => expect(partsOnScreen()).toEqual(['brief', 'computer']))
   })
 
   it('leaves a tab that has not been opened out of the document, and a part with nothing to keep when its tab is left', async () => {
@@ -395,9 +389,9 @@ describe('Settings tabs', () => {
     openTab('General')
     expect(partNamed('privacy')).toBeNull()
     expect(partNamed('usage')).toBeNull()
-    expect(partNamed('desktop')).not.toBeNull()
+    expect(partNamed('computer')).not.toBeNull()
     openTab('Appearance')
-    expect(partNamed('desktop')).toBeNull()
+    expect(partNamed('computer')).toBeNull()
   })
 
   it('opens the tab that holds the part named in the address, and scrolls the part into view', async () => {
@@ -426,7 +420,7 @@ describe('Settings tabs', () => {
     ['notes', 'Saved notes'],
     ['usage', 'Privacy and usage'],
     ['appearance', 'Appearance'],
-    ['desktop', 'General'],
+    ['computer', 'General'],
     ['danger', 'Danger zone'],
   ])('opens %s on the tab "%s"', (section, tab) => {
     window.location.hash = `#/settings?section=${section}`

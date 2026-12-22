@@ -92,7 +92,7 @@
   font-weight: max(450, var(--heading-min, 0));
   line-height: var(--leading-tight);
   letter-spacing: -0.014em;
-  color: var(--ink);
+  color: var(--strong);
   text-wrap: balance;
 }
 .r-reader__byline {
@@ -121,7 +121,7 @@
   font-family: var(--font-serif);
   font-size: calc(17.5px * var(--type-scale, 1));
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-summary__points li::before {
   content: "";
@@ -139,7 +139,7 @@
   font-family: var(--font-serif);
   font-size: calc(17.5px * var(--type-scale, 1));
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-summary__note-label {
   font-family: var(--font-sans);
@@ -153,7 +153,7 @@
   gap: 2px;
   margin: 0 0 var(--space-4);
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .r-summary__filed-path {
   font-size: var(--text-xs);
@@ -169,7 +169,7 @@
   font-family: var(--font-serif);
   font-size: calc(17.5px * var(--type-scale, 1));
   line-height: 1.5;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .r-summary__why {
   margin-top: var(--space-5);
@@ -187,7 +187,7 @@
   font-size: calc(17px * var(--type-scale, 1));
   font-style: italic;
   line-height: 1.5;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 
 /* The document */
@@ -195,7 +195,7 @@
   font-family: var(--font-serif);
   font-size: var(--text-read);
   line-height: var(--leading-read);
-  color: var(--ink-2);
+  color: var(--ink);
   overflow-wrap: break-word;
   hanging-punctuation: first;
   /* Page content is untrusted: nothing inside may paint outside this box or cover the app.
@@ -220,7 +220,7 @@
 .r-prose h3,
 .r-prose h4 {
   font-family: var(--font-serif);
-  color: var(--ink);
+  color: var(--strong);
   line-height: 1.25;
   letter-spacing: -0.008em;
   text-wrap: balance;
@@ -243,14 +243,14 @@
   font-size: 0.82em;
   font-weight: 600;
   margin: 1.5em 0 0.4em;
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-prose a {
   color: var(--accent);
 }
 .r-prose strong {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-prose ul,
 .r-prose ol {
@@ -266,7 +266,7 @@
   margin: 1.5em 0;
   padding: 0 0 0 1.1em;
   border-left: 2px solid var(--accent);
-  color: var(--ink);
+  color: var(--strong);
   font-style: italic;
 }
 .r-prose blockquote p:last-child {
@@ -343,7 +343,7 @@
 }
 .r-prose th {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
   white-space: nowrap;
 }
 .r-prose tr:last-child td {
@@ -407,7 +407,7 @@
   align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: var(--text-sm);
   line-height: var(--leading-ui);
 }
@@ -432,7 +432,7 @@
   margin: 0 0 var(--space-2);
   font-family: var(--font-serif);
   font-size: calc(21px * var(--type-scale, 1));
-  color: var(--ink);
+  color: var(--strong);
 }
 .r-reader-unavailable__actions {
   display: flex;
@@ -491,7 +491,7 @@
   /* Anchored by its bottom edge so it sits above the selected line whatever its height. */
   transform: translate(-50%, -100%);
   border-radius: var(--radius-md);
-  background: var(--ink);
+  background: var(--strong);
   /* A small overlay: it fades in and settles half a --shift away from the selected text, using the
      `translate` property so the anchoring `transform` above is untouched. */
   animation: r-seltool-in var(--dur) var(--ease-enter);

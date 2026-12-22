@@ -18,8 +18,8 @@ path. Never post, react or reply in Slack: this channel is read-only for you.
 
 ## Preconditions
 
-- The `spyglass` MCP tools (`inbox_start`, `inbox_add_paper`, ...) must be listed. If not, tell the
-  user to open Spyglass in Obsidian (it starts the service) and stop.
+- The `spyglass` MCP tools (`inbox_start`, `inbox_add_paper`, ...) must be listed. If not, the
+  Spyglass plugin is not installed or did not start: tell the user so and stop.
 - The Slack connector must be listed. If not, tell the user to connect Slack in the Claude desktop
   app (Settings, Connectors) and stop, before starting a run.
 - Use a paper-filing skill (one that takes a paper -- a URL, a PDF or a Slack message -- writes a

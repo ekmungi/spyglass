@@ -4,7 +4,6 @@ import json
 import os
 from datetime import UTC, datetime, timedelta
 
-import pytest
 
 from spyglass_service.radar.cycle_lock import CycleFileLock
 from spyglass_service.radar.scheduler import RadarScheduler
@@ -53,110 +52,6 @@ def test_a_live_holder_is_respected_but_a_very_old_lock_is_not(tmp_path) -> None
     lock = CycleFileLock(path, pid_alive=lambda _pid: True)
     assert lock.acquire() is True
     lock.release()
-
-
-def test_lock_with_no_max_age_is_not_stale_after_twelve_hours(tmp_path) -> None:
-    """The desktop app holds its lock as long as it stays open, so only a dead holder may make
-    it stale, however old the lock is."""
-    path = tmp_path / "desktop.lock"
-    _write_holder(path, OTHER_PID, datetime.now(UTC) - timedelta(days=2))
-    assert CycleFileLock(path, pid_alive=lambda _pid: True, max_age=None).acquire() is False
-    assert CycleFileLock(path, pid_alive=lambda _pid: False, max_age=None).acquire() is True
-
-
-LOCKED_AT = datetime(2026, 11, 14, 8, 0, 0, tzinfo=UTC)
-
-
-@pytest.mark.parametrize(("born", "taken"), [
-    (LOCKED_AT + timedelta(minutes=5), True),    # created after the lock: a reused pid
-    (LOCKED_AT + timedelta(seconds=3), True),    # past the rounding tolerance
-    (LOCKED_AT + timedelta(seconds=1), False),   # within the tolerance: the real holder
-    (LOCKED_AT - timedelta(seconds=4), False),   # created before it wrote the lock
-    (None, False),                               # unknown: never guess a takeover
-])
-def test_a_live_pid_is_judged_by_when_its_process_started(tmp_path, born, taken) -> None:
-    """Windows reuses pids. The real holder's process existed before it wrote the lock; a process
-    created after that holds the pid by chance, so the lock is stale and taken at once."""
-    path = tmp_path / "desktop.lock"
-    _write_holder(path, OTHER_PID, LOCKED_AT)
-    asked: list[int] = []
-
-    def started_at(pid: int):
-        asked.append(pid)
-        return born
-
-    lock = CycleFileLock(path, pid_alive=lambda _pid: True, max_age=None,
-                         pid_started_at=started_at)
-    assert lock.acquire() is taken
-    assert asked and set(asked) == {OTHER_PID}
-    holder = json.loads(path.read_text(encoding="utf-8"))
-    assert (holder["pid"] == os.getpid()) is taken
-
-
-@pytest.mark.parametrize(("boot", "taken"), [
-    (LOCKED_AT + timedelta(hours=1), True),     # written before this boot: its holder is gone
-    (LOCKED_AT - timedelta(hours=1), False),    # written since this boot: judged as before
-    (None, False),                              # boot time unknown: today's behaviour
-])
-def test_a_lock_from_before_the_last_boot_is_stale(tmp_path, boot, taken) -> None:
-    """A restart ends every process without the lock's owner removing it. When the pid is in use
-    again by a process whose start cannot be read, only the boot time shows the lock is stale."""
-    path = tmp_path / "desktop.lock"
-    _write_holder(path, OTHER_PID, LOCKED_AT)
-    lock = CycleFileLock(path, pid_alive=lambda _pid: True, max_age=None,
-                         pid_started_at=lambda _pid: None, boot_time=lambda: boot)
-    assert lock.acquire() is taken
-    holder = json.loads(path.read_text(encoding="utf-8"))
-    assert (holder["pid"] == os.getpid()) is taken
-
-
-@pytest.mark.parametrize(("before_boot", "taken"), [
-    (timedelta(minutes=2), False),   # within the slack: the clock may have been stepped since
-    (timedelta(minutes=10), True),   # clearly written before the machine started
-])
-def test_the_boot_rule_allows_five_minutes_of_clock_slack(tmp_path, before_boot, taken) -> None:
-    """A clock stepped forward after the lock was written makes a live holder's lock look older
-    than the computed boot; only a lock more than five minutes older counts as stale."""
-    path = tmp_path / "desktop.lock"
-    _write_holder(path, OTHER_PID, LOCKED_AT)
-    lock = CycleFileLock(path, pid_alive=lambda _pid: True, max_age=None,
-                         pid_started_at=lambda _pid: None,
-                         boot_time=lambda: LOCKED_AT + before_boot)
-    assert lock.acquire() is taken
-
-
-def test_take_over_replaces_a_lock_without_judging_its_holder(tmp_path) -> None:
-    """The desktop app takes over its lock file when the operating system already told it that
-    no other launcher lives; the holder recorded in the file is not consulted at all."""
-    path = tmp_path / "desktop.lock"
-    _write_holder(path, OTHER_PID, datetime.now(UTC))
-    asked: list[str] = []
-    lock = CycleFileLock(path, max_age=None,
-                         pid_alive=lambda _pid: asked.append("alive") or True,
-                         pid_started_at=lambda _pid: asked.append("started") or None,
-                         boot_time=lambda: asked.append("boot") or None)
-    assert lock.take_over() is True
-    assert asked == []
-    assert json.loads(path.read_text(encoding="utf-8"))["pid"] == os.getpid()
-    lock.release()
-    assert not path.exists()
-
-
-def test_take_over_with_no_lock_file_just_creates_it(tmp_path) -> None:
-    lock = CycleFileLock(tmp_path / "desktop.lock", max_age=None)
-    assert lock.take_over() is True
-    lock.release()
-    assert not (tmp_path / "desktop.lock").exists()
-
-
-def test_the_cycle_lock_keeps_its_age_rule_and_ignores_process_start(tmp_path) -> None:
-    """Only the desktop lock (no age limit) asks when the holder started; existing callers keep
-    their behaviour."""
-    path = tmp_path / "cycle.lock"
-    _write_holder(path, OTHER_PID, datetime.now(UTC) - timedelta(hours=1))
-    lock = CycleFileLock(path, pid_alive=lambda _pid: True,
-                         pid_started_at=lambda _pid: datetime.now(UTC))
-    assert lock.acquire() is False
 
 
 def test_an_unreadable_fresh_lock_counts_as_held(tmp_path) -> None:

@@ -19,7 +19,7 @@ from spyglass_service.content_store import (
     store_fulltext,
 )
 from spyglass_service.db import create_db_engine, init_db
-from spyglass_service.desktop.datadir import ready_version
+from spyglass_service.machine.datadir import ready_version
 from spyglass_service.models import Item
 from spyglass_service.search_index import (
     CURRENT,

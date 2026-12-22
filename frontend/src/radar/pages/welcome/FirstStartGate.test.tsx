@@ -5,15 +5,14 @@ import { ApiError } from '../../api/errors'
 import type { FirstStart } from '../../api/types'
 import { FirstStartGate } from './FirstStartGate'
 
-const api = vi.hoisted(() => ({ getFirstStart: vi.fn(), getExtensionFolder: vi.fn(), dismissSetupGuide: vi.fn() }))
+const api = vi.hoisted(() => ({ getFirstStart: vi.fn(), saveFirstStart: vi.fn() }))
 vi.mock('../../api/client', async (original) => ({ ...(await original<typeof import('../../api/client')>()), ...api }))
 
-const ANSWER: FirstStart = { needed: false, data_dir: 'C:\\Data', vault_path: null, browsers: [] }
+const ANSWER: FirstStart = { needed: false, data_dir: 'C:\\Data', vault_path: null }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  api.getExtensionFolder.mockResolvedValue({ folder: 'C:\\Spyglass\\browser-extension' })
-  api.dismissSetupGuide.mockResolvedValue(null)
+  api.saveFirstStart.mockResolvedValue({ restart: false, data_dir: ANSWER.data_dir })
 })
 
 afterEach(() => cleanup())
@@ -40,13 +39,6 @@ describe('FirstStartGate', () => {
     expect(screen.queryByRole('heading', { name: 'Welcome to Spyglass' })).toBeNull()
   })
 
-  it('shows the welcome page for a browser guide even when no first start is needed', async () => {
-    api.getFirstStart.mockResolvedValue({ ...ANSWER, browsers: [{ id: 'chrome', name: 'Chrome' }] })
-    render(<FirstStartGate>{app}</FirstStartGate>)
-    expect(await screen.findByRole('button', { name: 'Skip for now' })).toBeInTheDocument()
-    expect(screen.queryByText('The normal app')).toBeNull()
-  })
-
   it('shows the app as today when the call fails', async () => {
     api.getFirstStart.mockRejectedValue(new ApiError('Not found', { status: 404, kind: 'http', path: '/x' }))
     render(<FirstStartGate>{app}</FirstStartGate>)
@@ -56,9 +48,9 @@ describe('FirstStartGate', () => {
   })
 
   it('returns to the app when the welcome page finishes', async () => {
-    api.getFirstStart.mockResolvedValue({ ...ANSWER, browsers: [{ id: 'chrome', name: 'Chrome' }] })
+    api.getFirstStart.mockResolvedValue({ ...ANSWER, needed: true })
     render(<FirstStartGate>{app}</FirstStartGate>)
-    fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save and continue' }))
     expect(await screen.findByText('The normal app')).toBeInTheDocument()
   })
 })

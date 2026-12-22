@@ -1,0 +1,22 @@
+{
+  "name": "spyglass",
+  "version": "0.84.0",
+  "description": "A research dashboard on your own computer: it follows your sources, judges what is new against your profile, and shows a short daily page. Opens from your session.",
+  "author": { "name": "ekmungi", "url": "https://github.com/ekmungi" },
+  "homepage": "https://github.com/ekmungi/spyglass",
+  "repository": "https://github.com/ekmungi/spyglass",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["research", "reading", "rss", "papers", "daily-brief", "dashboard"],
+  "skills": "./skills/",
+  "mcpServers": "./codex.mcp.json",
+  "interface": {
+    "displayName": "Spyglass",
+    "shortDescription": "A short daily page of what matters in your field",
+    "longDescription": "Spyglass follows the sources you choose, judges what is new against your profile and shows a short daily page on your own computer. Open it from a session, ask about what it found, and file what you want to keep.",
+    "developerName": "ekmungi",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://github.com/ekmungi/spyglass",
+    "defaultPrompt": ["Open Spyglass", "What is new in Spyglass today?"]
+  }
+}

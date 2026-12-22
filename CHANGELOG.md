@@ -1,11 +1,54 @@
 # Changelog
 
-All notable changes to the Spyglass plugin are recorded here. Versions match the root
-`manifest.json` / `versions.json` and the matching GitHub release tag (no `v` prefix).
-Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this project uses
-0.x minor bumps per notable release.
+All notable changes to Spyglass are recorded here. Each version is also a git tag and a GitHub release
+(no `v` prefix). The format loosely follows [Keep a Changelog](https://keepachangelog.com/); this project
+uses 0.x minor bumps per notable release.
 
 ## [Unreleased]
+
+## [0.84.0] - 2026-12-23
+
+Spyglass is now a plugin for Claude Code and Codex, and nothing else has to be installed for it.
+
+### Added
+
+- **The plugin.** `/plugin install spyglass --marketplace ekmungi/spyglass` adds Spyglass to Claude Code, and
+  `codex plugin marketplace add ekmungi/spyglass` with `codex plugin add spyglass@spyglass` adds it to Codex.
+  "Open Spyglass", or `/spyglass:open`, starts it and opens the page. The first time, it installs its Python
+  packages into `.spyglass/program` in your home folder. It needs only [uv](https://docs.astral.sh/uv/).
+- **It keeps running** when the session that opened it ends, and stops when you ask for it, press **Quit
+  Spyglass** or shut the computer down.
+- **The tools are always there.** A session sees Spyglass's tools before Spyglass runs, and using one
+  starts it. A tool that is used while Spyglass is still starting waits for it.
+- **Light with dark side panel**, a new look, and **As the computer** as a sign of its own. The choice is
+  shared with the other apps on the computer that have the same look.
+- **A new icon**, a peacock feather, for the page, the browser extension and the plugin.
+- Checks on GitHub for every change: the page is built again and compared with the committed one, and the
+  plugin is installed, started, used and stopped on Windows, macOS and Linux.
+
+### Changed
+
+- Colours, letters and rounding come from a look that several local apps share.
+- The settings file is `.spyglass/config.json` in your home folder. The first start takes over the settings of
+  an installed Spyglass, so the same data, vault and port are used.
+- A Spyglass that is outdated is replaced when the plugin has been updated: the new version is installed beside
+  it, and takes over with the same data.
+- When the plugin starts, Spyglass removes what earlier versions wrote into a notes vault: its own connector
+  entry and those copies of its skills that were never changed. The plugin brings both.
+
+### Fixed
+
+- The hint for reading YouTube videos named a package that belongs to someone else. It now names the right
+  source.
+
+### Removed
+
+- The Windows installer, the program in the notification area, **Start with Windows** and the start scripts.
+  After a restart of the computer Spyglass starts when a session opens or uses it.
+- The Obsidian plugin and the page from before the redesign, which nothing used any more.
+
+To move from the installed program, see "If you used the Windows installer" in the README. The last version
+with an installer is 0.83.1.
 
 ## [0.83.1] - 2026-12-03
 

@@ -78,7 +78,7 @@ describe('NotesSection', () => {
   })
 
   it('reports that the window could not be opened', async () => {
-    client.pickFolder.mockRejectedValue(new ApiError('Browse works on Windows only. Type the path in the box.', { status: 501, kind: 'http', path: '/desktop/pick-folder' }))
+    client.pickFolder.mockRejectedValue(new ApiError('Browse works on Windows only. Type the path in the box.', { status: 501, kind: 'http', path: '/machine/pick-folder' }))
     render(<NotesSection />)
     fireEvent.click(await screen.findByRole('button', { name: 'Browse' }))
     expect(await screen.findByText('Browse works on Windows only. Type the path in the box.')).toBeInTheDocument()

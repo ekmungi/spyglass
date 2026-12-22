@@ -1,0 +1,139 @@
+{"version": 2,
+  "own": "6ec05ddddcf7eef4d1cd3337abe8a2ebbc9fa03008a01a676487a9ab8c019bef",
+  "modes": [
+    "auto",
+    "light",
+    "split",
+    "dark"
+  ],
+  "usual": "auto",
+  "light": {
+    "title": "Paper",
+    "colours": {
+      "glass": "#efefed",
+      "paper": "#f8f8f7",
+      "label": "#efefed",
+      "raised": "#efefed",
+      "panel": "#f4f4f3",
+      "ink": "#3a3b3d",
+      "strong": "#2b2c2e",
+      "quiet": "#5f6063",
+      "accent": "#4a5f86",
+      "live": "#a3194f",
+      "warn": "#8a5200",
+      "failed": "#b3261e",
+      "pos": "#1e7b4b",
+      "second": "#2e7d6b",
+      "third": "#8a6a2e",
+      "line": "#dbdbd7",
+      "run-0": "#3559a0",
+      "run-1": "#b95a1f",
+      "run-2": "#119a81",
+      "run-3": "#7c5800",
+      "run-4": "#bd658e",
+      "run-5": "#27612b",
+      "run-6": "#7d5fbb",
+      "run-7": "#953635",
+      "missed-ink": "#b87300",
+      "wrong-ink": "#b8336f"
+    }
+  },
+  "dark": {
+    "title": "Charcoal",
+    "colours": {
+      "glass": "#0d0d0c",
+      "paper": "#262624",
+      "label": "#323230",
+      "raised": "#323230",
+      "panel": "#232322",
+      "ink": "#d3d3d1",
+      "strong": "#f2f2f1",
+      "quiet": "#a7a8ab",
+      "accent": "#9eb6e1",
+      "live": "#fa89a6",
+      "warn": "#dc9f5f",
+      "failed": "#fd8c7d",
+      "pos": "#68be89",
+      "second": "#5da996",
+      "third": "#b8965b",
+      "line": "#535350",
+      "run-0": "#6d96ec",
+      "run-1": "#e77510",
+      "run-2": "#11b09e",
+      "run-3": "#c88a02",
+      "run-4": "#e068b1",
+      "run-5": "#67ac62",
+      "run-6": "#9686e2",
+      "run-7": "#d77b72",
+      "missed-ink": "#c98416",
+      "wrong-ink": "#e0608f"
+    }
+  },
+  "marks": {
+    "dot": "#ffc229"
+  },
+  "picture": {
+    "picture-ground": "#0c0d0f",
+    "missed": "#ffb21a",
+    "wrong": "#ff6fae",
+    "found": "#eef4ff"
+  },
+  "sizes": {
+    "t-small": "12.5px",
+    "t-body": "14px",
+    "t-lead": "16px",
+    "t-title": "18px",
+    "t-head": "26px",
+    "t-hero": "44px"
+  },
+  "spaces": {
+    "s-1": "4px",
+    "s-2": "8px",
+    "s-3": "12px",
+    "s-4": "16px",
+    "s-5": "20px",
+    "s-6": "24px",
+    "s-7": "28px",
+    "s-8": "32px",
+    "gap": "16px",
+    "pad": "20px"
+  },
+  "corners": {
+    "r-control": "8px",
+    "r-card": "14px",
+    "r-pill": "999px"
+  },
+  "times": {
+    "quick": "120ms",
+    "calm": "220ms",
+    "draw": "420ms"
+  },
+  "curve": "cubic-bezier(.2, .8, .2, 1)",
+  "shadows": {
+    "light": {
+      "lift": "0 1px 2px rgb(0 0 0 / 5%)",
+      "float": "0 12px 34px rgb(0 0 0 / 18%), 0 2px 6px rgb(0 0 0 / 10%)"
+    },
+    "dark": {
+      "lift": "none",
+      "float": "0 14px 40px rgb(0 0 0 / 55%)"
+    }
+  },
+  "letters": {
+    "sans": "\"Fira Sans\", \"Segoe UI\", system-ui, sans-serif",
+    "code": "\"Fira Code\", Consolas, monospace"
+  },
+  "files": {
+    "fonts/fira-code-latin-400-normal.woff2": "6dc9da171ccea71d525379ee1cbf51d143e31acac330a251bb71b3d6060e687c",
+    "fonts/fira-code-latin-500-normal.woff2": "9e4da5ad2c147be02544df5a732d22830a82b1e9800dc06267ba656f5c40f7e9",
+    "fonts/fira-code-license.txt": "126cd7bf732b86f42885f1fbf682e6aeea456672c7fdb99f2d557ec44e468a28",
+    "fonts/fira-sans-latin-400-normal.woff2": "3e38d8c01fe97529fbf0a086bf958d724b723ca7fc8be77b4ba5745f6259b6ca",
+    "fonts/fira-sans-latin-500-normal.woff2": "88d3e420adee3fa99ae50c15b123e3c9a07ce0ec0c03a01bd6bdd5232822da28",
+    "fonts/fira-sans-latin-600-normal.woff2": "55e09735e30d8492afac5d59ac433c6b367bb7dd00c46e157cfe95c9fb29e833",
+    "fonts/fira-sans-license.txt": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+    "letters.css": "147810621c0b89966d4259ee684b32782993b0550c02fd774d5751f7b5ec9d05",
+    "look.css": "8b555ff4ddf1a98f092aaea151bd3f3c1f46f27c400d6fec5f717cc4d1a44654",
+    "look.js": "f142062f78bbb0d9ad46412f5329cd61b60e32ea1fc36b359c9d3049c18ab5c1",
+    "shared_look.py": "c218d6db750a819ed33e5ceb874651e32f29240595106c25e8cb70d199ae7388"
+  }
+}

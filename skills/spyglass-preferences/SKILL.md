@@ -27,9 +27,9 @@ brief either way: read the signals, ask 1-2 questions one at a time, write the n
 
 ## Preconditions
 
-The `spyglass` MCP tools (get_preferences, get_overrides, get_feedback, ...) being available IS the health check.
-If they are not listed, tell the user to open Spyglass in Obsidian and approve the `spyglass` MCP
-server. Do not guess at data.
+The `spyglass` MCP tools (get_preferences, get_overrides, get_feedback, ...) start Spyglass by
+themselves when it is not running. If they are not listed, the Spyglass plugin is not installed or did
+not start: tell the user so. Do not guess at data.
 
 ## Workflow ("train my spyglass preferences")
 

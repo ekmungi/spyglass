@@ -1,4 +1,4 @@
-"""The Settings page's actions: read the settings, change one checked field group, read the optional parts.
+"""The Settings page's actions: read the settings, change one checked field group.
 
 `settings_set` accepts only the fields the page saves today (the model of `PATCH /api/settings`),
 grouped as the page groups them. It never accepts a secret, and it leaves out what is done by hand:
@@ -17,7 +17,6 @@ from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from spyglass_service import capabilities
 from spyglass_service.api_settings import SettingsPatch
 from spyglass_service.config import save_overlay
 from spyglass_service.radar.actions.log import looks_secret, set_input_filter, short
@@ -111,10 +110,6 @@ class _Input(BaseModel):
     """Base of every input: unknown fields are an error."""
 
     model_config = ConfigDict(extra="forbid")
-
-
-class NoInput(_Input):
-    """An action that takes nothing."""
 
 
 class ReadInput(_Input):
@@ -307,11 +302,6 @@ def _kept_inputs(args: dict) -> dict:
 set_input_filter("settings_set", _kept_inputs)
 
 
-def _plugin_state(ctx: ActionContext, args: NoInput) -> dict:
-    """Which optional parts are installed (PDF reading, the local AI model) and how to add the rest."""
-    return capabilities.report()
-
-
 register(Action("settings_read", PAGE, "Read the settings the assistant may change, by group.",
                 ReadInput, False, _read))
 register(Action("settings_set", PAGE,
@@ -319,6 +309,3 @@ register(Action("settings_set", PAGE,
                 "key, address, command, path or engine; a privacy protection can only be switched on; a "
                 "model must be one the engine in use offers.",
                 SetInput, True, _set))
-register(Action("settings_plugin_state", PAGE,
-                "Read which optional parts are installed and how to add the missing ones.",
-                NoInput, False, _plugin_state))

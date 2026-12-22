@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "spyglass": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--python",
+        ">=3.12",
+        "src/spyglass_service/launch/command.py",
+        "tools"
+      ],
+      "cwd": "./",
+      "startup_timeout_sec": 120,
+      "tool_timeout_sec": 300
+    }
+  }
+}
