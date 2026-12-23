@@ -153,7 +153,8 @@ class StagesMixin:
         elif stage["ok"]:
             self._set_last_brief(day, "ok")
         else:
-            self._set_last_brief(day, "error", f"{stage['detail']} The next check will try again.")
+            self._set_last_brief(day, "error", f"{stage['detail']} Spyglass tries again by itself at the "
+                                               f"next check after the brief time.")
 
     def _set_last_check(self, now: datetime, result: str) -> None:
         """Remember the latest catch-up check."""

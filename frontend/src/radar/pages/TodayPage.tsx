@@ -1,8 +1,9 @@
 // Today: the finite daily brief. Date, meta, opening, then the sections in a fixed order, each with a
 // slider over its stories, then "You are caught up" and, when some items were not judged yet, a line
 // saying so. j/k move, Enter opens, s saves. A new, empty Spyglass shows the set-up page instead, then
-// "Collecting and judging" until the first brief exists.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+// "Collecting and judging" until the first brief exists. When only an older brief exists, a notice under
+// the date says that today's is missing and offers to make it.
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getBrief, getToday } from '../api/client'
 import { ApiError, errorMessage } from '../api/errors'
 import type { BriefDoc, Story } from '../api/types'
@@ -19,6 +20,7 @@ import { BriefSection } from '../today/BriefSection'
 import { BriefSkeleton, CaughtUp, EmptyBrief } from '../today/BriefStates'
 import { CollectingNotice } from '../today/CollectingNotice'
 import { Masthead } from '../today/Masthead'
+import { MissingBrief } from '../today/MissingBrief'
 import { orderedSections, sectionStories } from '../today/sections'
 import { getSetup } from '../today/setupApi'
 import { SetupPage } from '../today/SetupPage'
@@ -42,10 +44,12 @@ interface BriefBodyProps {
   /** One line on background filing, or null. */
   filingLine: string | null
   askRef: (element: HTMLElement | null) => void
+  /** The notice that today's brief is missing, or null. */
+  notice: ReactNode
 }
 
 /** The brief body: sections, the end marker and the line about unjudged items; owns keyboard navigation. */
-function BriefBody({ brief, days, latestDay, active, unopenedDays, filingLine, askRef }: BriefBodyProps) {
+function BriefBody({ brief, days, latestDay, active, unopenedDays, filingLine, askRef, notice }: BriefBodyProps) {
   const sections = useMemo(() => orderedSections(brief), [brief])
   // Every story of the page in page order: section by section, picked before unpicked. j and k walk
   // this list (a section turns its slider to the selected story), and the reader's previous and next
@@ -72,7 +76,7 @@ function BriefBody({ brief, days, latestDay, active, unopenedDays, filingLine, a
 
   return (
     <article className="r-brief" ref={setContainer}>
-      <Masthead brief={brief} days={days} latestDay={latestDay} onAsk={() => askAboutBrief(brief.day)} askRef={askRef} unopenedDays={unopenedDays} filingLine={filingLine} />
+      <Masthead brief={brief} days={days} latestDay={latestDay} onAsk={() => askAboutBrief(brief.day)} askRef={askRef} unopenedDays={unopenedDays} filingLine={filingLine} notice={notice} />
       {sections.map((section, index) => (
         <BriefSection key={section.key} section={section} start={starts[index]} selected={selected} onSelect={setSelected} />
       ))}
@@ -105,6 +109,24 @@ export function TodayPage({ day, active = true }: { day?: string; active?: boole
     }))
   }
 
+  // Only an explicit "no" from the service counts, and never beside a brief that was just composed here.
+  const status = today.data?.status
+  const missing = viewingLatest && status?.has_today === false && brief?.day !== status.today
+  const onRequested = () => {
+    today.setData((current) => current && { ...current, status: { ...current.status, brief_coming: true, brief_problem: null } })
+    today.reload() // drops an answer from before the request that is still on its way
+  }
+  const notice = missing ? (
+    <MissingBrief
+      coming={status.brief_coming === true}
+      problem={status.brief_problem ?? null}
+      active={active}
+      onPoll={today.reload}
+      onRequested={onRequested}
+      onComposed={onComposed}
+    />
+  ) : null
+
   // Set-up decides what an empty Today says. It is null while unknown, and also when this copy of the
   // service does not offer set-up, which leaves Today as it was.
   const setup = useResource('setup', getSetup, { active, revalidateOnFocus: true })
@@ -120,7 +142,7 @@ export function TodayPage({ day, active = true }: { day?: string; active?: boole
   let body
   // Keyed by day, so another day's brief starts with no story selected and every section on its
   // first page, even when it was cached and draws at once.
-  if (brief) body = <BriefBody key={brief.day} brief={brief} days={days} latestDay={latestDay} active={active} unopenedDays={unopenedDays} filingLine={filingLine} askRef={ask.watchButton} />
+  if (brief) body = <BriefBody key={brief.day} brief={brief} days={days} latestDay={latestDay} active={active} unopenedDays={unopenedDays} filingLine={filingLine} askRef={ask.watchButton} notice={notice} />
   else if (justFinished) body = <CollectingNotice active={active} onPoll={today.reload} onComposed={onComposed} />
   else if (loading || (viewingLatest && setup.loading)) body = <BriefSkeleton />
   else if (unfinished && setupState) body = <SetupPage state={setupState} />

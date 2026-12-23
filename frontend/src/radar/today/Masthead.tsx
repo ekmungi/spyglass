@@ -7,7 +7,7 @@ import { briefMeta } from './briefMeta'
 import { FilingLine } from './FilingLine'
 import { UnopenedLine } from './UnopenedLine'
 import { Button, IconAsk, IconExpand, Menu } from '../ui'
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 export interface MastheadProps {
   brief: BriefDoc
@@ -20,10 +20,12 @@ export interface MastheadProps {
   unopenedDays?: string[]
   /** One line on background filing ("Filed yesterday: 9 items. 2 questions are open."), or null. */
   filingLine?: string | null
+  /** Shown right under the date line: the notice that today's brief is missing. */
+  notice?: ReactNode
 }
 
 /** The top of Today. */
-export function Masthead({ brief, days, latestDay, onAsk, askRef, unopenedDays = [], filingLine = null }: MastheadProps) {
+export function Masthead({ brief, days, latestDay, onAsk, askRef, unopenedDays = [], filingLine = null, notice }: MastheadProps) {
   const isLatest = latestDay === null || brief.day === latestDay
   const dayItems = days.map((day) => ({
     id: day,
@@ -53,6 +55,7 @@ export function Masthead({ brief, days, latestDay, onAsk, askRef, unopenedDays =
           </Button>
         </div>
       </div>
+      {notice}
       <UnopenedLine days={unopenedDays} />
       <FilingLine text={filingLine} />
       {!isLatest && (

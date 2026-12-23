@@ -511,6 +511,28 @@
 }
 
 /* The quiet line about briefs that were never opened. */
+/* Today's brief is missing: a raised strip, so an older brief is not taken for today's. */
+.r-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+}
+.r-missing__text {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+.r-missing__failure {
+  flex-basis: 100%;
+  margin: 0;
+}
 .r-masthead__unopened {
   margin: var(--space-2) 0 0;
   font-size: var(--text-sm);

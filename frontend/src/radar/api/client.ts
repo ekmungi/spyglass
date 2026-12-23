@@ -197,6 +197,8 @@ export const getBrief = async (day: string, signal?: AbortSignal) =>
   unwrapBrief(await request<unknown>('GET', `/briefs/${encodeURIComponent(day)}`, undefined, signal))
 export const generateBrief = async (day: string | null = null) =>
   unwrapBrief(await request<unknown>('POST', '/briefs/generate', { day }))
+/** Ask for today's brief after a collection; it is not `brief_coming` when it exists already. */
+export const requestBrief = () => request<{ started: boolean; brief_coming: boolean }>('POST', '/briefs/request', {})
 
 /* ---------- assistant ---------- */
 

@@ -242,6 +242,8 @@ async function route(method: string, path: string, params: URLSearchParams, body
     if (!current.briefExists && day === today) return notFound()
     return json(buildBrief(current.items, day, day !== today))
   }
+  // The sample brief of today always exists, so there is nothing to ask for.
+  if (method === 'POST' && path === '/briefs/request') return json({ started: false, brief_coming: false })
   if (method === 'POST' && path === '/briefs/generate') {
     await delay(2200, signal)
     current.briefExists = true

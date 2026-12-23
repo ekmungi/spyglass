@@ -263,6 +263,10 @@ export interface RadarStatus {
 export interface TodayStatus {
   today?: string
   has_today?: boolean
+  /** True while today's brief is missing but asked for or being made. */
+  brief_coming?: boolean
+  /** Why the last try to write today's brief failed, while it is missing. */
+  brief_problem?: string | null
   latest_day?: string | null
   generated_at?: string | null
 }

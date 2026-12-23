@@ -1,4 +1,4 @@
-"""Brief endpoints: the latest brief, one day's brief, and "compose now"."""
+"""Brief endpoints: the latest brief, one day's brief, asking for today's, and "compose now"."""
 
 import logging
 from datetime import date, timedelta
@@ -12,6 +12,7 @@ from spyglass_service.radar.brief.compose import compose_brief, local_today
 from spyglass_service.radar.brief.document import refresh_states
 from spyglass_service.radar.filing_summary import filing_summary
 from spyglass_service.radar.models import RadarBrief, loads, utcnow
+from spyglass_service.radar.scheduler_support import brief_exists
 from spyglass_service.radar.setup_state import require_ready
 
 logger = logging.getLogger(__name__)
@@ -48,9 +49,16 @@ def get_today(request: Request) -> dict:
     """The latest brief, the days that have one (newest first) and whether today's exists.
 
     `unopened_days` lists the briefs of the last week, today's excluded, that were never opened.
+    While today's brief is missing, `brief_coming` says whether it is on its way and `brief_problem`
+    why the last try failed.
     """
     engine, settings = request.app.state.engine, request.app.state.settings
-    today = local_today(settings).isoformat()
+    scheduler = getattr(request.app.state, "radar_scheduler", None)
+    today_date = local_today(settings)
+    today = today_date.isoformat()
+    # Read before the briefs: a brief that is stored in between then shows as there, and never as
+    # neither there nor on its way.
+    coming = scheduler is not None and scheduler.brief_coming()
     with Session(engine) as session:
         # A brief stored for a later day (older versions allowed it) must never become "today".
         rows = session.exec(
@@ -64,13 +72,17 @@ def get_today(request: Request) -> dict:
                 session.add(latest)
                 session.commit()
             brief = _doc(latest, session)
+        has_today = any(r.day == today for r in rows)
+        missing = scheduler is not None and not has_today
         return {
             "brief": brief,
             "days": [r.day for r in rows],
             "unopened_days": _unopened_days(rows, today),
             "status": {
                 "today": today,
-                "has_today": any(r.day == today for r in rows),
+                "has_today": has_today,
+                "brief_coming": missing and coming,
+                "brief_problem": scheduler.brief_problem(today_date) if missing and not coming else None,
                 "latest_day": latest.day if latest else None,
                 "generated_at": brief["generated_at"] if brief else None,
             },
@@ -95,6 +107,23 @@ def get_brief(day: str, request: Request) -> dict:
             session.add(row)
             session.commit()
         return _doc(row, session)
+
+
+@router.post("/briefs/request")
+def request_brief(request: Request) -> dict:
+    """Ask for today's brief: collect and judge first, then write it. Returns at once.
+
+    When a collection is already running, the brief is written at its end. A brief that exists is
+    left as it is. Answers 409 naming the missing steps until Spyglass is set up.
+    """
+    engine, settings = request.app.state.engine, request.app.state.settings
+    scheduler = getattr(request.app.state, "radar_scheduler", None)
+    if scheduler is None:
+        raise HTTPException(status_code=503, detail="the scheduler is not running")
+    require_ready(engine, settings)
+    if brief_exists(engine, local_today(settings)):
+        return {"started": False, "brief_coming": False}
+    return {"started": scheduler.request_brief(), "brief_coming": True}
 
 
 @router.post("/briefs/generate")

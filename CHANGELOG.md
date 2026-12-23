@@ -6,6 +6,16 @@ uses 0.x minor bumps per notable release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A missing brief is no longer silent.** When today's brief has not been written, Today says so above the
+  newest earlier brief and offers **Make today's brief**, which collects, judges and writes it. Before, the
+  page showed the earlier brief as if nothing were missing, and offered **Compose now** only when Spyglass
+  had no brief at all.
+- The button also works while a collection is running: the brief is written when that collection ends, and
+  **Compose now** writes it at once from what has been judged so far.
+- When the last try to write today's brief failed, Today gives the reason.
+
 ## [0.84.0] - 2026-12-23
 
 Spyglass is now a plugin for Claude Code and Codex, and nothing else has to be installed for it.

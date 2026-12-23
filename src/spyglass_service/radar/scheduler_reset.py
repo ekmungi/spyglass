@@ -2,7 +2,8 @@
 
 Kept apart from `scheduler.RadarScheduler` so that file stays readable. `ResetMixin` expects the
 scheduler's attributes `_acquire`, `_cycle_lock`, `_file_lock`, `_kick_pending`, `_state_lock`,
-`_last_cycle`, `_last_brief`, `_last_check` and `_was_ready`.
+`_last_cycle`, `_last_brief`, `_last_check` and `_was_ready`, and the method
+`_forget_wanted_brief`.
 """
 
 from collections.abc import Iterator
@@ -18,8 +19,8 @@ class ResetMixin:
 
         Yields False, holding nothing, when a cycle, an assessment, a backup or another Spyglass
         process holds the lock. While it is held no cycle starts, so nothing writes to the tables a
-        reset is emptying. A request to assess new items that came in meanwhile is dropped, because
-        there is nothing left to assess.
+        reset is emptying. A request to assess new items or to write a brief that came in meanwhile
+        is dropped, because there is nothing left to assess.
         """
         if not self._acquire(0):
             yield False
@@ -28,6 +29,7 @@ class ResetMixin:
             yield True
         finally:
             self._kick_pending.clear()
+            self._forget_wanted_brief()
             if self._file_lock is not None:
                 self._file_lock.release()
             self._cycle_lock.release()

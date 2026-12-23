@@ -626,10 +626,14 @@ section 9.
 ## 12. When something goes wrong
 
 **There is no brief this morning.**
-When there is no brief for today, **Today** says so and offers **Compose now**. The usual causes,
-in order of likelihood:
-- The computer was off or asleep at the brief time. Spyglass composes a missed brief shortly after
-  it is running again, so wait a few minutes. To make one at once, press **Compose now**.
+When there is no brief for today, **Today** shows the newest earlier brief, says that today's has not
+been written yet, and offers **Make today's brief**. The button collects and judges new stories first
+and then writes the brief. When a collection is already running, the brief is written at its end. After
+a long break that can take close to an hour, and **Compose now** then writes the brief at once from
+what has been judged so far. You can leave the page meanwhile. Before the first brief of all, **Today**
+offers only **Compose now**. The usual causes, in order of likelihood:
+- The computer was off or asleep at the brief time. Spyglass looks every 30 minutes whether a brief was
+  missed and makes it, unless a collection is running at that moment.
 - Spyglass was not set up. **Today** then shows "Set up Spyglass" and names the step that is
   missing: an AI engine, a profile or a source.
 - Spyglass was not running. Open it from a session (section 9).

@@ -37,6 +37,7 @@ from spyglass_service import browser_gate
 from spyglass_service.config import Settings
 from spyglass_service.radar.cycle_lock import CycleFileLock, PidAlive, pid_alive
 from spyglass_service.radar.models import utcnow
+from spyglass_service.radar.scheduler_request import BriefRequestMixin
 from spyglass_service.radar.scheduler_reset import ResetMixin
 from spyglass_service.radar.scheduler_stages import Stage, StagesMixin
 from spyglass_service.radar.setup_state import setup_state
@@ -98,7 +99,7 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-class RadarScheduler(StagesMixin, ResetMixin):
+class RadarScheduler(StagesMixin, BriefRequestMixin, ResetMixin):
     """Runs the radar's recurring work in the background.
 
     Args:
@@ -127,6 +128,9 @@ class RadarScheduler(StagesMixin, ResetMixin):
         self._last_brief: dict | None = None
         self._last_check: dict | None = None
         self._brief_day: str | None = None
+        # The days a reader asked a brief for, and the day the running cycle writes one for.
+        self._wanted_days: set[date] = set()
+        self._writing_day: date | None = None
         self._force_watch = False
         # Whether the last set-up check found Spyglass ready; None until the first check.
         self._was_ready: bool | None = None
@@ -159,13 +163,14 @@ class RadarScheduler(StagesMixin, ResetMixin):
         return True
 
     def _release(self) -> None:
-        """Run any assessment requested meanwhile, then release both locks."""
+        """Run any assessment requested meanwhile, release both locks, then serve a waiting brief."""
         try:
             self._drain_kicks()
         finally:
             if self._file_lock is not None:
                 self._file_lock.release()
             self._cycle_lock.release()
+        self._serve_waiting_request()
 
     def _drain_kicks(self) -> None:
         """Embed and assess again when a capture asked for it while the lock was held."""
@@ -186,12 +191,37 @@ class RadarScheduler(StagesMixin, ResetMixin):
         return self._force_watch
 
     def _cycle_body(self, trigger: str, compose: bool, day: date | None) -> dict:
-        """Run a full cycle (lock already held) and record the outcome for `status()`."""
+        """Run a full cycle (lock already held) and record the outcome for `status()`.
+
+        A brief the reader asked for while the cycle ran is written at its end.
+        """
+        with self._state_lock:
+            self._writing_day = (day or self._now().date()) if compose else None
+        try:
+            return self._run_cycle_stages(trigger, compose, day)
+        finally:
+            with self._state_lock:
+                self._writing_day = None
+
+    def _run_cycle_stages(self, trigger: str, compose: bool, day: date | None) -> dict:
+        """The stages of `_cycle_body` and the record of how they went."""
         started = utcnow()
         names = list(FULL_CYCLE) + (["compose"] if compose else [])
         self._brief_day = day.isoformat() if day else None
         try:
             stages = self._run_stages(names)
+            if compose:
+                self._record_brief(day or self._now().date(), stages.get("compose"))
+                with self._state_lock:
+                    self._writing_day = None  # a request from here on asks for another try
+            self._drain_kicks()  # here and not only in `_release`: a request made meanwhile joins in
+            while (wanted := self._take_wanted_day()) is not None:
+                self._brief_day = wanted.isoformat()
+                if "compose" not in names:
+                    names.append("compose")
+                written = self._run_stages(["compose"])
+                stages.update(written)
+                self._record_brief(wanted, written.get("compose"))
         finally:
             self._brief_day, self._force_watch = None, False
         stopped = self._stop_event.is_set() and len(stages) < len(names)
@@ -206,8 +236,6 @@ class RadarScheduler(StagesMixin, ResetMixin):
         reasons = [r["reason"] for r in stages.values() if r.get("reason")]
         if reasons:
             result["reasons"] = reasons
-        if compose:
-            self._record_brief(day or self._now().date(), stages.get("compose"))
         with self._state_lock:
             self._last_cycle = result
         # A cycle cut short by stop() or one where every stage raised collected nothing, so it
@@ -341,20 +369,28 @@ class RadarScheduler(StagesMixin, ResetMixin):
 
         The brief's day is fixed now, at the scheduled time, so a cycle that runs past
         midnight does not label the brief with the next date. When the wait runs out the
-        brief is recorded as skipped; the next catch-up check composes it.
+        brief is recorded as skipped; the next catch-up check composes it. When the cycle it
+        waited for has written this brief, because the reader asked for it, the work is done.
         """
         now = self._now()
         if not self._is_ready("daily brief"):
             self._set_last_brief(now.date(), "skipped", "Spyglass is not set up yet.")
             return
-        result = self.run_cycle("daily-brief", compose=True, wait_seconds=BRIEF_WAIT_SECONDS,
-                                day=now.date())
-        if result["result"] == "busy":
+        before = self._last_brief
+        if not self._acquire(BRIEF_WAIT_SECONDS):
             reason = (f"A collection cycle was still running after {BRIEF_WAIT_SECONDS:g} "
                       f"seconds; the brief will be composed at the next check (every "
                       f"{CATCHUP_MINUTES} minutes).")
             logger.warning("daily brief for %s skipped: %s", now.date(), reason)
             self._set_last_brief(now.date(), "skipped", reason)
+            return
+        try:
+            if self._brief_written_since(before, now.date()):
+                logger.info("daily brief for %s was written by the cycle before it", now.date())
+            else:
+                self._cycle_body("daily-brief", True, now.date())
+        finally:
+            self._release()
 
     def catchup(self) -> bool:
         """Compose today's brief (cycle first) when it is missing and its time has passed.
@@ -368,6 +404,9 @@ class RadarScheduler(StagesMixin, ResetMixin):
         exists = brief_exists(self._engine, now.date())
         if not self._is_ready("catch-up check"):
             self._set_last_check(now, "not set up")
+            return False
+        if self._serve_waiting_request():
+            self._set_last_check(now, "a brief that was asked for is being made")
             return False
         if not needs_catchup(now, parse_brief_time(self._settings.radar_brief_time), exists):
             self._set_last_check(now, "brief exists" if exists else "before brief time")
