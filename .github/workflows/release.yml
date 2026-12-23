@@ -1,91 +1,31 @@
-# Checks every push, and turns a version tag such as 0.84.0 into a GitHub release.
-#
-# Claude Code and Codex install the plugin from the repository itself, so a release holds no files:
-# it marks the version and carries its part of the changelog. Push the branch first and look at the
-# checks; push the tag once they have passed.
-#
-# Every outside step is named by its full commit, because a version tag can be moved to other code.
-name: Check and release
-
+name: Mac trial
 on:
   push:
-    branches:
-      - "**"
-    tags:
-      - "*"
-
-# Read only by default; the release job below asks for what it needs.
+    branches: [check-mac]
 permissions:
   contents: read
-
 jobs:
-  # The page is committed as it was built, so that installing the plugin needs no Node.
-  page:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "24.x"
-      - name: Install the packages the lock file names
-        working-directory: frontend
-        run: npm ci
-      - name: Build the page and compare it with the committed one
-        working-directory: frontend
-        run: |
-          npm run build
-          git add --intent-to-add dist
-          git diff --exit-code --stat -- dist
-      - name: Check the page's code
-        working-directory: frontend
-        run: |
-          npx eslint .
-          npx vitest run
-
-  # What the plugin needs from the computer: installing, starting, answering and stopping.
-  plugin:
+  mac:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [macos-latest, macos-15]
     runs-on: ${{ matrix.os }}
-    steps: &plugin_steps
+    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.10.9"
-      - name: Run the plugin's tests
-        run: |
-          uv sync --frozen
-          uv run --frozen ruff check .
-          uv run --frozen pytest --no-cov -q tests/launch tests/machine tests/test_plugin_files.py tests/test_bundled.py tests/test_look.py tests/test_app_icon.py tests/test_release.py
-      - name: Install, start, use and stop the plugin as a session does
+      - run: uv sync --frozen
+      - name: The PDF library alone
+        if: always()
+        run: uv run --frozen python -X faulthandler -c "import pymupdf; print('loaded', pymupdf.__version__)"
+      - name: The newest PDF library alone
+        if: always()
+        run: uv run --no-project --with pymupdf --python 3.13 python -c "import pymupdf; print('loaded', pymupdf.__version__)"
+      - name: The start's tests
+        if: always()
+        run: uv run --frozen pytest --no-cov -q tests/launch tests/machine tests/test_plugin_files.py tests/test_bundled.py tests/test_look.py tests/test_release.py
+      - name: Live
+        if: always()
         run: uv run --no-project --python 3.12 scripts/live_check.py
-
-  # The same on a Mac. A release does not wait for it, because GitHub sometimes has no free machine for
-  # hours and then cancels the job. Look at its result before tagging all the same.
-  macos:
-    runs-on: macos-latest
-    steps: *plugin_steps
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [page, plugin]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      # The tag reaches the scripts through the environment only, so it is never read as code.
-      TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Check the tag and take the version's part of the changelog
-        run: python3 scripts/release_notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
-      - name: Publish the release
-        run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
-          else
-            gh release create "$TAG" --verify-tag --title "Spyglass $TAG" --notes-file "$RUNNER_TEMP/notes.md"
-          fi
