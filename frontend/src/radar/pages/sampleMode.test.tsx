@@ -125,8 +125,9 @@ describe('Following page in sample mode', () => {
       expect(screen.getByText('Hacker News')).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Not yet assigned' })).toBeInTheDocument()
       expect(screen.getByText('Open Weights Weekly')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Sent by you' })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Names and searches (the earlier way)' })).toBeInTheDocument()
+      // This box loads with a request of its own, which may be answered after the others.
+      expect(await screen.findByRole('heading', { name: 'Sent by you' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Names and searches (the earlier way)' })).toBeInTheDocument()
       expect(document.body.textContent).not.toMatch(/FDA decisions|FDA device/)
       fireEvent.click(screen.getByRole('button', { name: 'Collect now' }))
       expect(await screen.findByText(/Collecting now/, {}, { timeout: 4000 })).toBeInTheDocument()
