@@ -6,6 +6,10 @@ uses 0.x minor bumps per notable release.
 
 ## [Unreleased]
 
+## [0.84.1] - 2026-12-23
+
+Today tells you when its brief is missing, and one button makes it.
+
 ### Fixed
 
 - **A missing brief is no longer silent.** When today's brief has not been written, Today says so above the
