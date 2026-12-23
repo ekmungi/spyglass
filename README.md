@@ -153,7 +153,7 @@ flowchart LR
 |------|-------------------|
 | Claude Code or Codex | The terminal programs, the Claude desktop app's Code tab and the editor extensions can all use the plugin. |
 | [uv](https://docs.astral.sh/uv/) | Starts the plugin and installs Python and the packages into Spyglass's own folder. It is the only thing you install yourself. |
-| Operating system | Windows 10 or 11. On macOS and Linux every change is checked by an automatic test that installs, starts, uses and stops Spyglass, but nobody uses it there daily. |
+| Operating system | Windows 10 or 11. For Linux and Macs with an Apple chip there is only an automatic test that installs, starts, uses and stops Spyglass; nobody uses it there daily. Intel Macs are not supported, because a package that Spyglass needs has no version for them. |
 
 Spyglass needs an AI engine for judging, the brief and the assistants. Until one is set up, nothing
 is collected or judged. See [Choosing an AI engine](#choosing-an-ai-engine).
@@ -587,10 +587,11 @@ setting anything up.
 - This version starts empty and adds the page assistants, the set-up page and the Plugins and tools
   tab. The page assistants and the tool-server actions are new and have had only a first set of
   evaluations. The [changelog](CHANGELOG.md) lists every change.
-- Spyglass is used daily on Windows 11 only. On macOS and Linux only the installation, the start, the
-  tools and the stop are checked, by the automatic test.
-- The plugin has been used in Claude Code. For Codex its files follow the published format and its start
-  command is tested, but it has not been tried in a live Codex session.
+- Spyglass is used daily on Windows 11 only. On Linux only the installation, the start, the tools and the
+  stop are checked, by the automatic test. The same test for Macs has not run for 0.84.0 yet, because
+  GitHub had no free machine.
+- The plugin has been used in Claude Code. Codex installs it and lists its tool server, and its start
+  command is tested, but it has not been used in a signed-in Codex session.
 - Browser extension setup covers Chromium browsers only; Firefox is not supported yet.
 - Some parts are tested only against simulated services: the live Slack connection, Slack file
   capture and the Codex command.

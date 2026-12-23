@@ -47,9 +47,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &plugin_steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -61,6 +61,12 @@ jobs:
           uv run --frozen pytest --no-cov -q tests/launch tests/machine tests/test_plugin_files.py tests/test_bundled.py tests/test_look.py tests/test_app_icon.py tests/test_release.py
       - name: Install, start, use and stop the plugin as a session does
         run: uv run --no-project --python 3.12 scripts/live_check.py
+
+  # The same on a Mac. A release does not wait for it, because GitHub sometimes has no free machine for
+  # hours and then cancels the job. Look at its result before tagging all the same.
+  macos:
+    runs-on: macos-latest
+    steps: *plugin_steps
 
   release:
     if: startsWith(github.ref, 'refs/tags/')

@@ -24,7 +24,7 @@ Spyglass is now a plugin for Claude Code and Codex, and nothing else has to be i
   shared with the other apps on the computer that have the same look.
 - **A new icon**, a peacock feather, for the page, the browser extension and the plugin.
 - Checks on GitHub for every change: the page is built again and compared with the committed one, and the
-  plugin is installed, started, used and stopped on Windows, macOS and Linux.
+  plugin is installed, started, used and stopped on Windows and Linux, and on a Mac when GitHub has one free.
 
 ### Changed
 
