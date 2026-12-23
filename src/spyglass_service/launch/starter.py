@@ -24,8 +24,8 @@ from spyglass_service.launch.health import (
 )
 from spyglass_service.launch.hold import FileHold, take_hold
 from spyglass_service.launch.independent import start_independent
-from spyglass_service.launch.program import UV_MISSING, Program, find_uv, install
-from spyglass_service.launch.settings_file import ConfigError, home, load_settings
+from spyglass_service.launch.program import UV_MISSING, Program, find_uv, install, version_numbers
+from spyglass_service.launch.settings_file import ConfigError, LaunchSettings, home, load_settings
 
 # The plugin's own folder: this file is <plugin>/src/spyglass_service/launch/starter.py.
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
@@ -40,6 +40,9 @@ ANSWER_WAIT_S = 6.0
 # Where the service leaves word when it could not start, in Spyglass's home folder.
 FAILURE_NAME = "last-start.json"
 SETUP_LOCK = "setup.lock"
+# The file whose first byte is locked while a Spyglass runs the data folder. Spyglass 0.83.1 and
+# older lock the same file, so an older Spyglass and this one never open the same data together.
+INSTANCE_FILE = "desktop.instance"
 
 # How long the installation waits for the lock. A session that only looks whether one is running
 # takes the lock for a moment, which must not be mistaken for another installation.
@@ -64,15 +67,6 @@ class Outcome:
         return self.state == RUNNING
 
 
-def _numbers(version: str) -> tuple[int, ...]:
-    """'0.84.0' as (0, 84, 0); an empty tuple, which is older than anything, when it is not
-    a plain version."""
-    try:
-        return tuple(int(part) for part in version.split("."))
-    except ValueError:
-        return ()
-
-
 class Starter:
     """Opens and stops the Spyglass of one home folder; each outside step can be replaced."""
 
@@ -94,35 +88,39 @@ class Starter:
 
         An older one keeps running while its successor is installed, and is stopped in the
         orderly way just before the new one starts. One started from the source code is used as
-        it is and never replaced.
+        it is and never replaced. A session from before an update, whose own version is gone,
+        starts the newer one that is installed: the data may already be of that version.
         """
         try:
-            port = load_settings(self.home / "config.json").port
+            settings = self._settings()
         except ConfigError as exc:
-            return Outcome(FAILED, f"Spyglass cannot use its settings. {exc}")
+            return _unusable(exc)
+        port = settings.port
         found = self._ask(port)
         if found == NOT_SPYGLASS:
             return _port_in_use(port)
         if isinstance(found, Health) and not self._outdated(found):
             return self._running(port, found)
-        if not self.program.is_ready():
+        program = self.program.newest()
+        if not program.is_ready():
             return self._install_in_background(port, found)
         if isinstance(found, Health) and not self._stop_and_wait(port):
             return Outcome(FAILED, f"Spyglass {found.version} did not stop, so {self.version} "
                                    "could not take its place. Quit it, then open Spyglass again.")
-        return self._start_service(port, wait_s)
+        return self._start_service(program, settings, wait_s)
 
     def stop(self) -> Outcome:
         """Stop the running Spyglass in the orderly way."""
         try:
-            port = load_settings(self.home / "config.json").port
+            settings = self._settings()
         except ConfigError as exc:
-            return Outcome(FAILED, f"Spyglass cannot use its settings. {exc}")
+            return _unusable(exc)
+        port = settings.port
         found = self._ask(port)
         if found == NOT_SPYGLASS:
             return _port_in_use(port)
         if found is None:
-            return Outcome(STOPPED, "Spyglass is not running.")
+            return _BETWEEN if _is_held(settings) else Outcome(STOPPED, "Spyglass is not running.")
         if self._stop_and_wait(port):
             return Outcome(STOPPED, "Spyglass has stopped. It collects nothing until it is opened again.")
         return Outcome(FAILED, "Spyglass was asked to stop but still answers. Try again in a minute.")
@@ -130,14 +128,16 @@ class Starter:
     def status(self) -> Outcome:
         """How Spyglass stands, without starting anything."""
         try:
-            port = load_settings(self.home / "config.json").port
+            settings = self._settings()
         except ConfigError as exc:
-            return Outcome(FAILED, f"Spyglass cannot use its settings. {exc}")
-        found = self._ask(port)
+            return _unusable(exc)
+        found = self._ask(settings.port)
         if isinstance(found, Health):
-            return self._running(port, found)
+            return self._running(settings.port, found)
         if found == NOT_SPYGLASS:
-            return _port_in_use(port)
+            return _port_in_use(settings.port)
+        if _is_held(settings):
+            return _BETWEEN
         noted = self.program.read_state()
         if noted is not None and noted.version == self.version and not self.program.is_ready():
             if noted.state == "running" and self._setup_is_running():
@@ -170,6 +170,10 @@ class Starter:
             held[0].release()
         return self.ensure_running()
 
+    def _settings(self) -> LaunchSettings:
+        """The settings of this home folder; ConfigError when they cannot be used."""
+        return load_settings(self.home / "config.json")
+
     def _ask(self, port: int) -> HealthResult:
         """Who answers on the port, with a little patience for one that is slow to answer."""
         answers: list[HealthResult] = []
@@ -183,7 +187,8 @@ class Starter:
 
     def _outdated(self, found: Health) -> bool:
         """Whether the running Spyglass must give way to this version."""
-        return found.started_by != "developer" and _numbers(found.version) < _numbers(self.version)
+        return (found.started_by != "developer"
+                and version_numbers(found.version) < version_numbers(self.version))
 
     def _running(self, port: int, found: Health) -> Outcome:
         """The outcome for a Spyglass that answers."""
@@ -220,17 +225,18 @@ class Starter:
         hold.release()
         return False
 
-    def _start_service(self, port: int, wait_s: float) -> Outcome:
-        """Start the service from the program folder and wait for its page."""
+    def _start_service(self, program: Program, settings: LaunchSettings, wait_s: float) -> Outcome:
+        """Start the service of the installed `program` and wait for its page."""
+        port = settings.port
         self._failure_file().unlink(missing_ok=True)
         independent = self._start(
-            [str(self.program.python()), "-m", "spyglass_service.machine.serve",
+            [str(program.python()), "-m", "spyglass_service.machine.serve",
              "--home", str(self.home)], self.home)
         wait_until(lambda: isinstance(self._probe(port), Health) or self._read_failure() != "",
                    wait_s)
         found = self._probe(port)
         if isinstance(found, Health):
-            self.program.remove_others()
+            program.remove_older()
             outcome = self._running(port, found)
             if independent:
                 return outcome
@@ -239,6 +245,11 @@ class Starter:
         failure = self._read_failure()
         if failure:
             return Outcome(FAILED, failure)
+        if not _is_held(settings) and not program.works():
+            # Not installed again at once: if the new one failed the same way, it would never end.
+            program.forget()
+            return Outcome(FAILED, "The installed Spyglass is damaged and cannot start. Open "
+                                   "Spyglass again, and it is installed anew.")
         return Outcome(STARTING, "Spyglass is still starting. Ask for its status in a moment.")
 
     def _stop_and_wait(self, port: int) -> bool:
@@ -261,6 +272,30 @@ class Starter:
             return str(data["message"])
         except (OSError, ValueError, KeyError, TypeError):
             return ""
+
+
+# A Spyglass that has its data open but does not answer.
+_BETWEEN = Outcome(STARTING, "Spyglass is just starting or stopping. Ask for its status in a moment.")
+
+
+def _is_held(settings: LaunchSettings) -> bool:
+    """Whether a Spyglass has the data folder open. Looking creates nothing."""
+    lock = settings.data_dir / INSTANCE_FILE
+    try:
+        if not lock.is_file():
+            return False
+        hold = take_hold(lock)
+    except OSError:
+        return False  # a folder that cannot be used; the start reports it
+    if hold is None:
+        return True
+    hold.release()
+    return False
+
+
+def _unusable(problem: ConfigError) -> Outcome:
+    """The outcome when the settings file cannot be used."""
+    return Outcome(FAILED, f"Spyglass cannot use its settings. {problem}")
 
 
 def _port_in_use(port: int) -> Outcome:

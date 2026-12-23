@@ -31,12 +31,16 @@ def main(argv: list[str] | None = None) -> int:
 
     from spyglass_service.launch import helper, starter
     from spyglass_service.launch.independent import open_page
-    from spyglass_service.launch.settings_file import home
+    from spyglass_service.launch.settings_file import HOME_VAR, home
 
+    if args.home and Path(args.home) != home():
+        # A process that Windows started has none of the session's variables. Without this one, a
+        # test folder would take over the settings, and so the data, of the reader's own Spyglass.
+        os.environ[HOME_VAR] = args.home
     if args.command == "tools":
         helper.main()
         return 0
-    spyglass = starter.Starter(Path(args.home) if args.home else home())
+    spyglass = starter.Starter(home())
     actions = {"open": spyglass.ensure_running, "status": spyglass.status, "stop": spyglass.stop,
                "setup": spyglass.set_up_and_start}
     outcome = actions[args.command]()

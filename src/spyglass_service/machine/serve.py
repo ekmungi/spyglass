@@ -20,10 +20,10 @@ from typing import Protocol, TextIO
 
 from spyglass_service import __version__
 from spyglass_service.config import Settings, apply_overlay
-from spyglass_service.launch.health import probe_health, wait_until
-from spyglass_service.launch.hold import take_hold
+from spyglass_service.launch.health import Health, probe_health, wait_until
+from spyglass_service.launch.hold import FileHold, take_hold
 from spyglass_service.launch.settings_file import HOME_VAR, ConfigError, LaunchSettings, load_settings
-from spyglass_service.launch.starter import FAILURE_NAME
+from spyglass_service.launch.starter import FAILURE_NAME, INSTANCE_FILE
 from spyglass_service.machine.datadir import FolderVerdict, check_data_dir
 
 logger = logging.getLogger(__name__)
@@ -32,14 +32,14 @@ logger = logging.getLogger(__name__)
 WINDOWS_BROWSER = "msedge"
 # A log over this size is moved aside at a start, so logs never grow without limit.
 LOG_LIMIT_BYTES = 10_000_000
-# The file whose first byte is locked while a Spyglass runs the data folder. Spyglass 0.83.1 and
-# older lock the same file, so an older Spyglass and this one never open the same data together.
-INSTANCE_FILE = "desktop.instance"
 # How long a restart waits for the old service to free its port; an orderly stop takes eight
 # seconds at most.
 PORT_WAIT_S = 30.0
 # After a stop was asked for, how long the process may take before it ends itself.
 STOP_LIMIT_S = 12.0
+# How long a start waits for a stopping Spyglass to leave the data folder. It frees its port first
+# and ends its work after that, within the limit above.
+HOLD_WAIT_S = STOP_LIMIT_S + 3.0
 EXIT_FAILED = 1
 
 
@@ -107,8 +107,8 @@ def run(home: Path, *, wait_for_port: bool = False, server_factory: ServerFactor
     """Run the service of `home` until it is stopped; return the exit code.
 
     Order: settings, data folder, port (a restart waits for the old service to leave it), the
-    lock on the data folder, the check of the folder, logs, service. When another Spyglass
-    already runs this folder, this one ends quietly with 0.
+    lock on the data folder (one that is just stopping gets time to leave it), logs, service.
+    When another Spyglass runs this folder, this one ends quietly with 0.
     """
     os.environ[HOME_VAR] = str(home)
     failure = home / FAILURE_NAME
@@ -124,7 +124,7 @@ def run(home: Path, *, wait_for_port: bool = False, server_factory: ServerFactor
     verdict, message = check_data_dir(config.data_dir, __version__, must_exist=True)
     if verdict is not FolderVerdict.OK:
         return _fail(failure, message)
-    hold = take_hold(config.data_dir / INSTANCE_FILE)
+    hold = _take_data(config)
     if hold is None:
         return 0
     try:
@@ -143,6 +143,19 @@ def run(home: Path, *, wait_for_port: bool = False, server_factory: ServerFactor
     finally:
         hold.release()
     return 0
+
+
+def _take_data(config: LaunchSettings) -> FileHold | None:
+    """Lock the data folder; None when another Spyglass answers or still has it at the limit."""
+    taken: list[FileHold] = []
+
+    def settled() -> bool:
+        hold = take_hold(config.data_dir / INSTANCE_FILE)
+        taken.extend([hold] if hold is not None else [])
+        return bool(taken) or isinstance(probe_health(config.port), Health)
+
+    wait_until(settled, HOLD_WAIT_S)
+    return taken[0] if taken else None
 
 
 def _end_if_stuck(end: Callable[[int], object]) -> None:

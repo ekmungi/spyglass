@@ -85,19 +85,23 @@ def load_settings(path: Path | None = None, former: Path | None = None) -> Launc
         # nothing would be lost, so this counts as a new start.
         beside = older_file.parent / "data"
         if not (beside / "spyglass.db").exists():
-            return LaunchSettings(data_dir=default_data_dir(target), port=older.port,
-                                  first_start=True)
-        older = LaunchSettings(data_dir=beside, vault_path=older.vault_path, port=older.port)
+            older = LaunchSettings(data_dir=default_data_dir(target), port=older.port,
+                                   first_start=True)
+        else:
+            older = LaunchSettings(data_dir=beside, vault_path=older.vault_path, port=older.port)
     save_settings(older, target)
     return older
 
 
 def save_settings(settings: LaunchSettings, path: Path | None = None) -> None:
-    """Write the settings file as UTF-8 JSON, creating its folder."""
+    """Write the settings file as UTF-8 JSON, creating its folder.
+
+    A data folder nobody has chosen yet is written as null, so the first page still asks for it.
+    """
     target = path or config_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     body = {
-        "data_dir": str(settings.data_dir),
+        "data_dir": None if settings.first_start else str(settings.data_dir),
         "vault_path": str(settings.vault_path) if settings.vault_path else None,
         "port": settings.port,
     }

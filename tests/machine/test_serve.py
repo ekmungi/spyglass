@@ -4,11 +4,13 @@ import io
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 
 from spyglass_service.config import Settings
+from spyglass_service.launch.health import Health
 from spyglass_service.launch.hold import take_hold
 from spyglass_service.launch.settings_file import LaunchSettings, save_settings
 from spyglass_service.launch.starter import FAILURE_NAME
@@ -86,7 +88,27 @@ def test_a_first_start_makes_its_default_folder(tmp_path: Path) -> None:
     assert not (tmp_path / "home" / "config.json").exists()  # the reader still chooses the folder
 
 
-def test_a_second_service_on_the_same_data_ends_quietly(home: Path) -> None:
+def test_the_service_waits_for_an_older_one_to_leave_the_data(home: Path) -> None:
+    """A stopping Spyglass frees its port first and its data some seconds later."""
+    hold = take_hold(home / "data" / serve.INSTANCE_FILE)
+    threading.Timer(0.5, hold.release).start()
+    server = Server()
+    assert serve.run(home, server_factory=server) == 0
+    assert server.locked is True
+
+
+def test_a_second_start_does_not_wait_for_one_that_answers(home: Path, monkeypatch) -> None:
+    monkeypatch.setattr(serve, "probe_health", lambda port: Health("0.84.0", "plugin"))
+    monkeypatch.setattr(serve, "HOLD_WAIT_S", 60.0)
+    hold = take_hold(home / "data" / serve.INSTANCE_FILE)
+    try:
+        assert serve.run(home, server_factory=lambda *given: pytest.fail("started twice")) == 0
+    finally:
+        hold.release()
+
+
+def test_a_second_service_on_the_same_data_ends_quietly(home: Path, monkeypatch) -> None:
+    monkeypatch.setattr(serve, "HOLD_WAIT_S", 0.0)
     hold = take_hold(home / "data" / serve.INSTANCE_FILE)
     try:
         assert serve.run(home, server_factory=lambda *given: pytest.fail("started twice")) == 0
@@ -120,10 +142,10 @@ def test_any_other_error_is_reported_and_logged(home: Path) -> None:
 
 def test_a_restart_waits_for_the_old_service_to_leave_the_port(home: Path, monkeypatch) -> None:
     waited = []
-    monkeypatch.setattr(serve, "wait_until", lambda check, seconds: waited.append(seconds) or True)
+    monkeypatch.setattr(serve, "wait_until", lambda check, seconds: waited.append(seconds) or check())
     serve.run(home, wait_for_port=True, server_factory=Server())
     serve.run(home, server_factory=Server())
-    assert waited == [serve.PORT_WAIT_S]
+    assert waited == [serve.PORT_WAIT_S, serve.HOLD_WAIT_S, serve.HOLD_WAIT_S]
 
 
 def test_the_environment_carries_the_choices_to_child_processes(home: Path) -> None:

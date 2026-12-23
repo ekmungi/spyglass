@@ -8,11 +8,13 @@ import pytest
 from spyglass_service.launch import starter as starter_mod
 from spyglass_service.launch.health import NOT_SPYGLASS, Health
 from spyglass_service.launch.hold import take_hold
+from spyglass_service.launch.program import Program
 from spyglass_service.launch.settings_file import LaunchSettings, save_settings
 from spyglass_service.launch.starter import (
     FAILED,
     FAILURE_NAME,
     INSTALLING,
+    INSTANCE_FILE,
     RUNNING,
     SETUP_LOCK,
     STARTING,
@@ -64,6 +66,8 @@ def _short_waits(monkeypatch) -> None:
     """No test waits for something that will not happen."""
     for name in ("ANSWER_WAIT_S", "STOP_WAIT_S", "SETUP_LOCK_WAIT_S"):
         monkeypatch.setattr(starter_mod, name, 0.0)
+    # The pretended Python cannot run, which the start would take for a damaged installation.
+    monkeypatch.setattr(Program, "works", lambda self: True)
 
 
 @pytest.fixture
@@ -230,6 +234,34 @@ def test_a_second_installation_leaves_the_work_to_the_first(starter, monkeypatch
         hold.release()
 
 
-def test_versions_are_compared_as_numbers() -> None:
-    assert starter_mod._numbers("0.9.0") < starter_mod._numbers("0.84.0")
-    assert starter_mod._numbers("odd") == ()
+def test_a_spyglass_that_does_not_answer_yet_is_not_called_stopped(starter, world) -> None:
+    (world.home / "data").mkdir()
+    assert starter.status().state == STOPPED
+    assert not (world.home / "data" / INSTANCE_FILE).exists()  # asking leaves nothing behind
+    hold = take_hold(world.home / "data" / INSTANCE_FILE)
+    try:
+        assert starter.status().state == STARTING
+        assert starter.stop().state == STARTING and world.stopped == 0
+    finally:
+        hold.release()
+    assert starter.status().state == STOPPED
+
+
+def test_an_older_session_starts_the_newer_version_that_is_installed(starter, world) -> None:
+    """The newer one has already changed the data, which this version could no longer open."""
+    newer = Program(world.home, "0.100.0")
+    newer.python().parent.mkdir(parents=True)
+    newer.python().write_text("")
+    (newer.folder / "ready.json").write_text("{}")
+    assert starter.ensure_running(wait_s=0).state == RUNNING
+    assert world.started[0][0] == str(newer.python()) and newer.is_ready()
+
+
+def test_a_damaged_installation_is_made_again_at_the_next_opening(starter, world, monkeypatch) -> None:
+    _installed(starter)
+    monkeypatch.setattr(Program, "works", lambda self: False)
+    dead = Starter(world.home, NOW, probe=world.probe, start=lambda args, folder: True,
+                   uv=lambda: Path("uv"))
+    outcome = dead.ensure_running(wait_s=0)
+    assert outcome.state == FAILED and "damaged" in outcome.message
+    assert starter.ensure_running().state == INSTALLING

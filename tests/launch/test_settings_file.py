@@ -87,7 +87,9 @@ def test_an_older_first_start_without_data_stays_a_first_start(path: Path, forme
     _write(former, '{"data_dir": null, "port": 7790}')
     found = load_settings(path, former)
     assert found == LaunchSettings(data_dir=path.parent / "data", port=7790, first_start=True)
-    assert not path.exists()
+    former.unlink()
+    # The service reads the new file alone, so the port the session waits on must stand there.
+    assert load_settings(path, former) == found
 
 
 def test_older_data_beside_the_older_file_is_kept_in_use(path: Path, former: Path) -> None:

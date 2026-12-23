@@ -1,18 +1,31 @@
 """Installing one version's Python environment with uv; no test runs the real uv."""
 
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
 
 from spyglass_service.launch import program as program_mod
-from spyglass_service.launch.program import Program, SetupState, find_uv, install
+from spyglass_service.launch.program import (
+    Program,
+    SetupState,
+    find_uv,
+    install,
+    version_numbers,
+)
 
 
 @pytest.fixture
 def program(tmp_path: Path) -> Program:
     """Version 0.84.0 in an empty home folder."""
     return Program(tmp_path / "home", "0.84.0")
+
+
+def _package_name() -> str:
+    """The name of Spyglass's own package in pyproject.toml."""
+    file = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    return tomllib.loads(file.read_text(encoding="utf-8"))["project"]["name"]
 
 
 def _uv(program: Program, code: int = 0, output: str = "", makes_python: bool = True):
@@ -39,6 +52,8 @@ def test_a_complete_installation_is_ready(program: Program, tmp_path: Path) -> N
     # Exactly what the lock file names, copied in, with nothing left pointing at the plugin.
     assert {"--frozen", "--no-dev", "--no-editable"} <= set(command)
     assert command[command.index("--project") + 1] == str(tmp_path / "plugin")
+    # Built from the plugin's folder, never taken from an earlier build of the same version.
+    assert command[command.index("--refresh-package") + 1] == _package_name()
     assert options["env"]["UV_PROJECT_ENVIRONMENT"] == str(program.folder)
 
 
@@ -85,12 +100,69 @@ def test_the_state_is_read_back_and_a_damaged_note_is_none(program: Program) -> 
     assert program.read_state() is None
 
 
-def test_only_the_other_versions_are_removed(program: Program) -> None:
+def test_python_is_kept_in_spyglasss_own_folder(program: Program) -> None:
+    """The Claude desktop app shows its programs a private copy of the system's application folder,
+    where uv would put it. The service starts outside the app and would not find it there."""
+    run = _uv(program)
+    install(program, Path("plugin"), Path("uv"), run)
+    env = run.seen[0][1]["env"]
+    assert env["UV_PYTHON_INSTALL_DIR"] == str(program.home / "python")
+    assert env["UV_PYTHON_PREFERENCE"] == "only-managed"
+
+
+def _pretend(home: Path, version: str, ready: bool = True) -> Program:
+    """An installation of `version`; without `ready`, one that is still being made."""
+    made = Program(home, version)
+    made.python().parent.mkdir(parents=True)
+    made.python().write_text("python")
+    if ready:
+        (made.folder / "ready.json").write_text("{}")
+    return made
+
+
+def test_a_newer_version_is_never_removed(program: Program) -> None:
+    """A session from before an update must not delete what the newer one is installing."""
+    _pretend(program.home, "0.84.0")
+    newer = _pretend(program.home, "0.100.0", ready=False)
+    program.remove_older()
+    assert newer.folder.is_dir()
+
+
+def test_the_newest_complete_installation_is_found(program: Program) -> None:
+    assert program.newest() == program
+    _pretend(program.home, "0.83.0")
+    _pretend(program.home, "0.100.0")
+    _pretend(program.home, "0.101.0", ready=False)
+    assert program.newest().version == "0.100.0"
+
+
+def test_a_damaged_installation_is_recognised_and_forgotten(program: Program) -> None:
+    _pretend(program.home, "0.84.0")
+
+    def ends_with(code: int):
+        return lambda command, **options: subprocess.CompletedProcess(command, code)
+
+    def busy(command, **options):
+        raise subprocess.TimeoutExpired(command, options["timeout"])
+
+    assert program.works(ends_with(0)) and program.works(busy)
+    assert not program.works(ends_with(1))
+    assert not program.works()  # the pretended Python is no program at all
+    program.forget()
+    assert not program.is_ready()
+
+
+def test_versions_are_compared_as_numbers() -> None:
+    assert version_numbers("0.9.0") < version_numbers("0.84.0")
+    assert version_numbers("odd") == ()
+
+
+def test_only_the_older_versions_are_removed(program: Program) -> None:
     install(program, Path("plugin"), Path("uv"), _uv(program))
     older = program.root / "0.83.0"
     older.mkdir()
     (older / "ready.json").write_text("{}")
-    program.remove_others()
+    program.remove_older()
     assert program.is_ready() and not older.exists() and program.log.exists()
 
 

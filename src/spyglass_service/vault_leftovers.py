@@ -3,10 +3,12 @@
 Those versions copied their four skills into `<vault>/.claude/skills` and added their tool server
 to `<vault>/.mcp.json`. Both now come with the plugin, so the copies would show every skill twice
 and offer a server that fails whenever Spyglass is closed. Only what is exactly as Spyglass wrote
-it is removed: a skill the reader changed, another server or an entry with other fields stays.
+it is removed: a skill the reader changed, another server or an entry with other fields stays,
+and so does whatever lies behind a link, because it may serve other programs too.
 Nothing here ever raises.
 """
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -38,6 +40,8 @@ def _remove_skill(vault: Path, name: str, digest: str) -> bool:
     """Delete one skill copy when it is the shipped text, and its folder when that is then empty."""
     copy = vault / ".claude" / "skills" / name / "SKILL.md"
     try:
+        if not _is_in_place(vault, copy):
+            return False
         # Git may have given the shipped file Windows line ends; the text is still the same.
         text = copy.read_bytes().replace(b"\r\n", b"\n")
         if hashlib.sha256(text).hexdigest() != digest:
@@ -58,6 +62,8 @@ def _remove_skill(vault: Path, name: str, digest: str) -> bool:
 def _remove_entry(path: Path, port: int) -> bool:
     """Take the entry an older Spyglass wrote out of the vault's `.mcp.json`; keep all the rest."""
     try:
+        if not _is_in_place(path.parent, path):
+            return False
         # utf-8-sig: Notepad and Windows PowerShell 5 save JSON with a byte-order mark.
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
@@ -73,6 +79,12 @@ def _remove_entry(path: Path, port: int) -> bool:
         partial.replace(path)
     except OSError:
         logger.warning("Could not take the old spyglass entry out of %s", path, exc_info=True)
-        partial.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            partial.unlink(missing_ok=True)
         return False
     return True
+
+
+def _is_in_place(vault: Path, path: Path) -> bool:
+    """Whether `path` really lies in the vault, with no link between the two."""
+    return path.resolve() == vault.resolve() / path.relative_to(vault)

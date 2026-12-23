@@ -249,6 +249,27 @@ def test_the_script_needs_nothing_but_python(tmp_path: Path) -> None:
     assert [one["id"] for one in told] == [1, 2] and len(told[1]["result"]["tools"]) > 50
 
 
+def test_another_home_folder_never_takes_over_the_real_settings(monkeypatch, tmp_path: Path) -> None:
+    """Windows starts the background installation without the session's variables, so only `--home`
+    tells it that this is not the usual folder."""
+    older = tmp_path / "Local" / "Spyglass" / "desktop.json"
+    older.parent.mkdir(parents=True)
+    older.write_text(json.dumps({"data_dir": str(tmp_path / "real data"), "port": 7791}), encoding="utf-8")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    command.main(["status", "--home", str(tmp_path / "test home")])
+    assert not (tmp_path / "test home" / "config.json").exists()
+
+
+def test_the_usual_home_folder_does_take_them_over(monkeypatch, tmp_path: Path) -> None:
+    older = tmp_path / "Local" / "Spyglass" / "desktop.json"
+    older.parent.mkdir(parents=True)
+    older.write_text(json.dumps({"data_dir": str(tmp_path / "real data"), "port": 7791}), encoding="utf-8")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "me")
+    command.main(["status", "--home", str(tmp_path / "me" / ".spyglass")])
+    assert "real data" in (tmp_path / "me" / ".spyglass" / "config.json").read_text(encoding="utf-8")
+
+
 def test_the_command_line_does_what_the_tools_do(monkeypatch, capsys, tmp_path: Path) -> None:
     class Fake(Stand):
         def __init__(self, home: Path) -> None:

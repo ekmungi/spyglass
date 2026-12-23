@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from spyglass_service.launch.settings_file import HOME_VAR
+
 
 class Web:
     """The port, what each path answers, and what was asked.
@@ -19,6 +21,13 @@ class Web:
         self.port = port
         self.answers: dict = {}
         self.seen: list[tuple] = []
+
+
+@pytest.fixture(autouse=True)
+def _usual_home(monkeypatch) -> None:
+    """Each test begins without a named home folder, and one that a test names ends with it."""
+    monkeypatch.setenv(HOME_VAR, "to be restored")
+    monkeypatch.delenv(HOME_VAR)
 
 
 @pytest.fixture

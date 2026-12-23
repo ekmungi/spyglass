@@ -140,6 +140,8 @@ def main() -> int:
     parser.add_argument("--home", type=Path, help="where to install (default: a new temporary folder)")
     parser.add_argument("--port", type=int, default=7797)
     args = parser.parse_args()
+    # Output sent to a file has the system's own encoding on Windows, which may lack a letter of the path.
+    sys.stdout.reconfigure(encoding="utf-8")
     home = (args.home or Path(tempfile.mkdtemp(prefix="spyglass-check-"))).resolve()
     print(f"     in {home}", flush=True)
     try:

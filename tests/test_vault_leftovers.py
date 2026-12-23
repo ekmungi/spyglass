@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -109,3 +110,34 @@ def test_only_the_plugins_service_cleans_the_vault(tmp_path: Path, started_by: s
                      started_by=started_by)
     with TestClient(app):
         assert copy.exists() is stays
+
+
+def _link(link: Path, target: Path) -> None:
+    """A link to the folder `target`: a junction on Windows, which needs no special right."""
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+@pytest.mark.parametrize("linked", [".claude", ".claude/skills", ".claude/skills/spyglass"])
+def test_a_linked_folder_is_left_alone(tmp_path: Path, linked: str) -> None:
+    """What lies behind a link may serve other programs too."""
+    copy = _skill(tmp_path / "shared")
+    vault = tmp_path / "vault"
+    _link(vault / linked, tmp_path / "shared" / linked)
+    assert remove_leftovers(vault, 7777) == [] and copy.exists() and (vault / linked).exists()
+
+
+def test_a_half_written_file_that_stays_never_stops_the_start(tmp_path: Path, monkeypatch) -> None:
+    _servers(tmp_path, {"spyglass": OURS})
+
+    def refuse(self, *given, **more):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    monkeypatch.setattr(Path, "unlink", refuse)
+    assert remove_leftovers(tmp_path, 7777) == []

@@ -556,7 +556,9 @@ def create_app(
         if settings.vault_path and started_by == "plugin":
             removed = remove_leftovers(settings.vault_path, settings.port)
             if removed:
-                logger.info("Removed from the vault what the plugin replaces: %s", ", ".join(removed))
+                # A warning, because the log leaves out plain information, and what a program takes
+                # out of the reader's vault must stand there.
+                logger.warning("Removed from the vault what the plugin replaces: %s", ", ".join(removed))
         # The mounted MCP app needs its own lifespan run inside ours.
         async with mcp_app.lifespan(app):
             timer.mark("the service can answer")

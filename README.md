@@ -222,7 +222,7 @@ with an installer is 0.83.1.
 
 An earlier Spyglass could also write a connector and copies of its skills into your notes vault. The
 plugin brings both itself, so on its first start Spyglass removes its own connector entry and those of
-the copied skills that you never changed. It writes what it removed into its log.
+the copied skills that you never changed. What it removed stands in `service.err.log` in the data folder.
 
 ### Optional parts
 
