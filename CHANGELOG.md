@@ -4,7 +4,9 @@ All notable changes to Spyglass are recorded here. Each version is also a git ta
 (no `v` prefix). The format loosely follows [Keep a Changelog](https://keepachangelog.com/); this project
 uses 0.x minor bumps per notable release.
 
-## [Unreleased]
+## [0.84.2] - 2026-12-24
+
+Every note Spyglass writes is found as a research report.
 
 ### Changed
 
