@@ -25,7 +25,7 @@ from spyglass_service.radar.models import ActionLog, RadarDoc
 from .test_assist_support import make_settings
 
 EXISTING_TOOLS = {"get_instructions", "link_session", "get_item", "radar_about", "radar_today",
-                  "radar_search", "get_pending_items", "get_brief"}
+                  "radar_search", "get_selection", "archive_items"}
 GUIDE_PATH = (Path(__file__).parents[2] / "src" / "spyglass_service" / "radar" / "agents"
               / "instructions" / "operator_guide.md")
 

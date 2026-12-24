@@ -65,10 +65,9 @@ def add_category(engine: Engine, name: str) -> None:
         session.commit()
 
 
-def apply_categories(engine: Engine, results: list[CategoryResult], *, confirmed: bool = False) -> int:
+def apply_categories(engine: Engine, results: list[CategoryResult]) -> int:
     """AI pass: set each card's category + baseline, registering the name. Skips user-overridden
-    cards. When confirmed=True (user-approved review) also marks category_confirmed. Returns
-    how many were applied."""
+    cards. Returns how many were applied."""
     applied = 0
     with Session(engine) as session:
         for result in results:
@@ -78,8 +77,6 @@ def apply_categories(engine: Engine, results: list[CategoryResult], *, confirmed
             card.category = result.category
             card.category_ai = result.category
             card.category_override = False
-            if confirmed:
-                card.category_confirmed = True
             card.updated_at = datetime.now(UTC)
             _ensure_category(session, result.category)
             session.add(card)

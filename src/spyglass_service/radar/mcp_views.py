@@ -19,7 +19,7 @@ from sqlmodel import Session, select
 from spyglass_service.radar.filing_config import skill_names
 from spyglass_service import __version__
 from spyglass_service.content_store import get_fulltext, search_fulltext
-from spyglass_service.models import Item
+from spyglass_service.models import Card, Item
 from spyglass_service.radar.bridge_check import service_address
 from spyglass_service.radar.filing_queue import count as waiting_count
 from spyglass_service.radar.mcp_fence import (
@@ -32,7 +32,7 @@ from spyglass_service.radar.thread_qa import CUT_NOTE, QA_MAX, item_qa_text
 logger = logging.getLogger(__name__)
 
 __all__ = ["FENCE_TAG", "NOTICE", "FULL_TEXT_MAX", "item_for_claude", "today_text",
-           "search_items", "from_you", "about"]
+           "today_view", "search_items", "from_you", "about"]
 
 FULL_TEXT_MAX = 40_000
 SEARCH_MAX = 50
@@ -81,6 +81,10 @@ def item_for_claude(engine: Engine, item_id: int) -> dict | None:
         if not found:
             return None
         state = session.exec(select(ItemState).where(ItemState.item_id == item_id)).first()
+        # The older tools (save_briefing, fetch_document, archive_items) take the card's number,
+        # which is not always the item's.
+        card_id = session.exec(
+            select(Card.id).where(Card.item_id == item_id).order_by(Card.id)).first()
     item = found[0]
     stored = get_fulltext(engine, item_id)
     text = stored.get("markdown") if stored and stored.get("status") == "ok" else None
@@ -104,7 +108,7 @@ def item_for_claude(engine: Engine, item_id: int) -> dict | None:
     score = item.get("score")
     return {
         "notice": NOTICE,
-        "id": item["id"], "published_at": date_text(item.get("published_at")),
+        "id": item["id"], "card_id": card_id, "published_at": date_text(item.get("published_at")),
         "section": token(item.get("section")), "tier": token(item.get("tier")),
         "score": score if isinstance(score, (int, float)) else None,
         "material": item_block(item["id"], item, extra=[
@@ -132,10 +136,38 @@ def _story_lines(story: dict) -> list[str]:
     return lines
 
 
+def _latest_brief(engine: Engine, today: str | None) -> RadarBrief | None:
+    """The newest stored brief; with `today` (YYYY-MM-DD) the newest of that day or before.
+
+    The Today page never shows a brief stored for a later day (older versions allowed one), so a
+    session that passes `today` gets the brief the page shows.
+    """
+    statement = select(RadarBrief).order_by(RadarBrief.day.desc())
+    if today is not None:
+        statement = statement.where(RadarBrief.day <= today)
+    with Session(engine) as session:
+        return session.exec(statement).first()
+
+
+def today_view(engine: Engine, today: str) -> dict:
+    """The brief the Today page shows, as text, with the facts that tell whether it is today's.
+
+    `today` is the local day (YYYY-MM-DD) as the page counts it. `brief_day` is the day of the
+    brief in `text`, or None when no brief exists.
+    """
+    row = _latest_brief(engine, today)
+    day = date_text(row.day) if row is not None else None
+    return {"today": today, "brief_day": day, "is_todays_brief": day == today,
+            "text": _brief_text(row)}
+
+
 def today_text(engine: Engine) -> str:
     """The latest brief as plain text; its opening, section titles, headlines and reasons are marked."""
-    with Session(engine) as session:
-        row = session.exec(select(RadarBrief).order_by(RadarBrief.day.desc())).first()
+    return _brief_text(_latest_brief(engine, None))
+
+
+def _brief_text(row: RadarBrief | None) -> str:
+    """One stored brief as plain text, or the sentence that says there is none."""
     if row is None:
         return "No brief has been composed yet."
     doc = loads(row.doc, None)

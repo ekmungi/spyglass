@@ -175,16 +175,3 @@ def test_set_user_category_unknown_card_returns_none(tmp_path):
     """set_user_category returns None when the card_id does not exist."""
     from spyglass_service.categories import set_user_category
     assert set_user_category(_engine(tmp_path), 9999, "Health") is None
-
-
-def test_apply_categories_confirmed_flag(tmp_path):
-    """apply_categories with confirmed=True stamps category_confirmed; default leaves it False."""
-    from spyglass_service.categories import CategoryResult, apply_categories
-    engine = _engine(tmp_path)
-    _, c1 = _seed_categorized(engine, "a", "A", None)
-    _, c2 = _seed_categorized(engine, "b", "B", None)
-    apply_categories(engine, [CategoryResult(c1, "AI")])                 # default: not confirmed
-    apply_categories(engine, [CategoryResult(c2, "AI")], confirmed=True)  # confirmed
-    with Session(engine) as s:
-        assert s.get(Card, c1).category_confirmed is False
-        assert s.get(Card, c2).category_confirmed is True

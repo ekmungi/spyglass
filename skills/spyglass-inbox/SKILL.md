@@ -1,6 +1,6 @@
 ---
 name: spyglass-inbox
-description: Use when the user says "process my Spyglass inbox", "process the inbox", "file the papers I shared", or a Spyglass session asks to process the inbox (also the scheduled inbox task). Reads the papers the user dropped in their inbox Slack channel, files each one in the vault with a paper-filing skill when one is installed, writes a debrief into its note, and reports every step to Spyglass so the Inbox tab shows it.
+description: Use when the user says "process my Spyglass inbox", "process the inbox", "file the papers I shared", or a Spyglass session asks to process the inbox (also the scheduled inbox task). Reads the papers the user dropped in their inbox Slack channel, files each one in the vault with a paper-filing skill when one is installed, writes a debrief into its note, and reports every step to Spyglass.
 ---
 
 # Spyglass Paper Inbox
@@ -11,7 +11,7 @@ for you to ingest and review. Your job, for every new message:
 
 1. file the paper in the vault (with a paper-filing skill), with links to what the vault already holds;
 2. write a debrief into that note;
-3. tell Spyglass, so the paper shows in its Inbox tab with the debrief one click away.
+3. tell Spyglass that the paper is filed.
 
 The debrief lives in the vault note only. Spyglass keeps a short summary and the note's
 path. Never post, react or reply in Slack: this channel is read-only for you.
@@ -51,7 +51,7 @@ path. Never post, react or reply in Slack: this channel is read-only for you.
       the vault's people, companies, technologies and projects. Note the path of the note it writes.
    4. **Write the debrief** into that note, under a `## Debrief` heading (template below).
    5. `inbox_file_paper(entry_id, title, summary, note_path, full_text)`. `summary` is two or three
-      plain sentences for the Inbox list; `full_text` is whether you read the whole paper.
+      plain sentences that Spyglass keeps; `full_text` is whether you read the whole paper.
 4. **Write the run debrief** when the run filed at least one paper: one note on how this
    run's papers connect, saved with `inbox_save_debrief(run_id, title="Inbox debrief <date>
    <time>", markdown=...)` (template below). To find links, use what the paper-filing skill found, the

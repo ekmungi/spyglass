@@ -1,6 +1,6 @@
 """Download the document behind a bookmark link and extract its text.
 
-Used by the curation skill to read the actual paper/article (not just the link)
+Used by a Claude session to read the actual paper/article (not just the link)
 before summarizing it into a vault briefing. `fetch_fulltext` is the thin conductor:
 it routes a URL to the right lane (YouTube transcript / GitHub README / generic
 acquire+extract), delegating the actual network fetch to `fetch_acquire.acquire`

@@ -4,6 +4,34 @@ All notable changes to Spyglass are recorded here. Each version is also a git ta
 (no `v` prefix). The format loosely follows [Keep a Changelog](https://keepachangelog.com/); this project
 uses 0.x minor bumps per notable release.
 
+## [Unreleased]
+
+A Claude session reads the brief that Today shows, and no longer runs bulk passes whose results no page
+shows.
+
+### Changed
+
+- **"Update spyglass" shows today's brief.** A session that hears "update spyglass" or "run my briefing"
+  reads the brief of the Today page. When today's brief has not been written, the session says so and names
+  the button **Make today's brief**. Before, a session that asked for the brief got a brief of the old
+  page, and not the one that Today shows.
+- A brief is sent to NotebookLM from the stories of the Today page, each with its title and its address.
+- The tool `radar_today` now also says which day its brief is for and whether that is today's brief. It
+  passes over a brief stored for a later day, as the Today page does.
+- The tool `radar_get_item` now also gives the item's card number, which saving a briefing, reading a
+  linked document and archiving need.
+
+### Removed
+
+- **The three bulk passes of a session**: the daily curation, the relevance filter and the category review.
+  Spyglass judges every item itself, and no page shows what the passes saved. The curation list also
+  returned its oldest items first and kept returning items that were already archived.
+- The eleven tools of those passes: `get_pending_items`, `save_cards`, `organize`, `get_groups`,
+  `set_relevance`, `get_categories`, `categorize`, `get_review_queue`, `review_count`, `confirm_categories`
+  and `get_brief`. The session menu no longer offers the passes, nor "Work on the selection".
+- Nothing stored is deleted or changed: the summaries, tags, scores and categories that earlier passes
+  saved stay in the database.
+
 ## [0.84.2] - 2026-12-24
 
 Every note Spyglass writes is found as a research report.

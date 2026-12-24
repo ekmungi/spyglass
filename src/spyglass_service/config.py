@@ -170,7 +170,7 @@ class Settings(BaseSettings):
     obsidian_wait_seconds: int = 90
     # Vault note describing the user's interests; read on every curation run.
     interest_note_path: Path | None = None
-    # Vault note of LEARNED preferences; read by the relevance + preference skills.
+    # Vault note of LEARNED preferences; read and written by the preference skill.
     preferences_note_path: Path | None = None
     # Where briefings land inside the vault (relative subpath).
     briefing_subdir: str = "03 RESOURCES/Research/Spyglass"

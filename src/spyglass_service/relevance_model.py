@@ -40,7 +40,7 @@ K = 10
 HALF_LIFE_DAYS = 30.0
 
 # Representative 0-100 score for each bucket, used as the prior when a card has a level label
-# but no numeric relevance_score (e.g. judged via the legacy apply_relevance path). Each value
+# but no numeric relevance_score (e.g. judged by the session relevance pass, which is removed). Each value
 # buckets back to its own level via bucket_from_score.
 _LEVEL_SCORE = {"high": 85, "medium": 55, "low": 27, "out": 7}
 

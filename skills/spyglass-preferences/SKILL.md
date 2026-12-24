@@ -13,9 +13,10 @@ Code session and goes through the `spyglass` MCP server. Keep it short -- Haiku 
 
 ## Why this exists
 
-The relevance pass proposes scores; the user sometimes changes them, and the user also thumbs items
-up or down. Both are the SIGNAL of what they actually care about. This skill consolidates the
-signal into `preferences.md`, which the relevance pass reads alongside `interests.md`. Reverts are NOT
+Spyglass gives a card a relevance and a category; the user sometimes changes them, and the user also
+thumbs items up or down. Both are the SIGNAL of what they actually care about. This skill consolidates
+the signal into `preferences.md`. No part of Spyglass reads that note by itself at present; a
+session reads it with `get_preferences`. Reverts are NOT
 signals: the override state self-clears when the user toggles a value back to the AI's, so only genuine
 net changes appear in `get_overrides`. Thumbs are presence-based (no AI baseline): a cleared thumb simply
 drops out of `get_feedback`. A thumbs-up means "more like this"; a thumbs-down means "less like this" --

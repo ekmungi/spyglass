@@ -1,50 +1,16 @@
-"""Relevance assignment + net-change user override.
+"""The user's own relevance choice for a card, as a net change from the AI's value.
 
 The learning signal is the override state (current value != the AI's value), so a
 user's revert to the AI value clears it automatically -- there is no append-only
 log to prune, and preferences.md never learns a net-zero nudge.
 """
 
-from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from spyglass_service.models import Card, Item
-
-
-@dataclass(frozen=True)
-class RelevanceResult:
-    """One relevance judgment from the AI pass (high / medium / low / out)."""
-
-    card_id: int
-    relevance: str
-    reason: str | None = None
-
-
-def apply_relevance(engine: Engine, results: list[RelevanceResult]) -> int:
-    """Apply AI relevance judgments to cards.
-
-    Sets the value, records it as the AI baseline, and stores the reason. Never
-    re-clobbers a card the user has overridden. Returns how many were applied.
-    """
-    applied = 0
-    with Session(engine) as session:
-        for result in results:
-            card = session.get(Card, result.card_id)
-            if card is None or card.relevance_override:
-                continue
-            card.relevance = result.relevance
-            card.relevance_ai = result.relevance
-            card.relevance_reason = result.reason
-            card.relevance_at = datetime.now(UTC)
-            card.relevance_override = False
-            card.updated_at = datetime.now(UTC)
-            session.add(card)
-            applied += 1
-        session.commit()
-    return applied
 
 
 def set_user_relevance(engine: Engine, card_id: int, relevance: str | None) -> dict | None:
