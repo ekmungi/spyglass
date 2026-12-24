@@ -164,10 +164,10 @@ def write_detail_note(settings: Settings, engine: Engine, card_id: int, title: s
         post = frontmatter.Post(
             neutralize_scripts(markdown).strip() + "\n",
             title=" ".join(title.split()),
-            type="spyglass-detail",
+            type="research-report",  # the tag says that it came from Spyglass
             source=item.url,
             spyglass_item=card_id,
-            created=day.isoformat(),
+            date=day.isoformat(),
             tags=["spyglass"],
         )
         _atomic_write(target, frontmatter.dumps(post) + "\n")

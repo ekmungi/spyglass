@@ -1,5 +1,6 @@
 """Tests for vault reads (interest profile) and atomic briefing writes."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import frontmatter
@@ -47,7 +48,9 @@ def test_save_briefing_writes_frontmatter_markdown_into_the_vault(tmp_path: Path
     assert settings.vault_path in path.parents
     post = frontmatter.load(path)
     assert post["title"] == "Local-first sync"
-    assert post["type"] == "research"
+    # A report compiled from several sources, dated like every other note, and findable by its tag.
+    assert post["type"] == "research-report" and post["tags"] == ["spyglass"]
+    assert str(post["date"]) == datetime.now(UTC).strftime("%Y-%m-%d") and "created" not in post
     assert "# Body" in post.content
 
 

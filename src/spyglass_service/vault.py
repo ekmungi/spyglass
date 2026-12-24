@@ -64,9 +64,10 @@ def save_briefing(settings: Settings, title: str, markdown: str) -> Path:
     post = frontmatter.Post(
         markdown,
         title=title,
-        type="research",
-        created=datetime.now(UTC).strftime("%Y-%m-%d"),
+        type="research-report",  # a report over several sources; `research` is a project's own record
+        date=datetime.now(UTC).strftime("%Y-%m-%d"),
         source="spyglass",
+        tags=["spyglass"],
     )
     content = frontmatter.dumps(post)
 

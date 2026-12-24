@@ -6,6 +6,13 @@ uses 0.x minor bumps per notable release.
 
 ## [Unreleased]
 
+### Changed
+
+- **The notes Spyglass writes have one type.** A briefing, an inbox debrief and a detailed note all carry
+  `type: research-report`, the tag `spyglass` and their day in `date`. Before, a briefing said `research`, a
+  detailed note said `spyglass-detail`, and both wrote the day in `created`, so a search over the vault's
+  reports missed them. Notes that exist already are not changed.
+
 ## [0.84.1] - 2026-12-23
 
 Today tells you when its brief is missing, and one button makes it.

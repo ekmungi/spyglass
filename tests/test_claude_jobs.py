@@ -290,6 +290,8 @@ def test_prepare_detail_writes_the_note_in_todays_folder(state: ServiceState) ->
     assert note.name == "Optogenetics, explained.md"
     post = frontmatter.load(note)
     assert post["spyglass_item"] == card and post["source"] == "https://x.test/a"
+    assert post["type"] == "research-report" and post["tags"] == ["spyglass"]
+    assert post["date"] and "created" not in post
     assert post.content.startswith("Bottom line.")
     assert done["note_path"].startswith("03 RESOURCES/Spyglass/Brief notes/")
     with Session(state.engine) as session:
