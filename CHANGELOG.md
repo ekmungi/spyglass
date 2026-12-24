@@ -4,7 +4,7 @@ All notable changes to Spyglass are recorded here. Each version is also a git ta
 (no `v` prefix). The format loosely follows [Keep a Changelog](https://keepachangelog.com/); this project
 uses 0.x minor bumps per notable release.
 
-## [Unreleased]
+## [0.85.0] - 2026-12-24
 
 A Claude session reads the brief that Today shows, and no longer runs bulk passes whose results no page
 shows.

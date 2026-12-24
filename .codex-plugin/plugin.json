@@ -1,6 +1,6 @@
 {
   "name": "spyglass",
-  "version": "0.84.2",
+  "version": "0.85.0",
   "description": "A research dashboard on your own computer: it follows your sources, judges what is new against your profile, and shows a short daily page. Opens from your session.",
   "author": { "name": "ekmungi", "url": "https://github.com/ekmungi" },
   "homepage": "https://github.com/ekmungi/spyglass",
